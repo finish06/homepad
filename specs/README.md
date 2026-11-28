@@ -1,6 +1,6 @@
 # homepad — Spec Index
 
-**Current as of:** 2026-11-28 (demo-mode draft added; earlier rows as of 2026-11-27)  **Maintainer:** Walt (product lead)
+**Current as of:** 2026-11-28 (demo-mode spec approved; earlier rows as of 2026-11-27)  **Maintainer:** Walt (product lead)
 
 This directory holds the **current, authoritative** product specs and decisions for
 homepad. Historical specs for shipped versions v2–v10 are in
@@ -128,13 +128,11 @@ UX artifacts are in [`ux/`](./ux/).
 | [`v28-tile-drag-reorder.md`](./v28-tile-drag-reorder.md) | homepad v28 — Tile Drag-and-Drop Reorder in Edit Mode | SHIPPED — v15.6.0 (`03fa922`, PR #402). dnd-kit sortable tiles in edit mode. Status line read "Ready for Build" until 2026-09-22. §8.4 placeholder: the in-place shift stays (#403, decided 2026-11-24). |
 | [`SPEC-density-to-my-settings.md`](./SPEC-density-to-my-settings.md) | Tile density moves to My settings · gear "Edit dashboard" becomes "Arrange apps" | SHIPPED — 16.6.0 (2026-09-25). AC-008 and TC-006 partly superseded by v29. *(Listed here as "Ready for build" until 2026-11-22.)* |
 
-## Open — not shipped (1)
-
-Drafts waiting on answers, and approved specs not built yet.
+## Approved — not built yet (1)
 
 | File | Feature | Status |
 |---|---|---|
-| [`SPEC-demo-mode.md`](./SPEC-demo-mode.md) | #783: `HOMEPAD_DEMO`, so demo.gethomepad.dev runs the standard image: boot seed of the demo login and 52-app board, no lockout or per-IP limit for the demo account, guards for a public admin | DRAFT — target 18.9.0; eight open questions in §12 wait on Caleb |
+| [`SPEC-demo-mode.md`](./SPEC-demo-mode.md) | #783: `HOMEPAD_DEMO`, so the Cloud Run demo at demo.gethomepad.dev runs the standard images: boot seed of the demo login and 52-app board, no lockout or per-IP limit for the demo account, guards for a public admin, a 6-hour reset, and `HOMEPAD_API_UPSTREAM` for the web image | APPROVED — 2026-11-28, Caleb took every §14 answer. Target 18.9.0 |
 
 One part of a shipped spec is also open: Phase 2 of
 [`SPEC-status-widgets.md`](./SPEC-status-widgets.md) (Pi-hole, qBittorrent,
