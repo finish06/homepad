@@ -1,12 +1,12 @@
 # homepad — Spec Index
 
-**Current as of:** 2026-11-27 (18.7.0; M10 specs shipped; one draft)  **Maintainer:** Walt (product lead)
+**Current as of:** 2026-11-28 (demo-mode draft added; earlier rows as of 2026-11-27)  **Maintainer:** Walt (product lead)
 
 This directory holds the **current, authoritative** product specs and decisions for
 homepad. Historical specs for shipped versions v2–v10 are in
 [`specs/archive/`](./archive/).
 
-**Spec count.** "N specs" in `CLAUDE.md` and `docs/prd.md` means the feature specs indexed below: the top-level `specs/*.md` files other than `README.md`, `DECISIONS.md` and `test-plan-v1.md`. Count them with `ls specs/*.md | grep -v -e README -e DECISIONS -e test-plan-v1 | wc -l`. Subfolders (`specs/archive/`, `specs/ux/`) are not counted. On 2026-11-27 it is 62, and the section counts in the headings below add up to it (1 + 3 + 9 + 9 + 39 + 0 + 1).
+**Spec count.** "N specs" in `CLAUDE.md` and `docs/prd.md` means the feature specs indexed below: the top-level `specs/*.md` files other than `README.md`, `DECISIONS.md` and `test-plan-v1.md`. Count them with `ls specs/*.md | grep -v -e README -e DECISIONS -e test-plan-v1 | wc -l`. Subfolders (`specs/archive/`, `specs/ux/`) are not counted. On 2026-11-28 it is 63, and the section counts in the headings below add up to it (1 + 3 + 9 + 9 + 39 + 1 + 1).
 
 **Not counted:** [`DECISIONS.md`](./DECISIONS.md) is the decision record. [`test-plan-v1.md`](./test-plan-v1.md) is the AC-to-test methodology reference, not a feature spec.
 
@@ -128,9 +128,13 @@ UX artifacts are in [`ux/`](./ux/).
 | [`v28-tile-drag-reorder.md`](./v28-tile-drag-reorder.md) | homepad v28 — Tile Drag-and-Drop Reorder in Edit Mode | SHIPPED — v15.6.0 (`03fa922`, PR #402). dnd-kit sortable tiles in edit mode. Status line read "Ready for Build" until 2026-09-22. §8.4 placeholder: the in-place shift stays (#403, decided 2026-11-24). |
 | [`SPEC-density-to-my-settings.md`](./SPEC-density-to-my-settings.md) | Tile density moves to My settings · gear "Edit dashboard" becomes "Arrange apps" | SHIPPED — 16.6.0 (2026-09-25). AC-008 and TC-006 partly superseded by v29. *(Listed here as "Ready for build" until 2026-11-22.)* |
 
-## Open — not shipped (0)
+## Open — not shipped (1)
 
-No spec is open.
+Drafts waiting on answers, and approved specs not built yet.
+
+| File | Feature | Status |
+|---|---|---|
+| [`SPEC-demo-mode.md`](./SPEC-demo-mode.md) | #783: `HOMEPAD_DEMO`, so demo.gethomepad.dev runs the standard image: boot seed of the demo login and 52-app board, no lockout or per-IP limit for the demo account, guards for a public admin | DRAFT — target 18.9.0; eight open questions in §12 wait on Caleb |
 
 One part of a shipped spec is also open: Phase 2 of
 [`SPEC-status-widgets.md`](./SPEC-status-widgets.md) (Pi-hole, qBittorrent,
