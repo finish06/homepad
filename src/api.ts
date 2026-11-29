@@ -116,6 +116,10 @@ export type Service = {
   // SPEC-status-widgets §7.2 — the tile's widget values, fetched by the server.
   // Absent when the service has no enabled widget, and always for a kid.
   widget?: TileWidget;
+  // v9 provenance: the App Library offer this app was copied from (null for a
+  // custom or imported app, or once the offer is deleted). SPEC-remove-tile
+  // §4.5 reads it for the Library's duplicate guard. Optional for fixtures.
+  sourceLibraryId?: string | null;
 };
 
 // SPEC-status-widgets §7.2 — typed numbers only; the browser formats them.
@@ -433,12 +437,17 @@ export async function deleteIcon(id: string, variant: IconVariant): Promise<bool
   return boolRequest(`/api/services/${id}/icon/${variant}`, 204, { method: 'DELETE' });
 }
 
-// deleteService removes one of the caller's OWN dashboard services (v9 owner-
-// scoped — any authenticated user may remove a service they own; another user's
-// id 404s). Its uploaded icons cascade away server-side. Returns true on success
-// so the caller can roll back an optimistic removal.
+// deleteService removes an app from the household catalog, so from every
+// dashboard (SPEC-remove-tile §4.1). Admin-only: the catalog has no owner since
+// SPEC-household-catalog-owner, so any admin may remove any app; a member or a
+// kid gets 403, an unknown id 404. Favorites, layout, icons, the widget and kid
+// allow-lists cascade server-side. Returns true when the app is gone from the
+// server: removed now (204) or already removed by another admin (404), so the
+// caller doesn't roll back a ghost tile. Anything else is false, so the caller
+// can roll back an optimistic removal.
 export async function deleteService(id: string): Promise<boolean> {
-  return boolRequest(`/api/services/${id}`, 204, { method: 'DELETE' });
+  const { status } = await request(`/api/services/${id}`, { method: 'DELETE' });
+  return status === 204 || status === 404;
 }
 
 // createService adds a new entry to the shared catalog (admin-only; the server

@@ -677,6 +677,9 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
               targetCategory={browseTarget ? { id: browseTarget.id, title: browseTarget.title } : undefined}
               onClose={closeBrowse}
               onAdded={onAddedFromLibrary}
+              // SPEC-remove-tile §4.5 — what is on the dashboard now, for the
+              // duplicate guard (no new request).
+              services={services?.items}
               onCustomAdd={() => {
                 setBrowseTarget(null);
                 setBrowseOpen(false);
