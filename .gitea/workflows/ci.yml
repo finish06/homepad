@@ -59,6 +59,7 @@ jobs:
           bash scripts/ci/staging-api-rollout.test.sh
           bash scripts/ci/workflows.test.sh
           bash scripts/ci/docs-only.test.sh
+          bash scripts/ci/api-upstream.test.sh
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         if: steps.changes.outputs.web == 'true'
         with:

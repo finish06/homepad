@@ -56,6 +56,8 @@ Next steps:
 
 Images: `ghcr.io/finish06/homepad` and `ghcr.io/finish06/homepad-api`, for linux/amd64 and linux/arm64 (so a Raspberry Pi works). They're pinned by `HOMEPAD_VERSION` in `.env`.
 
+**`HOMEPAD_API_UPSTREAM`.** The `homepad` web image serves the app on port 80 but doesn't route `/api` to the API. Compose and Kubernetes route it themselves, so they don't need this. Where nothing else does, such as one host or a platform like Cloud Run with no ingress, set `HOMEPAD_API_UPSTREAM` on the web container to the API's address, for example `http://127.0.0.1:8080`. The web container then sends `/api` there, with uploads up to 16 MB. The value must be `http://`, a host name or IPv4 address, and an optional port. Anything else stops the container with an error. nginx looks up the host once, when it starts, so use an IP address or a name that already resolves by then. Compose's own nginx config replaces the image's, so compose ignores this setting.
+
 ## Why Homepad
 
 Homepad is a dashboard for a household. The admin keeps one list of apps. Everyone in the house signs in and gets their own view of it.

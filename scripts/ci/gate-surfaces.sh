@@ -50,9 +50,10 @@ fi
 #   tests/browser-gate/      the specs, fixtures and API mocks themselves
 #   playwright.gate.config.ts, this workflow, these scripts   the harness
 #   package(-lock).json      a dependency bump can change behaviour with no src change
-#   vite.config.ts, index.html, public/, nginx*, Dockerfile   what ships and what
-#                            serves it (the CSP spec asserts the served headers)
-PATTERN='^src/|^tests/browser-gate/|^playwright\.gate\.config\.ts$|^\.gitea/workflows/browser-gate\.yml$|^scripts/ci/(gate-surfaces|playwright-image)|^package(-lock)?\.json$|^vite\.config\.ts$|^index\.html$|^public/|^nginx|^Dockerfile$'
+#   vite.config.ts, index.html, public/, nginx*, Dockerfile, docker-entrypoint.d/
+#                            what ships and what serves it (the CSP spec asserts
+#                            the served headers; the entrypoint writes nginx config)
+PATTERN='^src/|^tests/browser-gate/|^playwright\.gate\.config\.ts$|^\.gitea/workflows/browser-gate\.yml$|^scripts/ci/(gate-surfaces|playwright-image)|^package(-lock)?\.json$|^vite\.config\.ts$|^index\.html$|^public/|^nginx|^Dockerfile$|^docker-entrypoint\.d/'
 
 if matches=$(printf '%s\n' "$files" | grep -E "$PATTERN"); then
   count=$(printf '%s\n' "$matches" | awk 'END { print NR }')

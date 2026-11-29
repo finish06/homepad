@@ -33,6 +33,11 @@ RUN echo "homepad build ${GIT_SHA}" > /etc/homepad-build-sha
 COPY --from=build /src/dist /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY nginx-security-headers.conf /etc/nginx/snippets/security-headers.conf
+# HOMEPAD_API_UPSTREAM (SPEC-demo-mode §6.8): the nginx entrypoint runs this
+# before nginx starts. Set, it writes snippets/api-proxy.conf, which nginx.conf
+# includes by wildcard. Unset, it writes nothing and there is no /api.
+COPY docker-entrypoint.d/40-homepad-api-upstream.sh /docker-entrypoint.d/
+RUN chmod 755 /docker-entrypoint.d/40-homepad-api-upstream.sh
 # Fail the build if the webmanifest MIME fix (#18/#69/#71) is missing from the
 # conf that actually landed in the image, and reject an invalid config outright.
 # On staging a stale `COPY nginx.conf` cache layer shipped the pre-fix conf
@@ -69,6 +74,10 @@ COPY nginx-security-headers.conf /etc/nginx/snippets/security-headers.conf
 # (matching this base image) that the shipped conf serves all four headers and
 # no-store, and that an empty snippet drops them — a grep on strings is not
 # enough, but these strings are the ones the pre-hardening conf provably lacks.
+#
+# HOMEPAD_API_UPSTREAM guard: write the script's /api/ block and run `nginx -t`,
+# so a bad block fails the build, not a deploy. Then remove it, so the image
+# ships the unset config, and run `nginx -t` on that (the config as shipped).
 RUN grep -q 'types { }' /etc/nginx/conf.d/default.conf \
     && grep -q 'application/manifest+json' /etc/nginx/conf.d/default.conf \
     && grep -q 'location = /version.json' /etc/nginx/conf.d/default.conf \
@@ -80,5 +89,10 @@ RUN grep -q 'types { }' /etc/nginx/conf.d/default.conf \
     && grep -q "frame-ancestors 'none'" /etc/nginx/snippets/security-headers.conf \
     && grep -q "default-src 'self'" /etc/nginx/snippets/security-headers.conf \
     && test -s /usr/share/nginx/html/version.json \
+    && grep -qF 'include /etc/nginx/snippets/api-proxy*.conf;' /etc/nginx/conf.d/default.conf \
+    && HOMEPAD_API_UPSTREAM=http://127.0.0.1:8080 /docker-entrypoint.d/40-homepad-api-upstream.sh \
+    && grep -qF 'proxy_pass http://127.0.0.1:8080;' /etc/nginx/snippets/api-proxy.conf \
+    && nginx -t \
+    && rm /etc/nginx/snippets/api-proxy.conf \
     && nginx -t
 EXPOSE 80
