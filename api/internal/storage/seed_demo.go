@@ -56,6 +56,9 @@ func parseDemoBoard() ([]demoBoardEntry, error) {
 	return entries, nil
 }
 
+// errNoDemoHash: with no hash the demo account would have no login.
+var errNoDemoHash = errors.New("storage: demo seed: no password hash")
+
 // DemoSeed says what SeedDemoIfNoUsers made. The zero value is "nothing".
 type DemoSeed struct {
 	// Login: the demo account was made.
@@ -74,6 +77,9 @@ type DemoSeed struct {
 // account, and a sign-up can't slip in first. Once any user exists it does
 // nothing.
 func (s *Store) SeedDemoIfNoUsers(ctx context.Context, email, passwordHash string) (DemoSeed, error) {
+	if passwordHash == "" {
+		return DemoSeed{}, errNoDemoHash
+	}
 	board, err := parseDemoBoard()
 	if err != nil {
 		return DemoSeed{}, err
@@ -162,6 +168,9 @@ type DemoReset struct {
 // interleave, and a sign-up waits until the demo account is back, so it can't
 // become the first admin. Any error rolls everything back.
 func (s *Store) ResetDemo(ctx context.Context, email, passwordHash string) (DemoReset, error) {
+	if passwordHash == "" {
+		return DemoReset{}, errNoDemoHash
+	}
 	board, err := parseDemoBoard()
 	if err != nil {
 		return DemoReset{}, err

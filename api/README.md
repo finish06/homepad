@@ -381,6 +381,11 @@ out the others or reach the server. Spec:
 | `HOMEPAD_DEMO_EMAIL` | `homepad@gethomepad.dev` | The shared login. Read only in demo mode. A bad email stops the API. |
 | `HOMEPAD_DEMO_PASSWORD` | `homepad1` | Its password, 8 to 72 bytes. Read only in demo mode. It is never logged. |
 
+A changed demo password takes effect on an empty database or at the next
+reset. A changed demo email takes effect only on an empty database: on one
+with users, every reset is skipped (the oldest account isn't the demo
+account) until the database is empty again.
+
 With demo mode on:
 
 - **Seed.** When the database has no users, boot makes the demo login (an
@@ -393,8 +398,23 @@ With demo mode on:
   and changing its role or removing it. The server settings and
   `GET /api/admin/env-config`, for everyone. These answer 403
   `This is turned off in the demo.` Everything else works as for any admin.
-- **Outbound.** Widgets, favicons, weather, sign-in and Gatus can't fetch
-  private, loopback, carrier-grade NAT or unique-local addresses.
+- **Outbound.** Widgets, favicons, weather, sign-in and Gatus can fetch only
+  public addresses. On top of what every install refuses (link-local and the
+  cloud metadata address, multicast, unspecified), demo mode refuses:
+  - private `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`;
+  - loopback `127.0.0.0/8` and `::1`;
+  - carrier-grade NAT `100.64.0.0/10`;
+  - `0.0.0.0/8`, `192.0.0.0/24`, `198.18.0.0/15`, and `240.0.0.0/4` with
+    `255.255.255.255`;
+  - documentation `192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24` and
+    `2001:db8::/32`, and the old 6to4 relay `192.88.99.0/24`;
+  - unique-local `fc00::/7`, site-local `fec0::/10` and Teredo `2001::/32`;
+  - any of these, or a link-local, multicast or unspecified address, inside
+    an IPv4-mapped, NAT64, IPv4-compatible (`::a.b.c.d`) or 6to4
+    (`2002::/16`) address.
+
+  The check is on the resolved address, so a name that resolves to one of
+  these is refused too.
 - **Reset.** Every 6 hours the API wipes every table and seeds it again, in
   one transaction. Everyone is signed out. It skips the reset, and logs so,
   when the oldest account isn't the demo account. The 6 hours is fixed.

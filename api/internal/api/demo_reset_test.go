@@ -14,6 +14,7 @@ import (
 
 	"github.com/finish06/homepad/api/internal/api"
 	"github.com/finish06/homepad/api/internal/testsupport"
+	"github.com/finish06/homepad/api/internal/widgets"
 )
 
 // SPEC-demo-mode AC-018 to AC-021 — the 6-hour reset, over HTTP, on an
@@ -211,9 +212,11 @@ func TestDemoReset_FailureKeepsServing(t *testing.T) {
 func TestDemoReset_SkipsARealHousehold(t *testing.T) {
 	logs := captureLog(t)
 	ft := newFakeTicker()
-	env := demoResetEnv(t, ft, testsupport.Options{Empty: true, Deps: func(d *api.Deps) {
-		d.Demo = api.Demo{On: true, Email: demoEmail, PasswordHash: "$2a$04$unused.hash.for.this.test.xxxxxxxxxxxxxxxxxxxxxxxxx"}
-	}})
+	env := demoResetEnv(t, ft, testsupport.Options{Empty: true,
+		Widgets: testsupport.WidgetOptions{Outbound: widgets.NewClient(widgets.WithPublicOnly())},
+		Deps: func(d *api.Deps) {
+			d.Demo = api.Demo{On: true, Email: demoEmail, PasswordHash: "$2a$04$unused.hash.for.this.test.xxxxxxxxxxxxxxxxxxxxxxxxx"}
+		}})
 	_, ownerTok := seedAccount(t, env, "owner@example.com", "admin")
 	time.Sleep(5 * time.Millisecond)
 	seedAccount(t, env, demoEmail, "admin")
@@ -259,4 +262,65 @@ func TestDemoReset_OffStartsNoLoop(t *testing.T) {
 	assert.Empty(t, ft.intervals(), "no ticker was made")
 	assert.NotContains(t, logs.String(), "demo:")
 	assert.Equal(t, 1, countRows(t, env, `SELECT count(*) FROM users`))
+}
+
+// Code review on #787 and #788 — the reset loop starts only when the demo
+// checks pass, whether the server is built with New() or NewChecked. Each
+// case below fails exactly one check: with no password hash, or with a
+// client that isn't public-only, no loop starts.
+func TestDemoReset_NoLoopUnlessTheChecksPass(t *testing.T) {
+	const hash = "$2a$04$unused.hash.for.this.test.xxxxxxxxxxxxxxxxxxxxxxxxx"
+	publicOnly := widgets.NewClient(widgets.WithPublicOnly())
+	for name, c := range map[string]struct {
+		opts    testsupport.Options
+		demo    api.Demo
+		client  *widgets.Client
+		failure string
+	}{
+		"no password hash": {
+			opts: testsupport.Options{Empty: true, Widgets: testsupport.WidgetOptions{Outbound: publicOnly},
+				Deps: func(d *api.Deps) { d.Demo = api.Demo{On: true, Email: demoEmail} }},
+			demo: api.Demo{On: true, Email: demoEmail}, client: publicOnly, failure: "password hash",
+		},
+		"client not public-only": {
+			opts: testsupport.Options{Demo: &api.Demo{}, Widgets: testsupport.WidgetOptions{Outbound: widgets.NewClient()}},
+			demo: api.Demo{On: true, Email: demoEmail, PasswordHash: hash}, client: widgets.NewClient(), failure: "public-only",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ft := newFakeTicker()
+			env := demoResetEnv(t, ft, c.opts) // built with New()
+
+			// NewChecked over the same store says why, and starts no loop either.
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			_, err := api.NewChecked(api.Deps{Store: env.Store, Sessions: env.Sessions, Context: ctx,
+				Demo: c.demo, Outbound: c.client, DemoResetTicker: ft.make})
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), c.failure)
+
+			select {
+			case ft.ch <- time.Now():
+				t.Fatal("a reset loop started")
+			case <-time.After(200 * time.Millisecond):
+			}
+			assert.Empty(t, ft.intervals(), "no ticker was made")
+		})
+	}
+}
+
+// Code review on #788 — a saved-settings error at boot has nothing to do
+// with the demo: New() logs it and keeps serving, and the reset still runs.
+func TestDemoReset_RunsDespiteASavedSettingsError(t *testing.T) {
+	logs := captureLog(t)
+	ft := newFakeTicker()
+	env := demoResetEnv(t, ft, testsupport.Options{Deps: func(d *api.Deps) {
+		_, err := d.Store.Pool().Exec(context.Background(),
+			`INSERT INTO server_settings (key, value) VALUES ('HOMEPAD_MAX_ACCOUNTS', 'junk')`)
+		require.NoError(t, err)
+	}})
+	require.Contains(t, logs.String(), "the account limit saved in Admin Panel", "New() logged the saved-settings error")
+	ft.tick(t)
+	waitForLog(t, logs, resetLine, 1)
+	assert.Zero(t, countRows(t, env, `SELECT count(*) FROM server_settings`))
 }
