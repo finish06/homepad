@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { INFO_OFF, INFO_ON, mockWidgets } from './widgetMocks';
+import { INFO_OFF, INFO_ON, downFor, mockWidgets } from './widgetMocks';
 
 // SPEC-health-widget — the widget area in a real browser, where jsdom can't
 // see layout: AC-023 (one row at 1440px and up, health below under that, no
@@ -238,6 +238,60 @@ test.describe('no layout shift on load (AC-024)', () => {
             expect(cls).toBeLessThan(0.01);
           });
         }
+
+  // SPEC-health-triage AC-023 (TC-020) — the same, for a fleet that loads in
+  // attention: the attention row arrives inside the space the loading card
+  // held for it, because the last load cached that the row was shown.
+  for (const role of ['admin', 'member'] as const)
+    for (const details of [true, false])
+      for (const width of [390, 1440, 1920]) {
+        test(`attention fleet: ${role}, details ${details ? 'on' : 'off'}, ${width}px`, async ({ page }) => {
+          await page.setViewportSize({ width, height: 900 });
+          await mockWidgets(page, {
+            role,
+            density: 'compact',
+            info: INFO_OFF,
+            hiddenWidgets: details ? [] : ['healthDetails'],
+            services: (list) => list.map((s, i) => (i === 2 ? { ...s, ...downFor(6) } : s)),
+          });
+          let held: Promise<void> | null = null;
+          let release = () => {};
+          await page.route('**/api/services', async (route) => {
+            if (held) await held;
+            await route.fallback();
+          });
+          await page.addInitScript(() => {
+            const w = window as unknown as { __cls: number };
+            w.__cls = 0;
+            new PerformanceObserver((list) => {
+              for (const e of list.getEntries() as unknown as { value: number; hadRecentInput: boolean }[]) {
+                if (!e.hadRecentInput) w.__cls += e.value;
+              }
+            }).observe({ type: 'layout-shift', buffered: true });
+          });
+
+          await page.goto('/');
+          await expect(page.getByTestId('health-attention')).toBeVisible();
+          await expect
+            .poll(() => page.evaluate(() => localStorage.getItem('homepad.gridShape')), { timeout: 3000 })
+            .not.toBeNull();
+          await expect
+            .poll(() => page.evaluate(() => localStorage.getItem('homepad:health-attention')))
+            .toContain('"shown":true');
+
+          held = new Promise<void>((r) => (release = r));
+          await page.reload();
+          await expect(page.getByTestId('health-headline')).toHaveText('Checking services…');
+          await expect(page.getByTestId('health-attention-reserve')).toHaveCount(1);
+          release();
+          held = null;
+          await expect(page.getByTestId('health-attention')).toBeVisible();
+          await expect(page.getByTestId('health-headline')).toHaveText('1 service needs attention');
+          await page.waitForTimeout(300);
+          const cls = await page.evaluate(() => (window as unknown as { __cls: number }).__cls);
+          expect(cls).toBeLessThan(0.01);
+        });
+      }
 
   // #771 — how the loading and the loaded copy wrap depends on the font. Sweep
   // the phone widths, where the text sits nearest a wrap, so a different

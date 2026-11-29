@@ -156,6 +156,16 @@ import { describe, expect, inject, it } from 'vitest';
 //              settings switch rules to widget-admin.css, and dropping two
 //              dead rules (.status-dot--pulse, .dashboard-toolbar)
 // Budgets unchanged.
+//
+// SPEC-health-triage, re-measured 2026-11-29 against gitea/main 3fafe66, same
+// method:
+//   entry JS    97,140 → 100,035 B gzip (+2,895): the attention row and its
+//              order and labels (attention.ts), its cache, the filter, locate
+//              and their focus rules
+//   entry CSS   20,499 →  20,350 B gzip (−149): the row, the filter bar and
+//              the locate mark, paid for by moving the changelog overlay's
+//              rules to its lazy chunk (src/app/changelog.css, 1,211 B)
+// Budgets unchanged.
 const ENTRY_JS_GZIP_BUDGET = 105_000;
 const ENTRY_CSS_GZIP_BUDGET = 20_500;
 

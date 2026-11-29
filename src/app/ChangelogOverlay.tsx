@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import changelog from '../changelog.json';
 import Modal from '../ui/Modal';
+import './changelog.css';
 
 // v15 — changelog overlay. Modeled on fleet-feed's Option B+ design: a two-panel
 // dialog (version list + change detail) with a fixed 88px chip gutter so every

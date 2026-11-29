@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 import StatusBar from './StatusBar';
+import type { HealthVerdict } from './StatusBar';
 import ChunkErrorBoundary from '../ui/ChunkErrorBoundary';
 import { CONTENT_WIDTH } from '../lib/layout';
 import type { Visible } from '../widgets/visibleWidgets';
@@ -37,6 +38,12 @@ export default function WidgetArea({
   infoAnswered = false,
   hour12 = null,
   canRetry,
+  userId,
+  onLocate,
+  canFilter = false,
+  attentionOnly = false,
+  onAttentionOnly,
+  onVariant,
 }: {
   visible: Visible;
   info: WidgetsInfo | null;
@@ -45,6 +52,13 @@ export default function WidgetArea({
   // Whether /api/widgets/info has answered yet, good or not.
   infoAnswered?: boolean;
   canRetry: boolean;
+  // SPEC-health-triage — passed straight through to the health body (§10).
+  userId?: string;
+  onLocate?: (serviceId: string) => void;
+  canFilter?: boolean;
+  attentionOnly?: boolean;
+  onAttentionOnly?: (on: boolean) => void;
+  onVariant?: (v: HealthVerdict | null) => void;
 }) {
   const clock = visible.clock;
   const weather = visible.weather && weatherSlot(info, infoAnswered);
@@ -76,7 +90,16 @@ export default function WidgetArea({
         )}
         {healthOn && (
           <div className="widget widget--health" data-testid="widget-health">
-            <StatusBar showDetails={visible.healthDetails} canRetry={canRetry} />
+            <StatusBar
+              showDetails={visible.healthDetails}
+              canRetry={canRetry}
+              userId={userId}
+              onLocate={onLocate}
+              canFilter={canFilter}
+              attentionOnly={attentionOnly}
+              onAttentionOnly={onAttentionOnly}
+              onVariant={onVariant}
+            />
           </div>
         )}
       </div>

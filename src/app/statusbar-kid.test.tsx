@@ -42,3 +42,23 @@ describe('StatusBar canRetry', () => {
     expect(screen.getByTestId('health-retry')).toBeInTheDocument();
   });
 });
+
+// SPEC-health-triage AC-020, TC-017 — a kid with health shown gets chips and
+// locate, but no "Show only these" (OQ-9): the kid shell never passes canFilter.
+describe('kid attention row', () => {
+  it('chips without the switch', () => {
+    vi.mocked(useServicesContext).mockReturnValue({
+      items: [{ ...UP, id: 'b', name: 'b', status: 'DOWN' }],
+      setItems: vi.fn(),
+      lastUpdatedAt: Date.now(),
+      recentChanges: [],
+      clearRecentChanges: vi.fn(),
+      refresh: vi.fn(async () => 'refreshed' as const),
+    });
+    const onLocate = vi.fn();
+    render(<StatusBar canRetry={false} onLocate={onLocate} />);
+    screen.getByTestId('health-attention-chip').click();
+    expect(onLocate).toHaveBeenCalledWith('b');
+    expect(screen.queryByTestId('health-attention-only')).toBeNull();
+  });
+});

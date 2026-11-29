@@ -78,7 +78,7 @@ export type RefreshOutcome = 'refreshed' | 'unreachable' | 'still-stale';
 const ServicesContext = createContext<ServicesContextValue | null>(null);
 
 // mergeStatuses folds a freshly-polled list into the current one WITHOUT replacing
-// the array: it updates only `status`, `uptimeChecks` and `widget` on each existing tile,
+// the array: it updates only `status`, `uptimeChecks`, `widget` and `responseTimeMs` on each existing tile,
 // keyed by id, so tile identity and the user's personal order are preserved and
 // only the tiles that actually changed get a new object reference (so only those
 // re-render — AC-009). Returns the SAME array reference when nothing changed, so a
@@ -102,7 +102,12 @@ export function mergeStatuses(
   const next = current.map((s) => {
     const f = byId.get(s.id);
     if (!f) return s;
-    if (f.status === s.status && sameChecks(s.uptimeChecks, f.uptimeChecks) && sameWidget(s.widget, f.widget)) {
+    if (
+      f.status === s.status &&
+      f.responseTimeMs === s.responseTimeMs &&
+      sameChecks(s.uptimeChecks, f.uptimeChecks) &&
+      sameWidget(s.widget, f.widget)
+    ) {
       return s;
     }
     changed = true;
@@ -119,6 +124,10 @@ export function mergeStatuses(
     // the server stopped sending is removed, not left at its last values.
     if (f.widget) merged.widget = f.widget;
     else delete merged.widget;
+    // SPEC-health-triage AC-005a — the latency is the latest check's too, or
+    // the chip and the tile's "Slow · 2.4 s" keep the first load's number.
+    if (f.responseTimeMs !== undefined) merged.responseTimeMs = f.responseTimeMs;
+    else delete merged.responseTimeMs;
     return merged;
   });
   return { next: changed ? next : current, changes, transitions };

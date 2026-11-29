@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { safeHref } from '../lib/safeUrl';
 import Modal from '../ui/Modal';
 import {
@@ -54,6 +54,7 @@ import {
 import { BAND_CLASS, STATUS_LABEL, bandCounts, bandWidths, countPhrase, isDown, statusLine } from '../lib/statusBands';
 import ChunkErrorBoundary from '../ui/ChunkErrorBoundary';
 import { CONTENT_WIDTH } from '../lib/layout';
+import { closestTileWrap, findTileWrap, forgetOnRealBlur } from '../lib/focusKeep';
 import { useResolvedTheme } from '../theme/theme';
 import { type TileDensity } from './tileDensity';
 import { tileStatusLine } from './tileStatus';
@@ -178,6 +179,8 @@ export default function AppGrid({
   onAddToBox,
   dashboardEmpty = false,
   isKid = false,
+  attentionOnly = false,
+  locate = null,
 }: {
   isAdmin: boolean;
   editMode?: boolean;
@@ -203,6 +206,12 @@ export default function AppGrid({
   // SPEC-group-header-collapse §3.5, §3.7 — a kid sees the header's pill, bar
   // and badge but no chevron, and the grid makes no collapse request for a kid.
   isKid?: boolean;
+  // SPEC-health-triage §4.4 — "Show only these": draw only the tiles that are
+  // down or slow. Session state in App; nothing here saves it.
+  attentionOnly?: boolean;
+  // §4.3 — a health chip press: find this service's tile, unfold its box if
+  // needed, scroll, focus and mark it. `seq` makes a repeat press a new request.
+  locate?: { serviceId: string; seq: number } | null;
 }) {
   // Services come from the shared provider (the SAME array the launcher + live
   // poll use — §3/A12); AppGrid self-fetches only when rendered without a
@@ -397,11 +406,14 @@ export default function AppGrid({
   // once on mount; another user's, a bad or a missing entry draws the fallback.
   const [cachedShape] = useState<GridShape | null>(() => readShape(userId));
   const boxes = loading ? [] : boxesFromData(cats, svcs ?? []);
+  // SPEC-health-triage §4.4 — "Show only these" is on. App owns the rule that
+  // arranging turns it off and passes attentionOnly already false then.
+  const filtering = attentionOnly;
   // cap3 — the Recently opened row is mounted only outside Edit Dashboard (admin,
   // AC-008) and with a non-empty catalog (AC-009); it reports whether it drew
   // anything, so the cached shape knows (AC-005) without AppGrid re-rendering on
   // every tile open.
-  const recentMounted = !loading && !(isAdmin && editMode) && (svcs?.length ?? 0) > 0;
+  const recentMounted = !loading && !(isAdmin && editMode) && !filtering && (svcs?.length ?? 0) > 0;
   const [recentDrawn, setRecentDrawn] = useState(false);
   const showRecent = recentMounted && recentDrawn;
   // §3.4, §3.6 — a box can fold only outside arrange mode (any user; admin
@@ -409,6 +421,13 @@ export default function AppGrid({
   // box shows open and the saved set stays as it is.
   const foldable = (b: Box) => !editMode && b.id !== '';
   const isCollapsed = (b: Box) => foldable(b) && desired.has(b.id);
+  // SPEC-health-triage §4.4 — the filtered view: only isDown tiles, boxes with
+  // none left out. Arranging wins (App turns the filter off first; this is the
+  // belt to that). `boxes` stays the full list: the fold pruning and the
+  // skeleton shape must never see the filtered one.
+  const viewBoxes = filtering
+    ? boxes.map((b) => ({ ...b, tools: b.tools.filter((t) => isDown(t.status)) })).filter((b) => b.tools.length > 0)
+    : boxes;
   // §3.5 — prune both sets to the boxes on screen whenever those change (a box
   // deleted, a grid reload). Pruning alone never sends a PUT.
   const boxIdsKey = loading ? null : boxes.map((b) => b.id).join('\n');
@@ -457,12 +476,106 @@ export default function AppGrid({
   // §3.5 — and not after a failed or timed-out GET: the folds on screen are
   // not the saved set, and the shape has no box ids to mix the two by. The
   // cache keeps the last shape drawn from a real load; the next one rewrites it.
-  const canWriteShape = !!userId && !editMode && collapsedLoaded;
+  // SPEC-health-triage AC-013 — nor while filtered: the next load's skeleton
+  // must be the full grid.
+  const canWriteShape = !!userId && !editMode && collapsedLoaded && !filtering;
   useEffect(() => {
     if (!canWriteShape || !userId || !shapeKey || !shapeRef.current) return;
     scheduleShapeWrite(userId, shapeRef.current);
     return () => cancelPendingShapeWrite();
   }, [canWriteShape, userId, shapeKey]);
+
+  // SPEC-health-triage §4.3 — locate. AppGrid does it because it owns the
+  // folds. The tile is looked up inside this grid only, never Recently opened.
+  const gridRef = useRef<HTMLDivElement>(null);
+  const located = useRef<{ el: HTMLElement; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const [pendingLocate, setPendingLocate] = useState<string | null>(null);
+  const locateTile = useCallback((id: string): boolean => {
+    const wrap = findTileWrap(gridRef.current, id);
+    if (!wrap) return false;
+    // Centred, so the sticky header can't cover it; instant under reduced motion.
+    wrap.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+    wrap.querySelector<HTMLElement>('[data-testid="tool-link"]')?.focus({ preventScroll: true });
+    // The mark: a mouse click doesn't show :focus-visible, so this ring is what
+    // tells a mouse user where the tile is. The wrapper's className is static
+    // outside arranging, so a re-render doesn't drop the class.
+    if (located.current) {
+      clearTimeout(located.current.timer);
+      located.current.el.classList.remove('is-located');
+    }
+    wrap.classList.add('is-located');
+    const timer = setTimeout(() => {
+      wrap.classList.remove('is-located');
+      located.current = null;
+    }, 2000);
+    located.current = { el: wrap, timer };
+    return true;
+  }, []);
+  useEffect(
+    () => () => {
+      if (located.current) clearTimeout(located.current.timer);
+    },
+    [],
+  );
+  // A press while the grid loads (a remount after an import or restore) waits
+  // for it; each request runs once.
+  const locateSeq = locate?.seq;
+  // Starts at the request already in hand: a remount (after an import, or a
+  // kid's membership change) must not replay a press the last grid handled.
+  const handledSeq = useRef<number | undefined>(locate?.seq);
+  useEffect(() => {
+    if (!locate || loading || handledSeq.current === locate.seq) return;
+    handledSeq.current = locate.seq;
+    const box = viewBoxes.find((b) => b.tools.some((t) => t.id === locate.serviceId));
+    // AC-010 — not on the page: nothing happens.
+    if (!box) return;
+    // AC-008 — a folded box opens first, through the chevron's own path
+    // (saved, announced); the tile is located once it has drawn.
+    if (!filtering && isCollapsed(box)) {
+      toggleCollapsed(box);
+      setPendingLocate(locate.serviceId);
+      return;
+    }
+    locateTile(locate.serviceId);
+    // Only a new request locates; a poll or a re-render must not move focus.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locateSeq, loading]);
+  // The unfolded tile has drawn: locate it. If the unfold was undone (its
+  // save failed and the fold came back) or the tile is gone, drop the request,
+  // so a later unfold by hand doesn't scroll and take focus unasked.
+  useEffect(() => {
+    if (!pendingLocate) return;
+    if (locateTile(pendingLocate)) {
+      setPendingLocate(null);
+      return;
+    }
+    const box = viewBoxes.find((b) => b.tools.some((t) => t.id === pendingLocate));
+    if (!box || isCollapsed(box)) setPendingLocate(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingLocate, desired, locateTile]);
+  // §4.4 — in a filtered grid a poll can take away the tile that holds focus
+  // (it recovered). When that tile draws again (the filter turned off, the
+  // full grid is back), focus goes back to it rather than staying on <body>.
+  const filteredFocus = useRef<{ el: HTMLElement; id: string } | null>(null);
+  useLayoutEffect(() => {
+    const last = filteredFocus.current;
+    if (!last || last.el.isConnected) return;
+    const active = document.activeElement;
+    const link = findTileWrap(gridRef.current, last.id)?.querySelector<HTMLElement>('[data-testid="tool-link"]');
+    // Restore only onto <body>, and give up once the full grid is back without
+    // it: the record never outlives the filtered view.
+    if ((active && active !== document.body) || (!link && !filtering)) {
+      filteredFocus.current = null;
+      return;
+    }
+    // While still filtered with other tiles left, focus goes to the first
+    // of them rather than waiting on <body> for the full grid.
+    const target = link ?? gridRef.current?.querySelector<HTMLElement>('[data-testid="tool-link"]');
+    if (target) {
+      filteredFocus.current = null;
+      target.focus({ preventScroll: true });
+    }
+  });
 
   // Update the services the grid renders from. When a provider is present it owns
   // the array (the SAME one the launcher's Favorites section filters — §3/A12), so
@@ -657,8 +770,8 @@ export default function AppGrid({
   // of one is a lone box. Recomputes on viewportWidth + boxes changes (both already
   // drive re-render), so it tracks resizes and width-selector edits live.
   const contentWidth = frameContentPx(viewportWidth);
-  const rowCounts = rowFillCounts(boxes.map((b) => boxWidthPx(b.width, contentWidth)), contentWidth);
-  const loneById = new Map(boxes.map((b, i) => [b.id, rowCounts[i] === 1]));
+  const rowCounts = rowFillCounts(viewBoxes.map((b) => boxWidthPx(b.width, contentWidth)), contentWidth);
+  const loneById = new Map(viewBoxes.map((b, i) => [b.id, rowCounts[i] === 1]));
   // Edit Dashboard is admin-only + client-ephemeral (a reload returns to view
   // mode). Only REAL category boxes rearrange; the synthetic Uncategorized box
   // (empty id) stays pinned last, outside the sortable context.
@@ -677,16 +790,16 @@ export default function AppGrid({
   const editing = isAdmin && editMode;
   // SPEC-group-header-collapse §3.4, §3.6, §3.7 — who gets a chevron: an adult
   // outside arrange mode, on a real category box (Uncategorized has no id to save).
-  const canFold = (b: Box) => !isKid && foldable(b);
+  const canFold = (b: Box) => !isKid && !filtering && foldable(b);
   const sortableBoxes = boxes.filter((b) => b.id !== '');
   const uncatBox = boxes.find((b) => b.id === '');
   // AC-009 / AC-022 — the empty-box button is the admin's, and hides while the
   // dashboard empty state shows (OQ-3). A member or kid never gets it, even if
   // a caller passes onAddToBox.
-  const boxAdd = isAdmin && !dashboardEmpty ? onAddToBox : undefined;
+  const boxAdd = isAdmin && !dashboardEmpty && !filtering ? onAddToBox : undefined;
   const emptyProps = { onAddToBox: boxAdd, dashboardEmpty };
 
-  const addButton = isAdmin && (
+  const addButton = isAdmin && !filtering && (
     <button
       type="button"
       className="app-grid-add"
@@ -706,9 +819,16 @@ export default function AppGrid({
         <RecentlyOpenedRow items={svcs ?? []} theme={gridTheme} onOpenIframe={openIframe} onDrawn={setRecentDrawn} />
       )}
       <div
+        ref={gridRef}
         className={`app-grid${editing ? ' is-editing' : ''}`}
         data-testid="app-grid"
         data-editing={editing || undefined}
+        data-attention-only={filtering || undefined}
+        onFocus={(e) => {
+          const wrap = filtering ? closestTileWrap(e.target as HTMLElement) : null;
+          filteredFocus.current = wrap ? { el: e.target as HTMLElement, id: wrap.dataset.serviceId! } : null;
+        }}
+        onBlur={forgetOnRealBlur(filteredFocus)}
         data-density={density}
       >
         {editing ? (
@@ -725,8 +845,8 @@ export default function AppGrid({
             )}
           </>
         ) : (
-          boxes.map((box) => (
-            <BoxCard key={box.id || '__uncat__'} box={box} isAdmin={isAdmin} viewportWidth={viewportWidth} editing={editing} arranging={arranging} lone={loneById.get(box.id) ?? false} onWidth={changeWidth} onToggleFavorite={onToggleFavorite} onEdit={openEdit} onOpenIframe={openIframe} onRename={onRenameBox} onDelete={onDeleteBox} showUptimeDisplay={showUptimeDisplay} density={density} collapsed={isCollapsed(box)} onToggleCollapse={canFold(box) ? toggleCollapsed : undefined} {...emptyProps} />
+          viewBoxes.map((box) => (
+            <BoxCard key={box.id || '__uncat__'} box={box} isAdmin={isAdmin} viewportWidth={viewportWidth} editing={editing} arranging={arranging} lone={loneById.get(box.id) ?? false} onWidth={changeWidth} onToggleFavorite={onToggleFavorite} onEdit={openEdit} onOpenIframe={openIframe} onRename={onRenameBox} onDelete={onDeleteBox} showUptimeDisplay={showUptimeDisplay} density={density} collapsed={!filtering && isCollapsed(box)} onToggleCollapse={canFold(box) ? toggleCollapsed : undefined} {...emptyProps} />
           ))
         )}
         {addButton}

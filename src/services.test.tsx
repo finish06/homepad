@@ -90,3 +90,29 @@ describe('mergeStatuses change detection (cap5)', () => {
     expect(next[1]).toBe(cur[1]); // unchanged tile keeps its reference
   });
 });
+
+// SPEC-health-triage §5, AC-005a — the latency must be the latest poll's, or
+// the chip and the tile show the first load's number all session (TC-005a).
+describe('mergeStatuses carries responseTimeMs (SPEC-health-triage AC-005a)', () => {
+  it('UP at 41 ms then DEGRADED at 2400 ms carries 2400', () => {
+    const { next } = mergeStatuses([{ ...svc('a', 'UP'), responseTimeMs: 41 }], [{ ...svc('a', 'DEGRADED'), responseTimeMs: 2400 }]);
+    expect(next[0].responseTimeMs).toBe(2400);
+  });
+
+  it('a latency change alone is a change', () => {
+    const cur = [{ ...svc('a', 'UP'), responseTimeMs: 41 }];
+    const { next } = mergeStatuses(cur, [{ ...svc('a', 'UP'), responseTimeMs: 63 }]);
+    expect(next).not.toBe(cur);
+    expect(next[0].responseTimeMs).toBe(63);
+  });
+
+  it('a poll without it removes it', () => {
+    const { next } = mergeStatuses([{ ...svc('a', 'DOWN'), responseTimeMs: 41 }], [svc('a', 'DOWN')]);
+    expect('responseTimeMs' in next[0]).toBe(false);
+  });
+
+  it('nothing changed (latency included): the same array', () => {
+    const cur = [{ ...svc('a', 'UP'), responseTimeMs: 41 }];
+    expect(mergeStatuses(cur, [{ ...svc('a', 'UP'), responseTimeMs: 41 }]).next).toBe(cur);
+  });
+});

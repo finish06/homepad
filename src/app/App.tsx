@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   categories as fetchCategories,
   logout,
@@ -17,6 +17,9 @@ import { useTileDensity } from '../grid/tileDensity';
 import { useUptimeDisplayPref } from './uptimeDisplayPref';
 import type { SettingsScope, SettingsSection } from '../library/SettingsPanel';
 import WidgetArea from './WidgetArea';
+import AttentionFilterBar from './AttentionFilterBar';
+import { findTileWrap } from '../lib/focusKeep';
+import type { HealthVerdict } from './StatusBar';
 import CommandLauncher from '../launcher/CommandLauncher';
 import { LauncherProvider, useLauncher } from '../launcher/launcher';
 import { KID_POLL_MS, ServicesProvider, useServicesContext } from '../services';
@@ -247,6 +250,61 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
   const [hiddenWidgets, setHiddenWidgets, widgetSaveFailed, clearWidgetSaveFailed] = useHiddenWidgetsPref(user);
   const [widgetsInfo, reloadWidgetsInfo, household, widgetsInfoAnswered] = useWidgetsInfo();
   const visible = visibleWidgets(household, hiddenWidgets, user.role);
+  // SPEC-health-triage §4.3 — a health chip press: the grid finds the tile.
+  // `seq` makes pressing the same chip twice a second request.
+  const [locate, setLocate] = useState<{ serviceId: string; seq: number } | null>(null);
+  const onLocate = useCallback((serviceId: string) => setLocate((l) => ({ serviceId, seq: (l?.seq ?? 0) + 1 })), []);
+  // §4.4 — "Show only these". Session state only: never stored, never in the
+  // URL or the account (OQ-5). Adults outside arranging (OQ-9).
+  const [attentionOnly, setAttentionOnly] = useState(false);
+  const [filterSaid, setFilterSaid] = useState('');
+  const canFilter = !isKid && !editMode;
+  // The panel's own verdict, reported up (§4.4 "Who decides"): App never works
+  // out staleness, the variant or attention itself.
+  const [verdict, setVerdict] = useState<HealthVerdict | null>(null);
+  const filterOff = useCallback((words: string) => {
+    setAttentionOnly(false);
+    setFilterSaid(words);
+  }, []);
+  const onAttentionOnly = useCallback((on: boolean) => {
+    setAttentionOnly(on);
+    // Said in the announcer that already exists: a live region that mounts
+    // with its text (the bar) is often not read.
+    setFilterSaid(on ? 'Showing only apps that need attention.' : 'Showing all apps.');
+  }, []);
+  // `verdict` is null when no panel reports one: the health widget stopped
+  // showing (hidden, off for the household, or anything else that unmounts
+  // it), so the filter can't outlive the panel that justified it.
+  useEffect(() => {
+    if (!attentionOnly) return;
+    if (!verdict) filterOff('Showing all apps.');
+    else if (verdict.variant === 'stale') filterOff('Status is out of date. Showing all apps.');
+    else if (verdict.variant === 'operational') filterOff('Everything is back up. Showing all apps.');
+    else if (verdict.variant === 'not-monitored') filterOff('Status is not being checked. Showing all apps.');
+  }, [attentionOnly, verdict, filterOff]);
+  // Arranging turns it off; the arrange banner speaks for itself. `filterOn`
+  // is what draws, so the bar and the arrange banner never share a frame.
+  const filterOn = attentionOnly && !editMode;
+  useEffect(() => {
+    if (!editMode) return;
+    setAttentionOnly(false);
+    setFilterSaid('');
+  }, [editMode]);
+  // AC-029a and "Show all apps" focus: where focus goes once the bar is gone.
+  // Looked up inside this Home's <main>, like the Library's focus return.
+  const filterFocus = useRef<'show-all' | 'headline' | null>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const f = filterFocus.current;
+    if (filterOn || !f) return;
+    filterFocus.current = null;
+    const root = mainRef.current;
+    const sw = root?.querySelector<HTMLElement>('[data-testid="health-attention-only"]');
+    const headline = root?.querySelector<HTMLElement>('[data-testid="health-headline"]');
+    const firstBox = root?.querySelector<HTMLElement>('[data-testid="app-grid"] [data-testid="box-title"]');
+    const target = f === 'show-all' ? (sw ?? firstBox) : (headline ?? sw ?? firstBox);
+    target?.focus();
+  }, [filterOn]);
   // Library browse + add-custom-app remain (service management, not layout),
   // lifted here so the header Gear can trigger them and their result flows into
   // the shared services context that AppGrid renders from.
@@ -357,11 +415,7 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
     const box = Array.from(document.querySelectorAll<HTMLElement>('[data-box-id]')).find(
       (el) => el.dataset.boxId === f.id,
     );
-    const tile = f.added
-      ? Array.from(box?.querySelectorAll<HTMLElement>('.app-grid-tool-wrap[data-service-id]') ?? []).find(
-          (el) => el.dataset.serviceId === f.added,
-        )
-      : undefined;
+    const tile = f.added ? findTileWrap(box, f.added) : undefined;
     const link = tile?.querySelector<HTMLElement>('[data-testid="tool-link"]');
     // If the box itself is gone (deleted elsewhere meanwhile), the first box
     // heading, else the Gear — somewhere on the dashboard, never <body>.
@@ -438,7 +492,7 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
   return (
     <WidgetsInfoContext.Provider value={widgetsInfo}>
     <ShowWidgetsContext.Provider value={visible.tiles}>
-      <main className="app-surface min-h-screen font-sans">
+      <main ref={mainRef} className="app-surface min-h-screen font-sans">
         <AppHeader
           user={user}
           editMode={editMode}
@@ -478,7 +532,17 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
           infoAnswered={widgetsInfoAnswered}
           hour12={household.hour12}
           canRetry={!isKid}
+          userId={user.id}
+          onLocate={onLocate}
+          canFilter={canFilter}
+          attentionOnly={filterOn}
+          onAttentionOnly={onAttentionOnly}
+          onVariant={setVerdict}
         />
+        {/* SPEC-health-triage §4.4 — the filter's announcements, in one place. */}
+        <div className="sr-only" role="status" aria-live="polite" data-testid="attention-filter-announce">
+          {filterSaid}
+        </div>
 
         <section className={`${CONTENT_WIDTH} py-6`}>
           {/* v19 §4.5 / #277 — the shared-catalog edit warning. editMode is
@@ -501,6 +565,19 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
                 Done
               </button>
             </div>
+          )}
+          {/* SPEC-health-triage §4.4 — where the edit-mode banner goes; the two
+              never show together (arranging turns the filter off). */}
+          {filterOn && (
+            <AttentionFilterBar
+              onShowAll={() => {
+                filterFocus.current = 'show-all';
+                onAttentionOnly(false);
+              }}
+              onUnmountWithFocus={() => {
+                filterFocus.current ??= 'headline';
+              }}
+            />
           )}
           {/* SPEC-density-to-my-settings AC-002/AC-006 — the density switch moved
               to My settings and the toolbar row went with it (OQ-2 (a)): its only
@@ -567,6 +644,9 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
                 dashboardEmpty={dashboardEmpty}
                 // SPEC-group-header-collapse §3.7 — no chevron, no collapse request.
                 isKid={isKid}
+                // SPEC-health-triage §4.3, §4.4 — the filter and chip presses.
+                attentionOnly={filterOn}
+                locate={locate}
               />
             </>
           )}
