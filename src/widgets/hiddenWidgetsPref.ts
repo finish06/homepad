@@ -74,57 +74,114 @@ function cache(userId: string, hidden: readonly WidgetKey[]) {
 
 const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((k, i) => k === b[i]);
 
-export function useHiddenWidgetsPref(account: HiddenWidgetsAccount): [WidgetKey[], (next: readonly string[]) => void] {
+export function useHiddenWidgetsPref(
+  account: HiddenWidgetsAccount,
+): [WidgetKey[], (next: readonly string[]) => void, boolean, () => void] {
   const server = fromAccount(account);
   const serverKey = server ? server.join(',') : null;
   const [hidden, setHidden] = useState<WidgetKey[]>(() => server ?? loadCached(account.id, account.role));
+  // True after the newest save failed and the screen went back (issue #777):
+  // the settings say so instead of the switch flipping back silently. The
+  // next change, a server sync, or closing the settings (clearSaveFailed)
+  // clears it.
+  const [saveFailed, setSaveFailed] = useState(false);
   // The live value, readable synchronously from the setter, so the PATCH is
-  // never sent from inside a state updater (StrictMode runs those twice).
+  // never sent from inside a state updater (StrictMode runs those twice). It
+  // is also the list the next save sends.
   const ref = useRef(hidden);
-  // What the server is known to hold, which a failed save goes back to. Saves
-  // go out one after another (queue), so the server applies them in the order
-  // they were made; only when the last one has answered does the screen
-  // settle, on the newest list if it was saved, else on what the server holds.
+  // What the server is known to hold, which a failed save goes back to.
   const stored = useRef(hidden);
-  const latest = useRef(0);
-  const queue = useRef<Promise<void>>(Promise.resolve());
+  // One save at a time, so the server applies them in the order they were
+  // made. Each save sends the newest list (last write wins: changes made while
+  // one is out are folded into the next). Every save ends: saveHiddenWidgets
+  // gives up after SAVE_TIMEOUT_MS, so a request that never answers can't hold
+  // back the ones after it.
+  //
+  // The hook serves one person for its life: App renders Home only for a
+  // signed-in user, and every change of person goes through a screen without
+  // it (signed out, or a join/reset link), so Home unmounts in between.
+  const sending = useRef(false);
+  const accountId = useRef(account.id);
+  accountId.current = account.id;
+  // Cleared on unmount: a save still out then changes nothing on screen.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (serverKey === null) return;
+    // While a save is out, a sync can carry the list from before it;
+    // adopting that would put it back on screen and send it as "newer". The
+    // save's answer settles the screen. (Home reads /api/me once, at sign-in,
+    // so in practice no sync lands mid-save.)
+    if (sending.current) return;
     const list = normalizeHidden(serverKey ? serverKey.split(',') : []);
     ref.current = list;
     stored.current = list;
     setHidden((cur) => (same(cur, list) ? cur : list));
     cache(account.id, list);
+    // The screen now shows what the server holds; an old failure is moot.
+    setSaveFailed(false);
   }, [serverKey, account.id]);
 
-  const set = useCallback(
-    (nextRaw: readonly string[]) => {
-      const next = normalizeHidden(nextRaw);
-      if (same(ref.current, next)) return;
-      const seq = ++latest.current;
-      const apply = (v: WidgetKey[]) => {
-        ref.current = v;
-        setHidden(v);
-        cache(account.id, v);
-      };
-      // Optimistic: the widget and the switch move at once.
-      apply(next);
-      queue.current = queue.current.then(async () => {
+  const apply = useCallback((v: WidgetKey[]) => {
+    ref.current = v;
+    setHidden(v);
+    cache(accountId.current, v);
+  }, []);
+
+  const flush = useCallback(async () => {
+    if (sending.current) return;
+    sending.current = true;
+    try {
+      let next = ref.current;
+      for (;;) {
         let ok: boolean;
         try {
           ok = await saveHiddenWidgets(next);
         } catch {
           ok = false;
         }
+        // Signed out meanwhile: this answer changes nothing on screen.
+        if (!mounted.current) return;
         if (ok) stored.current = next;
-        // AC-017 — once the last save has answered, a refusal or a network
-        // error puts back what the server holds.
-        if (seq === latest.current && !ok) apply(stored.current);
-      });
+        const now = ref.current;
+        if (same(now, next)) {
+          // AC-017 — once the newest save has answered, a refusal, a network
+          // error or no answer puts back what the server holds.
+          if (!ok) {
+            apply(stored.current);
+            setSaveFailed(true);
+          }
+          return;
+        }
+        // A newer list was made while this one was out. Send it even if it
+        // matches what the server last confirmed: a save that failed or timed
+        // out may still have been applied.
+        next = now;
+      }
+    } finally {
+      sending.current = false;
+    }
+  }, [apply]);
+
+  const clearSaveFailed = useCallback(() => setSaveFailed(false), []);
+
+  const set = useCallback(
+    (nextRaw: readonly string[]) => {
+      const next = normalizeHidden(nextRaw);
+      if (same(ref.current, next)) return;
+      setSaveFailed(false);
+      // Optimistic: the widget and the switch move at once.
+      apply(next);
+      void flush();
     },
-    [account.id],
+    [apply, flush],
   );
 
-  return [hidden, set];
+  return [hidden, set, saveFailed, clearSaveFailed];
 }

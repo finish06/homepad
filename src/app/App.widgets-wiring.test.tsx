@@ -60,7 +60,7 @@ const ON: WidgetsInfo = {
 };
 
 let infoCalls = 0;
-function serve(user: User, info: WidgetsInfo | null, services: Service[] = [SONARR]) {
+function serve(user: User, info: WidgetsInfo | null, services: Service[] = [SONARR], patchStatus = 200) {
   vi.mocked(api.me).mockResolvedValue(user);
   vi.mocked(api.authConfig).mockResolvedValue({ oidcEnabled: false, registration: 'invite_only', setupNeeded: false });
   vi.mocked(api.systemConfig).mockResolvedValue({ showUptimeDisplay: true, statusDegradedMs: 1000 });
@@ -75,6 +75,7 @@ function serve(user: User, info: WidgetsInfo | null, services: Service[] = [SONA
         infoCalls++;
         return info ? new Response(JSON.stringify(info), { status: 200 }) : new Response('', { status: 500 });
       }
+      if (url === '/api/me') return new Response('{}', { status: patchStatus });
       return new Response('{}', { status: 200 });
     }),
   );
@@ -226,5 +227,29 @@ describe('web search wiring (AC-030)', () => {
     });
     fireEvent.change(screen.getByTestId('launcher-input'), { target: { value: 'subtitles' } });
     expect(screen.queryByTestId('launcher-web-row')).not.toBeInTheDocument();
+  });
+});
+
+// #777 — a failed save in My settings → Widgets says so, instead of the switch
+// flipping back with no word.
+describe('My settings → Widgets save failure', () => {
+  it('puts the switch back and shows "Couldn’t save — try again."', async () => {
+    serve({ ...ADULT, hiddenWidgets: [] }, ON, [SONARR], 500);
+    await boot();
+    fireEvent.click(screen.getByTestId('user-menu-trigger'));
+    fireEvent.click(await screen.findByTestId('menu-my-settings'));
+    const sw = await screen.findByTestId('setting-widget-clock');
+    expect(screen.getByTestId('widget-prefs-status')).toHaveTextContent('');
+    fireEvent.click(sw);
+    await waitFor(() => expect(screen.getByTestId('widget-prefs-status')).toHaveTextContent('Couldn’t save — try again.'));
+    expect(screen.getByTestId('widget-prefs-status')).toHaveAttribute('role', 'status');
+    expect(screen.getByTestId('setting-widget-clock')).toHaveAttribute('aria-checked', 'true');
+
+    // Closing the panel clears it: reopened, it doesn't report an old failure.
+    fireEvent.click(screen.getByTestId('settings-close'));
+    await waitFor(() => expect(screen.queryByTestId('settings-widget-prefs')).not.toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('user-menu-trigger'));
+    fireEvent.click(await screen.findByTestId('menu-my-settings'));
+    expect(await screen.findByTestId('widget-prefs-status')).toBeEmptyDOMElement();
   });
 });
