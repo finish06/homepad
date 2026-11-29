@@ -30,7 +30,9 @@ type PeekStatus = 'UP' | 'DOWN_DEGRADED' | 'NOT_MONITORED';
 type PeekOpener = 'count' | 'more';
 
 export type HealthVariant = 'loading' | 'not-monitored' | 'stale' | 'attention' | 'operational';
-export type HealthVerdict = { variant: HealthVariant; attention: number };
+// App reads only the variant (§4.4 "Who decides"), so that is all that goes
+// up: a new down or slow count with the same variant must not re-render Home.
+export type HealthVerdict = { variant: HealthVariant };
 
 // SPEC-health-triage §4.1 — the chip cap: 3 above 720px, 2 at 720px and below.
 // Read during render, so the first paint has the right count; matchMedia is
@@ -44,10 +46,18 @@ function narrowList(): MediaQueryList | null {
   if (!narrowMql || narrowMql.mm !== mm) narrowMql = { mm, list: mm?.(NARROW_QUERY) ?? null };
   return narrowMql.list;
 }
+// Changes come from the list's own `change` and from window `resize`. A
+// width query only changes when the viewport does, so `resize` still reaches
+// the cap if the list is re-made after subscribing (a test or a polyfill
+// replacing matchMedia); readNarrow always reads the current list.
 function subscribeNarrow(cb: () => void) {
   const mq = narrowList();
   mq?.addEventListener?.('change', cb);
-  return () => mq?.removeEventListener?.('change', cb);
+  window.addEventListener('resize', cb);
+  return () => {
+    mq?.removeEventListener?.('change', cb);
+    window.removeEventListener('resize', cb);
+  };
 }
 const readNarrow = () => narrowList()?.matches ?? false;
 
@@ -288,8 +298,8 @@ export default function StatusBar({
   const onVariantRef = useRef(onVariant);
   onVariantRef.current = onVariant;
   useEffect(() => {
-    onVariantRef.current?.({ variant, attention });
-  }, [variant, attention]);
+    onVariantRef.current?.({ variant });
+  }, [variant]);
   useEffect(() => () => onVariantRef.current?.(null), []);
 
   // §4.2, AC-024 — once loaded, whether the row was drawn, for the next

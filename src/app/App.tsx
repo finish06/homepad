@@ -251,9 +251,17 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
   const [widgetsInfo, reloadWidgetsInfo, household, widgetsInfoAnswered] = useWidgetsInfo();
   const visible = visibleWidgets(household, hiddenWidgets, user.role);
   // SPEC-health-triage §4.3 — a health chip press: the grid finds the tile.
-  // `seq` makes pressing the same chip twice a second request.
+  // `seq` makes pressing the same chip twice a second request. It only goes
+  // up, because the request is cleared once the grid has handled it: a grid
+  // remounted by key (after an import) then never sees a handled press, and
+  // still gets one the last grid never reached.
   const [locate, setLocate] = useState<{ serviceId: string; seq: number } | null>(null);
-  const onLocate = useCallback((serviceId: string) => setLocate((l) => ({ serviceId, seq: (l?.seq ?? 0) + 1 })), []);
+  const locateSeq = useRef(0);
+  const onLocate = useCallback((serviceId: string) => {
+    locateSeq.current += 1;
+    setLocate({ serviceId, seq: locateSeq.current });
+  }, []);
+  const onLocated = useCallback((seq: number) => setLocate((l) => (l?.seq === seq ? null : l)), []);
   // §4.4 — "Show only these". Session state only: never stored, never in the
   // URL or the account (OQ-5). Adults outside arranging (OQ-9).
   const [attentionOnly, setAttentionOnly] = useState(false);
@@ -302,9 +310,12 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
     const sw = root?.querySelector<HTMLElement>('[data-testid="health-attention-only"]');
     const headline = root?.querySelector<HTMLElement>('[data-testid="health-headline"]');
     const firstBox = root?.querySelector<HTMLElement>('[data-testid="app-grid"] [data-testid="box-title"]');
-    const target = f === 'show-all' ? (sw ?? firstBox) : (headline ?? sw ?? firstBox);
+    // Arranging turned it off: focus belongs with the arrange controls (the
+    // banner's Done, or the first box), not the health headline.
+    const done = root?.querySelector<HTMLElement>('[data-testid="exit-edit-mode"]');
+    const target = editMode ? (done ?? firstBox) : f === 'show-all' ? (sw ?? firstBox) : (headline ?? sw ?? firstBox);
     target?.focus();
-  }, [filterOn]);
+  }, [filterOn, editMode]);
   // Library browse + add-custom-app remain (service management, not layout),
   // lifted here so the header Gear can trigger them and their result flows into
   // the shared services context that AppGrid renders from.
@@ -647,6 +658,7 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
                 // SPEC-health-triage §4.3, §4.4 — the filter and chip presses.
                 attentionOnly={filterOn}
                 locate={locate}
+                onLocated={onLocated}
               />
             </>
           )}

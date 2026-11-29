@@ -255,6 +255,50 @@ describe('focus recovery forgets a tile the user left (review of #797)', () => {
   });
 });
 
+describe('arranging and locate (review of #797)', () => {
+  it('starting to arrange with focus in the bar does not pull focus to the headline', async () => {
+    serve(ADMIN, fleet());
+    await boot();
+    fireEvent.click(toggle());
+    const showAll = screen.getByRole('button', { name: 'Show all apps' });
+    showAll.focus();
+    fireEvent.click(screen.getByTestId('settings-gear'));
+    const item = await screen.findByTestId('gear-edit-dashboard');
+    showAll.focus();
+    fireEvent.click(item);
+    await screen.findByTestId('edit-mode-banner');
+    expect(screen.queryByTestId('attention-filter-banner')).toBeNull();
+    expect(screen.getByTestId('health-headline')).not.toHaveFocus();
+    expect(document.body).not.toHaveFocus();
+  });
+
+  it('a chip pressed while arranging scrolls to the tile and leaves focus on the chip', async () => {
+    serve(ADMIN, fleet());
+    await boot();
+    fireEvent.click(screen.getByTestId('settings-gear'));
+    fireEvent.click(await screen.findByTestId('gear-edit-dashboard'));
+    await screen.findByTestId('edit-mode-banner');
+    const chip = screen.getByRole('button', { name: /^Go to Sonarr/ });
+    chip.focus();
+    vi.mocked(Element.prototype.scrollIntoView).mockClear();
+    fireEvent.click(chip);
+    await waitFor(() => expect(Element.prototype.scrollIntoView).toHaveBeenCalled());
+    expect(chip).toHaveFocus();
+  });
+
+  it('pressing the same chip twice locates twice', async () => {
+    serve(ADMIN, fleet());
+    await boot();
+    const link = () =>
+      document.querySelector('[data-testid="app-grid"] [data-service-id="sonarr"] [data-testid="tool-link"]') as HTMLElement;
+    fireEvent.click(screen.getByRole('button', { name: /^Go to Sonarr/ }));
+    await waitFor(() => expect(link()).toHaveFocus());
+    link().blur();
+    fireEvent.click(screen.getByRole('button', { name: /^Go to Sonarr/ }));
+    await waitFor(() => expect(link()).toHaveFocus());
+  });
+});
+
 describe('never stored (AC-016, TC-013)', () => {
   it('toggling writes nothing to storage, the URL or the server', async () => {
     serve(ADMIN, fleet());

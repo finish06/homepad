@@ -95,3 +95,64 @@ describe('no skeleton shape while filtered (AC-013)', () => {
     expect(shape.boxes.map((b: { collapsed: boolean }) => b.collapsed)).toEqual([false, false, true, false, false]);
   });
 });
+
+// Review of #797: the grid recorded the focused tile only once filtering was
+// already on. In Safari a click on "Show only these" leaves focus on the tile
+// the keyboard was on; if that tile is UP the filter removes it, and focus
+// must go to the first tile left, never <body> (AC-029a).
+describe('focus on a tile the filter hides (AC-029a)', () => {
+  const linkOf = (id: string) =>
+    document.querySelector(`[data-testid="app-grid"] [data-service-id="${id}"] [data-testid="tool-link"]`) as HTMLElement | null;
+
+  it('an UP tile focused as the filter turns on: focus goes to the first tile left', async () => {
+    const { rerender } = renderGrid();
+    await screen.findByTestId('app-grid');
+    linkOf('plex')!.focus();
+    rerender({ attentionOnly: true });
+    expect(linkOf('plex')).toBeNull();
+    expect(linkOf('sonarr')).toHaveFocus();
+  });
+
+  it('a down tile focused as the filter turns on keeps focus', async () => {
+    const { rerender } = renderGrid();
+    await screen.findByTestId('app-grid');
+    linkOf('sonarr')!.focus();
+    rerender({ attentionOnly: true });
+    expect(linkOf('sonarr')).toHaveFocus();
+  });
+
+  it('a tile the user left before the filter turned on: focus is not moved', async () => {
+    const { rerender } = renderGrid();
+    await screen.findByTestId('app-grid');
+    const link = linkOf('plex')!;
+    link.focus();
+    link.blur();
+    await new Promise((r) => setTimeout(r, 0));
+    rerender({ attentionOnly: true });
+    expect(document.body).toHaveFocus();
+  });
+
+  // Review of #802: a record whose tile went away before the filter turned
+  // on (arranging redrew the grid) must not move focus later.
+  it('a tile record gone stale before the filter turns on: focus is not moved', async () => {
+    const { rerender } = renderGrid();
+    await screen.findByTestId('app-grid');
+    linkOf('plex')!.focus();
+    rerender({ editMode: true });
+    rerender({ editMode: false });
+    expect(document.body).toHaveFocus();
+    rerender({ attentionOnly: true });
+    expect(document.body).toHaveFocus();
+  });
+
+  // Review of #802: arranging redraws an admin's tiles as drag items; the
+  // filtered-focus restore must not focus a link inside one.
+  it('an admin starts arranging with focus on a filtered tile: no restore into a drag item', async () => {
+    const { rerender } = renderGrid({ attentionOnly: true });
+    await screen.findByTestId('app-grid');
+    linkOf('sonarr')!.focus();
+    rerender({ attentionOnly: false, editMode: true });
+    expect(linkOf('sonarr')).not.toBeNull();
+    expect(linkOf('sonarr')).not.toHaveFocus();
+  });
+});

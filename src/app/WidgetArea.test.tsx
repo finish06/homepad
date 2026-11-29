@@ -283,7 +283,7 @@ describe('WidgetArea — attention row (SPEC-health-triage)', () => {
     expect(screen.getByTestId('health-attention-only')).toHaveAttribute('aria-pressed', 'true');
     screen.getByTestId('health-attention-chip').click();
     expect(onLocate).toHaveBeenCalledWith('b');
-    expect(onVariant).toHaveBeenLastCalledWith({ variant: 'attention', attention: 1 });
+    expect(onVariant).toHaveBeenLastCalledWith({ variant: 'attention' });
   });
 
   it('health hidden: no chips and no switch', () => {
