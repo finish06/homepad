@@ -240,3 +240,20 @@ func TestSeedDemo_AfterLibrarySeed(t *testing.T) {
 	assert.Equal(t, lib, countOf(t, ctx, store, `SELECT count(*) FROM library_apps`))
 	assert.Zero(t, countOf(t, ctx, store, `SELECT count(*) FROM services WHERE source_library_id IS NOT NULL`))
 }
+
+// Code review on #787 — with no hash there is no login: the seed and the
+// reset refuse rather than make an account nobody can sign in to.
+func TestSeedDemo_RefusesAnEmptyHash(t *testing.T) {
+	store, ctx := emptyStore(t)
+	_, err := store.SeedDemoIfNoUsers(ctx, demoEmail, "")
+	require.Error(t, err)
+	assert.Zero(t, countOf(t, ctx, store, `SELECT count(*) FROM users`))
+
+	_, err = store.SeedDemoIfNoUsers(ctx, demoEmail, demoHash)
+	require.NoError(t, err)
+	_, err = store.ResetDemo(ctx, demoEmail, "")
+	require.Error(t, err)
+	u, err := store.UserByEmail(ctx, demoEmail)
+	require.NoError(t, err)
+	assert.Equal(t, demoHash, u.PasswordHash, "nothing changed")
+}

@@ -223,8 +223,47 @@ func checkSocket(address string, blocked func(net.IP) bool) error {
 var (
 	metadataV6 = net.ParseIP("fd00:ec2::254")
 	nat64      = mustCIDR("64:ff9b::/96")
-	cgnat      = mustCIDR("100.64.0.0/10")
+	// nonPublicNets is what IsNonPublicIP refuses on top of private and
+	// loopback: carrier-grade NAT, "this network", IETF protocol
+	// assignments, the three documentation nets, the old 6to4 relay,
+	// benchmarking, reserved plus broadcast; IPv6 documentation, Teredo and
+	// site-local.
+	nonPublicNets = []*net.IPNet{
+		mustCIDR("100.64.0.0/10"), mustCIDR("0.0.0.0/8"), mustCIDR("192.0.0.0/24"),
+		mustCIDR("192.0.2.0/24"), mustCIDR("198.51.100.0/24"), mustCIDR("203.0.113.0/24"),
+		mustCIDR("192.88.99.0/24"), mustCIDR("198.18.0.0/15"), mustCIDR("240.0.0.0/4"),
+		mustCIDR("2001:db8::/32"), mustCIDR("2001::/32"), mustCIDR("fec0::/10"),
+	}
+	// The IPv6 forms that carry an IPv4 address inside, and where it sits.
+	v4Compatible = mustCIDR("::/96")     // ::a.b.c.d, the last 4 bytes
+	sixToFour    = mustCIDR("2002::/16") // 2002:aabb:ccdd::, bytes 2 to 5
 )
+
+// wrappedV4 is the IPv4 address inside an IPv4-compatible or 6to4 address,
+// or nil. ip is already normalized, so IPv4-mapped and NAT64 are 4 bytes.
+func wrappedV4(ip net.IP) net.IP {
+	switch {
+	case len(ip) != net.IPv6len:
+		return nil
+	case v4Compatible.Contains(ip):
+		return ip[12:16]
+	case sixToFour.Contains(ip):
+		return ip[2:6]
+	}
+	return nil
+}
+
+// normalizeIP is the form both guards check: an IPv4 address as 4 bytes,
+// whether it came as IPv4, IPv4-mapped IPv6 or NAT64.
+func normalizeIP(ip net.IP) net.IP {
+	if nat64.Contains(ip) {
+		ip = net.IP(ip.To16()[12:16])
+	}
+	if v4 := ip.To4(); v4 != nil {
+		return v4
+	}
+	return ip
+}
 
 func mustCIDR(s string) *net.IPNet {
 	_, n, err := net.ParseCIDR(s)
@@ -243,12 +282,7 @@ func IsBlockedIP(ip net.IP) bool {
 	if ip == nil {
 		return true
 	}
-	if nat64.Contains(ip) {
-		ip = net.IP(ip.To16()[12:16])
-	}
-	if v4 := ip.To4(); v4 != nil {
-		ip = v4
-	}
+	ip = normalizeIP(ip)
 	switch {
 	case ip.IsLinkLocalUnicast(), ip.IsLinkLocalMulticast(), ip.IsInterfaceLocalMulticast():
 		return true
@@ -260,21 +294,31 @@ func IsBlockedIP(ip net.IP) bool {
 	return false
 }
 
-// IsNonPublicIP reports whether ip is private (10/8, 172.16/12,
-// 192.168/16), loopback (127/8, ::1), carrier-grade NAT (100.64/10) or
-// unique-local (fc00::/7), including through IPv4-mapped and NAT64 forms.
-// A WithPublicOnly client refuses these on top of IsBlockedIP.
+// IsNonPublicIP reports whether ip is not on the public internet: private
+// (10/8, 172.16/12, 192.168/16), loopback (127/8, ::1), or one of
+// nonPublicNets. It looks through IPv4-mapped and NAT64 forms, and through
+// IPv4-compatible (::a.b.c.d) and 6to4 (2002::/16) ones: a wrapped IPv4
+// address is non-public when it is non-public itself or IsBlockedIP refuses
+// it (2002:a9fe:a9fe:: is the metadata address). A WithPublicOnly client
+// refuses these on top of IsBlockedIP. IsBlockedIP itself, the guard
+// without the option, doesn't look inside those two forms.
 func IsNonPublicIP(ip net.IP) bool {
 	if ip == nil {
 		return true
 	}
-	if nat64.Contains(ip) {
-		ip = net.IP(ip.To16()[12:16])
+	ip = normalizeIP(ip)
+	if v4 := wrappedV4(ip); v4 != nil {
+		return IsBlockedIP(v4) || IsNonPublicIP(v4)
 	}
-	if v4 := ip.To4(); v4 != nil {
-		ip = v4
+	if ip.IsLoopback() || ip.IsPrivate() {
+		return true
 	}
-	return ip.IsLoopback() || ip.IsPrivate() || cgnat.Contains(ip)
+	for _, n := range nonPublicNets {
+		if n.Contains(ip) {
+			return true
+		}
+	}
+	return false
 }
 
 // Request is one guarded request.

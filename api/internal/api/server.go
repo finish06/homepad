@@ -160,6 +160,12 @@ func NewChecked(d Deps) (http.Handler, error) {
 	if err := s.checkDemo(); err != nil {
 		return h, err
 	}
+	// SPEC-demo-mode §6.6 — the reset loop, in demo mode only, once the
+	// demo checks have passed. A saved-settings error (bootErr) doesn't
+	// stop it: New() logs that error and keeps serving.
+	if d.Demo.On && d.Context != nil && d.Store != nil {
+		go s.runDemoReset(d.Context, d.DemoResetTicker)
+	}
 	return h, s.bootErr
 }
 
@@ -217,10 +223,6 @@ func newServer(d Deps) *server {
 		})
 	}
 	s.initSettings(d)
-	// SPEC-demo-mode §6.6 — the reset loop, in demo mode only.
-	if d.Demo.On && d.Context != nil && d.Store != nil {
-		go s.runDemoReset(d.Context, d.DemoResetTicker)
-	}
 	return s
 }
 

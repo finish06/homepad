@@ -349,9 +349,46 @@ var nonPublic = []string{
 	"fc00::1", "fd12:3456::1",
 	"::ffff:10.0.0.5", "::ffff:127.0.0.1", // IPv4-mapped
 	"64:ff9b::a00:5", "64:ff9b::7f00:1", // NAT64 of 10.0.0.5 and 127.0.0.1
+	// Code review on #787 — the other ranges that aren't the internet.
+	"0.1.2.3", "0.255.255.255", // 0.0.0.0/8, "this network"
+	"192.0.0.8", "192.0.0.255", // 192.0.0.0/24, IETF protocol assignments
+	"198.18.0.1", "198.19.255.254", // 198.18.0.0/15, benchmarking
+	"240.0.0.1", "250.1.2.3", "255.255.255.255", // 240.0.0.0/4, reserved and broadcast
+	"::a00:5", "::7f00:1", "::c0a8:1", // IPv4-compatible ::10.0.0.5, ::127.0.0.1, ::192.168.0.1
+	"2002:a00:5::1", "2002:7f00:1::", "2002:c0a8:1::", "2002:6440:1::", // 6to4 of non-public addresses
+	"fec0::1", "feff::1", // fec0::/10, site-local
+	// Code review on #788 — what today's guard blocks, wrapped: link-local
+	// (the metadata address), multicast and unspecified inside 6to4 and
+	// IPv4-compatible forms.
+	"2002:a9fe:a9fe::", "::a9fe:a9fe", "2002:e000:1::", "::e000:1", "2002::",
+	// Documentation, the old 6to4 relay, and Teredo.
+	"192.0.2.1", "198.51.100.7", "203.0.113.7", "192.88.99.1",
+	"2001:db8::1", "2001:db8:ffff::1",
+	"2001::1", "2001:0:4136:e378:8000:63bf:3fff:fdd2",
 }
 
-var public = []string{"93.184.216.34", "100.63.255.255", "100.128.0.1", "172.32.0.1", "2001:db8::1", "2606:4700::1111"}
+var public = []string{
+	"93.184.216.34", "100.63.255.255", "100.128.0.1", "172.32.0.1", "2606:4700::1111",
+	"2001:4860:4860::8888", "2001:1::1", "2001:db9::1", "192.0.3.1", "203.0.114.1",
+	"1.0.0.1", "192.0.1.1", "198.17.255.255", "198.20.0.1", "223.255.255.255",
+	"2002:5db8:d822::1", // 6to4 of the public 93.184.216.34
+	"fe00::1",           // below fec0::/10
+}
+
+// Today's guard (no option) is unchanged by the public-only ranges: it still
+// allows every one of them that it allowed before, so a household's widgets
+// on those addresses keep working.
+func TestIsBlockedIP_UnchangedByThePublicOnlyRanges(t *testing.T) {
+	for _, s := range []string{
+		"0.1.2.3", "192.0.0.8", "198.18.0.1", "240.0.0.1", "255.255.255.255",
+		"::a00:5", "::c0a8:1", "2002:a00:5::1", "2002:a9fe:a9fe::", "::a9fe:a9fe", "2002:e000:1::", "fec0::1",
+		"192.0.2.1", "198.51.100.7", "203.0.113.7", "192.88.99.1", "2001:db8::1", "2001:0:4136:e378:8000:63bf:3fff:fdd2",
+		"10.0.0.5", "127.0.0.1", "::1", "100.64.0.1", "fd12:3456::1",
+	} {
+		assert.False(t, IsBlockedIP(net.ParseIP(s)), "%s: today's guard allows it", s)
+		assert.NoError(t, controlCheck("tcp", net.JoinHostPort(s, "80"), nil), "%s: the default hook allows it", s)
+	}
+}
 
 func TestIsNonPublicIP(t *testing.T) {
 	for _, s := range nonPublic {
