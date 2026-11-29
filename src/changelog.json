@@ -2,6 +2,16 @@
   "pending": [],
   "versions": [
     {
+      "version": "18.9.0",
+      "date": "2026-11-28",
+      "changes": [
+        {
+          "type": "feature",
+          "text": "A demo mode for the public demo. It sets up the demo login and board on its own and keeps visitors from locking it or seeing private addresses."
+        }
+      ]
+    },
+    {
       "version": "18.8.0",
       "date": "2026-11-28",
       "changes": [

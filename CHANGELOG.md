@@ -7,6 +7,13 @@ is the canonical app version and the one the footer version badge renders. The
 "v7…v16" names are milestone/feature **codenames**, not version numbers; where a
 codename maps to a release it is noted in the heading.
 
+## [18.9.0] — 2026-11-28 — Demo mode
+
+**Upgrading.** No database or config changes. Nothing changes unless you set the new settings below. 18.9.0 includes 18.8.0.
+
+- **Demo mode (`HOMEPAD_DEMO=true`, off by default)** lets the public demo at demo.gethomepad.dev run the standard images. On an empty database it creates the shared demo login and the demo board, and it resets them every 6 hours. The demo account can't be locked out, its password can't be changed, and visitors can't see internal addresses or make the server fetch private ones. Settings are in `api/README.md` (#783).
+- **`HOMEPAD_API_UPSTREAM`** lets the web image send `/api` to an API at another address, for example a second container in the same Cloud Run service. Unset, nothing changes. API paths that end in `.png` or `.js` now always reach the API (#786).
+
 ## [18.8.0] — 2026-11-28 — Health as a widget
 
 **Upgrading.** One database migration (`0026_hidden_widgets`) runs on API boot. It copies each person's current choices into the new widget list, so nobody's dashboard changes. 18.8.0 includes 18.7.0.
