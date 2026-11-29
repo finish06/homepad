@@ -58,7 +58,9 @@ test.describe('#801 — remove a tile', () => {
     await expect(page.getByTestId('tile-edit-subtitle')).toContainText(name);
 
     await page.getByTestId('tile-remove').click();
-    await expect(page.getByTestId('tile-remove-confirm')).toContainText(`Remove ${name} from the dashboard?`);
+    await expect(page.getByTestId('tile-remove-confirm')).toContainText(
+      `Delete ${name} for everyone in the household? This removes it from every dashboard.`,
+    );
     await expect(page.getByTestId('tile-remove-no')).toBeFocused();
     await page.getByTestId('tile-remove-no').click();
     await expect(page.getByTestId('tile-remove-confirm')).toHaveCount(0);
@@ -72,5 +74,7 @@ test.describe('#801 — remove a tile', () => {
     expect(deletes).toHaveLength(1);
     expect(deletes[0]).toContain(`/api/services/${services[0].id}`);
     expect(patches, 'remove must never save the tile').toEqual([]);
+    // Review fix — focus lands on a real control after the removal, not <body>.
+    await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).not.toBe('BODY');
   });
 });
