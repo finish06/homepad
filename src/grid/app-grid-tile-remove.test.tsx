@@ -28,6 +28,13 @@ vi.mock('../api', () => ({
   deleteService: vi.fn(),
 }));
 
+// The user's own Remove flow, up to the confirm.
+async function confirmRemoval(u: ReturnType<typeof userEvent.setup>, name: string) {
+  await u.click(screen.getByRole('button', { name: `Remove ${name}` }));
+  await u.click(await screen.findByTestId('tile-remove-yes'));
+  await waitFor(() => expect(screen.queryByTestId('tile-edit-modal')).not.toBeInTheDocument());
+}
+
 const cat = (id: string, name: string, sortIndex: number, gridWidth: number): Category => ({ id, name, sortIndex, gridWidth });
 const svc = (id: string, name: string, categoryId: string | null): Service =>
   ({ id, name, categoryId, slug: id, description: '', url: `https://${id}.test`, icon: '', status: 'UNKNOWN', favorite: false, iconLight: false, iconDark: false }) as Service;
@@ -59,7 +66,12 @@ describe('#801 AC-1 — Remove asks first, naming the app, then removes the tile
     const u = await openEditFor('Plex');
     await u.click(screen.getByRole('button', { name: 'Remove Plex' }));
     const confirm = await screen.findByTestId('tile-remove-confirm');
-    expect(confirm).toHaveTextContent('Remove Plex from the dashboard?');
+    // Review mx2d0zpf95d3 #4 — DELETE /api/services/{id} deletes the household
+    // catalog row (admin-only, cascades every favorite/layout/widget/allow-list),
+    // so the confirm says so.
+    expect(confirm).toHaveTextContent(
+      'Delete Plex for everyone in the household? This removes it from every dashboard.',
+    );
     // The safe default takes focus (like the discard and icon-remove strips).
     expect(within(confirm).getByTestId('tile-remove-no')).toHaveFocus();
     expect(api.deleteService).not.toHaveBeenCalled();
@@ -145,5 +157,65 @@ describe('#801 AC-4 — keyboard reachable', () => {
     await u.click(remove);
     expect(screen.getByTestId('tile-remove-yes')).toHaveClass('tile-edit-btn');
     expect(screen.getByTestId('tile-remove-no')).toHaveClass('tile-edit-btn');
+  });
+});
+
+describe('#801 review fixes — one strip at a time, focus after removal, honest copy, icon busy', () => {
+  it('R2 — with the remove strip up, a dismiss on a dirty form shows ONLY the discard strip, and Esc cancels that visible strip', async () => {
+    const u = await openEditFor('Plex');
+    const title = screen.getByLabelText(/title/i);
+    await u.type(title, ' 2');
+    await u.click(screen.getByRole('button', { name: 'Remove Plex' }));
+    await screen.findByTestId('tile-remove-confirm');
+    await u.click(screen.getByTestId('tile-edit-close'));
+    expect(await screen.findByTestId('tile-discard-confirm')).toBeInTheDocument();
+    expect(screen.queryByTestId('tile-remove-confirm')).not.toBeInTheDocument();
+    await u.keyboard('{Escape}');
+    // Esc acted on the discard strip the user could see…
+    expect(screen.queryByTestId('tile-discard-confirm')).not.toBeInTheDocument();
+    // …and the remove strip does not reappear: only the normal actions show.
+    expect(screen.queryByTestId('tile-remove-confirm')).not.toBeInTheDocument();
+    expect(screen.getByTestId('tile-edit-save')).toBeInTheDocument();
+    expect(screen.getByTestId('tile-edit-modal')).toBeInTheDocument();
+    expect(api.deleteService).not.toHaveBeenCalled();
+  });
+
+  it('R3 — after removal focus moves to the next tile (its pencil), not <body>', async () => {
+    const u = await openEditFor('Plex');
+    await confirmRemoval(u, 'Plex');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit Grafana' })).toHaveFocus());
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it('R3 — removing the last tile in a box focuses the tile before it', async () => {
+    const u = await openEditFor('Grafana');
+    await confirmRemoval(u, 'Grafana');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit Plex' })).toHaveFocus());
+  });
+
+  it('R3 — removing the only tile focuses the grid\'s Add box button', async () => {
+    vi.mocked(api.services).mockResolvedValue([svc('s1', 'Plex', 'c1')]);
+    const u = await openEditFor('Plex');
+    await confirmRemoval(u, 'Plex');
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+    expect(screen.getByTestId('add-box')).toHaveFocus();
+  });
+
+  it('R4 — the confirm button is the destructive (filled danger) style and says it deletes for everyone', async () => {
+    const u = await openEditFor('Plex');
+    await u.click(screen.getByRole('button', { name: 'Remove Plex' }));
+    const yes = await screen.findByTestId('tile-remove-yes');
+    expect(yes).toHaveClass('tile-edit-btn-danger');
+    expect(yes).toHaveTextContent('Delete for everyone');
+  });
+
+  it('R5 — "Remove tile" is disabled while an icon fetch is in flight', async () => {
+    let resolve!: (r: { ok: boolean; status: number }) => void;
+    vi.mocked(api.fetchIcon).mockImplementation(() => new Promise((r) => (resolve = r)));
+    const u = await openEditFor('Plex');
+    await u.click(screen.getByTestId('tile-icon-fetch'));
+    expect(screen.getByRole('button', { name: 'Remove Plex' })).toBeDisabled();
+    resolve({ ok: true, status: 204 });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Remove Plex' })).toBeEnabled());
   });
 });
