@@ -35,6 +35,11 @@ import (
 //   - proxies from the environment are ignored, so HTTP(S)_PROXY can't route a
 //     request around the guard;
 //   - 5s per request, a 1 MiB body cap, and errors that carry only a code.
+//
+// WithPublicOnly adds private, loopback, carrier-grade NAT and unique-local
+// addresses to the refused list. Demo mode uses it (SPEC-demo-mode §6.5): on
+// a public demo every visitor is an admin, and must not reach the server's
+// own network.
 
 // RequestTimeout bounds every request (AC-017).
 const RequestTimeout = 5 * time.Second
@@ -80,13 +85,18 @@ func WithDialer(d DialFunc) Option { return func(c *Client) { c.dial = d } }
 // WithTimeout replaces the per-request timeout (tests).
 func WithTimeout(d time.Duration) Option { return func(c *Client) { c.timeout = d } }
 
+// WithPublicOnly also refuses every address IsNonPublicIP reports, by
+// literal or by resolved name, like the addresses IsBlockedIP refuses.
+func WithPublicOnly() Option { return func(c *Client) { c.publicOnly = true } }
+
 // Client is the guarded outbound HTTP client. It is safe for concurrent use.
 type Client struct {
-	resolver Resolver
-	dial     DialFunc
-	timeout  time.Duration
-	verified *http.Client
-	insecure *http.Client
+	resolver   Resolver
+	dial       DialFunc
+	timeout    time.Duration
+	publicOnly bool
+	verified   *http.Client
+	insecure   *http.Client
 }
 
 // NewClient builds a guarded client.
@@ -96,7 +106,11 @@ func NewClient(opts ...Option) *Client {
 		o(c)
 	}
 	if c.dial == nil {
-		d := &net.Dialer{Timeout: c.timeout, Control: controlCheck}
+		control := controlCheck
+		if c.publicOnly {
+			control = c.control
+		}
+		d := &net.Dialer{Timeout: c.timeout, Control: control}
 		c.dial = d.DialContext
 	}
 	c.verified = c.httpClient(false)
@@ -130,6 +144,14 @@ func (c *Client) httpClient(insecure bool) *http.Client {
 	}
 }
 
+// PublicOnly reports whether the client was built WithPublicOnly.
+func (c *Client) PublicOnly() bool { return c.publicOnly }
+
+// blocked reports whether this client refuses ip.
+func (c *Client) blocked(ip net.IP) bool {
+	return IsBlockedIP(ip) || (c.publicOnly && IsNonPublicIP(ip))
+}
+
 // HTTPClient is the guarded client as a plain *http.Client, for code that
 // speaks HTTP itself (the OIDC provider, the Gatus poller —
 // SPEC-admin-server-settings §1a): the same address guard, no redirects, no
@@ -160,7 +182,7 @@ func (c *Client) guardedDial(ctx context.Context, network, addr string) (net.Con
 		return nil, &net.DNSError{Err: "no addresses", Name: host, IsNotFound: true}
 	}
 	for _, ip := range ips {
-		if IsBlockedIP(ip) {
+		if c.blocked(ip) {
 			return nil, errBlockedDial
 		}
 	}
@@ -175,15 +197,24 @@ func (c *Client) guardedDial(ctx context.Context, network, addr string) (net.Con
 	return nil, lastErr
 }
 
-// controlCheck is the dialer's Control hook: the last check, on the address
-// the socket is about to connect to.
+// controlCheck is the default client's Control hook: the last check, on the
+// address the socket is about to connect to.
 func controlCheck(_, address string, _ syscall.RawConn) error {
+	return checkSocket(address, IsBlockedIP)
+}
+
+// control is the Control hook of a public-only client.
+func (c *Client) control(_, address string, _ syscall.RawConn) error {
+	return checkSocket(address, c.blocked)
+}
+
+func checkSocket(address string, blocked func(net.IP) bool) error {
 	host, _, err := net.SplitHostPort(address)
 	if err != nil {
 		return errBlockedDial
 	}
 	ip := net.ParseIP(host)
-	if ip == nil || IsBlockedIP(ip) {
+	if ip == nil || blocked(ip) {
 		return errBlockedDial
 	}
 	return nil
@@ -192,6 +223,7 @@ func controlCheck(_, address string, _ syscall.RawConn) error {
 var (
 	metadataV6 = net.ParseIP("fd00:ec2::254")
 	nat64      = mustCIDR("64:ff9b::/96")
+	cgnat      = mustCIDR("100.64.0.0/10")
 )
 
 func mustCIDR(s string) *net.IPNet {
@@ -226,6 +258,23 @@ func IsBlockedIP(ip net.IP) bool {
 		return true
 	}
 	return false
+}
+
+// IsNonPublicIP reports whether ip is private (10/8, 172.16/12,
+// 192.168/16), loopback (127/8, ::1), carrier-grade NAT (100.64/10) or
+// unique-local (fc00::/7), including through IPv4-mapped and NAT64 forms.
+// A WithPublicOnly client refuses these on top of IsBlockedIP.
+func IsNonPublicIP(ip net.IP) bool {
+	if ip == nil {
+		return true
+	}
+	if nat64.Contains(ip) {
+		ip = net.IP(ip.To16()[12:16])
+	}
+	if v4 := ip.To4(); v4 != nil {
+		ip = v4
+	}
+	return ip.IsLoopback() || ip.IsPrivate() || cgnat.Contains(ip)
 }
 
 // Request is one guarded request.

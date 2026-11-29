@@ -63,6 +63,10 @@ func (s *server) handleCreateResetLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	targetID := r.PathValue("id")
+	if s.isDemoAccount(r, targetID) {
+		refuseDemo(w, "POST /api/admin/accounts/{id}/reset-link", admin.ID)
+		return
+	}
 	if targetID == admin.ID {
 		writeJSON(w, http.StatusConflict, passwordError{"self"})
 		return
@@ -191,8 +195,14 @@ func (s *server) handleAcceptReset(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Check the token before spending bcrypt on it.
-	hash, _, ok := s.liveReset(w, r, in.Token)
+	hash, link, ok := s.liveReset(w, r, in.Token)
 	if !ok {
+		return
+	}
+	// A link for the demo account, however it was made, is refused and
+	// left as it is (SPEC-demo-mode §6.4).
+	if s.demo.isDemoEmail(link.Email) {
+		refuseDemo(w, "POST /api/password-resets/accept", "reset link "+link.ID)
 		return
 	}
 	pw, err := bcrypt.GenerateFromPassword([]byte(*in.Password), bcrypt.DefaultCost)
@@ -241,6 +251,10 @@ func (s *server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 	u, ok := s.currentUser(w, r)
 	if !ok {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	if s.demo.isDemoEmail(u.Email) {
+		refuseDemo(w, "POST /api/me/password", u.ID)
 		return
 	}
 	var in struct {

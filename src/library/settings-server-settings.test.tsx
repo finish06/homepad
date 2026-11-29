@@ -219,6 +219,18 @@ describe('AC-034 — row states', () => {
     expect(screen.queryByTestId('setting-row-GATUS_BASE_URL')).not.toBeInTheDocument();
   });
 
+  // SPEC-demo-mode AC-017 — the demo turns the server settings off (403
+  // demo): say so, and don't tell the visitor to reload.
+  it('demo: a 403 demo read says the settings are hidden, with no reload hint', async () => {
+    vi.mocked(adminServerSettings).mockRejectedValue(Object.assign(new Error('demo'), { code: 'demo' }));
+    render(<SystemSettings showUptimeDisplay onSaveSettings={vi.fn()} />);
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load server settings.");
+    expect(screen.getByText('Server settings are hidden in the demo.')).toBeInTheDocument();
+    expect(screen.queryByText('Reload the page to try again.')).not.toBeInTheDocument();
+    expect(screen.getByTestId('settings-switch-uptime')).toBeEnabled();
+    expect(screen.queryByTestId('setting-row-GATUS_BASE_URL')).not.toBeInTheDocument();
+  });
+
   it('editing: Edit focuses the field, shows the help line, Save is off until it changes; Esc cancels back to Edit', async () => {
     const user = userEvent.setup();
     renderSystem();

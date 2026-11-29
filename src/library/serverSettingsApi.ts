@@ -142,9 +142,14 @@ function withOpts<T extends object>(base: T, opts: SaveOpts): T & SaveOpts {
 }
 
 // GET — rejects on any failure, so the panel shows its in-place error state.
+// The public demo turns the read off (SPEC-demo-mode §6.4): that 403 rejects
+// with code 'demo', so the panel can say so instead of "reload".
 export async function adminServerSettings(): Promise<ServerSettings> {
   const { status, res } = await request(BASE);
   if (!res) throw new Error('network error');
+  if (status === 403 && (await readFailure(status, res)).error === 'demo') {
+    throw Object.assign(new Error('server settings are off in the demo'), { code: 'demo' });
+  }
   if (status !== 200) throw new Error(`request failed (${status})`);
   const body = parseBody(await res.json());
   if (!body) throw new Error('unexpected response');

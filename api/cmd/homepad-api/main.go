@@ -14,6 +14,8 @@ import (
 	"syscall"
 	"time"
 
+	"golang.org/x/crypto/bcrypt"
+
 	"github.com/finish06/homepad/api/internal/api"
 	"github.com/finish06/homepad/api/internal/gatus"
 	"github.com/finish06/homepad/api/internal/oidc"
@@ -34,6 +36,14 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+
+	// HOMEPAD_DEMO (SPEC-demo-mode), for the public demo only. Junk stops
+	// the API before it touches the database: read as off, a typo would make
+	// a stock install whose first visitor becomes its admin.
+	demo, err := api.DemoFromEnv(os.Getenv)
+	if err != nil {
+		log.Fatalf("config: %v", err)
+	}
 
 	store, err := storage.Open(ctx, os.Getenv("DATABASE_URL"))
 	if err != nil {
@@ -65,10 +75,16 @@ func main() {
 		log.Printf("seeded App Library with %d catalog offers (was empty)", seeded)
 	}
 
+	// SPEC-demo-mode §6.2 — the demo login and board, on an empty database.
+	// A demo with no login is worse than one that is visibly down.
+	if demo, err = demoBoot(ctx, store, demo, os.Getenv); err != nil {
+		log.Fatalf("demo: %v", err)
+	}
+
 	// The guarded client for every server-side fetch of an admin-typed
 	// address: widgets, favicons, Gatus and the OIDC provider
-	// (SPEC-admin-server-settings §1a).
-	outbound := widgets.NewClient()
+	// (SPEC-admin-server-settings §1a). Public-only in demo mode (§6.5).
+	outbound := newOutbound(demo)
 
 	gatusClient := gatus.NewClientWith(os.Getenv("GATUS_BASE_URL"), outbound.HTTPClient())
 	// GATUS_DEGRADED_MS — a succeeded check slower than this reads DEGRADED
@@ -203,6 +219,9 @@ func main() {
 		// change within 30 seconds.
 		Context:             ctx,
 		SettingsReloadEvery: api.SettingsReloadEvery,
+		// SPEC-demo-mode — off unless HOMEPAD_DEMO is on. With Context set,
+		// the server runs the 6-hour reset.
+		Demo: demo,
 	})
 	if err != nil {
 		log.Fatalf("config: %v", err)
@@ -224,6 +243,51 @@ func main() {
 	<-sweeperDone
 	<-inviteSweepDone
 	log.Println("homepad-api stopped")
+}
+
+// demoBoot is demo mode's part of boot (SPEC-demo-mode §6.2, §6.7). With
+// demo mode on it logs the one boot line, hashes the password, seeds the
+// demo login and the board on an empty database, and logs what the seed
+// made. It returns d with the hash in place of the password: the store and
+// the reset get the hash, never the password. With demo mode off it does
+// nothing.
+func demoBoot(ctx context.Context, store *storage.Store, d api.Demo, getenv func(string) string) (api.Demo, error) {
+	if !d.On {
+		return d, nil
+	}
+	line := "demo: on for " + d.Email + " (no sign-in lock or per-client limit for it; " +
+		"password changes, server settings and private outbound addresses are off; the database resets every 6h)"
+	if strings.TrimSpace(getenv("HOMEPAD_TRUSTED_PROXIES")) == "" {
+		line += "; HOMEPAD_TRUSTED_PROXIES is unset, so every visitor shares one sign-in limit"
+	}
+	log.Print(line)
+
+	hash, err := bcrypt.GenerateFromPassword([]byte(d.Password), bcrypt.DefaultCost)
+	if err != nil {
+		return d, fmt.Errorf("hash the demo password: %w", err)
+	}
+	d.Password, d.PasswordHash = "", string(hash)
+	seeded, err := store.SeedDemoIfNoUsers(ctx, d.Email, d.PasswordHash)
+	if err != nil {
+		return d, fmt.Errorf("seed: %w", err)
+	}
+	switch {
+	case seeded.Board:
+		log.Printf("demo: seeded the demo login and the board (%d sections, %d apps)", seeded.Sections, seeded.Apps)
+	case seeded.Login:
+		log.Printf("demo: seeded the demo login; the catalog wasn't empty, so the board was skipped")
+	}
+	return d, nil
+}
+
+// newOutbound is the one guarded client for every server-side fetch. In
+// demo mode it also refuses private and loopback addresses (§6.5): every
+// visitor is an admin there.
+func newOutbound(d api.Demo) *widgets.Client {
+	if d.On {
+		return widgets.NewClient(widgets.WithPublicOnly())
+	}
+	return widgets.NewClient()
 }
 
 // sweepInvites deletes stale invites and reset links now and then every

@@ -58,6 +58,8 @@ export default function SystemSettings({
 }) {
   const [body, setBody] = useState<ServerSettings | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
+  // SPEC-demo-mode AC-017 — the public demo turns the read off (403 demo).
+  const [demo, setDemo] = useState(false);
   const [ask, setAsk] = useState<Ask | null>(null);
   const bodyRef = useRef<ServerSettings | null>(null);
   const changedRef = useRef(onChanged);
@@ -73,8 +75,10 @@ export default function SystemSettings({
         setBody(b);
         setState('ready');
       })
-      .catch(() => {
-        if (live) setState('error');
+      .catch((e: unknown) => {
+        if (!live) return;
+        setDemo((e as { code?: unknown } | null)?.code === 'demo');
+        setState('error');
       });
     return () => {
       live = false;
@@ -214,7 +218,9 @@ export default function SystemSettings({
             <span className="settings-error" role="alert">
               Couldn't load server settings.
             </span>
-            <span className="settings-env-error-hint">Reload the page to try again.</span>
+            <span className="settings-env-error-hint">
+              {demo ? 'Server settings are hidden in the demo.' : 'Reload the page to try again.'}
+            </span>
           </div>
         )}
         {GROUPS.map((g) => {
