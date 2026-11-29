@@ -7,6 +7,17 @@ is the canonical app version and the one the footer version badge renders. The
 "v7…v16" names are milestone/feature **codenames**, not version numbers; where a
 codename maps to a release it is noted in the heading.
 
+## [18.10.0] — 2026-11-29 — Health names what's wrong
+
+**Upgrading.** No database or config changes. 18.10.0 includes 18.9.0.
+
+- **Health names the apps that need attention.** When something is down or slow, the health widget lists it, for example "Sonarr · down 6m" or "Immich · slow 2.4 s". Up to 3 show (2 on phones), then "+N more", which opens the full list. Press one to jump to its tile; a folded group opens first (#720).
+- **"Show only these"** filters the dashboard to the apps that need attention. A bar above the grid has "Show all apps". It lasts until you reload, and it turns off by itself when everything is back up or the status is out of date. Kids see the list but not the filter.
+- **Longer outages read "at least".** When every recent check failed, the tile and the list say so, for example "Offline · 100+ min", instead of a plain "Offline".
+- **Slow apps show their current response time.** Before, the time from the first load stayed on screen.
+- **Widget settings save reliably.** If one save hangs, your later changes are still saved. A save that fails now says "Couldn't save — try again." (#777).
+- **Widget settings are clearer.** A widget an admin turned off for everyone shows its switch as off, and says your choice is kept. "Counts and meter" says to turn on Health first. The clock, weather and health cards line up on the left (#777).
+
 ## [18.9.0] — 2026-11-28 — Demo mode
 
 **Upgrading.** No database or config changes. Nothing changes unless you set the new settings below. 18.9.0 includes 18.8.0.

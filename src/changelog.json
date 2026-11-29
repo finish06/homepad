@@ -2,6 +2,20 @@
   "pending": [],
   "versions": [
     {
+      "version": "18.10.0",
+      "date": "2026-11-29",
+      "changes": [
+        {
+          "type": "feature",
+          "text": "The health widget names the apps that are down or slow. Press one to jump to its tile, or use “Show only these” to see just those apps."
+        },
+        {
+          "type": "bug-fix",
+          "text": "Widget settings save even when an earlier save hangs, and a failed save now tells you."
+        }
+      ]
+    },
+    {
       "version": "18.9.0",
       "date": "2026-11-28",
       "changes": [

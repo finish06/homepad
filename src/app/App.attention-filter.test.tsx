@@ -3,12 +3,20 @@
 // session, with its bar, its off rules (driven by StatusBar's own verdict,
 // never re-derived here), its announcements and its focus moves (TC-012,
 // TC-013, TC-014, TC-027).
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import App from './App';
 import * as api from '../api';
 import type { Category, Service, ServiceStatus, User } from '../api';
 import type { WidgetsInfo } from '../widgets/widgetsInfo';
+
+// App loads SettingsPanel with React.lazy. On a loaded CI runner the first
+// import of that chunk can take longer than findBy's 1s default, so these
+// tests timed out opening My settings (18.10.0 release PR #799). Load the
+// module once up front; the lazy import then resolves from the module cache.
+beforeAll(async () => {
+  await import('../library/SettingsPanel');
+});
 
 vi.mock('../api', async (importOriginal) => {
   const real = await importOriginal<typeof import('../api')>();
