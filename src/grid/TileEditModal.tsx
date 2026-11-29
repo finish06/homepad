@@ -55,6 +55,7 @@ export default function TileEditModal({
   onClose,
   onPatch,
   onToast,
+  onRemove,
 }: {
   service: Service;
   categories: Category[];
@@ -66,6 +67,10 @@ export default function TileEditModal({
   // icon change (immediate) or the saved text fields (on Save) without a reload.
   onPatch: (partial: Partial<Service>) => void;
   onToast: (message: string, kind: 'success' | 'error') => void;
+  // #801 — remove this tile from the shared catalog. The grid owns it: it drops
+  // the tile optimistically, closes this dialog and rolls back on failure.
+  // Absent: no Remove button.
+  onRemove?: () => void;
 }) {
   const [title, setTitle] = useState(service.name);
   const [url, setUrl] = useState(service.url);
@@ -94,6 +99,8 @@ export default function TileEditModal({
   const [error, setError] = useState('');
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  // #801 — the inline "Remove <app> from the dashboard?" strip in the footer.
+  const [confirmRemoveTile, setConfirmRemoveTile] = useState(false);
   // v22 §5.1 — the active icon theme tab. ALWAYS opens on 'light' (AC-007),
   // regardless of the app theme or which variant(s) exist.
   const [activeTab, setActiveTab] = useState<IconVariant>('light');
@@ -123,6 +130,8 @@ export default function TileEditModal({
   const darkTabRef = useRef<HTMLButtonElement>(null);
   const keepEditingRef = useRef<HTMLButtonElement>(null);
   const removeKeepRef = useRef<HTMLButtonElement>(null);
+  const removeTileKeepRef = useRef<HTMLButtonElement>(null);
+  const removeTileRef = useRef<HTMLButtonElement>(null);
 
   // §8.2 note — open focus lands on Title (the field most often edited), not the
   // literal first focusable node (the ✕).
@@ -144,6 +153,14 @@ export default function TileEditModal({
   useEffect(() => {
     if (confirmRemove) removeKeepRef.current?.focus();
   }, [confirmRemove]);
+
+  // #801 — same pattern for the tile-remove strip: "Keep" takes focus.
+  const removeTileShown = useRef(false);
+  useEffect(() => {
+    if (confirmRemoveTile) removeTileKeepRef.current?.focus();
+    else if (removeTileShown.current) removeTileRef.current?.focus();
+    removeTileShown.current = confirmRemoveTile;
+  }, [confirmRemoveTile]);
 
   // UX §2.4 — the switch shows only for Inline overlay, and is usable only for
   // an address on another origin. The live check is the overlay's own
@@ -201,6 +218,11 @@ export default function TileEditModal({
   function onKeyDown(e: React.KeyboardEvent) {
     if (e.key === 'Escape') {
       e.stopPropagation();
+      // Esc while the tile-remove strip is up = "Keep" (#801).
+      if (confirmRemoveTile) {
+        setConfirmRemoveTile(false);
+        return;
+      }
       // Esc while the discard strip is up = "Keep editing" (the safe default).
       if (confirmDiscard) {
         setConfirmDiscard(false);
@@ -829,8 +851,45 @@ export default function TileEditModal({
               Discard
             </button>
           </div>
+        ) : confirmRemoveTile && onRemove ? (
+          // #801 — inline confirm naming the app; Keep is the focused safe default.
+          <div key="remove" className="tile-edit-actions tile-edit-discard" data-testid="tile-remove-confirm" role="alert">
+            <span className="tile-edit-discard-text">
+              Remove <strong>{service.name}</strong> from the dashboard?
+            </span>
+            <button
+              type="button"
+              className="tile-edit-btn tile-edit-btn-secondary"
+              data-testid="tile-remove-no"
+              ref={removeTileKeepRef}
+              onClick={() => setConfirmRemoveTile(false)}
+            >
+              Keep
+            </button>
+            <button
+              type="button"
+              className="tile-edit-btn tile-edit-btn-danger-outline"
+              data-testid="tile-remove-yes"
+              onClick={onRemove}
+            >
+              Remove tile
+            </button>
+          </div>
         ) : (
           <div key="actions" className="tile-edit-actions">
+            {onRemove && (
+              <button
+                type="button"
+                ref={removeTileRef}
+                className="tile-edit-btn tile-edit-btn-text-danger tile-edit-remove"
+                data-testid="tile-remove"
+                aria-label={`Remove ${service.name}`}
+                disabled={busy}
+                onClick={() => setConfirmRemoveTile(true)}
+              >
+                Remove tile
+              </button>
+            )}
             <button
               type="button"
               className="tile-edit-btn tile-edit-btn-secondary"

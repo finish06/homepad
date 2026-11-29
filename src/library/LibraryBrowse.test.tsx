@@ -124,8 +124,10 @@ describe('A16 — add from the library', () => {
 
   it('"Add again" adds a second copy (no dedupe — D6)', async () => {
     renderBrowse();
-    // L2 is already added; its affordance still lets you add again.
+    // L2 is already added; its affordance still lets you add again, once the
+    // "already on your dashboard" warning is confirmed (#801).
     await userEvent.click(await screen.findByTestId('library-added-L2'));
+    await userEvent.click(await screen.findByTestId('library-dup-confirm-L2'));
     await waitFor(() => expect(addFromLibrary).toHaveBeenCalledWith('L2', undefined));
   });
 });
@@ -404,6 +406,7 @@ describe('the target box (AC-010)', () => {
     await waitFor(() => expect(addFromLibrary).toHaveBeenCalledWith('L1', 'c7'));
     // An "Add again" on an already-added offer goes there too.
     await u.click(screen.getByTestId('library-added-L2'));
+    await u.click(await screen.findByTestId('library-dup-confirm-L2'));
     await waitFor(() => expect(addFromLibrary).toHaveBeenCalledWith('L2', 'c7'));
   });
 
@@ -435,6 +438,7 @@ describe('the target box (AC-010)', () => {
     // The Added filter, then "Add again" from the "Other" group.
     await u.click(screen.getByRole('radio', { name: 'Added' }));
     await u.click(within(groupOf('T3')).getByTestId('library-added-T3'));
+    await u.click(await screen.findByTestId('library-dup-confirm-T3'));
     await waitFor(() => expect(addFromLibrary).toHaveBeenCalledWith('T3', 'c7'));
     expect(vi.mocked(addFromLibrary).mock.calls.every((c) => c[1] === 'c7')).toBe(true);
   });

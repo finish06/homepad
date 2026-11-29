@@ -665,6 +665,7 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
               targetCategory={browseTarget ? { id: browseTarget.id, title: browseTarget.title } : undefined}
               onClose={closeBrowse}
               onAdded={onAddedFromLibrary}
+              dashboard={services?.items}
               onCustomAdd={() => {
                 setBrowseTarget(null);
                 setBrowseOpen(false);

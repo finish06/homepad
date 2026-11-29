@@ -25,6 +25,7 @@ import {
   categories as fetchCategories,
   createCategory,
   deleteCategory,
+  deleteService,
   getCollapsedCategories,
   renameCategory,
   saveCategoryWidth,
@@ -743,6 +744,33 @@ export default function AppGrid({
     [cats, svcs, updateSvcs],
   );
 
+  // #801 — remove a tile (the edit dialog's "Remove tile", after its confirm).
+  // Optimistic: the tile leaves the shared services at once and the dialog
+  // closes; if the DELETE fails it goes back where it was. Its uploaded icons
+  // cascade server-side.
+  const onRemoveService = useCallback(
+    async (target: Service) => {
+      const before = svcs ?? [];
+      const at = before.findIndex((s) => s.id === target.id);
+      const removed = at >= 0 ? before[at] : target;
+      updateSvcs((list) => list.filter((s) => s.id !== target.id));
+      setEditTarget(null);
+      const ok = await deleteService(target.id);
+      if (ok) {
+        setToast({ msg: `Removed ${target.name}.`, kind: 'success' });
+        return;
+      }
+      updateSvcs((list) => {
+        if (list.some((s) => s.id === target.id)) return list;
+        const next = list.slice();
+        next.splice(Math.min(Math.max(at, 0), next.length), 0, removed);
+        return next;
+      });
+      setToast({ msg: `Couldn't remove ${target.name}.`, kind: 'error' });
+    },
+    [svcs, updateSvcs, setToast],
+  );
+
   const onCreate = useCallback(async (title: string) => {
     const r = await createCategory(title);
     if (r.ok && r.category) {
@@ -866,6 +894,7 @@ export default function AppGrid({
             onClose={closeEdit}
             onPatch={(partial) => patchService(editTarget.service.id, partial)}
             onToast={(msg, kind) => setToast({ msg, kind })}
+            onRemove={() => void onRemoveService(editTarget.service)}
           />
         </Suspense>
         </ChunkErrorBoundary>

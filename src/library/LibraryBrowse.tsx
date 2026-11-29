@@ -1,5 +1,5 @@
 import Modal from '../ui/Modal';
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { addFromLibrary, listLibrary, type LibraryOffer, type Service } from '../api';
 import { initialBadge } from '../lib/icons';
 import { categoryHue } from '../lib/categoryColor';
@@ -19,6 +19,12 @@ const SHOW_OPTIONS: { id: Show; label: string }[] = [
   { id: 'added', label: 'Added' },
 ];
 // What to say when the radio filter alone leaves nothing to show.
+// #801 — the URL key two tiles share when they are the same app: trimmed,
+// lower-cased, without trailing slashes.
+function urlKey(url: string): string {
+  return url.trim().toLowerCase().replace(/\/+$/, '');
+}
+
 const NOTHING_SHOWN: Record<Show, string> = {
   all: 'No apps to show.',
   'not-added': 'Every app is already added.',
@@ -32,6 +38,7 @@ export default function LibraryBrowse({
   isAdmin = false,
   onManageLibrary,
   targetCategory,
+  dashboard,
 }: {
   onClose: () => void;
   // Called with each freshly-copied service so the dashboard can reflect it
@@ -46,6 +53,10 @@ export default function LibraryBrowse({
   // names the box and every add files into it, whatever group the offer is
   // listed under. Absent (the Gear): "App Library", adds land in Uncategorized.
   targetCategory?: { id: string; title: string };
+  // #801 — the tiles on the dashboard now. An offer whose URL matches one
+  // counts as already added, even when the server's `added` hint (keyed on
+  // source_library_id) says otherwise.
+  dashboard?: Service[] | null;
 }) {
   const [offers, setOffers] = useState<LibraryOffer[] | null>(null);
   const [query, setQuery] = useState('');
@@ -56,6 +67,9 @@ export default function LibraryBrowse({
   const [busyId, setBusyId] = useState<string | null>(null);
   // Politely announced to screen readers after each successful add (§9).
   const [announce, setAnnounce] = useState('');
+  // #801 — the offer whose "already on your dashboard" warning is showing.
+  const [dupWarnId, setDupWarnId] = useState<string | null>(null);
+  const dupCancelRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
 
@@ -112,19 +126,31 @@ export default function LibraryBrowse({
     );
   }
 
+  // #801 — an offer is on the dashboard when the server says so, or when a tile
+  // already has its URL. That one answer drives the Added state, the Added
+  // filter and the duplicate warning.
+  const dashboardUrls = useMemo(
+    () => new Set((dashboard ?? []).map((sv) => urlKey(sv.url)).filter((k) => k !== '')),
+    [dashboard],
+  );
+  const onDashboard = useCallback(
+    (o: LibraryOffer) => o.added || (o.url.trim() !== '' && dashboardUrls.has(urlKey(o.url))),
+    [dashboardUrls],
+  );
+
   const visible = useMemo(() => {
     if (!offers) return [];
     const q = query.trim().toLowerCase();
     return offers.filter(
       (o) =>
         // SPEC-ui-quick-wins AC-015 — the Added filter combines with the text one.
-        (show === 'all' || (show === 'added') === o.added) &&
+        (show === 'all' || (show === 'added') === onDashboard(o)) &&
         (q === '' ||
           o.name.toLowerCase().includes(q) ||
           o.description.toLowerCase().includes(q) ||
           o.suggestedCategory.toLowerCase().includes(q)),
     );
-  }, [offers, query, show]);
+  }, [offers, query, show, onDashboard]);
 
   // SPEC-ui-quick-wins §3.6 / AC-014 — one group per suggested category, in the
   // order of each group's first offer in the admin's library order; offers with
@@ -162,9 +188,27 @@ export default function LibraryBrowse({
   // its place (or the filter) instead of falling to <body>.
   const refocusAt = useRef<number | null>(null);
   function addFromRow(offer: LibraryOffer, index: number) {
+    setDupWarnId(null);
     refocusAt.current = index;
     void add(offer);
   }
+
+  // #801 — the warning's focus: Cancel when it opens, back to the row's Added
+  // button when it closes without adding.
+  const dupWarnWas = useRef<string | null>(null);
+  useEffect(() => {
+    const was = dupWarnWas.current;
+    dupWarnWas.current = dupWarnId;
+    if (dupWarnId) {
+      dupCancelRef.current?.focus();
+      return;
+    }
+    if (was && busyId === null) {
+      panelRef.current?.querySelector<HTMLElement>(`[data-testid="library-added-${was}"]`)?.focus();
+    }
+    // Only a change of the open warning moves focus.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dupWarnId]);
   useEffect(() => {
     const i = refocusAt.current;
     const panel = panelRef.current;
@@ -343,14 +387,45 @@ export default function LibraryBrowse({
                             {o.suggestedCategory}
                           </span>
                         )}
-                        {o.added ? (
+                        {dupWarnId === o.id ? (
+                          // #801 — already on the dashboard: say so, and add a
+                          // second copy only when asked (v9 D6 keeps it possible).
+                          <div
+                            role="alert"
+                            data-testid={`library-dup-warn-${o.id}`}
+                            className="library-dup-warn"
+                          >
+                            <span className="library-dup-warn-text">
+                              {o.name} is already on your dashboard. Add another?
+                            </span>
+                            <button
+                              type="button"
+                              ref={dupCancelRef}
+                              data-testid={`library-dup-cancel-${o.id}`}
+                              onClick={() => setDupWarnId(null)}
+                              className="library-dup-cancel"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="button"
+                              data-testid={`library-dup-confirm-${o.id}`}
+                              aria-label={`Add another ${o.name} to my dashboard`}
+                              disabled={busyId === o.id}
+                              onClick={() => addFromRow(o, rowIndex.get(o.id) ?? 0)}
+                              className="library-add"
+                            >
+                              Add another
+                            </button>
+                          </div>
+                        ) : onDashboard(o) ? (
                           <button
                             type="button"
                             data-testid={`library-added-${o.id}`}
-                            aria-label={`Add another ${o.name} to my dashboard`}
-                            title="Add again"
+                            aria-label={`${o.name} is on my dashboard. Add another`}
+                            title="Already on your dashboard"
                             disabled={busyId === o.id}
-                            onClick={() => addFromRow(o, rowIndex.get(o.id) ?? 0)}
+                            onClick={() => setDupWarnId(o.id)}
                             className="library-added"
                           >
                             <span aria-hidden="true">✓</span> Added
