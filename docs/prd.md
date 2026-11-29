@@ -7,9 +7,9 @@
 **Status:** Adopted (retroactive — written at ADD adoption, v16.2.0 already in production; §1–5 and §7–9 updated for 18.0.0, checked against 18.6.0 on 2026-11-25, and the 18.7.0 UI changes added to §7 on 2026-11-26)
 
 > This PRD was generated during `/add:init` adoption of an existing, shipped
-> project. It documents what homepad *is*, now at 18.7.0, rather than proposing
+> project. It documents what homepad *is*, now at 18.9.0, rather than proposing
 > something new. The authoritative feature-level source of truth remains
-> `specs/` (63 specs, indexed in `specs/README.md`).
+> `specs/` (64 specs, indexed in `specs/README.md`).
 
 ## 1. Problem Statement
 

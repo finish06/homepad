@@ -4,7 +4,7 @@
 **Version:** 0.3.0
 **Created:** 2026-11-28
 **Author:** Claude (from #783, Gus's facts on how the demo runs, and Caleb's direction of 2026-11-28)
-**Status:** Approved — 2026-11-28. Caleb: "Yes. Please. A spec focused on demo. Also, see how we have demo wired up to local Gatus results." He took every answer in §14, including at most one Cloud Run instance. **Built, not released** — API in #787 (`73e1473`) and #788 (`285fda6`), web image in #786 (`a30ccfc`). Ships in 18.9.0. See §14a for where the build differs from this text.
+**Status:** Approved — 2026-11-28. Caleb: "Yes. Please. A spec focused on demo. Also, see how we have demo wired up to local Gatus results." He took every answer in §14, including at most one Cloud Run instance. **Shipped — 18.9.0 (2026-11-28, #792).** API in #787 (`73e1473`) and #788 (`285fda6`), web image in #786 (`a30ccfc`). See §14a for where the build differs from this text.
 **Repo:** `Code/homepad` (web app at the root, the API in `api/`)
 **Issues:** #783
 **Target version:** 18.9.0 (minor: new env settings, off by default, no migration, no new route)

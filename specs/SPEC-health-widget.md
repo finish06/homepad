@@ -4,7 +4,7 @@
 **Version:** 0.3.0
 **Created:** 2026-11-27
 **Author:** Claude (Caleb asked 2026-11-27: "The health bar is another widget. How can we migrate the health bar to be like another widget?")
-**Status:** Built, not released — API, migration and backups in #769 (7b61625), web in #770 (f7abfb3), Kare's first review fixes in the follow-up PR (#771, #772). Ships in the next release. Caleb approved the design and took every §12 answer on 2026-11-27. Kare's sign-off on the look (§4.5, OQ-3) is still open.
+**Status:** Shipped — 18.8.0 (2026-11-28, #782). API, migration and backups in #769 (7b61625), web in #770 (f7abfb3), Kare's first review fixes in the follow-up PR (#771, #772). Caleb approved the design and took every §12 answer on 2026-11-27. Kare's sign-off on the look (§4.5, OQ-3) is still open.
 **Repo:** `Code/homepad` (web app at the root and the API in `api/`)
 **Issues:** #745 (health panel grows on load and moves the page). #720 (health panel as a triage surface) is out of scope; §11 says how this spec leaves room for it.
 **Target version:** 18.8.0 (minor: additive API, old fields kept until 19.0.0)
