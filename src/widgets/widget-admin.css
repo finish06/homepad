@@ -154,6 +154,26 @@
   opacity: 0.45;
   cursor: not-allowed;
 }
+/* #777 — such a row is drawn in the off position, since nothing shows; a
+   filled 45% "on" switch read as on, and in dark mode the dim thumb was hard
+   to tell either way. aria-checked keeps the person's choice. Same colors as
+   the off switch in index.css. */
+.widget-prefs .settings-switch[data-drawn='off']::before {
+  background: #e4e7ee;
+  border-color: #767676;
+}
+.widget-prefs .settings-switch[data-drawn='off'] .settings-switch-thumb {
+  left: 2px;
+}
+.dark .widget-prefs .settings-switch[data-drawn='off']::before {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.45);
+}
+/* The "Couldn't save" line sits under the note, not right-aligned. */
+.widget-prefs .settings-save-flag {
+  display: block;
+  text-align: left;
+}
 /* "Counts and meter" sits under Health. */
 .widget-prefs .settings-kv-row--sub dt {
   padding-left: 16px;

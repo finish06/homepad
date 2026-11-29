@@ -357,6 +357,7 @@ export function Switch({
   describedBy,
   testId,
   on,
+  drawnOff,
   disabled,
   onClick,
 }: {
@@ -364,6 +365,9 @@ export function Switch({
   describedBy?: string;
   testId?: string;
   on: boolean;
+  // #777 — draw the switch in the off position whatever `on` is, for a row
+  // whose widget shows nothing anyway. aria-checked still says `on`.
+  drawnOff?: boolean;
   disabled?: boolean;
   onClick: () => void;
 }) {
@@ -375,6 +379,7 @@ export function Switch({
       aria-labelledby={labelId}
       aria-describedby={describedBy}
       data-testid={testId}
+      data-drawn={drawnOff ? 'off' : undefined}
       disabled={disabled}
       className="settings-switch"
       onClick={onClick}

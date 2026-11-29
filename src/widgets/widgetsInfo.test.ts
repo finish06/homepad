@@ -3,7 +3,7 @@
 // off": the strip never shows an error, and ⌘K never offers a broken row.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
-import { call, fetchWidgetsInfo, saveHiddenWidgets } from './widgetsInfo';
+import { SAVE_TIMEOUT_MS, call, fetchWidgetsInfo, saveHiddenWidgets } from './widgetsInfo';
 import { DEFAULT_HOUSEHOLD, HOUSEHOLD_KEY, loadHousehold, useWidgetsInfo } from './useWidgetsInfo';
 
 afterEach(() => {
@@ -69,7 +69,43 @@ describe('call', () => {
   });
 });
 
+describe('call with a time limit', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('gives up on a request that never answers: status 0, and the request is aborted', async () => {
+    vi.useFakeTimers();
+    // Never settles, and ignores the signal: the limit must not rely on fetch.
+    const fn = stub(() => new Promise<Response>(() => {}));
+    let done: { status: number } | null = null;
+    void call('/api/me', 'PATCH', {}, { timeoutMs: 1000 }).then((r) => (done = r));
+    await vi.advanceTimersByTimeAsync(999);
+    expect(done).toBeNull();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(done).toEqual({ status: 0, data: null });
+    expect((fn.mock.calls[0] as unknown as [string, RequestInit])[1].signal?.aborted).toBe(true);
+  });
+
+  it('a body that never finishes ends at the limit, keeping the status that did arrive', async () => {
+    vi.useFakeTimers();
+    stub(async () => ({ status: 200, json: () => new Promise(() => {}) }) as unknown as Response);
+    const p = call('/api/me', 'PATCH', {}, { timeoutMs: 1000 });
+    await vi.advanceTimersByTimeAsync(1000);
+    // The server answered 200: the save happened, only the body was slow.
+    expect(await p).toEqual({ status: 200, data: null });
+  });
+
+  it('an answer in time is returned as usual', async () => {
+    stub(async () => new Response('{"a":1}', { status: 200 }));
+    expect(await call('/api/me', 'PATCH', {}, { timeoutMs: 1000 })).toEqual({ status: 200, data: { a: 1 } });
+  });
+});
+
 describe('saveHiddenWidgets', () => {
+  it('has a time limit', () => {
+    expect(SAVE_TIMEOUT_MS).toBeGreaterThan(0);
+    expect(SAVE_TIMEOUT_MS).toBeLessThanOrEqual(15_000);
+  });
+
   it('PATCHes the whole list; true only on 200', async () => {
     const fn = stub(async () => new Response('{}', { status: 200 }));
     expect(await saveHiddenWidgets(['clock', 'tiles'])).toBe(true);
@@ -78,6 +114,7 @@ describe('saveHiddenWidgets', () => {
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: '{"hiddenWidgets":["clock","tiles"]}',
+      signal: expect.any(AbortSignal),
     });
     stub(async () => new Response('', { status: 400 }));
     expect(await saveHiddenWidgets([])).toBe(false);

@@ -131,6 +131,55 @@ test.describe('layout (AC-023)', () => {
 // AC-024 (#745) — with the caches matching the loaded state, the page doesn't
 // move from first paint to loaded: the services load, the info read and the
 // clock/weather chunk all land inside space already held.
+// #777 (Kare, review of #770) — clock, weather and health share a left text
+// edge: 32px inside the card, 20px at 720px and below; and the narrower
+// side padding still leaves the fixed-width clock and weather room at 1440.
+test.describe('card padding (#777)', () => {
+  for (const [width, inset] of [
+    [1440, 32],
+    [1100, 32],
+    [768, 32],
+    [390, 20],
+  ] as const) {
+    test(`${width}: content starts ${inset}px inside each card`, async ({ page }) => {
+      await open(page, width);
+      await expect(page.getByTestId('glance-time')).toBeVisible();
+      await expect(page.getByTestId('glance-weather')).toBeVisible();
+      const m = await page.evaluate(() => {
+        const left = (sel: string) => document.querySelector(sel)!.getBoundingClientRect().left;
+        const fits = (sel: string) => {
+          const el = document.querySelector(sel) as HTMLElement;
+          return el.scrollWidth <= el.clientWidth + 1;
+        };
+        return {
+          clock: left('.glance-clock') - left('[data-testid="widget-clock"]'),
+          weather: left('.glance-weather') - left('[data-testid="widget-weather"]'),
+          health: left('.health-verdict') - left('[data-testid="widget-health"]'),
+          clockFits: fits('.glance-clock'),
+          weatherFits: fits('.glance-weather'),
+          clockLeft: left('.glance-clock'),
+          // The longest long date still fits the clock (Kare: 1440 fixed width).
+          longDate: (() => {
+            const d = document.querySelector('[data-testid="glance-date-long"]') as HTMLElement | null;
+            if (!d || !d.offsetParent) return true;
+            d.textContent = 'Wednesday, September 30';
+            return fits('.glance-clock') && d.scrollWidth <= (document.querySelector('.glance-clock') as HTMLElement).clientWidth;
+          })(),
+          healthLeft: left('.health-verdict'),
+        };
+      });
+      // The card border is 1px; the padding is the inset.
+      expect(Math.round(m.clock)).toBe(inset + 1);
+      expect(Math.round(m.weather)).toBe(inset + 1);
+      expect(Math.round(m.health)).toBe(inset + 1);
+      if (width < 1440) expect(Math.round(m.clockLeft)).toBe(Math.round(m.healthLeft));
+      expect(m.clockFits).toBe(true);
+      expect(m.weatherFits).toBe(true);
+      expect(m.longDate).toBe(true);
+    });
+  }
+});
+
 test.describe('no layout shift on load (AC-024)', () => {
   for (const role of ['admin', 'member'] as const)
     for (const details of [true, false])

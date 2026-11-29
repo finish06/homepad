@@ -244,7 +244,7 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
   // per-USER shape as densityPref). visibleWidgets is the one rule (AC-015).
   // A kid's list comes from the account and has no switches; a kid never
   // sees tile numbers (Q3 a).
-  const [hiddenWidgets, setHiddenWidgets] = useHiddenWidgetsPref(user);
+  const [hiddenWidgets, setHiddenWidgets, widgetSaveFailed, clearWidgetSaveFailed] = useHiddenWidgetsPref(user);
   const [widgetsInfo, reloadWidgetsInfo, household, widgetsInfoAnswered] = useWidgetsInfo();
   const visible = visibleWidgets(household, hiddenWidgets, user.role);
   // Library browse + add-custom-app remain (service management, not layout),
@@ -637,6 +637,7 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
               hasPassword={user.hasPassword === true}
               hiddenWidgets={hiddenWidgets}
               onSetHiddenWidgets={isKid ? undefined : setHiddenWidgets}
+              widgetSaveFailed={widgetSaveFailed}
               household={household}
               role={user.role}
               showUptimeDisplay={sysConfig.showUptimeDisplay}
@@ -648,7 +649,12 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
               onServerSettingsChanged={() => void systemConfig().then(setSysConfig)}
               onCatalogChanged={onCatalogChanged}
               onWidgetsChanged={reloadWidgetsInfo}
-              onClose={() => setSettingsOpen(false)}
+              onClose={() => {
+                setSettingsOpen(false);
+                // #777 — a failure is news only once; one that lands while
+                // the panel is closed is shown when it opens.
+                clearWidgetSaveFailed();
+              }}
             />
           </Suspense>
           </ChunkErrorBoundary>

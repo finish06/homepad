@@ -157,7 +157,7 @@ ALTER TABLE system_settings ADD COLUMN IF NOT EXISTS health_enabled BOOLEAN NOT 
 `src/app/WidgetArea.tsx` (new, entry chunk) replaces the strip-then-panel block at `App.tsx:474-490`. It sits in `CONTENT_WIDTH`, above the grid section.
 
 - **Order:** clock, weather, health. Each widget is a slot with the same frame (`.widget`, a glass card using the `.health` tokens) and its own `data-testid` (`widget-clock`, `widget-weather`, `widget-health`).
-- **Layout (OQ-3; Kare's review of #770, #772):** at 1440px and wider, one row: clock and weather at a fixed width (220px and 300px), health takes the rest. Below 1440px, clock and weather share the first row and health is full width below (at 1024–1439px health is too narrow beside them). At 720px and below, the same, with today's narrow rules (short date, no place, no high/low). With health hidden or off, clock and weather share the row. With only health, it is full width. With nothing on, the area renders nothing and leaves no gap.
+- **Layout (OQ-3; Kare's review of #770, #772):** at 1440px and wider, one row: clock and weather at a fixed width (236px and 316px; 220px and 300px before #777 widened their side padding to 32px, so the content width is unchanged), health takes the rest. Below 1440px, clock and weather share the first row and health is full width below (at 1024–1439px health is too narrow beside them). At 720px and below, the same, with today's narrow rules (short date, no place, no high/low). With health hidden or off, clock and weather share the row. With only health, it is full width. With nothing on, the area renders nothing and leaves no gap.
 - **Clock and weather stay lazy.** `GlanceStrip.tsx` becomes the lazy module that exports the clock and weather bodies. Their slots are in the entry chunk with fixed minimum heights, so the slot is the right size before the chunk arrives. A failed chunk keeps the silent boundary, and the slot collapses only after the failure.
 - **Health stays in the entry chunk.** `StatusBar` becomes the health widget's body. It keeps its `data-testid="status-bar"`, `role="status"`, every `health-*` test id, the quick-peek popover and its positioning. `canRetry={!isKid}` stays.
 - **Reserved space (#745).** While services load, the health slot has the height of its loaded "operational" state for this person: with details if `healthDetails` is not hidden, without if it is. The "Checking services…" verdict draws inside that height, and the details area is held empty (no spinner, no shimmer). The headline and subline each hold the height of a typical loaded line in every state, so how a font wraps the loading and the loaded copy can't change the card's height (#771). With details hidden, the counts sit on their own line under the subline. Weather's slot is reserved while its state is `loading`. States that add a row only when there is news (STALE with Retry, not monitored with "Connect a status source", "No services yet") may still grow; that is new information, not a load jump.
@@ -177,9 +177,9 @@ ALTER TABLE system_settings ADD COLUMN IF NOT EXISTS health_enabled BOOLEAN NOT 
 | ↳ Counts and meter | `healthDetails` not hidden | `setting-health-bar` (kept, so its tests carry over) |
 | Numbers on tiles | `tiles` not hidden (OQ-2) | `setting-widget-tiles` |
 
-- A widget the household has off still has its row, with the switch disabled and the help line "Off for everyone. An admin can turn it on." The person's choice is kept for when it comes back.
-- "Counts and meter" is disabled while Health is off for this person or the household.
-- Each switch saves the whole list through one `PATCH /api/me {hiddenWidgets}`, optimistic with rollback (today's AC-010 rule).
+- A widget the household has off still has its row, with the switch disabled and the help line "Off for everyone. Your choice is kept for when an admin turns it on." The person's choice is kept for when it comes back: `aria-checked` says it, while the switch is drawn in the off position, since nothing shows (Kare's review of #770, #777).
+- "Counts and meter" is disabled while Health is off for this person or the household, and drawn off the same way. Its help line says why: "Turn on Health to choose this." when the person has Health hidden, the household-off line when the household has Health off (#777).
+- Each switch saves the whole list through one `PATCH /api/me {hiddenWidgets}`, optimistic with rollback (today's AC-010 rule). A rollback shows "Couldn't save — try again." in a `role=status` line, as Admin → Widgets does (#777). Saves go one at a time, each sending the newest list; a save with no answer in 10 seconds counts as failed, so it can't hold back later changes.
 - Kids have no My settings for widgets, as today.
 
 ## 5. User stories
@@ -272,7 +272,7 @@ ALTER TABLE system_settings ADD COLUMN IF NOT EXISTS health_enabled BOOLEAN NOT 
 | ID | Criterion | Priority |
 |----|-----------|----------|
 | AC-027 | Admin → Widgets has a Health switch, on by default, that saves `healthEnabled` on change and reloads the widget info, like Clock. | Must |
-| AC-028 | My settings has the §4.6 Widgets group. Each switch shows the person's own choice; a household-off widget's switch is disabled with "Off for everyone. An admin can turn it on."; "Counts and meter" is disabled while Health is hidden or off. Each change sends one `PATCH /api/me {hiddenWidgets}`. | Must |
+| AC-028 | My settings has the §4.6 Widgets group. Each switch shows the person's own choice; a household-off widget's switch is disabled with "Off for everyone. Your choice is kept for when an admin turns it on."; "Counts and meter" is disabled while Health is hidden or off. Each change sends one `PATCH /api/me {hiddenWidgets}`. | Must |
 | AC-029 | The old "Show status bar" and "Show widgets" rows are gone. Every switch has a 44×44px target and an accessible name (v19). | Must |
 
 ### Gates

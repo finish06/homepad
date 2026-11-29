@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe, toHaveNoViolations } from 'jest-axe';
-import SettingsPanel from './SettingsPanel';
+import SettingsPanel, { HOUSEHOLD_OFF } from './SettingsPanel';
 import { listLibrary } from '../api';
 
 expect.extend(toHaveNoViolations);
@@ -101,20 +101,83 @@ describe('My settings → Widgets (AC-028)', () => {
     const clock = screen.getByTestId('setting-widget-clock');
     expect(clock).toBeDisabled();
     expect(clock).toHaveAttribute('aria-checked', 'true'); // the person's own choice is kept
-    expect(clock).toHaveAccessibleDescription('Off for everyone. An admin can turn it on.');
+    expect(clock).toHaveAccessibleDescription(HOUSEHOLD_OFF);
     await userEvent.click(clock);
     expect(onSet).not.toHaveBeenCalled();
     expect(screen.getByTestId('setting-widget-weather')).toBeEnabled();
-    expect(screen.getAllByText('Off for everyone. An admin can turn it on.')).toHaveLength(1);
+    expect(screen.getAllByText(HOUSEHOLD_OFF)).toHaveLength(1);
   });
 
-  it('"Counts and meter" is disabled while Health is hidden or off', () => {
+  it('#777 — the household-off help says the choice is kept', () => {
+    expect(HOUSEHOLD_OFF).toBe('Off for everyone. Your choice is kept for when an admin turns it on.');
+  });
+
+  it('#777 — a row that can’t be used is drawn off; aria-checked keeps the choice', () => {
+    renderPanel({
+      household: { clock: false, weather: true, health: true },
+      hiddenWidgets: ['health'],
+      onSetHiddenWidgets: vi.fn(),
+    });
+    const clock = screen.getByTestId('setting-widget-clock');
+    expect(clock).toHaveAttribute('data-drawn', 'off');
+    expect(clock).toHaveAttribute('aria-checked', 'true');
+    const details = screen.getByTestId('setting-health-bar');
+    expect(details).toHaveAttribute('data-drawn', 'off');
+    expect(details).toHaveAttribute('aria-checked', 'true');
+    // A switch the person can use draws what it says.
+    expect(screen.getByTestId('setting-widget-weather')).not.toHaveAttribute('data-drawn');
+    expect(screen.getByTestId('setting-widget-health')).not.toHaveAttribute('data-drawn');
+  });
+
+  it('"Counts and meter" is disabled while Health is hidden or off, and says why', () => {
     const { unmount } = renderPanel({ hiddenWidgets: ['health'], onSetHiddenWidgets: vi.fn() });
     expect(screen.getByTestId('setting-health-bar')).toBeDisabled();
+    // #777 — hidden by this person: they can fix it themselves.
+    expect(screen.getByTestId('setting-health-bar')).toHaveAccessibleDescription('Turn on Health to choose this.');
     unmount();
     renderPanel({ household: { ...ALL_ON, health: false }, hiddenWidgets: [], onSetHiddenWidgets: vi.fn() });
     expect(screen.getByTestId('setting-health-bar')).toBeDisabled();
     expect(screen.getByTestId('setting-widget-health')).toBeDisabled();
+    // Off for the household: the same reason as Health's own row.
+    expect(screen.getByTestId('setting-health-bar')).toHaveAccessibleDescription(HOUSEHOLD_OFF);
+    expect(screen.queryByText('Turn on Health to choose this.')).not.toBeInTheDocument();
+  });
+
+  it('with Health on, "Counts and meter" has no help line', () => {
+    renderPanel({ hiddenWidgets: [], onSetHiddenWidgets: vi.fn() });
+    expect(screen.getByTestId('setting-health-bar')).toBeEnabled();
+    expect(screen.getByTestId('setting-health-bar')).not.toHaveAttribute('aria-describedby');
+  });
+
+  it('#777 — a failed save is announced in a status line; nothing shows otherwise', () => {
+    const { rerender } = renderPanel({ hiddenWidgets: [], onSetHiddenWidgets: vi.fn() });
+    const status = within(screen.getByTestId('settings-widget-prefs')).getByTestId('widget-prefs-status');
+    expect(status).toHaveAttribute('role', 'status');
+    expect(status).toBeEmptyDOMElement();
+    rerender(
+      <SettingsPanel
+        isAdmin
+        scope="personal"
+        showUptimeDisplay
+        onSaveSettings={vi.fn().mockResolvedValue(undefined)}
+        showUptimeDisplayPref
+        onSetUptimeDisplay={vi.fn()}
+        density="compact"
+        onSetDensity={vi.fn()}
+        onClose={vi.fn()}
+        household={ALL_ON}
+        hiddenWidgets={[]}
+        onSetHiddenWidgets={vi.fn()}
+        widgetSaveFailed
+      />,
+    );
+    expect(screen.getByTestId('widget-prefs-status')).toHaveTextContent('Couldn’t save — try again.');
+    expect(screen.getByTestId('widget-prefs-status')).toHaveAttribute('data-state', 'error');
+  });
+
+  it('#777 — a failure that landed while the panel was closed shows when it opens', () => {
+    renderPanel({ hiddenWidgets: [], onSetHiddenWidgets: vi.fn(), widgetSaveFailed: true });
+    expect(screen.getByTestId('widget-prefs-status')).toHaveTextContent('Couldn’t save — try again.');
   });
 
   it('numbers on tiles have no household switch', () => {

@@ -52,6 +52,7 @@ export default function SettingsPanel({
   showUptimeDisplay,
   hiddenWidgets = [],
   onSetHiddenWidgets,
+  widgetSaveFailed = false,
   household = ALL_ON,
   role = 'member',
   showUptimeDisplayPref,
@@ -87,6 +88,8 @@ export default function SettingsPanel({
   // role, for visibleWidgets.
   hiddenWidgets?: readonly string[];
   onSetHiddenWidgets?: (next: readonly string[]) => void;
+  // #777 — the newest save failed and the switches went back.
+  widgetSaveFailed?: boolean;
   household?: Household;
   role?: string;
   showUptimeDisplayPref: boolean;
@@ -187,7 +190,13 @@ export default function SettingsPanel({
                 onSetDensity={onSetDensity}
               />
               {onSetHiddenWidgets && (
-                <WidgetPrefs hidden={hiddenWidgets} onSet={onSetHiddenWidgets} household={household} role={role} />
+                <WidgetPrefs
+                  hidden={hiddenWidgets}
+                  onSet={onSetHiddenWidgets}
+                  saveFailed={widgetSaveFailed}
+                  household={household}
+                  role={role}
+                />
               )}
               {hasPassword && <ChangePassword email={email} />}
             </>
@@ -328,9 +337,11 @@ function PersonalSettings({
 const ALL_ON: Household = { clock: true, weather: true, health: true };
 
 // SPEC-health-widget §4.6 / AC-028 — My settings → Widgets. One switch per
-// widget and widget part; on means "I see it". Each shows the person's own
-// choice, even while the household has that widget off (the choice is kept
-// for when it comes back). Every change saves the whole list, once.
+// widget and widget part; on means "I see it". Each keeps the person's own
+// choice (aria-checked), even while the household has that widget off (the
+// choice is kept for when it comes back). A switch that can't be used is drawn
+// in the off position, since nothing shows (#777). Every change saves the
+// whole list, once.
 const WIDGET_ROWS: { key: WidgetKey; label: string; testId: string; sub?: boolean }[] = [
   { key: 'clock', label: 'Clock', testId: 'setting-widget-clock' },
   { key: 'weather', label: 'Weather', testId: 'setting-widget-weather' },
@@ -340,16 +351,19 @@ const WIDGET_ROWS: { key: WidgetKey; label: string; testId: string; sub?: boolea
   { key: 'tiles', label: 'Numbers on tiles', testId: 'setting-widget-tiles' },
 ];
 
-const HOUSEHOLD_OFF = 'Off for everyone. An admin can turn it on.';
+export const HOUSEHOLD_OFF = 'Off for everyone. Your choice is kept for when an admin turns it on.';
+export const NEEDS_HEALTH = 'Turn on Health to choose this.';
 
 function WidgetPrefs({
   hidden,
   onSet,
+  saveFailed,
   household,
   role,
 }: {
   hidden: readonly string[];
   onSet: (next: readonly string[]) => void;
+  saveFailed: boolean;
   household: Household;
   role: string;
 }) {
@@ -365,29 +379,44 @@ function WidgetPrefs({
         Widgets
       </h3>
       <p className="settings-section-note">Choose what you see at the top of your dashboard.</p>
+      {/* #777 — a failed save puts the switch back; say so, as Admin → Widgets does. */}
+      <span
+        className="settings-save-flag"
+        role="status"
+        aria-live="polite"
+        data-testid="widget-prefs-status"
+        data-state={saveFailed ? 'error' : undefined}
+      >
+        {saveFailed ? 'Couldn’t save — try again.' : ''}
+      </span>
       <dl className="settings-kv">
         {WIDGET_ROWS.map(({ key, label, testId, sub }) => {
-          const householdOff = key in household && !household[key as keyof Household];
-          // "Counts and meter" needs Health, from this person and the household.
-          const disabled = householdOff || (key === 'healthDetails' && !shown.health);
+          // "Counts and meter" is part of Health, so it is off for everyone
+          // when Health is, and needs this person's Health on too.
+          const householdKey = (key === 'healthDetails' ? 'health' : key) as keyof Household;
+          const householdOff = householdKey in household && !household[householdKey];
+          const needsHealth = !householdOff && key === 'healthDetails' && !shown.health;
+          const disabled = householdOff || needsHealth;
+          const help = householdOff ? HOUSEHOLD_OFF : needsHealth ? NEEDS_HEALTH : null;
           const labelId = `widget-pref-${key}-label`;
           const helpId = `widget-pref-${key}-help`;
           return (
             <div key={key} className={`settings-kv-row settings-kv-row--control${sub ? ' settings-kv-row--sub' : ''}`}>
               <dt>
                 <span id={labelId}>{label}</span>
-                {householdOff && (
+                {help && (
                   <span id={helpId} className="settings-kv-help">
-                    {HOUSEHOLD_OFF}
+                    {help}
                   </span>
                 )}
               </dt>
               <dd>
                 <Switch
                   labelId={labelId}
-                  describedBy={householdOff ? helpId : undefined}
+                  describedBy={help ? helpId : undefined}
                   testId={testId}
                   on={!hidden.includes(key)}
+                  drawnOff={disabled}
                   disabled={disabled}
                   onClick={() => toggle(key)}
                 />

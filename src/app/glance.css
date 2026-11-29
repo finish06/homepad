@@ -51,6 +51,15 @@
 .glance-date-short {
   display: none;
 }
+/* #777 — at ≤720 the clock and weather cards share the health card's 20px
+   left edge. Only the side padding changes, so the slot's reserved height in
+   index.css holds; it lives here to keep the entry stylesheet in budget. */
+@media (max-width: 720px) {
+  .widget--clock,
+  .widget--weather {
+    padding: 16px 20px;
+  }
+}
 @media (max-width: 1023px) {
   .glance-date-long,
   .glance-place {
