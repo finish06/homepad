@@ -341,7 +341,7 @@ type TransferTx struct {
 // account count the plan was made from can't move until commit
 // (SPEC-household-basics AC-028/AC-029). The locks are always taken in that
 // order, and the account paths never take the import lock, so they can't
-// deadlock. The transaction is READ COMMITTED, so a waiting apply reads the
+// deadlock. The demo reset (ResetDemo) takes both in the same order too. The transaction is READ COMMITTED, so a waiting apply reads the
 // first one's result once it gets the locks. fn's error rolls everything back
 // and is returned as is.
 func (s *Store) InTransferTx(ctx context.Context, accountLimit int, fn func(tx *TransferTx) error) error {

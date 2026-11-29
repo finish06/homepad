@@ -412,6 +412,13 @@ type testLimiter struct {
 	last map[string]time.Time
 }
 
+// reset forgets every admin's last test (SPEC-demo-mode: after a reset).
+func (l *testLimiter) reset() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.last = nil
+}
+
 func (l *testLimiter) allow(userID string, now time.Time) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()

@@ -65,6 +65,22 @@ describe('adminServerSettings (AC-007, AC-036)', () => {
     await expect(adminServerSettings()).rejects.toThrow();
   });
 
+  // SPEC-demo-mode AC-017 — the demo's 403 is told apart from other failures.
+  it('rejects a 403 demo read with code demo; any other failure has no code', async () => {
+    respond(403, { error: 'demo', message: 'This is turned off in the demo.' });
+    await expect(adminServerSettings()).rejects.toMatchObject({ code: 'demo' });
+    for (const [status, body, asText] of [
+      [403, 'admin role required', true],
+      [403, { error: 'forbidden' }, false],
+      [500, { error: 'demo' }, false],
+    ] as const) {
+      respond(status, body, asText);
+      const err = await adminServerSettings().catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(Error);
+      expect((err as { code?: string }).code).toBeUndefined();
+    }
+  });
+
   it('reads envOnly as false unless it is true', async () => {
     respond(200, { settings: [] });
     await expect(adminServerSettings()).resolves.toEqual({ envOnly: false, settings: [] });

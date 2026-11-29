@@ -318,6 +318,12 @@ type Options struct {
 	// Deps, when set, edits the server's Deps last (SPEC-admin-server-settings:
 	// Getenv, Context, SettingsReloadEvery, ResolveHost …).
 	Deps func(*api.Deps)
+	// Demo turns demo mode on (SPEC-demo-mode). Empty is implied, and the
+	// database is seeded as main seeds it in demo mode: the library seed,
+	// then the demo login and board. Demo.Password is hashed at
+	// bcrypt.MinCost. The guarded client is public-only unless
+	// Widgets.Outbound is set.
+	Demo *api.Demo
 }
 
 // NewEnvWith is NewEnv with the given options.
@@ -354,6 +360,14 @@ func newServerWith(t *testing.T, gatusURL string, opts Options) *Env {
 	if opts.Registration != nil {
 		registration = *opts.Registration
 	}
+	var demo api.Demo
+	if opts.Demo != nil {
+		demo = seedDemo(t, ctx, store, *opts.Demo)
+		opts.Empty = true
+		if opts.Widgets.Outbound == nil {
+			opts.Widgets.Outbound = widgets.NewClient(widgets.WithPublicOnly())
+		}
+	}
 	deps := api.Deps{
 		Store:          store,
 		Poller:         gatus.NewPoller(gatus.NewClient(gatusURL), time.Hour),
@@ -364,6 +378,7 @@ func newServerWith(t *testing.T, gatusURL string, opts Options) *Env {
 		Limits:         opts.Limits,
 		TrustedProxies: opts.TrustedProxies,
 		OIDC:           opts.OIDC,
+		Demo:           demo,
 	}
 	if opts.Empty {
 		deps = withWidgets(t, deps, store, opts.Widgets)
@@ -440,6 +455,35 @@ func truncate(t *testing.T, ctx context.Context, dsn string) {
 		`TRUNCATE server_settings, kid_allowed_services, sessions, system_settings, user_collapsed_categories, user_layout, favorites, service_icons, library_apps, services, categories, users RESTART IDENTITY CASCADE`); err != nil {
 		t.Fatalf("truncate: %v", err)
 	}
+}
+
+// DemoPassword is the password NewEnvWith's Demo option uses when the
+// Demo it is given has none.
+const DemoPassword = api.DefaultDemoPassword
+
+// seedDemo seeds an emptied database as main does in demo mode and returns d
+// with its password hash set.
+func seedDemo(t *testing.T, ctx context.Context, store *storage.Store, d api.Demo) api.Demo {
+	t.Helper()
+	d.On = true
+	if d.Email == "" {
+		d.Email = api.DefaultDemoEmail
+	}
+	if d.Password == "" {
+		d.Password = DemoPassword
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(d.Password), bcrypt.MinCost)
+	if err != nil {
+		t.Fatalf("hash demo password: %v", err)
+	}
+	d.PasswordHash = string(hash)
+	if _, err := store.SeedLibraryIfEmpty(ctx); err != nil {
+		t.Fatalf("seed library: %v", err)
+	}
+	if _, err := store.SeedDemoIfNoUsers(ctx, d.Email, d.PasswordHash); err != nil {
+		t.Fatalf("demo seed: %v", err)
+	}
+	return d
 }
 
 func seedUser(t *testing.T, ctx context.Context, store *storage.Store, email, password, role string) string {

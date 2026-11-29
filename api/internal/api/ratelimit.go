@@ -358,6 +358,13 @@ func (l *failureLimiter) fail(key string) (logIt bool) {
 	return false
 }
 
+// reset forgets every key (SPEC-demo-mode: after the demo database is reset).
+func (l *failureLimiter) reset() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.byKey = map[string]*failures{}
+}
+
 // clear forgets key's failures after a success.
 func (l *failureLimiter) clear(key string) {
 	l.mu.Lock()

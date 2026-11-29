@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -332,4 +333,122 @@ func TestClient_ErrorsCarryNoURLOrHeader(t *testing.T) {
 		var we *Error
 		assert.True(t, errors.As(err, &we), "every client error is a typed widget error")
 	}
+}
+
+// SPEC-demo-mode AC-015, §6.5 — the public-only option. On a public demo
+// every visitor is an admin, so the server must not fetch private, loopback,
+// carrier-grade NAT or unique-local addresses for them. Today's client is
+// unchanged: those stay allowed without the option (AC-003).
+
+var nonPublic = []string{
+	"10.0.0.5", "10.255.255.255",
+	"172.16.0.1", "172.31.255.254",
+	"192.168.0.1", "192.168.255.255",
+	"127.0.0.1", "127.8.9.10", "::1",
+	"100.64.0.1", "100.127.255.254",
+	"fc00::1", "fd12:3456::1",
+	"::ffff:10.0.0.5", "::ffff:127.0.0.1", // IPv4-mapped
+	"64:ff9b::a00:5", "64:ff9b::7f00:1", // NAT64 of 10.0.0.5 and 127.0.0.1
+}
+
+var public = []string{"93.184.216.34", "100.63.255.255", "100.128.0.1", "172.32.0.1", "2001:db8::1", "2606:4700::1111"}
+
+func TestIsNonPublicIP(t *testing.T) {
+	for _, s := range nonPublic {
+		assert.True(t, IsNonPublicIP(net.ParseIP(s)), "%s is not public", s)
+	}
+	for _, s := range public {
+		assert.False(t, IsNonPublicIP(net.ParseIP(s)), "%s is public", s)
+	}
+	assert.True(t, IsNonPublicIP(nil))
+}
+
+func TestClient_PublicOnlyRefusesByLiteral(t *testing.T) {
+	assert.True(t, NewClient(WithPublicOnly()).PublicOnly())
+	assert.False(t, NewClient().PublicOnly(), "off unless asked for")
+	for _, ip := range append(nonPublic, "169.254.169.254", "0.0.0.0") {
+		host := ip
+		if strings.Contains(ip, ":") {
+			host = "[" + ip + "]"
+		}
+		d := &recordingDialer{}
+		var out map[string]any
+		err := NewClient(WithPublicOnly(), WithDialer(d.dial)).GetJSON(context.Background(),
+			mustURL(t, "http://"+host+":8080/"), nil, false, &out)
+		assert.ErrorIs(t, err, ErrBlockedAddress, ip)
+		assert.Zero(t, d.n.Load(), "%s: no connection may be attempted", ip)
+	}
+}
+
+func TestClient_PublicOnlyRefusesByResolvedName(t *testing.T) {
+	res := fakeResolver{}
+	for i, ip := range nonPublic {
+		res["host"+strconv.Itoa(i)+".example.com"] = []string{ip}
+	}
+	res["mixed.example.com"] = []string{"93.184.216.34", "10.0.0.5"}
+	for host := range res {
+		d := &recordingDialer{}
+		var out map[string]any
+		err := NewClient(WithPublicOnly(), WithResolver(res), WithDialer(d.dial)).GetJSON(context.Background(),
+			mustURL(t, "http://"+host+"/"), nil, false, &out)
+		assert.ErrorIs(t, err, ErrBlockedAddress, host)
+		assert.Zero(t, d.n.Load(), "%s: no connection may be attempted", host)
+	}
+}
+
+// A public address still works: the guard passes it and the dial goes to it.
+// The dialer sends the connection to a local test server, so nothing leaves
+// the machine.
+func TestClient_PublicOnlyAllowsAPublicAddress(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	defer srv.Close()
+	local := strings.TrimPrefix(srv.URL, "http://")
+	var dialed []string
+	toLocal := func(ctx context.Context, network, addr string) (net.Conn, error) {
+		dialed = append(dialed, addr)
+		var nd net.Dialer
+		return nd.DialContext(ctx, network, local)
+	}
+	res := fakeResolver{"app.example.com": {"93.184.216.34"}}
+	var out map[string]any
+	err := NewClient(WithPublicOnly(), WithResolver(res), WithDialer(toLocal)).GetJSON(context.Background(),
+		mustURL(t, "http://app.example.com:8443/"), nil, false, &out)
+	require.NoError(t, err)
+	assert.Equal(t, true, out["ok"])
+	assert.Equal(t, []string{"93.184.216.34:8443"}, dialed)
+}
+
+// Today's client is unchanged: loopback and private answers are allowed.
+func TestClient_DefaultAllowsPrivateAndLoopback(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	defer srv.Close()
+	var out map[string]any
+	require.NoError(t, NewClient().GetJSON(context.Background(), mustURL(t, srv.URL), nil, false, &out))
+	resp, err := NewClient().HTTPClient().Get(srv.URL)
+	require.NoError(t, err)
+	resp.Body.Close()
+}
+
+// The plain *http.Client (Gatus, OIDC) has the same guard.
+func TestClient_PublicOnlyHTTPClient(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	defer srv.Close()
+	_, err := NewClient(WithPublicOnly()).HTTPClient().Get(srv.URL)
+	require.Error(t, err)
+	assert.ErrorIs(t, err, errBlockedDial)
+}
+
+// The Control hook is the last check, on the socket's own address.
+func TestPublicControlHookRefusesNonPublic(t *testing.T) {
+	c := NewClient(WithPublicOnly())
+	assert.ErrorIs(t, c.control("tcp4", "127.0.0.1:80", nil), errBlockedDial)
+	assert.ErrorIs(t, c.control("tcp4", "10.1.2.3:8096", nil), errBlockedDial)
+	assert.ErrorIs(t, c.control("tcp6", "[fd00::1]:80", nil), errBlockedDial)
+	assert.ErrorIs(t, c.control("tcp4", "169.254.169.254:80", nil), errBlockedDial)
+	assert.NoError(t, c.control("tcp4", "93.184.216.34:443", nil))
+	assert.NoError(t, NewClient().control("tcp4", "127.0.0.1:80", nil), "the default hook allows loopback")
 }

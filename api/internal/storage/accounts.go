@@ -11,8 +11,9 @@ import (
 
 // SPEC-household-basics — creating accounts safely: one lock serializes every
 // account insert (register, OIDC auto-create, kid create, invite create and
-// accept), which makes the first-admin bootstrap atomic (AC-003) and the
-// HOMEPAD_MAX_ACCOUNTS cap exact (AC-028).
+// accept, and the demo seed and reset of SPEC-demo-mode), which makes the
+// first-admin bootstrap atomic (AC-003) and the HOMEPAD_MAX_ACCOUNTS cap exact
+// (AC-028).
 
 // ErrAccountLimit is returned when creating an account or an invite would
 // pass HOMEPAD_MAX_ACCOUNTS.

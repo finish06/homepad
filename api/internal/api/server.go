@@ -73,6 +73,15 @@ type Deps struct {
 	ResolveHost       func(ctx context.Context, host string) ([]netip.Addr, error)
 	ProxyRefreshEvery time.Duration
 	ProxyRetryEvery   time.Duration
+
+	// Demo is HOMEPAD_DEMO and its login (SPEC-demo-mode). The zero value is
+	// off, and then nothing below changes anything. With it on, Outbound
+	// must be public-only (nil builds one), Demo.PasswordHash must be set,
+	// and with Context set the 6-hour reset runs.
+	Demo Demo
+	// DemoResetTicker makes the reset loop's ticker for an interval (tests);
+	// nil is time.NewTicker. The loop asks for DemoResetEvery.
+	DemoResetTicker func(every time.Duration) (<-chan time.Time, func())
 }
 
 type server struct {
@@ -127,6 +136,9 @@ type server struct {
 	// comparePassword is the bcrypt compare login uses; nil means
 	// bcrypt.CompareHashAndPassword. Tests inject a counting one.
 	comparePassword func(hash, password []byte) error
+
+	// demo is HOMEPAD_DEMO (SPEC-demo-mode); the zero value is off.
+	demo Demo
 }
 
 // New builds the API handler. A saved server setting that should stop the
@@ -145,6 +157,9 @@ func New(d Deps) http.Handler {
 func NewChecked(d Deps) (http.Handler, error) {
 	s := newServer(d)
 	h, _ := s.routes(d)
+	if err := s.checkDemo(); err != nil {
+		return h, err
+	}
 	return h, s.bootErr
 }
 
@@ -162,6 +177,7 @@ func newServer(d Deps) *server {
 		oidcTests:   newOIDCTestFlow(),
 		baseCtx:     d.Context,
 		lookupHost:  d.ResolveHost,
+		demo:        d.Demo,
 	}
 	s.passwordFails = newFailureLimiter(time.Now, passwordFailPolicy)
 	limits := d.Limits
@@ -183,7 +199,11 @@ func newServer(d Deps) *server {
 	// Defaults for anything left unwired, so every server has a working
 	// widget set (the manager's loop only runs where main starts it).
 	if s.outbound == nil {
-		s.outbound = widgets.NewClient()
+		if d.Demo.On {
+			s.outbound = widgets.NewClient(widgets.WithPublicOnly())
+		} else {
+			s.outbound = widgets.NewClient()
+		}
 	}
 	if s.widgetKinds == nil {
 		s.widgetKinds = providers.Default()
@@ -197,6 +217,10 @@ func newServer(d Deps) *server {
 		})
 	}
 	s.initSettings(d)
+	// SPEC-demo-mode §6.6 — the reset loop, in demo mode only.
+	if d.Demo.On && d.Context != nil && d.Store != nil {
+		go s.runDemoReset(d.Context, d.DemoResetTicker)
+	}
 	return s
 }
 
@@ -310,9 +334,10 @@ func (s *server) routes(d Deps) (http.Handler, []registeredRoute) {
 
 	// SPEC-signin-hardening §2.1 — each public sign-in route has a limit per
 	// client, and the bcrypt ones share the process ceiling; login also locks
-	// an email after 10 failures (handleLogin).
+	// an email after 10 failures (handleLogin). In demo mode the demo login
+	// skips the per-client limit and the lock (loginHandler, SPEC-demo-mode).
 	rt.handle("POST /api/register", classPublic, s.limited("POST /api/register", s.registerLimit, s.handleRegister))
-	rt.handle("POST /api/login", classPublic, s.limited("POST /api/login", s.loginLimit, s.handleLogin))
+	rt.handle("POST /api/login", classPublic, s.loginHandler(s.handleLogin))
 	rt.handle("POST /api/logout", classCatalogFree, s.handleLogout)
 	rt.handle("GET /api/me", classCatalogFree, s.handleMe)
 	rt.handle("PATCH /api/me", classCatalogFree, s.handlePatchMe)
@@ -354,7 +379,7 @@ func (s *server) routes(d Deps) (http.Handler, []registeredRoute) {
 	rt.handle("GET /api/system/config", classPublic, s.handleSystemConfig)
 	rt.handle("PATCH /api/admin/settings", classAdminOnly, s.handlePatchSystemSettings)
 	// SPEC-v26 — read-only admin view of allowlisted runtime env vars.
-	rt.handle("GET /api/admin/env-config", classAdminOnly, s.handleAdminEnvConfig)
+	rt.handle("GET /api/admin/env-config", classAdminOnly, s.notInDemo("GET /api/admin/env-config", s.handleAdminEnvConfig))
 
 	// SPEC-kid-accounts §7 — the admin Accounts API.
 	rt.handle("GET /api/admin/accounts", classAdminOnly, s.handleListAccounts)
@@ -409,11 +434,12 @@ func (s *server) routes(d Deps) (http.Handler, []registeredRoute) {
 	rt.handle("GET /api/admin/geocode", classAdminOnly, s.handleGeocode)
 
 	// SPEC-admin-server-settings §7 — server settings saved in the UI.
-	rt.handle("GET /api/admin/server-settings", classAdminOnly, s.handleGetServerSettings)
-	rt.handle("PATCH /api/admin/server-settings", classAdminOnly, s.handlePatchServerSettings)
-	rt.handle("DELETE /api/admin/server-settings/{key}", classAdminOnly, s.handleResetServerSetting)
-	rt.handle("POST /api/admin/server-settings/oidc/test", classAdminOnly, s.handleStartOIDCTest)
-	rt.handle("GET /api/admin/server-settings/oidc/test/{id}", classAdminOnly, s.handleOIDCTestStatus)
+	// SPEC-demo-mode §6.4 — all five are off in demo mode (notInDemo).
+	rt.handle("GET /api/admin/server-settings", classAdminOnly, s.notInDemo("GET /api/admin/server-settings", s.handleGetServerSettings))
+	rt.handle("PATCH /api/admin/server-settings", classAdminOnly, s.notInDemo("PATCH /api/admin/server-settings", s.handlePatchServerSettings))
+	rt.handle("DELETE /api/admin/server-settings/{key}", classAdminOnly, s.notInDemo("DELETE /api/admin/server-settings/{key}", s.handleResetServerSetting))
+	rt.handle("POST /api/admin/server-settings/oidc/test", classAdminOnly, s.notInDemo("POST /api/admin/server-settings/oidc/test", s.handleStartOIDCTest))
+	rt.handle("GET /api/admin/server-settings/oidc/test/{id}", classAdminOnly, s.notInDemo("GET /api/admin/server-settings/oidc/test/{id}", s.handleOIDCTestStatus))
 
 	// OIDC config is always advertised so the web client can gate its
 	// "Log in with PocketID" button. The login and callback routes are

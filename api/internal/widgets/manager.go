@@ -249,6 +249,24 @@ func (m *Manager) LoadAll(ctx context.Context) error {
 	return nil
 }
 
+// Reset is LoadAll after the whole database was replaced (the demo reset,
+// SPEC-demo-mode §6.6): it also drops the lock of every widget that isn't
+// loaded again, so the lock map holds at most one lock per configured widget
+// (#651), as a new Manager's would.
+func (m *Manager) Reset(ctx context.Context) error {
+	if err := m.LoadAll(ctx); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for id := range m.locks {
+		if _, ok := m.entries[id]; !ok {
+			delete(m.locks, id)
+		}
+	}
+	return nil
+}
+
 // Reload re-reads one widget after a config write: its state is dropped and
 // it is fetched at once (a disabled or deleted widget is removed).
 func (m *Manager) Reload(ctx context.Context, serviceID string) error {

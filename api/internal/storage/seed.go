@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // seedLibraryJSON is the committed catalog seed (the 39 homelab services,
@@ -53,6 +55,19 @@ func (s *Store) SeedLibraryIfEmpty(ctx context.Context) (int, error) {
 		return 0, fmt.Errorf("storage.SeedLibraryIfEmpty: acquire lock: %w", err)
 	}
 
+	n, err := seedLibrary(ctx, tx, entries)
+	if err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return 0, err
+	}
+	return n, nil
+}
+
+// seedLibrary is SeedLibraryIfEmpty's check-and-insert inside tx: the demo
+// reset runs it in its own transaction (SPEC-demo-mode §6.6).
+func seedLibrary(ctx context.Context, tx pgx.Tx, entries []seedEntry) (int, error) {
 	var n int
 	if err := tx.QueryRow(ctx, `SELECT count(*) FROM library_apps`).Scan(&n); err != nil {
 		return 0, fmt.Errorf("storage.SeedLibraryIfEmpty: count: %w", err)
@@ -69,9 +84,6 @@ func (s *Store) SeedLibraryIfEmpty(ctx context.Context) (int, error) {
 		); err != nil {
 			return 0, fmt.Errorf("storage.SeedLibraryIfEmpty: insert %q: %w", e.Name, err)
 		}
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return 0, err
 	}
 	return len(entries), nil
 }

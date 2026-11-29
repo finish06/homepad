@@ -50,6 +50,10 @@ func (s *server) handlePatchAdult(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if s.isDemoAccount(r, r.PathValue("id")) {
+		refuseDemo(w, patchAdultRoute, admin.ID)
+		return
+	}
 	var in struct {
 		Role *string `json:"role"`
 	}
@@ -102,6 +106,10 @@ func (s *server) handlePatchAdult(w http.ResponseWriter, r *http.Request) {
 func (s *server) handleRemoveAdult(w http.ResponseWriter, r *http.Request) {
 	admin, ok := s.requireAdmin(w, r)
 	if !ok {
+		return
+	}
+	if s.isDemoAccount(r, r.PathValue("id")) {
+		refuseDemo(w, removeAdultRoute, admin.ID)
 		return
 	}
 	removed, revoked, revokedResets, err := s.store.RemoveAdult(r.Context(), admin.ID, r.PathValue("id"))

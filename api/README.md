@@ -367,6 +367,64 @@ fields present are validated and written.
 anything else with 400. Migration `0013` remapped the old 1–8 tile counts
 (1→3, 2→4, 3→6, 4→6, 5→12, 6–8→12) and kept the old value in `grid_width_legacy`.
 
+## Demo mode
+
+Demo mode is for the public demo, [demo.gethomepad.dev](https://demo.gethomepad.dev),
+and nothing else. **A household should never set it.** Every visitor signs in
+as the same admin, so demo mode turns off what one visitor could use to lock
+out the others or reach the server. Spec:
+[`specs/SPEC-demo-mode.md`](../specs/SPEC-demo-mode.md).
+
+| Variable | Default | What it does |
+|---|---|---|
+| `HOMEPAD_DEMO` | off | `true`, `1`, `yes` or `on` turns demo mode on. `false`, `0`, `no`, `off` or unset is off. Any other value stops the API. |
+| `HOMEPAD_DEMO_EMAIL` | `homepad@gethomepad.dev` | The shared login. Read only in demo mode. A bad email stops the API. |
+| `HOMEPAD_DEMO_PASSWORD` | `homepad1` | Its password, 8 to 72 bytes. Read only in demo mode. It is never logged. |
+
+With demo mode on:
+
+- **Seed.** When the database has no users, boot makes the demo login (an
+  admin) and the demo board: 12 sections and 52 apps. Each app's Gatus key is
+  `demo_<slug>`. If the catalog isn't empty, only the login is made.
+- **Sign-in.** The demo login is never locked after wrong passwords and skips
+  the per-client limit. It still counts against the process-wide limit. Every
+  other account keeps both.
+- **Turned off.** Changing the demo account's password, a reset link for it,
+  and changing its role or removing it. The server settings and
+  `GET /api/admin/env-config`, for everyone. These answer 403
+  `This is turned off in the demo.` Everything else works as for any admin.
+- **Outbound.** Widgets, favicons, weather, sign-in and Gatus can't fetch
+  private, loopback, carrier-grade NAT or unique-local addresses.
+- **Reset.** Every 6 hours the API wipes every table and seeds it again, in
+  one transaction. Everyone is signed out. It skips the reset, and logs so,
+  when the oldest account isn't the demo account. The 6 hours is fixed.
+
+The boot log says demo mode is on, in one line that starts `demo: on for`.
+
+### On Cloud Run
+
+The demo runs on Google Cloud Run: the web, the API and Postgres in one
+instance. Set the API container's env like this:
+
+```
+HOMEPAD_DEMO=true
+HOMEPAD_TRUSTED_PROXIES=127.0.0.1,169.254.0.0/16
+PORT=8080
+GATUS_BASE_URL=https://gethomepad-status.web.app
+HOMEPAD_MAX_ACCOUNTS=12
+DATABASE_URL=<the Postgres sidecar>
+```
+
+- **One instance at most.** Each instance has its own database.
+- **`HOMEPAD_TRUSTED_PROXIES`.** The web container talks to the API on
+  `127.0.0.1`, and Cloud Run's own proxy is link-local. With this list the
+  sign-in limit keys on each visitor. Unset, every visitor shares one limit,
+  and the boot line says so.
+- **Gatus.** The checks for the board are in
+  [`deploy/demo/gatus-endpoints.json`](../deploy/demo/gatus-endpoints.json),
+  one per app. A test keeps the file in step with the board. The demo reads a
+  public copy of their results at `GATUS_BASE_URL`.
+
 ## Layout
 
 ```
