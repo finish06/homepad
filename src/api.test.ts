@@ -358,6 +358,13 @@ describe('deleteService', () => {
     mockFetch(null, 403);
     await expect(deleteService('s1')).resolves.toBe(false);
   });
+
+  it('SPEC-remove-tile OQ-5 — a 404 (already removed elsewhere) counts as gone, so no ghost rollback', async () => {
+    mockFetch(null, 404);
+    await expect(deleteService('s1')).resolves.toBe(true);
+    mockFetch(null, 500);
+    await expect(deleteService('s1')).resolves.toBe(false);
+  });
 });
 
 // ── v4 categories ──────────────────────────────────────────────────────────
@@ -685,6 +692,13 @@ describe('deleteService', () => {
 
   it('returns false on a non-204 (e.g. 403 non-admin)', async () => {
     mockFetch(null, 403);
+    await expect(deleteService('s1')).resolves.toBe(false);
+  });
+
+  it('SPEC-remove-tile OQ-5 — a 404 (already removed elsewhere) counts as gone, so no ghost rollback', async () => {
+    mockFetch(null, 404);
+    await expect(deleteService('s1')).resolves.toBe(true);
+    mockFetch(null, 500);
     await expect(deleteService('s1')).resolves.toBe(false);
   });
 });

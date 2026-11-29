@@ -1,0 +1,24 @@
+/* SPEC-remove-tile §4.5 — the App Library row that asks before a second copy.
+   Loaded with the lazy LibraryBrowse chunk, so the entry CSS budget is
+   untouched (AC-013). Buttons reuse .library-add / .library-added and are 44px
+   tall here (AC-012). */
+.library-dup {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.library-dup .library-add,
+.library-dup .library-added {
+  min-height: 44px;
+}
+.library-dup-text {
+  font-size: 13px;
+  font-weight: 600;
+  color: #475069;
+}
+.dark .library-dup-text {
+  color: #aab2c5;
+}

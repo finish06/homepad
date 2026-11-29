@@ -1,0 +1,168 @@
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import AppGrid from './AppGrid';
+import type { Category, Service } from '../api';
+import * as api from '../api';
+
+// SPEC-remove-tile §4.4 (#801) — removing an app from the grid: optimistic,
+// one DELETE, a toast, rollback on failure, and focus that never falls to
+// <body>. The confirm itself is TileEditModal.remove.test.tsx.
+
+vi.mock('../api', () => ({
+  categories: vi.fn(),
+  services: vi.fn(),
+  getCollapsedCategories: vi.fn(),
+  setCollapsedCategories: vi.fn(),
+  setFavorite: vi.fn(),
+  saveCategoryWidth: vi.fn(),
+  setCategoryOrder: vi.fn(),
+  createCategory: vi.fn(),
+  renameCategory: vi.fn(),
+  deleteCategory: vi.fn(),
+  deleteService: vi.fn(),
+  updateService: vi.fn(),
+  uploadIcon: vi.fn(),
+  deleteIcon: vi.fn(),
+  fetchIcon: vi.fn(),
+}));
+
+const cat = (id: string, name: string, sortIndex: number): Category => ({ id, name, sortIndex, gridWidth: 4 });
+const svc = (id: string, name: string, categoryId: string | null): Service =>
+  ({ id, name, categoryId, slug: id, description: '', url: `https://${id}.test`, icon: '', status: 'UNKNOWN', favorite: false, iconLight: false, iconDark: false }) as Service;
+
+// TileEditModal is a lazy chunk. Under CI load the first import of it can
+// take longer than findBy's 1s default (CI run 8281: the first test here
+// missed "Remove app"). Load the module once up front; the lazy import then
+// resolves from the module cache, as #799 did for SettingsPanel.
+beforeAll(async () => {
+  await import('./TileEditModal');
+});
+
+beforeEach(() => {
+  window.innerWidth = 1920;
+  vi.mocked(api.categories).mockResolvedValue([cat('c1', 'Media', 0), cat('c2', 'Tools', 1)]);
+  vi.mocked(api.services).mockResolvedValue([
+    svc('s1', 'Plex', 'c1'),
+    svc('s2', 'Sonarr', 'c1'),
+    svc('s3', 'Radarr', 'c1'),
+    svc('s4', 'Grafana', 'c2'),
+  ]);
+  vi.mocked(api.getCollapsedCategories).mockResolvedValue([]);
+});
+
+afterEach(() => vi.clearAllMocks());
+
+const tileNames = () => screen.getAllByTestId('tool-link').map((a) => a.textContent ?? '');
+const hasTile = (name: string) => tileNames().some((t) => t.includes(name));
+
+async function removeVia(u: ReturnType<typeof userEvent.setup>, name: string) {
+  await u.click(await screen.findByRole('button', { name: `Edit ${name}` }));
+  await u.click(await screen.findByRole('button', { name: 'Remove app' }));
+  await u.click(screen.getByTestId('tile-remove-yes'));
+}
+
+describe('SPEC-remove-tile — removing an app from the grid', () => {
+  it('AC-004 — the tile goes before the DELETE settles, one call, then a success toast', async () => {
+    let settle!: (ok: boolean) => void;
+    vi.mocked(api.deleteService).mockReturnValue(new Promise<boolean>((r) => (settle = r)));
+    const u = userEvent.setup();
+    render(<AppGrid isAdmin editMode />);
+    await screen.findByRole('button', { name: 'Edit Sonarr' });
+    await removeVia(u, 'Sonarr');
+
+    await waitFor(() => expect(hasTile('Sonarr')).toBe(false));
+    expect(screen.queryByTestId('tile-edit-modal')).toBeNull();
+    expect(api.deleteService).toHaveBeenCalledTimes(1);
+    expect(api.deleteService).toHaveBeenCalledWith('s2');
+    settle(true);
+    expect(await screen.findByTestId('tile-toast')).toHaveTextContent('Sonarr removed.');
+    expect(hasTile('Sonarr')).toBe(false);
+  });
+
+  it('AC-006 — focus moves to the next tile\'s pencil in the same box', async () => {
+    vi.mocked(api.deleteService).mockResolvedValue(true);
+    const u = userEvent.setup();
+    render(<AppGrid isAdmin editMode />);
+    await screen.findByRole('button', { name: 'Edit Sonarr' });
+    await removeVia(u, 'Sonarr');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit Radarr' })).toHaveFocus());
+  });
+
+  it('AC-006 — the last tile in a box: focus moves to the previous tile\'s pencil', async () => {
+    vi.mocked(api.deleteService).mockResolvedValue(true);
+    const u = userEvent.setup();
+    render(<AppGrid isAdmin editMode />);
+    await screen.findByRole('button', { name: 'Edit Radarr' });
+    await removeVia(u, 'Radarr');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit Sonarr' })).toHaveFocus());
+  });
+
+  it('AC-006 — the only tile in a box: focus moves to the box title, never <body>', async () => {
+    vi.mocked(api.deleteService).mockResolvedValue(true);
+    const u = userEvent.setup();
+    render(<AppGrid isAdmin editMode />);
+    await screen.findByRole('button', { name: 'Edit Grafana' });
+    await removeVia(u, 'Grafana');
+    const tools = screen
+      .getAllByTestId('box-title')
+      .find((h) => h.textContent === 'Tools')!;
+    await waitFor(() => expect(tools).toHaveFocus());
+  });
+
+  it('AC-005 — a failed DELETE puts the tile back in its place, says so, and focuses its pencil', async () => {
+    vi.mocked(api.deleteService).mockResolvedValue(false);
+    const u = userEvent.setup();
+    render(<AppGrid isAdmin editMode />);
+    await screen.findByRole('button', { name: 'Edit Sonarr' });
+    const before = tileNames();
+    await removeVia(u, 'Sonarr');
+
+    expect(await screen.findByTestId('tile-toast')).toHaveTextContent(
+      "Couldn't remove Sonarr. It's back on the dashboard.",
+    );
+    await waitFor(() => expect(tileNames()).toEqual(before));
+    const media = screen.getAllByTestId('app-grid-box').find((b) => within(b).queryByText('Plex'))!;
+    const order = within(media).getAllByTestId('tool-link').map((a) => a.textContent ?? '');
+    expect(order.findIndex((t) => t.includes('Sonarr'))).toBe(1);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit Sonarr' })).toHaveFocus());
+  });
+
+  it('OQ-5 — a 404 (removed elsewhere first) counts as removed: no ghost tile comes back', async () => {
+    vi.mocked(api.deleteService).mockResolvedValue(true); // deleteService maps 404 to true (api.test.ts)
+    const u = userEvent.setup();
+    render(<AppGrid isAdmin editMode />);
+    await screen.findByRole('button', { name: 'Edit Sonarr' });
+    await removeVia(u, 'Sonarr');
+    expect(await screen.findByTestId('tile-toast')).toHaveTextContent('Sonarr removed.');
+    expect(hasTile('Sonarr')).toBe(false);
+  });
+
+  it('AC-006 — a rollback never takes focus from what the user moved on to', async () => {
+    let settle!: (ok: boolean) => void;
+    vi.mocked(api.deleteService).mockReturnValue(new Promise<boolean>((r) => (settle = r)));
+    const u = userEvent.setup();
+    render(<AppGrid isAdmin editMode />);
+    await screen.findByRole('button', { name: 'Edit Sonarr' });
+    await removeVia(u, 'Sonarr');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit Radarr' })).toHaveFocus());
+    // The user moves on: opens Grafana's dialog while the DELETE is pending.
+    await u.click(screen.getByRole('button', { name: 'Edit Grafana' }));
+    const title = await screen.findByTestId('tile-field-title');
+    await waitFor(() => expect(title).toHaveFocus());
+    settle(false);
+    expect(await screen.findByTestId('tile-toast')).toHaveTextContent("Couldn't remove Sonarr.");
+    await waitFor(() => expect(hasTile('Sonarr')).toBe(true));
+    expect(title).toHaveFocus();
+  });
+
+  it('Keep sends nothing and the tile stays', async () => {
+    const u = userEvent.setup();
+    render(<AppGrid isAdmin editMode />);
+    await u.click(await screen.findByRole('button', { name: 'Edit Sonarr' }));
+    await u.click(await screen.findByRole('button', { name: 'Remove app' }));
+    await u.click(screen.getByTestId('tile-remove-keep'));
+    expect(api.deleteService).not.toHaveBeenCalled();
+    expect(hasTile('Sonarr')).toBe(true);
+  });
+});

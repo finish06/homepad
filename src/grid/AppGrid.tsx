@@ -25,6 +25,7 @@ import {
   categories as fetchCategories,
   createCategory,
   deleteCategory,
+  deleteService,
   getCollapsedCategories,
   renameCategory,
   saveCategoryWidth,
@@ -660,6 +661,96 @@ export default function AppGrid({
     [updateSvcs],
   );
 
+  // SPEC-remove-tile §4.4 — "Remove app" from the edit dialog. The dialog
+  // closes and the app leaves the shared array at once (grid, launcher,
+  // Recently opened); then one DELETE. On failure it goes back where it was.
+  // The pencil that opened the dialog goes with the tile, so `removeFocus`
+  // tells the layout effect below where focus goes once the grid has drawn:
+  // the neighbour in the box's own list (not DOM order), else the box title.
+  const removeFocus = useRef<
+    | { kind: 'gone'; id: string; boxId: string; next: string | null }
+    | { kind: 'back'; id: string; from: Element | null }
+    | null
+  >(null);
+  // What the removal put focus on. A rollback moves focus to the restored
+  // pencil only if it is still there: anything the user did meanwhile (another
+  // dialog, the search) wins.
+  const focusAfterRemove = useRef<Element | null>(null);
+  // The boxes this render drew, read at press time (a fresh array each render).
+  const boxesNow = useRef(viewBoxes);
+  boxesNow.current = viewBoxes;
+  const removeService = useCallback(
+    async (id: string) => {
+      // The list's entry now (icon changes from the dialog included), not the
+      // dialog's opening copy: it names the toasts and is what a rollback puts
+      // back. Gone already (a reload meanwhile): nothing to remove.
+      const list0 = svcs ?? [];
+      const at = list0.findIndex((s) => s.id === id);
+      setEditTarget(null);
+      if (at < 0) return;
+      const snapshot = list0[at];
+      // For the rollback's place: the app that followed it, so removals made
+      // meanwhile don't shift it.
+      const afterId = list0[at + 1]?.id;
+      const box = boxesNow.current.find((b) => b.tools.some((t) => t.id === id));
+      const i = box ? box.tools.findIndex((t) => t.id === id) : -1;
+      const next = box ? (box.tools[i + 1] ?? box.tools[i - 1])?.id ?? null : null;
+      removeFocus.current = { kind: 'gone', id, boxId: box?.id ?? '', next };
+      focusAfterRemove.current = null;
+      updateSvcs((list) => list.filter((s) => s.id !== id));
+      const ok = await Promise.resolve()
+        .then(() => deleteService(id))
+        .catch(() => false);
+      if (ok) {
+        if (aliveRef.current) setToast({ msg: `${snapshot.name} removed.`, kind: 'success' });
+        return;
+      }
+      // The rollback runs even if the grid has gone meanwhile: the provider's
+      // array (launcher, Favorites) must get the app back either way.
+      updateSvcs((list) => {
+        if (list.some((s) => s.id === id)) return list;
+        const k = afterId ? list.findIndex((s) => s.id === afterId) : -1;
+        const j = k >= 0 ? k : Math.min(at, list.length);
+        return [...list.slice(0, j), snapshot, ...list.slice(j)];
+      });
+      if (!aliveRef.current) return;
+      removeFocus.current = { kind: 'back', id, from: focusAfterRemove.current };
+      setToast({ msg: `Couldn't remove ${snapshot.name}. It's back on the dashboard.`, kind: 'error' });
+    },
+    [svcs, updateSvcs, setToast],
+  );
+  // AC-006 — after a removal: the neighbour's pencil, else the box title, else
+  // any control left in the grid; never <body>. After a rollback: the restored
+  // tile's pencil, unless focus has moved on from where we left it. Both plans
+  // are one-shot: they act in the commit that draws the change (the removal
+  // and the rollback are each one batched update) and are dropped either way,
+  // so focus never jumps later.
+  useLayoutEffect(() => {
+    const plan = removeFocus.current;
+    const grid = gridRef.current;
+    if (!plan || !grid) return;
+    const pencilOf = (id: string) =>
+      findTileWrap(grid, id)?.querySelector<HTMLElement>('[data-testid="tile-edit"]') ?? null;
+    removeFocus.current = null;
+    if (plan.kind === 'gone') {
+      const box = Array.from(grid.querySelectorAll<HTMLElement>('[data-box-id]')).find(
+        (el) => el.dataset.boxId === plan.boxId,
+      );
+      const target =
+        (plan.next ? pencilOf(plan.next) : null) ??
+        box?.querySelector<HTMLElement>('[data-testid="box-title"]') ??
+        grid.querySelector<HTMLElement>('[data-testid="tool-link"], button:not([disabled]), a[href]');
+      target?.focus({ preventScroll: true });
+      focusAfterRemove.current = target ?? null;
+      return;
+    }
+    const pencil = pencilOf(plan.id);
+    const active = document.activeElement;
+    if (pencil && ((plan.from && active === plan.from) || !active || active === document.body)) {
+      pencil.focus({ preventScroll: true });
+    }
+  });
+
   // #240 — per-tile favorite toggle (restores the control the old Catalog ⋯ menu
   // had). Optimistic pin/unpin with rollback on a failed POST/DELETE; `next` is
   // captured up front so the persist can't send a stale value (the favorites bug
@@ -905,6 +996,7 @@ export default function AppGrid({
             onClose={closeEdit}
             onPatch={(partial) => patchService(editTarget.service.id, partial)}
             onToast={(msg, kind) => setToast({ msg, kind })}
+            onRemove={(service) => void removeService(service.id)}
           />
         </Suspense>
         </ChunkErrorBoundary>

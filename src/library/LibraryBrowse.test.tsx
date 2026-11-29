@@ -41,6 +41,7 @@ function renderBrowse(props: Partial<React.ComponentProps<typeof LibraryBrowse>>
         isAdmin={props.isAdmin ?? false}
         onManageLibrary={props.onManageLibrary}
         targetCategory={props.targetCategory}
+        services={props.services}
       />
     </ThemeProvider>,
   );
@@ -122,10 +123,12 @@ describe('A16 — add from the library', () => {
     expect(await screen.findByTestId('library-added-L2')).toHaveTextContent(/added/i);
   });
 
-  it('"Add again" adds a second copy (no dedupe — D6)', async () => {
+  it('"Add again" still adds a second copy (D6), behind one question (SPEC-remove-tile AC-010)', async () => {
     renderBrowse();
     // L2 is already added; its affordance still lets you add again.
     await userEvent.click(await screen.findByTestId('library-added-L2'));
+    expect(addFromLibrary).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByTestId('library-add-another-L2'));
     await waitFor(() => expect(addFromLibrary).toHaveBeenCalledWith('L2', undefined));
   });
 });
@@ -404,6 +407,7 @@ describe('the target box (AC-010)', () => {
     await waitFor(() => expect(addFromLibrary).toHaveBeenCalledWith('L1', 'c7'));
     // An "Add again" on an already-added offer goes there too.
     await u.click(screen.getByTestId('library-added-L2'));
+    await u.click(screen.getByTestId('library-add-another-L2'));
     await waitFor(() => expect(addFromLibrary).toHaveBeenCalledWith('L2', 'c7'));
   });
 
@@ -435,7 +439,129 @@ describe('the target box (AC-010)', () => {
     // The Added filter, then "Add again" from the "Other" group.
     await u.click(screen.getByRole('radio', { name: 'Added' }));
     await u.click(within(groupOf('T3')).getByTestId('library-added-T3'));
+    await u.click(within(groupOf('T3')).getByTestId('library-add-another-T3'));
     await waitFor(() => expect(addFromLibrary).toHaveBeenCalledWith('T3', 'c7'));
     expect(vi.mocked(addFromLibrary).mock.calls.every((c) => c[1] === 'c7')).toBe(true);
+  });
+});
+
+// SPEC-remove-tile §4.5 (#801) — the duplicate guard. Prod had five tiles
+// added twice from the Library, because one press of "✓ Added" added another
+// copy. Now that press asks first; "on the dashboard" also counts an app with
+// the same address, and the dashboard's own list is what decides.
+describe('SPEC-remove-tile — the App Library duplicate guard', () => {
+  const onBoard = (over: Partial<Service>): Service => ({ ...NEW_SERVICE, id: 'sx', ...over });
+
+  it('AC-009 — an app with the offer as its sourceLibraryId makes it "Added", whatever the hint says', async () => {
+    renderBrowse({ services: [onBoard({ sourceLibraryId: 'L1', url: 'https://elsewhere.x' })] });
+    expect(await screen.findByTestId('library-added-L1')).toHaveTextContent(/added/i);
+    expect(screen.queryByTestId('library-add-L1')).toBeNull();
+  });
+
+  it('AC-009 — an app with the same address makes it "Added" (case, trailing slash)', async () => {
+    renderBrowse({ services: [onBoard({ sourceLibraryId: null, url: 'HTTPS://JF.X/' })] });
+    expect(await screen.findByTestId('library-added-L1')).toBeInTheDocument();
+  });
+
+  it('AC-009 — a different path or scheme is not the same address', async () => {
+    renderBrowse({ services: [onBoard({ url: 'https://jf.x/other' }), onBoard({ id: 'sy', url: 'http://jf.x' })] });
+    expect(await screen.findByTestId('library-add-L1')).toBeInTheDocument();
+  });
+
+  it('AC-009 — the Not added filter hides an offer matched by address', async () => {
+    const u = userEvent.setup();
+    renderBrowse({ services: [onBoard({ url: 'https://jf.x' }), onBoard({ id: 'sv', sourceLibraryId: 'L2', url: 'https://other.x' })] });
+    await screen.findByTestId('library-added-L1');
+    await u.click(screen.getByRole('radio', { name: 'Not added' }));
+    expect(screen.queryAllByTestId('library-row')).toHaveLength(0);
+    expect(screen.getByTestId('library-no-matches')).toHaveTextContent('Every app is already added.');
+  });
+
+  it('AC-010 — pressing "✓ Added" asks, with Cancel focused, and sends nothing', async () => {
+    const u = userEvent.setup();
+    renderBrowse({ services: [onBoard({ url: 'https://jf.x' })] });
+    await u.click(await screen.findByTestId('library-added-L1'));
+    const ask = screen.getByTestId('library-dup-L1');
+    expect(ask).toHaveTextContent('Already on the dashboard.');
+    expect(screen.getByTestId('library-dup-cancel-L1')).toHaveFocus();
+    expect(screen.getByTestId('library-dup-cancel-L1')).toHaveAccessibleName('Cancel, keep one Jellyfin');
+    expect(screen.getByTestId('library-add-another-L1')).toHaveAccessibleName('Add another Jellyfin to my dashboard');
+    expect(addFromLibrary).not.toHaveBeenCalled();
+  });
+
+  it('AC-010 — Cancel puts the row back and focuses "✓ Added"; nothing is sent', async () => {
+    const u = userEvent.setup();
+    renderBrowse({ services: [onBoard({ url: 'https://jf.x' })] });
+    await u.click(await screen.findByTestId('library-added-L1'));
+    await u.click(screen.getByTestId('library-dup-cancel-L1'));
+    expect(screen.queryByTestId('library-dup-L1')).toBeNull();
+    expect(screen.getByTestId('library-added-L1')).toHaveFocus();
+    expect(addFromLibrary).not.toHaveBeenCalled();
+  });
+
+  it('AC-010 — "Add another" sends one add and the row goes back to "✓ Added"', async () => {
+    const u = userEvent.setup();
+    const onAdded = vi.fn();
+    renderBrowse({ onAdded, services: [onBoard({ url: 'https://jf.x' })] });
+    await u.click(await screen.findByTestId('library-added-L1'));
+    await u.click(screen.getByTestId('library-add-another-L1'));
+    await waitFor(() => expect(addFromLibrary).toHaveBeenCalledTimes(1));
+    expect(addFromLibrary).toHaveBeenCalledWith('L1', undefined);
+    expect(onAdded).toHaveBeenCalledWith(NEW_SERVICE);
+    expect(await screen.findByTestId('library-added-L1')).toBeInTheDocument();
+    expect(screen.queryByTestId('library-dup-L1')).toBeNull();
+  });
+
+  it('AC-010 — after "Add another", focus stays on that row\'s "✓ Added" while the add is in flight', async () => {
+    let settle!: (v: Awaited<ReturnType<typeof addFromLibrary>>) => void;
+    vi.mocked(addFromLibrary).mockReturnValue(new Promise((r) => (settle = r)));
+    const u = userEvent.setup();
+    renderBrowse({ services: [onBoard({ url: 'https://jf.x' })] });
+    await u.click(await screen.findByTestId('library-added-L1'));
+    await u.click(screen.getByTestId('library-add-another-L1'));
+    const added = screen.getByTestId('library-added-L1');
+    expect(added).toHaveAttribute('aria-disabled', 'true');
+    expect(added).toHaveFocus();
+    // A press while it is in flight asks nothing and adds nothing more.
+    await u.click(added);
+    expect(screen.queryByTestId('library-dup-L1')).toBeNull();
+    settle({ ok: true, status: 201, service: NEW_SERVICE });
+    await waitFor(() => expect(added).not.toHaveAttribute('aria-disabled'));
+    expect(addFromLibrary).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('library-added-L1')).toHaveFocus();
+  });
+
+  it('AC-010 — a new search drops the question, so it never comes back on its own', async () => {
+    const u = userEvent.setup();
+    renderBrowse({ services: [onBoard({ url: 'https://jf.x' })] });
+    await u.click(await screen.findByTestId('library-added-L1'));
+    const search = screen.getByLabelText(/filter the app library/i);
+    await u.type(search, 'vault');
+    await u.clear(search);
+    expect(screen.queryByTestId('library-dup-L1')).toBeNull();
+    expect(screen.getByTestId('library-added-L1')).toBeInTheDocument();
+    expect(search).toHaveFocus();
+  });
+
+  it('AC-010 — only one row asks at a time', async () => {
+    const u = userEvent.setup();
+    renderBrowse({ services: [onBoard({ url: 'https://jf.x' }), onBoard({ id: 'sv', sourceLibraryId: 'L2', url: 'https://other.x' })] });
+    await u.click(await screen.findByTestId('library-added-L1'));
+    await u.click(screen.getByTestId('library-added-L2'));
+    expect(screen.queryByTestId('library-dup-L1')).toBeNull();
+    expect(screen.getByTestId('library-dup-L2')).toBeInTheDocument();
+  });
+
+  it('AC-011 — an offer not on the dashboard still adds on one press', async () => {
+    renderBrowse({ services: [] });
+    await userEvent.click(await screen.findByTestId('library-add-L1'));
+    await waitFor(() => expect(addFromLibrary).toHaveBeenCalledWith('L1', undefined));
+  });
+
+  it('AC-012 — jest-axe finds no violations while a row asks', async () => {
+    const u = userEvent.setup();
+    const { container } = renderBrowse({ services: [onBoard({ url: 'https://jf.x' })] });
+    await u.click(await screen.findByTestId('library-added-L1'));
+    expect(await axe(container)).toHaveNoViolations();
   });
 });

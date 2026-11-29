@@ -1,0 +1,25 @@
+/* SPEC-remove-tile §4.2, §4.3 — "Remove app" and its confirm in the tile edit
+   dialog's footer. Loaded with the lazy TileEditModal chunk, so the entry CSS
+   budget is untouched (AC-013). Colours reuse the dialog's danger tokens. */
+.tile-edit-remove {
+  align-self: center;
+  margin-right: auto;
+}
+.tile-remove-confirm {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.tile-remove-confirm-text {
+  margin: 0;
+  flex: 1 1 16rem;
+  font-size: 14px;
+  color: #404040;
+}
+.dark .tile-remove-confirm-text {
+  color: #e5e5e5;
+}
+.tile-remove-confirm-actions {
+  display: flex;
+  gap: 12px;
+  margin-left: auto;
+}

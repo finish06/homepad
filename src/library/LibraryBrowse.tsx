@@ -1,8 +1,10 @@
 import Modal from '../ui/Modal';
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { addFromLibrary, listLibrary, type LibraryOffer, type Service } from '../api';
 import { initialBadge } from '../lib/icons';
 import { categoryHue } from '../lib/categoryColor';
+import { addressKey } from '../lib/sameAddress';
+import './library-dup.css';
 
 // v9.3 §7.2 — the browse + add-from-library surface. A modal mirroring the v8
 // launcher's overlay/panel tokens (no new palette): it lists the admin-curated
@@ -32,6 +34,7 @@ export default function LibraryBrowse({
   isAdmin = false,
   onManageLibrary,
   targetCategory,
+  services,
 }: {
   onClose: () => void;
   // Called with each freshly-copied service so the dashboard can reflect it
@@ -46,6 +49,10 @@ export default function LibraryBrowse({
   // names the box and every add files into it, whatever group the offer is
   // listed under. Absent (the Gear): "App Library", adds land in Uncategorized.
   targetCategory?: { id: string; title: string };
+  // SPEC-remove-tile §4.5 — the apps on the dashboard now (App's shared
+  // array). An offer counts as added when one of them came from it or has
+  // its address. Absent (isolated renders): the server's `added` hint alone.
+  services?: Service[] | null;
 }) {
   const [offers, setOffers] = useState<LibraryOffer[] | null>(null);
   const [query, setQuery] = useState('');
@@ -54,6 +61,11 @@ export default function LibraryBrowse({
   // The id currently being added — disables its button so a double-click can't
   // fire two copies by accident (an intentional "Add again" still can).
   const [busyId, setBusyId] = useState<string | null>(null);
+  // SPEC-remove-tile §4.5 — the one row asking "Already on the dashboard."
+  // before a second copy, and where focus goes when it closes.
+  const [askId, setAskId] = useState<string | null>(null);
+  const askCancelRef = useRef<HTMLButtonElement>(null);
+  const refocusAdded = useRef<string | null>(null);
   // Politely announced to screen readers after each successful add (§9).
   const [announce, setAnnounce] = useState('');
   const panelRef = useRef<HTMLDivElement>(null);
@@ -98,6 +110,55 @@ export default function LibraryBrowse({
     }
   }
 
+  // SPEC-remove-tile AC-009 — on the dashboard: the server's hint, an app
+  // copied from this offer, or an app at the same address.
+  // One pass over the dashboard per change of it, so each offer is two set
+  // lookups, not a scan with URL parses on every render.
+  const onBoard = useMemo(() => {
+    const sources = new Set<string>();
+    const addresses = new Set<string>();
+    for (const s of services ?? []) {
+      if (s.sourceLibraryId) sources.add(s.sourceLibraryId);
+      const k = addressKey(s.url);
+      if (k) addresses.add(k);
+    }
+    return { sources, addresses };
+  }, [services]);
+  // The server's hint is fetched each time the Library opens, so it can only
+  // go stale while it is open (another admin removing the last copy). OR-ing
+  // it errs toward asking first, never toward a silent duplicate.
+  // Each offer's address key, parsed once per library load.
+  const offerKeys = useMemo(() => new Map((offers ?? []).map((o) => [o.id, addressKey(o.url)] as const)), [offers]);
+  const isAdded = useCallback(
+    (o: LibraryOffer) => {
+      if (o.added || onBoard.sources.has(o.id)) return true;
+      const k = offerKeys.get(o.id) ?? addressKey(o.url);
+      return k !== '' && onBoard.addresses.has(k);
+    },
+    [onBoard, offerKeys],
+  );
+
+  // Cancel takes focus when a row asks; when it closes (Cancel, or "Add
+  // another"), focus goes back to that row's "✓ Added", which stays
+  // focusable (aria-disabled, not disabled) while its add is in flight.
+  useEffect(() => {
+    if (askId) {
+      askCancelRef.current?.focus();
+      return;
+    }
+    const id = refocusAdded.current;
+    refocusAdded.current = null;
+    if (id) panelRef.current?.querySelector<HTMLElement>(`[data-testid="library-added-${id}"]`)?.focus();
+  }, [askId]);
+
+  // A question never outlives its row's view: a new search or filter drops it.
+  useEffect(() => setAskId(null), [query, show]);
+
+  function cancelAsk() {
+    refocusAdded.current = askId;
+    setAskId(null);
+  }
+
   async function add(offer: LibraryOffer) {
     setBusyId(offer.id);
     const r = await addFromLibrary(offer.id, targetCategory?.id);
@@ -118,13 +179,13 @@ export default function LibraryBrowse({
     return offers.filter(
       (o) =>
         // SPEC-ui-quick-wins AC-015 — the Added filter combines with the text one.
-        (show === 'all' || (show === 'added') === o.added) &&
+        (show === 'all' || (show === 'added') === isAdded(o)) &&
         (q === '' ||
           o.name.toLowerCase().includes(q) ||
           o.description.toLowerCase().includes(q) ||
           o.suggestedCategory.toLowerCase().includes(q)),
     );
-  }, [offers, query, show]);
+  }, [offers, query, show, isAdded]);
 
   // SPEC-ui-quick-wins §3.6 / AC-014 — one group per suggested category, in the
   // order of each group's first offer in the admin's library order; offers with
@@ -172,7 +233,9 @@ export default function LibraryBrowse({
     refocusAt.current = null;
     // The row is still there (All or Added view): focus never left it.
     if (panel.contains(document.activeElement)) return;
-    const buttons = panel.querySelectorAll<HTMLElement>('.library-row button:not([disabled])');
+    const buttons = panel.querySelectorAll<HTMLElement>(
+      '.library-row button:not([disabled]):not([aria-disabled="true"])',
+    );
     const fallback = panel.querySelector<HTMLElement>('input[name="library-show"]:checked');
     (buttons[i] ?? buttons[buttons.length - 1] ?? fallback)?.focus();
   }, [visible, busyId]);
@@ -343,14 +406,48 @@ export default function LibraryBrowse({
                             {o.suggestedCategory}
                           </span>
                         )}
-                        {o.added ? (
+                        {askId === o.id ? (
+                          // SPEC-remove-tile AC-010 — one question before a
+                          // second copy (v9 D6 keeps "Add another" possible).
+                          <div className="library-dup" data-testid={`library-dup-${o.id}`}>
+                            <span className="library-dup-text">Already on the dashboard.</span>
+                            <button
+                              type="button"
+                              ref={askCancelRef}
+                              data-testid={`library-dup-cancel-${o.id}`}
+                              aria-label={`Cancel, keep one ${o.name}`}
+                              onClick={cancelAsk}
+                              className="library-added"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="button"
+                              data-testid={`library-add-another-${o.id}`}
+                              aria-label={`Add another ${o.name} to my dashboard`}
+                              disabled={busyId === o.id}
+                              onClick={() => {
+                                // One focus path: back to this row's "✓ Added"
+                                // (the row stays in every view, it is added).
+                                refocusAdded.current = o.id;
+                                setAskId(null);
+                                void add(o);
+                              }}
+                              className="library-add"
+                            >
+                              Add another
+                            </button>
+                          </div>
+                        ) : isAdded(o) ? (
                           <button
                             type="button"
                             data-testid={`library-added-${o.id}`}
-                            aria-label={`Add another ${o.name} to my dashboard`}
-                            title="Add again"
-                            disabled={busyId === o.id}
-                            onClick={() => addFromRow(o, rowIndex.get(o.id) ?? 0)}
+                            aria-label={`${o.name} is on the dashboard. Add another?`}
+                            title="Already on the dashboard"
+                            aria-disabled={busyId === o.id || undefined}
+                            onClick={() => {
+                              if (busyId !== o.id) setAskId(o.id);
+                            }}
                             className="library-added"
                           >
                             <span aria-hidden="true">✓</span> Added

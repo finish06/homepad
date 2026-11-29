@@ -13,6 +13,7 @@ import {
 import { iconSrc, initialBadge, validateIconFile } from '../lib/icons';
 import { addressKind, type AddressKind } from '../lib/sandbox';
 import WidgetSection, { useWidgetEditor } from '../widgets/WidgetSection';
+import './tile-remove.css';
 
 // v23 §4.2 — the per-option hint shown under the click-action selector.
 // Kare §8.1.2 — copy is "exact". The "(default)" marker lives in the description,
@@ -55,6 +56,7 @@ export default function TileEditModal({
   onClose,
   onPatch,
   onToast,
+  onRemove,
 }: {
   service: Service;
   categories: Category[];
@@ -66,6 +68,10 @@ export default function TileEditModal({
   // icon change (immediate) or the saved text fields (on Save) without a reload.
   onPatch: (partial: Partial<Service>) => void;
   onToast: (message: string, kind: 'success' | 'error') => void;
+  // SPEC-remove-tile §4.2 — "Remove app". The dialog only asks; the caller
+  // closes it and removes the app (optimistic, with rollback). Without it the
+  // dialog has no Remove button.
+  onRemove?: (service: Service) => void;
 }) {
   const [title, setTitle] = useState(service.name);
   const [url, setUrl] = useState(service.url);
@@ -94,6 +100,9 @@ export default function TileEditModal({
   const [error, setError] = useState('');
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  // SPEC-remove-tile §4.3 — the "Remove {name}?" footer strip (the whole app,
+  // not an icon variant: that is confirmRemove above).
+  const [confirmTileRemove, setConfirmTileRemove] = useState(false);
   // v22 §5.1 — the active icon theme tab. ALWAYS opens on 'light' (AC-007),
   // regardless of the app theme or which variant(s) exist.
   const [activeTab, setActiveTab] = useState<IconVariant>('light');
@@ -123,6 +132,11 @@ export default function TileEditModal({
   const darkTabRef = useRef<HTMLButtonElement>(null);
   const keepEditingRef = useRef<HTMLButtonElement>(null);
   const removeKeepRef = useRef<HTMLButtonElement>(null);
+  const tileRemoveRef = useRef<HTMLButtonElement>(null);
+  const tileRemoveKeepRef = useRef<HTMLButtonElement>(null);
+  // Set when Keep closes the remove strip, so focus goes back to "Remove app"
+  // once the action row has mounted again (AC-003).
+  const refocusTileRemove = useRef(false);
 
   // §8.2 note — open focus lands on Title (the field most often edited), not the
   // literal first focusable node (the ✕).
@@ -144,6 +158,22 @@ export default function TileEditModal({
   useEffect(() => {
     if (confirmRemove) removeKeepRef.current?.focus();
   }, [confirmRemove]);
+
+  // SPEC-remove-tile §4.3 — same pattern for the app's remove strip: Keep is
+  // focused when it appears, and "Remove app" gets focus back after Keep.
+  useEffect(() => {
+    if (confirmTileRemove) {
+      tileRemoveKeepRef.current?.focus();
+    } else if (refocusTileRemove.current) {
+      refocusTileRemove.current = false;
+      tileRemoveRef.current?.focus();
+    }
+  }, [confirmTileRemove]);
+
+  function keepTile() {
+    refocusTileRemove.current = true;
+    setConfirmTileRemove(false);
+  }
 
   // UX §2.4 — the switch shows only for Inline overlay, and is usable only for
   // an address on another origin. The live check is the overlay's own
@@ -191,6 +221,9 @@ export default function TileEditModal({
     : '';
 
   function attemptDismiss() {
+    // SPEC-remove-tile — close or the scrim with the remove strip up drops the
+    // strip first, so the discard question (or the close) shows at once.
+    setConfirmTileRemove(false);
     if (dirty) {
       setConfirmDiscard(true);
       return;
@@ -204,6 +237,11 @@ export default function TileEditModal({
       // Esc while the discard strip is up = "Keep editing" (the safe default).
       if (confirmDiscard) {
         setConfirmDiscard(false);
+        return;
+      }
+      // SPEC-remove-tile AC-003 — and with the remove strip up it means Keep.
+      if (confirmTileRemove) {
+        keepTile();
         return;
       }
       attemptDismiss();
@@ -233,6 +271,9 @@ export default function TileEditModal({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    // SPEC-remove-tile §4.2 — no save while the remove strip is up (Enter in a
+    // field would otherwise race a PATCH against the DELETE).
+    if (confirmTileRemove || busy) return;
     setError('');
     if (!title.trim() || !url.trim()) {
       setError('Title and URL are required.');
@@ -808,7 +849,41 @@ export default function TileEditModal({
           )}
         </div>
 
-        {confirmDiscard ? (
+        {/* Three footer rows with distinct keys, so React remounts rather than
+            morphs the pressed button into Save (#322, SPEC-remove-tile AC-007). */}
+        {confirmTileRemove && onRemove ? (
+          <div
+            key="remove"
+            className="tile-edit-actions tile-remove-confirm"
+            data-testid="tile-remove-confirm"
+            role="alertdialog"
+            aria-label={`Remove ${service.name}`}
+          >
+            <p className="tile-remove-confirm-text">
+              <strong>Remove {service.name}?</strong> It goes from every dashboard in the household.
+            </p>
+            <div className="tile-remove-confirm-actions">
+              <button
+                type="button"
+                ref={tileRemoveKeepRef}
+                className="tile-edit-btn tile-edit-btn-secondary"
+                data-testid="tile-remove-keep"
+                onClick={keepTile}
+              >
+                Keep
+              </button>
+              <button
+                type="button"
+                className="tile-edit-btn tile-edit-btn-danger-outline"
+                data-testid="tile-remove-yes"
+                disabled={busy || iconBusy !== null}
+                onClick={() => onRemove(service)}
+              >
+                Remove app
+              </button>
+            </div>
+          </div>
+        ) : confirmDiscard ? (
           <div key="discard" className="tile-edit-actions tile-edit-discard" data-testid="tile-discard-confirm" role="alert">
             <span className="tile-edit-discard-text">Discard changes?</span>
             <button
@@ -831,6 +906,22 @@ export default function TileEditModal({
           </div>
         ) : (
           <div key="actions" className="tile-edit-actions">
+            {onRemove && (
+              <button
+                type="button"
+                ref={tileRemoveRef}
+                className="tile-edit-btn-text is-danger tile-edit-remove"
+                data-testid="tile-remove"
+                disabled={busy || iconBusy !== null}
+                onClick={() => {
+                  // One question at a time: the icon's own remove confirm closes.
+                  setConfirmRemove(false);
+                  setConfirmTileRemove(true);
+                }}
+              >
+                Remove app
+              </button>
+            )}
             <button
               type="button"
               className="tile-edit-btn tile-edit-btn-secondary"

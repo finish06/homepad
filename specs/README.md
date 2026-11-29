@@ -6,7 +6,7 @@ This directory holds the **current, authoritative** product specs and decisions 
 homepad. Historical specs for shipped versions v2–v10 are in
 [`specs/archive/`](./archive/).
 
-**Spec count.** "N specs" in `CLAUDE.md` and `docs/prd.md` means the feature specs indexed below: the top-level `specs/*.md` files other than `README.md`, `DECISIONS.md` and `test-plan-v1.md`. Count them with `ls specs/*.md | grep -v -e README -e DECISIONS -e test-plan-v1 | wc -l`. Subfolders (`specs/archive/`, `specs/ux/`) are not counted. On 2026-11-29 it is 64, and the section counts in the headings below add up to it (1 + 2 + 3 + 9 + 9 + 39 + 0 + 1).
+**Spec count.** "N specs" in `CLAUDE.md` and `docs/prd.md` means the feature specs indexed below: the top-level `specs/*.md` files other than `README.md`, `DECISIONS.md` and `test-plan-v1.md`. Count them with `ls specs/*.md | grep -v -e README -e DECISIONS -e test-plan-v1 | wc -l`. Subfolders (`specs/archive/`, `specs/ux/`) are not counted. On 2026-11-29 it is 65, and the section counts in the headings below add up to it (1 + 1 + 2 + 3 + 9 + 9 + 39 + 0 + 1).
 
 **Not counted:** [`DECISIONS.md`](./DECISIONS.md) is the decision record. [`test-plan-v1.md`](./test-plan-v1.md) is the AC-to-test methodology reference, not a feature spec.
 
@@ -32,6 +32,12 @@ homepad. Historical specs for shipped versions v2–v10 are in
 > `CHANGELOG.md`, the release PRs and the code at 18.6.0 (`5475545`).
 
 ---
+
+## Built with its spec — not released yet (1)
+
+| File | Feature | Status |
+|---|---|---|
+| [`SPEC-remove-tile.md`](./SPEC-remove-tile.md) | #801: "Remove app" in the tile edit dialog (admins; removes it for the whole household, with a confirm that names the app and a rollback on failure), and the App Library asks before adding a second copy of an app already on the dashboard (by library offer or address). Web only, no API change | BUILT with its spec in the #801 PR. §13 open choices take the recommended answer unless Caleb vetoes; Kare's design sign-off open |
 
 ## Built — not released yet (1)
 
