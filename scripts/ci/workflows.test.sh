@@ -62,7 +62,7 @@ check "AC-015 the api job runs from api/" job_has "$ci" api 'working-directory: 
 check "AC-015 the api job runs go vet ./..." job_has "$ci" api 'run: go vet \./\.\.\.'
 check "AC-015 the api job runs go test ./..." job_has "$ci" api 'run: go test \./\.\.\.'
 check "AC-018 the web job runs the CI script tests" job_has "$ci" web 'scripts/ci/docs-only\.test\.sh'
-for t in gate-surfaces playwright-image; do
+for t in gate-surfaces playwright-image api-upstream; do
   check "AC-018 the web job runs scripts/ci/$t.test.sh" job_has "$ci" web "scripts/ci/$t\.test\.sh"
 done
 

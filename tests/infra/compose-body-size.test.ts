@@ -5,15 +5,16 @@ import { describe, expect, it } from 'vitest';
 // SPEC-backup-import AC-027 — the compose install must accept a 16 MB restore.
 // nginx's default client_max_body_size is 1 MB, which 413s a backup with a few
 // uploaded icons before homepad-api ever sees it. Both compose nginx configs set
-// it inside `location /api/`, where the restore route lives. (The production
+// it inside `location ^~ /api/`, where the restore route lives. (The production
 // ingress is configured in Code/homelab and checked at release.)
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), 'utf8');
 
-// The body of the first `location /api/ { … }` block (no nested braces inside).
+// The body of the first `location ^~ /api/ { … }` block (no nested braces inside).
+// `^~` so the static-asset regex location can't take /api/…/x.png.
 function apiLocation(conf: string): string {
-  const m = conf.match(/location \/api\/ \{([^}]*)\}/);
-  expect(m, 'no `location /api/ { … }` block found').not.toBeNull();
+  const m = conf.match(/location \^~ \/api\/ \{([^}]*)\}/);
+  expect(m, 'no `location ^~ /api/ { … }` block found').not.toBeNull();
   return m![1];
 }
 

@@ -54,6 +54,7 @@ lock=$(commit_on lock package-lock.json)
 vite=$(commit_on vite vite.config.ts)
 nginx=$(commit_on nginx nginx.conf)
 docker=$(commit_on docker Dockerfile)
+entrypoint=$(commit_on entrypoint docker-entrypoint.d/40-homepad-api-upstream.sh)
 
 check "the grid (tiles, dnd, layout) runs the gate" is "$base" "$grid" "run=true"
 check "grid layout math runs the gate" is "$base" "$grid_math" "run=true"
@@ -70,6 +71,7 @@ check "a lockfile change runs the gate" is "$base" "$lock" "run=true"
 check "a Vite config change runs the gate (chunk/lazy specs)" is "$base" "$vite" "run=true"
 check "an nginx change runs the gate (csp.spec.ts asserts served headers)" is "$base" "$nginx" "run=true"
 check "a Dockerfile change runs the gate" is "$base" "$docker" "run=true"
+check "an image entrypoint script change runs the gate (it writes served config)" is "$base" "$entrypoint" "run=true"
 
 # --- what may skip it ------------------------------------------------------
 api=$(commit_on api api/internal/x.go)
