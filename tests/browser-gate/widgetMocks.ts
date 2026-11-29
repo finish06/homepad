@@ -143,7 +143,22 @@ export type WidgetMock = {
   tests: Record<string, unknown>[];
   settings: Record<string, unknown>[];
   info: typeof INFO_ON | typeof INFO_OFF;
+  // SPEC-health-triage — change what the next GET /api/services serves (a poll).
+  setServices: (fn: (list: ServiceRow[]) => ServiceRow[]) => void;
 };
+
+export type ServiceRow = { id: string; name: string; status: string; [k: string]: unknown };
+
+// SPEC-health-triage — a service that is down since `min` minutes ago (the
+// newest success then), or slow at `ms`; spread over a catalog row.
+export const downFor = (min: number) => ({
+  status: 'DOWN',
+  uptimeChecks: [
+    { success: true, timestamp: new Date(Date.now() - min * 60_000).toISOString() },
+    { success: false, timestamp: new Date().toISOString() },
+  ],
+});
+export const slowAt = (ms: number) => ({ status: 'DEGRADED', responseTimeMs: ms });
 
 export async function mockWidgets(
   page: Page,
@@ -159,10 +174,14 @@ export async function mockWidgets(
     // Another page's mock whose household settings this page reads, so one
     // test can drive the admin and a member as one household.
     household?: WidgetMock;
+    // SPEC-health-triage — reshape the served catalog (statuses, more apps).
+    services?: (list: ServiceRow[]) => ServiceRow[];
   } = {},
 ): Promise<WidgetMock> {
   const role = opts.role ?? 'member';
-  const { services, categories } = widgetCatalog();
+  const catalog = widgetCatalog();
+  const { categories } = catalog;
+  let services: ServiceRow[] = opts.services ? opts.services(catalog.services) : catalog.services;
   let saved = opts.savedWidget
     ? {
         kind: 'jellyfin',
@@ -179,7 +198,16 @@ export async function mockWidgets(
         lastCheckAt: now(),
       }
     : null;
-  const state: WidgetMock = { responses: [], puts: [], tests: [], settings: [], info: opts.info ?? INFO_OFF };
+  const state: WidgetMock = {
+    responses: [],
+    puts: [],
+    tests: [],
+    settings: [],
+    info: opts.info ?? INFO_OFF,
+    setServices: (fn) => {
+      services = fn(services);
+    },
+  };
 
   if (opts.density) {
     await page.addInitScript((d) => localStorage.setItem('homepad:tile-density', d), opts.density);

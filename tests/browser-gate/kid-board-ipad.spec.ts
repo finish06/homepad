@@ -153,4 +153,12 @@ test('a kid with the health bar on sees only their own apps counted, and no Retr
   await page.goto('/');
   await expect(page.getByTestId('health-subline')).toContainText(`${MAYA_APPS.length} services`);
   await expect(page.getByTestId('health-retry')).toHaveCount(0);
+  // SPEC-health-triage AC-020 — a kid never gets "Show only these".
+  await expect(page.getByTestId('health-attention-only')).toHaveCount(0);
+});
+
+test('kid default (health hidden): no health widget, so no attention row (SPEC-health-triage AC-020)', async ({ page }) => {
+  await openBoard(page, 1180, 820);
+  await expect(page.getByTestId('widget-health')).toHaveCount(0);
+  await expect(page.getByTestId('health-attention')).toHaveCount(0);
 });

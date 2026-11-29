@@ -253,3 +253,44 @@ describe('health off changes nothing else (AC-022)', () => {
     expect(screen.getByTestId('alert-bell-badge')).toBeInTheDocument();
   });
 });
+
+// SPEC-health-triage AC-021, TC-018 — the attention row lives in the health
+// widget, so hiding health (or the household turning it off) takes the chips
+// and the switch with it; WidgetArea passes the new props straight through.
+describe('WidgetArea — attention row (SPEC-health-triage)', () => {
+  beforeEach(() => setItems([svc('UP', 'a'), svc('DOWN', 'b')]));
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
+
+  it('passes the row props through to the health body', () => {
+    const onLocate = vi.fn();
+    const onVariant = vi.fn();
+    render(
+      <WidgetArea
+        visible={{ ...ALL, clock: false, weather: false }}
+        info={INFO}
+        canRetry
+        userId="u1"
+        onLocate={onLocate}
+        canFilter
+        attentionOnly
+        onAttentionOnly={vi.fn()}
+        onVariant={onVariant}
+      />,
+    );
+    expect(screen.getByTestId('health-attention-only')).toHaveAttribute('aria-pressed', 'true');
+    screen.getByTestId('health-attention-chip').click();
+    expect(onLocate).toHaveBeenCalledWith('b');
+    expect(onVariant).toHaveBeenLastCalledWith({ variant: 'attention', attention: 1 });
+  });
+
+  it('health hidden: no chips and no switch', () => {
+    render(
+      <WidgetArea visible={{ ...ALL, health: false, healthDetails: false }} info={INFO} canRetry canFilter attentionOnly />,
+    );
+    expect(screen.queryByTestId('health-attention')).toBeNull();
+    expect(screen.queryByTestId('health-attention-only')).toBeNull();
+  });
+});

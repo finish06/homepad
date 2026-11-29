@@ -6,7 +6,8 @@
 // clock injected, so every case is deterministic.
 import { describe, expect, it } from 'vitest';
 import type { Service } from '../api';
-import { formatLatency, tileStatusLine } from './tileStatus';
+import { formatLatency, outageSince, tileStatusLine } from './tileStatus';
+import { attentionList } from '../app/attention';
 
 // A minimal service; `over` overrides status / responseTimeMs / uptimeChecks.
 function svc(over: Partial<Service>): Service {
@@ -78,5 +79,50 @@ describe('SPEC-tile-density — tileStatusLine', () => {
     expect(formatLatency(1000)).toBe('1.0 s');
     expect(formatLatency(1900)).toBe('1.9 s');
     expect(formatLatency(2449)).toBe('2.4 s');
+  });
+});
+
+// SPEC-health-triage §5 — one helper, `outageSince`, for the tile's
+// "Offline · N min" and the health chip's "down 6m" (the two-surfaces rule).
+describe('SPEC-health-triage — outageSince (TC-005)', () => {
+  const at = (min: number) => new Date(NOW - min * 60_000).toISOString();
+  const checks = (...c: [boolean, number][]) => c.map(([success, min]) => ({ success, timestamp: at(min) }));
+
+  it('the newest success is the start; not an at-least', () => {
+    const s = svc({ status: 'DOWN', uptimeChecks: checks([true, 20], [true, 6], [false, 5], [false, 0]) });
+    expect(outageSince(s)).toEqual({ since: NOW - 6 * 60_000, atLeast: false });
+  });
+
+  it('no success in the window: the oldest check, as an at-least', () => {
+    const s = svc({ status: 'DOWN', uptimeChecks: checks([false, 20], [false, 10], [false, 0]) });
+    expect(outageSince(s)).toEqual({ since: NOW - 20 * 60_000, atLeast: true });
+  });
+
+  it('no checks, or a bad timestamp: null', () => {
+    expect(outageSince(svc({ status: 'DOWN' }))).toBeNull();
+    expect(outageSince(svc({ status: 'DOWN', uptimeChecks: [] }))).toBeNull();
+    expect(outageSince(svc({ status: 'DOWN', uptimeChecks: [{ success: true, timestamp: 'nope' }] }))).toBeNull();
+    expect(outageSince(svc({ status: 'DOWN', uptimeChecks: [{ success: false, timestamp: 'nope' }] }))).toBeNull();
+  });
+
+  it('window failed: the tile says the oldest check\'s age with "+" (OQ-7a), never a fixed window', () => {
+    const oneMin = svc({ status: 'DOWN', uptimeChecks: checks([false, 20], [false, 0]) });
+    expect(tileStatusLine(oneMin, NOW)).toBe('Offline · 20+ min');
+    const demo = svc({ status: 'DOWN', uptimeChecks: checks([false, 100], [false, 0]) });
+    expect(tileStatusLine(demo, NOW)).toBe('Offline · 100+ min');
+    const fresh = svc({ status: 'DOWN', uptimeChecks: [{ success: false, timestamp: new Date(NOW - 30_000).toISOString() }] });
+    expect(tileStatusLine(fresh, NOW)).toBe('Offline');
+  });
+
+  it('tile and chip give the same minutes for the same service and clock (AC-005)', () => {
+    for (const s of [
+      svc({ name: 'A', status: 'DOWN', uptimeChecks: checks([true, 6], [false, 0]) }),
+      svc({ name: 'B', status: 'DOWN', uptimeChecks: checks([false, 20], [false, 0]) }),
+      svc({ name: 'C', status: 'DOWN', uptimeChecks: checks([true, 45], [false, 0]) }),
+    ]) {
+      const tileMin = tileStatusLine(s, NOW).match(/(\d+)\+? min/)![1];
+      const chip = attentionList([s], NOW)[0].short;
+      expect(chip).toBe(`down ${tileMin}m${s.name === 'B' ? '+' : ''}`);
+    }
   });
 });

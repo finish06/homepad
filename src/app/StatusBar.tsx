@@ -14,14 +14,42 @@
 // chips remain quick-peek buttons — clicking one opens a popover listing that
 // bucket's services as links (Escape / outside-click / re-click dismiss).
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { safeHref } from '../lib/safeUrl';
 import { useServicesContext } from '../services';
 import type { Service, ServiceStatus } from '../api';
 import { BAND_CLASS, bandOf, isDown } from '../lib/statusBands';
+import { attentionLabel, attentionOrder, type AttentionItem } from './attention';
+import { forgetOnRealBlur, useOnUnmountWithFocus } from '../lib/focusKeep';
+import { readRowShown, writeRowShown } from './healthAttentionCache';
 
 // Which chip's popover is open (if any).
 type PeekStatus = 'UP' | 'DOWN_DEGRADED' | 'NOT_MONITORED';
+// SPEC-health-triage §4.1 — which element opened it: a count chip, or the
+// attention row's "+N more". Kept apart from the bucket, since both open DOWN.
+type PeekOpener = 'count' | 'more';
+
+export type HealthVariant = 'loading' | 'not-monitored' | 'stale' | 'attention' | 'operational';
+export type HealthVerdict = { variant: HealthVariant; attention: number };
+
+// SPEC-health-triage §4.1 — the chip cap: 3 above 720px, 2 at 720px and below.
+// Read during render, so the first paint has the right count; matchMedia is
+// absent in jsdom and very old browsers, which count as wide.
+const NARROW_QUERY = '(max-width: 720px)';
+// One MediaQueryList, not a new one per render: the panel re-renders every
+// second. Re-made only if window.matchMedia itself is replaced (tests do).
+let narrowMql: { mm: typeof window.matchMedia | undefined; list: MediaQueryList | null } | null = null;
+function narrowList(): MediaQueryList | null {
+  const mm = window.matchMedia;
+  if (!narrowMql || narrowMql.mm !== mm) narrowMql = { mm, list: mm?.(NARROW_QUERY) ?? null };
+  return narrowMql.list;
+}
+function subscribeNarrow(cb: () => void) {
+  const mq = narrowList();
+  mq?.addEventListener?.('change', cb);
+  return () => mq?.removeEventListener?.('change', cb);
+}
+const readNarrow = () => narrowList()?.matches ?? false;
 
 // Status-dot color coding in the popover, matching the tiles (Catalog.tsx):
 // UP green, DOWN/DEGRADED red, NOT_MONITORED dashed neutral ring.
@@ -89,12 +117,35 @@ function formatAgo(ageMs: number): string {
 // it sends (POST /api/status/refresh) is refused to a kid session, so the kid
 // shell passes false: the stale verdict still reports, but offers no action
 // that could only 403.
+// SPEC-health-triage — the attention row's props, all optional so an isolated
+// render is today's panel: `userId` keys the loading reserve's cache,
+// `onLocate` is a chip press, `canFilter` shows "Show only these" (adults
+// outside arranging; App decides), `attentionOnly`/`onAttentionOnly` are the
+// switch's state and its request, and `onVariant` reports the verdict up so
+// App never works out staleness or attention itself (§4.4).
 export default function StatusBar({
   showDetails = true,
   canRetry = true,
-}: { showDetails?: boolean; canRetry?: boolean } = {}) {
+  userId,
+  onLocate,
+  canFilter = false,
+  attentionOnly = false,
+  onAttentionOnly,
+  onVariant,
+}: {
+  showDetails?: boolean;
+  canRetry?: boolean;
+  userId?: string;
+  onLocate?: (serviceId: string) => void;
+  canFilter?: boolean;
+  attentionOnly?: boolean;
+  onAttentionOnly?: (on: boolean) => void;
+  // null once this panel unmounts, so a filter can't outlive it.
+  onVariant?: (v: HealthVerdict | null) => void;
+} = {}) {
   const ctx = useServicesContext();
   const [peek, setPeek] = useState<PeekStatus | null>(null);
+  const [peekOpener, setPeekOpener] = useState<PeekOpener>('count');
   // SPEC-v24 §12.2 — "Not now" on the NOT MONITORED state. Deliberately component
   // state and nothing more: the dismiss is session-scoped (OQ-4b), so it holds
   // while the panel stays mounted and is gone on the next load. Persisting it
@@ -109,6 +160,14 @@ export default function StatusBar({
   const [retryNote, setRetryNote] = useState<string | null>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const triggerRefs = useRef<Partial<Record<PeekStatus, HTMLButtonElement | null>>>({});
+  const moreRef = useRef<HTMLButtonElement | null>(null);
+  const headlineRef = useRef<HTMLHeadingElement>(null);
+  // AC-029a — set by the row as it unmounts with focus inside it; the layout
+  // effect below then moves focus to the headline, never <body>.
+  const rowHadFocus = useRef(false);
+  const narrow = useSyncExternalStore(subscribeNarrow, readNarrow, () => false);
+  // §4.2 — read once: did the row show after this user's last load?
+  const [reserveRow] = useState(() => readRowShown(userId));
 
   // Freshness self-tick — recompute the "updated Xs ago" label each second so it
   // counts up (and crosses the stale thresholds) without a new fetch.
@@ -125,7 +184,8 @@ export default function StatusBar({
     if (!peek) return;
     const handler = (e: MouseEvent) => {
       const target = e.target as Node;
-      const onTrigger = Object.values(triggerRefs.current).some((b) => b?.contains(target));
+      const onTrigger =
+        Object.values(triggerRefs.current).some((b) => b?.contains(target)) || !!moreRef.current?.contains(target);
       if (!onTrigger && !popoverRef.current?.contains(target)) setPeek(null);
     };
     document.addEventListener('mousedown', handler);
@@ -137,14 +197,14 @@ export default function StatusBar({
     if (!peek) return;
     const handler = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        const trigger = triggerRefs.current[peek];
+        const trigger = peekOpener === 'more' ? moreRef.current : triggerRefs.current[peek];
         setPeek(null);
         trigger?.focus();
       }
     };
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
-  }, [peek]);
+  }, [peek, peekOpener]);
 
   const items = ctx?.items ?? null;
   const loading = items === null;
@@ -214,6 +274,42 @@ export default function StatusBar({
           : 'operational';
   const severity = down > 0 ? 'down' : degraded > 0 ? 'degraded' : 'none';
 
+  // SPEC-health-triage §4.5 — the attention row shows only in the attention
+  // verdict: never loading, STALE or not monitored (the guard, AC-025).
+  const rowShown = variant === 'attention';
+  // The order is kept across the one-second tick; only the shown labels are
+  // redone each second.
+  const ordered = useMemo(() => (rowShown ? attentionOrder(items ?? []) : []), [rowShown, items]);
+  const cap = narrow ? 2 : 3;
+  const named = (ordered.length > cap ? ordered.slice(0, cap) : ordered).map((sv) => attentionLabel(sv, now));
+  const moreCount = ordered.length - named.length;
+
+  // §4.4 — report the verdict up, once per change.
+  const onVariantRef = useRef(onVariant);
+  onVariantRef.current = onVariant;
+  useEffect(() => {
+    onVariantRef.current?.({ variant, attention });
+  }, [variant, attention]);
+  useEffect(() => () => onVariantRef.current?.(null), []);
+
+  // §4.2, AC-024 — once loaded, whether the row was drawn, for the next
+  // load's reserve. Written when it changes, not on every poll.
+  const written = useRef<string | null>(null);
+  useEffect(() => {
+    if (loading) return;
+    const key = `${userId}|${rowShown}`;
+    if (written.current === key) return;
+    written.current = key;
+    writeRowShown(userId, rowShown);
+  }, [loading, rowShown, userId]);
+
+  // AC-029a — the row unmounted with focus inside it.
+  useLayoutEffect(() => {
+    if (rowShown || !rowHadFocus.current) return;
+    rowHadFocus.current = false;
+    headlineRef.current?.focus();
+  }, [rowShown]);
+
   let headline: string;
   let subline: string;
   if (loading) {
@@ -281,7 +377,14 @@ export default function StatusBar({
   }
 
   // If a poll empties the open bucket, drop its stale popover.
-  const openSegment = peek ? chips.find((s) => s.peekId === peek) : undefined;
+  // A popover "+N more" opened closes when "+N more" goes (the list fell to
+  // the cap, or the row went): cleared, not just hidden, so it can't come back
+  // by itself when the list grows again.
+  const moreGone = peekOpener === 'more' && moreCount === 0;
+  useEffect(() => {
+    if (peek && moreGone) setPeek(null);
+  }, [peek, moreGone]);
+  const openSegment = peek && !moreGone ? chips.find((s) => s.peekId === peek) : undefined;
   const peekServices = openSegment
     ? (items ?? []).filter(PEEK_META[peek!].match).slice().sort((a, b) => a.name.localeCompare(b.name))
     : [];
@@ -308,7 +411,15 @@ export default function StatusBar({
                 operational" can't move the page when services arrive. The
                 reserve is a pseudo-element: it is not in the text or the
                 a11y tree. */}
-            <h2 data-testid="health-headline" className="health-headline" data-reserve={HEADLINE_RESERVE}>
+            {/* tabIndex -1: focus lands here when the attention row unmounts
+                with focus inside it (SPEC-health-triage AC-029a). */}
+            <h2
+              ref={headlineRef}
+              data-testid="health-headline"
+              className="health-headline"
+              data-reserve={HEADLINE_RESERVE}
+              tabIndex={-1}
+            >
               <span>{headline}</span>
             </h2>
             <p data-testid="health-subline" className="health-subline" data-reserve={SUBLINE_RESERVE}>
@@ -434,9 +545,15 @@ export default function StatusBar({
                       triggerRefs.current[seg.peekId] = el;
                     }}
                     aria-haspopup="dialog"
-                    aria-expanded={peek === seg.peekId}
+                    aria-expanded={!!openSegment && peek === seg.peekId && peekOpener === 'count'}
                     aria-label={`Show ${seg.count} service${seg.count === 1 ? '' : 's'} that are ${PEEK_META[seg.peekId].label}`}
-                    onClick={() => setPeek((cur) => (cur === seg.peekId ? null : seg.peekId))}
+                    onClick={() => {
+                      if (openSegment && peek === seg.peekId && peekOpener === 'count') setPeek(null);
+                      else {
+                        setPeek(seg.peekId);
+                        setPeekOpener('count');
+                      }
+                    }}
                     className="health-chip"
                     data-sev={seg.sev}
                   >
@@ -505,10 +622,168 @@ export default function StatusBar({
               </div>
             </div>
           )}
+
+          {/* SPEC-health-triage §4.2 — while services load, hold the row when
+              it showed after the last load: invisible, out of the a11y tree. */}
+          {loading && reserveRow && (
+            <div
+              className={`health-attention health-reserve${canFilter ? ' health-attention-reserve-filter' : ''}`}
+              data-testid="health-attention-reserve"
+              aria-hidden="true"
+            >
+              <ul className="health-attention-list">
+                <li className="health-attention-item">
+                  <span className="health-attention-chip">
+                    <span className="health-attention-pill">
+                      <span className="health-attention-name">Service</span>
+                    </span>
+                  </span>
+                </li>
+              </ul>
+              {canFilter && <span className="health-attention-only">Show only these</span>}
+            </div>
+          )}
+
+          {rowShown && (
+            <AttentionRow
+              items={named}
+              moreCount={moreCount}
+              moreRef={moreRef}
+              moreExpanded={!!openSegment && peekOpener === 'more'}
+              onMore={() => {
+                if (openSegment && peekOpener === 'more') setPeek(null);
+                else {
+                  setPeek('DOWN_DEGRADED');
+                  setPeekOpener('more');
+                }
+              }}
+              onLocate={onLocate}
+              canFilter={canFilter}
+              attentionOnly={attentionOnly}
+              onAttentionOnly={onAttentionOnly}
+              onUnmountWithFocus={() => {
+                rowHadFocus.current = true;
+              }}
+            />
+          )}
         </div>
       </div>
 
       {openSegment && <StatusPeekPopover services={peekServices} popoverRef={popoverRef} />}
+    </div>
+  );
+}
+
+// SPEC-health-triage §4.1, §4.4 — the attention row: one chip per service
+// that is down or slow (up to the cap), "+N more", and "Show only these".
+// aria-live off, so the ticking durations aren't read out inside the panel's
+// role=status (AC-027). Its own component so that, as it unmounts, it can tell
+// whether focus was inside it before the DOM goes (AC-029a): React runs a
+// function component's layout-effect cleanup before removing its host nodes.
+function AttentionRow({
+  items,
+  moreCount,
+  moreRef,
+  moreExpanded,
+  onMore,
+  onLocate,
+  canFilter,
+  attentionOnly,
+  onAttentionOnly,
+  onUnmountWithFocus,
+}: {
+  items: AttentionItem[];
+  moreCount: number;
+  moreRef: React.MutableRefObject<HTMLButtonElement | null>;
+  moreExpanded: boolean;
+  onMore: () => void;
+  onLocate?: (serviceId: string) => void;
+  canFilter: boolean;
+  attentionOnly: boolean;
+  onAttentionOnly?: (on: boolean) => void;
+  onUnmountWithFocus: () => void;
+}) {
+  const rowRef = useRef<HTMLDivElement>(null);
+  useOnUnmountWithFocus(rowRef, onUnmountWithFocus);
+  // §4.4 — a poll removed the chip (or "+N more") that held focus while the
+  // row stays: focus goes to the first chip, never <body>. Checked after every
+  // commit. Focus that really left (to another element or blank space)
+  // forgets the record; a blur caused by the chip's removal doesn't.
+  const lastFocused = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const last = lastFocused.current;
+    if (!last || last.isConnected) return;
+    lastFocused.current = null;
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    rowRef.current?.querySelector<HTMLElement>('button')?.focus();
+  });
+  return (
+    <div
+      ref={rowRef}
+      className="health-attention"
+      data-testid="health-attention"
+      aria-live="off"
+      data-filter={canFilter || undefined}
+      onFocus={(e) => {
+        lastFocused.current = e.target as HTMLElement;
+      }}
+      onBlur={forgetOnRealBlur(lastFocused)}
+    >
+      <ul className="health-attention-list" aria-label="Services that need attention">
+        {items.map((a) => (
+          <li key={a.service.id} className="health-attention-item">
+            <button
+              type="button"
+              className="health-attention-chip"
+              data-testid="health-attention-chip"
+              data-service-id={a.service.id}
+              data-status={a.service.status}
+              title={a.service.name}
+              // AC-026 — the name in words. An aria-label rather than sr-only
+              // pieces, so no browser can put a space before the comma; it
+              // starts with the visible name, so voice control still matches.
+              aria-label={`Go to ${a.service.name}, ${a.spoken}`}
+              onClick={() => onLocate?.(a.service.id)}
+            >
+              <span className="health-attention-pill">
+                <span className="health-attention-dot" aria-hidden="true" />
+                <span className="health-attention-name">{a.service.name}</span>
+                <span className="health-attention-state" aria-hidden="true">
+                  {a.short}
+                </span>
+              </span>
+            </button>
+          </li>
+        ))}
+        {moreCount > 0 && (
+          <li className="health-attention-item health-attention-item--more">
+            <button
+              type="button"
+              ref={moreRef}
+              className="health-attention-chip"
+              data-testid="health-attention-more"
+              aria-haspopup="dialog"
+              aria-expanded={moreExpanded}
+              aria-label={`and ${moreCount} more`}
+              onClick={onMore}
+            >
+              <span className="health-attention-pill">+{moreCount} more</span>
+            </button>
+          </li>
+        )}
+      </ul>
+      {canFilter && (
+        <button
+          type="button"
+          className="health-attention-only"
+          data-testid="health-attention-only"
+          aria-pressed={attentionOnly}
+          onClick={() => onAttentionOnly?.(!attentionOnly)}
+        >
+          Show only these
+        </button>
+      )}
     </div>
   );
 }

@@ -1,12 +1,12 @@
 # homepad — Spec Index
 
-**Current as of:** 2026-11-29 (health-triage approved; health-widget shipped in 18.8.0 and demo-mode in 18.9.0; earlier rows as of 2026-11-27)  **Maintainer:** Walt (product lead)
+**Current as of:** 2026-11-29 (health-triage built; health-widget shipped in 18.8.0 and demo-mode in 18.9.0; earlier rows as of 2026-11-27)  **Maintainer:** Walt (product lead)
 
 This directory holds the **current, authoritative** product specs and decisions for
 homepad. Historical specs for shipped versions v2–v10 are in
 [`specs/archive/`](./archive/).
 
-**Spec count.** "N specs" in `CLAUDE.md` and `docs/prd.md` means the feature specs indexed below: the top-level `specs/*.md` files other than `README.md`, `DECISIONS.md` and `test-plan-v1.md`. Count them with `ls specs/*.md | grep -v -e README -e DECISIONS -e test-plan-v1 | wc -l`. Subfolders (`specs/archive/`, `specs/ux/`) are not counted. On 2026-11-29 it is 64, and the section counts in the headings below add up to it (2 + 3 + 9 + 9 + 39 + 1 + 1).
+**Spec count.** "N specs" in `CLAUDE.md` and `docs/prd.md` means the feature specs indexed below: the top-level `specs/*.md` files other than `README.md`, `DECISIONS.md` and `test-plan-v1.md`. Count them with `ls specs/*.md | grep -v -e README -e DECISIONS -e test-plan-v1 | wc -l`. Subfolders (`specs/archive/`, `specs/ux/`) are not counted. On 2026-11-29 it is 64, and the section counts in the headings below add up to it (1 + 2 + 3 + 9 + 9 + 39 + 0 + 1).
 
 **Not counted:** [`DECISIONS.md`](./DECISIONS.md) is the decision record. [`test-plan-v1.md`](./test-plan-v1.md) is the AC-to-test methodology reference, not a feature spec.
 
@@ -32,6 +32,12 @@ homepad. Historical specs for shipped versions v2–v10 are in
 > `CHANGELOG.md`, the release PRs and the code at 18.6.0 (`5475545`).
 
 ---
+
+## Built — not released yet (1)
+
+| File | Feature | Status |
+|---|---|---|
+| [`SPEC-health-triage.md`](./SPEC-health-triage.md) | #720: the health widget names what is down or slow ("Sonarr · down 6m"), a chip press scrolls to the tile, and "Show only these" filters the grid for the session. Web only, no API change. Takes in #726 item 2 without auto-enter | BUILT, not released — #797. Target 18.10.0. Caleb took every §13 recommendation; §14a has where the build differs; Kare's design sign-off open |
 
 ## Shipped — 18.8.0 and 18.9.0, health widget and demo mode (2)
 
@@ -136,13 +142,11 @@ One part of a shipped spec is also open: Phase 2 of
 Proxmox VE widgets) is not built.
 
 
-## Open — not shipped (1)
+## Open — not shipped (0)
 
 Drafts waiting on answers, and approved specs not built yet.
 
-| File | Feature | Status |
-|---|---|---|
-| [`SPEC-health-triage.md`](./SPEC-health-triage.md) | #720: the health widget names what is down or slow ("Sonarr · down 6m"), a chip press scrolls to the tile, and "Show only these" filters the grid for the session. Web only, no API change. Takes in #726 item 2 without auto-enter | APPROVED 2026-11-29 — target 18.10.0; Caleb took every §13 recommendation; Kare's design sign-off open |
+None. Health-triage, the last one, is built (above).
 
 ## Superseded — do not build (1)
 
