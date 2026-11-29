@@ -127,6 +127,45 @@ describe('the cap and "+N more" (AC-004, TC-004)', () => {
     expect(screen.getByTestId('health-attention-more')).toHaveTextContent('+3 more');
   });
 
+  // Review of #797: the store listened to the list that existed when it
+  // subscribed. When window.matchMedia is replaced (tests and polyfills do),
+  // the new list's changes must still reach the cap.
+  it('follows a rebuilt MediaQueryList: a viewport change still moves the cap', () => {
+    function liveList() {
+      const subs = new Set<() => void>();
+      const list = {
+        matches: false,
+        media: '(max-width: 720px)',
+        addEventListener: (_: string, cb: () => void) => subs.add(cb),
+        removeEventListener: (_: string, cb: () => void) => subs.delete(cb),
+        fire(matches: boolean) {
+          list.matches = matches;
+          subs.forEach((cb) => cb());
+        },
+      };
+      return list;
+    }
+    setItems(FIVE);
+    const first = liveList();
+    vi.stubGlobal('matchMedia', vi.fn(() => first));
+    const { rerender } = render(<StatusBar />);
+    expect(chips()).toHaveLength(3);
+    const second = liveList();
+    vi.stubGlobal('matchMedia', vi.fn(() => second));
+    rerender(<StatusBar />);
+    // The viewport narrows: the new list matches, and the window resizes.
+    act(() => {
+      second.fire(true);
+      window.dispatchEvent(new Event('resize'));
+    });
+    expect(chips()).toHaveLength(2);
+    act(() => {
+      second.fire(false);
+      window.dispatchEvent(new Event('resize'));
+    });
+    expect(chips()).toHaveLength(3);
+  });
+
   it('"+N more" opens the DOWN popover as its own opener; Escape returns focus to it', () => {
     setItems(FIVE);
     render(<StatusBar />);
@@ -265,18 +304,30 @@ describe('"Show only these" (AC-011)', () => {
 });
 
 describe('reporting the verdict up (§4.4 "Who decides")', () => {
-  it('onVariant gets the variant and attention, on each change', () => {
+  it('onVariant gets the variant, on each change', () => {
     const onVariant = vi.fn();
     setItems(null);
     const { rerender } = render(<StatusBar onVariant={onVariant} />);
-    expect(onVariant).toHaveBeenLastCalledWith({ variant: 'loading', attention: 0 });
+    expect(onVariant).toHaveBeenLastCalledWith({ variant: 'loading' });
     setItems([downFor('Sonarr', 6), svc('Up', 'UP')]);
     rerender(<StatusBar onVariant={onVariant} />);
-    expect(onVariant).toHaveBeenLastCalledWith({ variant: 'attention', attention: 1 });
+    expect(onVariant).toHaveBeenLastCalledWith({ variant: 'attention' });
     setItems([svc('Sonarr', 'UP'), svc('Up', 'UP')]);
     rerender(<StatusBar onVariant={onVariant} />);
-    expect(onVariant).toHaveBeenLastCalledWith({ variant: 'operational', attention: 0 });
+    expect(onVariant).toHaveBeenLastCalledWith({ variant: 'operational' });
     const calls = onVariant.mock.calls.length;
+    rerender(<StatusBar onVariant={onVariant} />);
+    expect(onVariant).toHaveBeenCalledTimes(calls);
+  });
+
+  // Review of #797: App reads only the variant, so a change in how many need
+  // attention must not report again and re-render all of Home.
+  it('a new attention count with the same variant does not report again', () => {
+    const onVariant = vi.fn();
+    setItems([downFor('Sonarr', 6), svc('Up', 'UP')]);
+    const { rerender } = render(<StatusBar onVariant={onVariant} />);
+    const calls = onVariant.mock.calls.length;
+    setItems([downFor('Sonarr', 6), downFor('Radarr', 3), svc('Up', 'UP')]);
     rerender(<StatusBar onVariant={onVariant} />);
     expect(onVariant).toHaveBeenCalledTimes(calls);
   });

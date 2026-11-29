@@ -106,19 +106,35 @@ describe('locate (AC-007, AC-010, TC-007)', () => {
 });
 
 describe('locate edge cases (review of #797)', () => {
-  it('a remounted grid does not replay a press the last one handled', async () => {
-    const all = { isAdmin: false, editMode: false, showUptimeDisplay: false, locate: { serviceId: 'sonarr', seq: 3 } };
-    const { rerender } = render(<AppGrid key="a" {...all} locate={null} />);
+  // App holds the request until the grid says it is handled, then clears it,
+  // so a remounted grid never sees a handled press again.
+  it('reports each request once it is handled', async () => {
+    const onLocated = vi.fn();
+    const { rerender } = renderGrid({ onLocated });
     await screen.findByTestId('app-grid');
-    rerender(<AppGrid key="a" {...all} />);
-    expect(linkOf('sonarr')).toHaveFocus();
-    (document.activeElement as HTMLElement).blur();
-    const before = scrolled.length;
-    rerender(<AppGrid key="b" {...all} />);
+    rerender({ onLocated, locate: { serviceId: 'sonarr', seq: 4 } });
+    expect(onLocated).toHaveBeenCalledTimes(1);
+    expect(onLocated).toHaveBeenCalledWith(4);
+    rerender({ onLocated, locate: { serviceId: 'gone', seq: 5 } });
+    expect(onLocated).toHaveBeenLastCalledWith(5);
+  });
+
+  // Review of #797: a press made while the previous grid was still loading,
+  // just before a remount by key (after an import), was dropped: the new grid
+  // took the request in hand as already handled.
+  it('a press the last grid never handled runs in the remounted grid', async () => {
+    const all = { isAdmin: false, editMode: false, showUptimeDisplay: false };
+    const pending = new Promise<never>(() => {});
+    vi.mocked(api.services).mockReturnValueOnce(pending);
+    const onLocated = vi.fn();
+    const { rerender } = render(<AppGrid key="a" {...all} onLocated={onLocated} />);
+    rerender(<AppGrid key="a" {...all} onLocated={onLocated} locate={{ serviceId: 'sonarr', seq: 1 }} />);
+    expect(screen.queryByTestId('app-grid')).toBeNull();
+    expect(onLocated).not.toHaveBeenCalled();
+    rerender(<AppGrid key="b" {...all} onLocated={onLocated} locate={{ serviceId: 'sonarr', seq: 1 }} />);
     await screen.findByTestId('app-grid');
-    await new Promise((r) => setTimeout(r, 50));
-    expect(scrolled.length).toBe(before);
-    expect(document.body).toHaveFocus();
+    await waitFor(() => expect(linkOf('sonarr')).toHaveFocus());
+    expect(onLocated).toHaveBeenCalledWith(1);
   });
 
   it('a press while the grid loads runs once it has loaded', async () => {
@@ -174,6 +190,98 @@ describe('locate in a folded box (AC-008, TC-008)', () => {
     expect(linkOf('sonarr')).toHaveFocus();
     expect(screen.getByTestId('app-grid-announce')).toHaveTextContent('');
     await new Promise((r) => setTimeout(r, 50));
+    expect(api.setCollapsedCategories).not.toHaveBeenCalled();
+  });
+});
+
+// Review of #797: while arranging, tiles are drag items. Focusing a link
+// inside one, or marking a wrapper whose className the drag rewrites, does not
+// hold. So a chip press there only scrolls the tile into view: focus stays on
+// the chip and nothing is marked.
+describe('locate in a folded box, reported handled (review of #802)', () => {
+  // Reported only once the tile is located, so a grid that remounts while
+  // the box is still unfolding gets the request again instead of losing it.
+  it('onLocated comes after the unfold, with the tile already focused', async () => {
+    vi.mocked(api.getCollapsedCategories).mockResolvedValue(['c1']);
+    let focusedWhenTold: boolean | null = null;
+    const onLocated = vi.fn(() => {
+      focusedWhenTold = linkOf('sonarr') !== null && document.activeElement === linkOf('sonarr');
+    });
+    const { rerender } = renderGrid({ onLocated });
+    await screen.findByTestId('app-grid');
+    await waitFor(() => expect(wrapOf('sonarr')).toBeNull());
+    rerender({ onLocated, locate: { serviceId: 'sonarr', seq: 1 } });
+    await waitFor(() => expect(linkOf('sonarr')).toHaveFocus());
+    expect(onLocated).toHaveBeenCalledTimes(1);
+    expect(focusedWhenTold).toBe(true);
+  });
+});
+
+describe('locate while arranging', () => {
+  it('an admin (tiles are drag items): scrolls to the tile; no focus move, no mark', async () => {
+    const { rerender } = renderGrid({ isAdmin: true, editMode: true });
+    await screen.findByTestId('app-grid');
+    const chip = document.createElement('button');
+    document.body.appendChild(chip);
+    chip.focus();
+    const onLocated = vi.fn();
+    rerender({ isAdmin: true, editMode: true, onLocated, locate: { serviceId: 'sonarr', seq: 1 } });
+    expect(scrolled.at(-1)!.el).toBe(wrapOf('sonarr'));
+    expect(chip).toHaveFocus();
+    expect(wrapOf('sonarr')).not.toHaveClass('is-located');
+    expect(onLocated).toHaveBeenCalledWith(1);
+    chip.remove();
+  });
+
+  // Review of #802: a member arranging (to star favourites) gets plain tiles,
+  // not drag items, so locate's focus and mark still hold (AC-007).
+  it('a member: the full locate, focus and mark', async () => {
+    const { rerender } = renderGrid({ editMode: true });
+    await screen.findByTestId('app-grid');
+    rerender({ editMode: true, locate: { serviceId: 'sonarr', seq: 1 } });
+    expect(linkOf('sonarr')).toHaveFocus();
+    expect(wrapOf('sonarr')).toHaveClass('is-located');
+  });
+});
+
+// Review of #802: a newer press replaces an older one still waiting on its
+// unfold, so the older one can't take focus from it later.
+describe('a newer press wins over a pending one', () => {
+  it('the older pending locate is dropped', async () => {
+    vi.mocked(api.getCollapsedCategories).mockResolvedValue(['c1']);
+    let release!: (ok: boolean) => void;
+    vi.mocked(api.setCollapsedCategories).mockReturnValue(new Promise((r) => (release = r)));
+    const { rerender } = renderGrid();
+    await screen.findByTestId('app-grid');
+    await waitFor(() => expect(wrapOf('sonarr')).toBeNull());
+    rerender({ locate: { serviceId: 'sonarr', seq: 1 } });
+    rerender({ locate: { serviceId: 'loose', seq: 2 } });
+    expect(linkOf('loose')).toHaveFocus();
+    await act(async () => release(true));
+    expect(linkOf('loose')).toHaveFocus();
+  });
+});
+
+describe('locate never shows the "saved groups not loaded" notice', () => {
+  // Review of #797: the unfold used the chevron's path, and with it the
+  // notice that folds won't be saved. The user didn't fold anything.
+  it('after a failed GET, a locate that unfolds a box says only "expanded"', async () => {
+    vi.mocked(api.getCollapsedCategories).mockResolvedValue(null);
+    const { rerender } = renderGrid();
+    await screen.findByTestId('app-grid');
+    // Fold Media by hand (that fold is told), then let the toast go.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    act(() => screen.getByRole('button', { name: 'Media apps' }).click());
+    expect(screen.getByTestId('tile-toast')).toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(4000);
+    });
+    expect(screen.queryByTestId('tile-toast')).toBeNull();
+    vi.useRealTimers();
+    rerender({ locate: { serviceId: 'sonarr', seq: 1 } });
+    await waitFor(() => expect(linkOf('sonarr')).toHaveFocus());
+    expect(screen.getByTestId('app-grid-announce')).toHaveTextContent(/^Media expanded\.$/);
+    expect(screen.queryByTestId('tile-toast')).toBeNull();
     expect(api.setCollapsedCategories).not.toHaveBeenCalled();
   });
 });

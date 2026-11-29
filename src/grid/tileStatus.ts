@@ -41,6 +41,13 @@ export function outageSince(service: Service): OutageSince | null {
   return Number.isNaN(t) ? null : { since: t, atLeast: true };
 }
 
+// Whole minutes since the outage started, floored, never below 0 (a clock a
+// little behind the checks). The one count for the tile and the chip
+// (AC-005): each only picks its own units.
+export function outageMinutes(o: OutageSince, nowMs: number): number {
+  return Math.max(0, Math.floor((nowMs - o.since) / 60_000));
+}
+
 export function tileStatusLine(service: Service, nowMs: number): string {
   const ms = service.responseTimeMs;
   const latency = typeof ms === 'number' && Number.isFinite(ms) ? formatLatency(ms) : null;
@@ -57,7 +64,7 @@ export function tileStatusLine(service: Service, nowMs: number): string {
       // from outageSince (AC-005); the units are the two specs' own
       // (SPEC-tile-density's line, SPEC-health-triage §4.1 and OQ-7a).
       const o = outageSince(service);
-      const mins = o ? Math.max(0, Math.floor((nowMs - o.since) / 60_000)) : 0;
+      const mins = o ? outageMinutes(o, nowMs) : 0;
       return o && mins >= 1 ? `Offline · ${mins}${o.atLeast ? '+' : ''} min` : 'Offline';
     }
     case 'NOT_MONITORED':

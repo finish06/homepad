@@ -3,7 +3,7 @@
 // and the words are tested alone (TC-002, TC-003).
 import type { Service } from '../api';
 import { isDown } from '../lib/statusBands';
-import { formatLatency, outageSince } from '../grid/tileStatus';
+import { formatLatency, outageMinutes, outageSince } from '../grid/tileStatus';
 
 export type AttentionItem = {
   service: Service;
@@ -15,9 +15,9 @@ export type AttentionItem = {
 
 const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
 
-// Floors, never rounds up: minutes under an hour, hours under a day, then days.
-function duration(ms: number): { short: string; spoken: string } | null {
-  const m = Math.floor(ms / 60_000);
+// The tile's minutes (outageMinutes), rolled up and floored, never rounded
+// up: minutes under an hour, hours under a day, then days.
+function duration(m: number): { short: string; spoken: string } | null {
   if (m < 1) return null;
   if (m < 60) return { short: `${m}m`, spoken: plural(m, 'minute') };
   const h = Math.floor(m / 60);
@@ -82,7 +82,7 @@ export function attentionLabel(service: Service, now: number): AttentionItem {
     };
   }
   const o = outageSince(service);
-  const d = o ? duration(now - o.since) : null;
+  const d = o ? duration(outageMinutes(o, now)) : null;
   if (!o || !d) return { service, short: 'down', spoken: 'down' };
   return o.atLeast
     ? { service, short: `down ${d.short}+`, spoken: `down for at least ${d.spoken}` }

@@ -466,6 +466,14 @@ Recorded at build time (#797). None of these changes an answer in §13.
 - **The mark is an outline, not a ring shadow (§4.3).** `.is-located` draws a 3px accent `outline` on the tile, so it doesn't replace the tile's own shadow. It fades over 2 s; under reduced motion there is no animation (TC-009 checks `animation-name: none`).
 - **TC-023's contrast and target checks run axe-core in the gate** (`color-contrast` and `target-size`, light and dark) instead of a hand-measured ratio. The row sits on glass, and axe composites the backgrounds.
 
+From the follow-up to #797's last review (§13 answers unchanged):
+
+- **A chip pressed while an admin arranges only scrolls (§4.3).** An admin's arrange mode draws tiles as drag items, so a focused link inside one, or a mark on a wrapper the drag restyles, doesn't hold. Every box is open then, so the press brings the tile to the middle of the screen and stops: no focus move, no mark, and focus stays on the chip. A member arranging (to star favourites) has plain tiles and gets the full locate. Turning arranging on never moves focus to the health headline: if it turns the filter off with focus in the bar, focus goes to the arrange banner's Done, or the first box title. Focus is never restored into a drag item.
+- **Locate never shows the "saved groups not loaded" notice (§4.3 step 2).** The unfold is saved and announced like the chevron, but the notice that folds won't be saved is for a fold the user made.
+- **Focus on a tile the filter hides (§4.4, AC-029a).** The grid knows the focused tile before the filter turns on too, so if "Show only these" takes it away (in Safari a click leaves focus on the tile), focus goes to the first tile left.
+- **`onVariant` reports `{ variant }` only (§4.4 "Who decides").** App reads nothing else, so a change in the down or slow count with the same variant no longer re-renders Home.
+- **App clears `locate` once the grid has handled it (§4.3 "How it is wired").** The grid says so through `onLocated(seq)`. A press made while the grid loads, just before it remounts by key (after an import), is handled by the new grid, and a handled press is never replayed.
+
 ## 15. Revision history
 
 | Date | Version | Author | Changes |
@@ -473,3 +481,4 @@ Recorded at build time (#797). None of these changes an answer in §13.
 | 2026-11-28 | 0.1.0 | Claude | First draft from #720, Caleb's review comment on it, and the code at `e5b4054`. |
 | 2026-11-29 | 0.2.0 | Claude | Approved by Caleb, taking every §13 recommendation. Fixes from the PR #793 review: the "+" label is the oldest check's age, not a fixed "1h+" (§4.1, §5, §11, TC-003, TC-005, OQ-7a); the load reserve caches "row shown", not "attention > 0" (§4.2, AC-024, TC-021); the popover keeps its opener apart from its bucket (§4.1, AC-004, TC-004); focus goes to the headline when the row unmounts on its own (§4.4, AC-029a, TC-027); App reads StatusBar's `onVariant` instead of re-deriving the verdict (§4.4, §10, AC-015); `mergeStatuses` carries `responseTimeMs` (§2, §5, AC-005a, TC-005a), and the missing-latency case is narrowed to "added or edited this session, until the next poll". Then, from the second review: locate skips the fold step while filtered (§4.3, AC-008, TC-008); not monitored has its own announcement (§4.4); focus moves to the first chip when only the focused chip goes (§4.4, AC-029a, TC-027); the cap subscribes to the media query (§4.1); a failed window sorts by its oldest check (§4.1, AC-002, TC-002); under 1 minute a failed window reads "down" (§4.1, AC-003). |
 | 2026-11-29 | 0.3.0 | Claude | Built, not released: #797. §14a records where the build differs. |
+| 2026-11-29 | 0.3.1 | Claude | #797 review follow-up: §14a adds arranging, the locate notice, focus as the filter turns on, `onVariant`'s shape and clearing `locate`. |

@@ -6,7 +6,7 @@
 // clock injected, so every case is deterministic.
 import { describe, expect, it } from 'vitest';
 import type { Service } from '../api';
-import { formatLatency, outageSince, tileStatusLine } from './tileStatus';
+import { formatLatency, outageMinutes, outageSince, tileStatusLine } from './tileStatus';
 import { attentionList } from '../app/attention';
 
 // A minimal service; `over` overrides status / responseTimeMs / uptimeChecks.
@@ -124,5 +124,17 @@ describe('SPEC-health-triage — outageSince (TC-005)', () => {
       const chip = attentionList([s], NOW)[0].short;
       expect(chip).toBe(`down ${tileMin}m${s.name === 'B' ? '+' : ''}`);
     }
+  });
+});
+
+// Review of #797: the tile and the chip count minutes with one helper, so a
+// later rounding or clamping change can't land in only one of them (AC-005).
+describe('SPEC-health-triage — outageMinutes (AC-005)', () => {
+  const since = Date.parse('2026-11-29T10:00:00Z');
+  it('floors whole minutes since the start, never below 0', () => {
+    expect(outageMinutes({ since, atLeast: false }, since + 59_999)).toBe(0);
+    expect(outageMinutes({ since, atLeast: false }, since + 6 * 60_000 + 59_000)).toBe(6);
+    expect(outageMinutes({ since, atLeast: true }, since + 1560 * 60_000)).toBe(1560);
+    expect(outageMinutes({ since, atLeast: false }, since - 5 * 60_000)).toBe(0);
   });
 });
