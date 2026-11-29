@@ -1,12 +1,12 @@
 # homepad — Spec Index
 
-**Current as of:** 2026-11-29 (demo-mode spec built; earlier rows as of 2026-11-27)  **Maintainer:** Walt (product lead)
+**Current as of:** 2026-11-29 (health-triage approved; health-widget shipped in 18.8.0 and demo-mode in 18.9.0; earlier rows as of 2026-11-27)  **Maintainer:** Walt (product lead)
 
 This directory holds the **current, authoritative** product specs and decisions for
 homepad. Historical specs for shipped versions v2–v10 are in
 [`specs/archive/`](./archive/).
 
-**Spec count.** "N specs" in `CLAUDE.md` and `docs/prd.md` means the feature specs indexed below: the top-level `specs/*.md` files other than `README.md`, `DECISIONS.md` and `test-plan-v1.md`. Count them with `ls specs/*.md | grep -v -e README -e DECISIONS -e test-plan-v1 | wc -l`. Subfolders (`specs/archive/`, `specs/ux/`) are not counted. On 2026-11-28 it is 63, and the section counts in the headings below add up to it (2 + 3 + 9 + 9 + 39 + 1).
+**Spec count.** "N specs" in `CLAUDE.md` and `docs/prd.md` means the feature specs indexed below: the top-level `specs/*.md` files other than `README.md`, `DECISIONS.md` and `test-plan-v1.md`. Count them with `ls specs/*.md | grep -v -e README -e DECISIONS -e test-plan-v1 | wc -l`. Subfolders (`specs/archive/`, `specs/ux/`) are not counted. On 2026-11-29 it is 64, and the section counts in the headings below add up to it (2 + 3 + 9 + 9 + 39 + 1 + 1).
 
 **Not counted:** [`DECISIONS.md`](./DECISIONS.md) is the decision record. [`test-plan-v1.md`](./test-plan-v1.md) is the AC-to-test methodology reference, not a feature spec.
 
@@ -33,12 +33,14 @@ homepad. Historical specs for shipped versions v2–v10 are in
 
 ---
 
-## Built — not released yet (2)
+## Shipped — 18.8.0 and 18.9.0, health widget and demo mode (2)
+
+Both released on 2026-11-28 (`363861e`, #782; `e5b4054`, #792).
 
 | File | Feature | Status |
 |---|---|---|
-| [`SPEC-health-widget.md`](./SPEC-health-widget.md) | Health becomes the third widget beside clock and weather: a household on/off, one per-user list of hidden widgets (replaces `showHealthBar` and `showWidgets`, kept until 19.0.0), one widget area that keeps its space while loading (#745) | BUILT, not released — #769, #770 and the Kare follow-up (#771, #772). Kare's sign-off on the look still open |
-| [`SPEC-demo-mode.md`](./SPEC-demo-mode.md) | #783: `HOMEPAD_DEMO`, so the Cloud Run demo at demo.gethomepad.dev runs the standard images: boot seed of the demo login and 52-app board, no lockout or per-IP limit for the demo account, guards for a public admin, a 6-hour reset, and `HOMEPAD_API_UPSTREAM` for the web image | BUILT, not released — #787, #788 (API), #786 (web image). Target 18.9.0. Gus's Cloud Run changes are in §13 |
+| [`SPEC-health-widget.md`](./SPEC-health-widget.md) | Health becomes the third widget beside clock and weather: a household on/off, one per-user list of hidden widgets (replaces `showHealthBar` and `showWidgets`, kept until 19.0.0), one widget area that keeps its space while loading (#745) | SHIPPED — 18.8.0 (2026-11-28): #769, #770 and the Kare follow-up (#771, #772). Kare's sign-off on the look still open |
+| [`SPEC-demo-mode.md`](./SPEC-demo-mode.md) | #783: `HOMEPAD_DEMO`, so the Cloud Run demo at demo.gethomepad.dev runs the standard images: boot seed of the demo login and 52-app board, no lockout or per-IP limit for the demo account, guards for a public admin, a 6-hour reset, and `HOMEPAD_API_UPSTREAM` for the web image | SHIPPED — 18.9.0 (2026-11-28): #787, #788 (API), #786 (web image). Gus's Cloud Run changes are in §13 |
 
 ## Shipped — 18.7.0, M10 UI review first batch (3)
 
@@ -133,6 +135,14 @@ One part of a shipped spec is also open: Phase 2 of
 [`SPEC-status-widgets.md`](./SPEC-status-widgets.md) (Pi-hole, qBittorrent,
 Proxmox VE widgets) is not built.
 
+
+## Open — not shipped (1)
+
+Drafts waiting on answers, and approved specs not built yet.
+
+| File | Feature | Status |
+|---|---|---|
+| [`SPEC-health-triage.md`](./SPEC-health-triage.md) | #720: the health widget names what is down or slow ("Sonarr · down 6m"), a chip press scrolls to the tile, and "Show only these" filters the grid for the session. Web only, no API change. Takes in #726 item 2 without auto-enter | APPROVED 2026-11-29 — target 18.10.0; Caleb took every §13 recommendation; Kare's design sign-off open |
 
 ## Superseded — do not build (1)
 
