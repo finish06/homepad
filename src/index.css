@@ -5187,6 +5187,12 @@
   .tile-edit-remove {
     margin-right: auto;
   }
+  /* #801 review — the filled destructive confirm: the delete reaches every
+     dashboard in the household, so it is styled stronger than "Discard". */
+  .tile-edit-btn-danger {
+    background: #b42318; /* white on it — 6.47:1, in both themes */
+    color: #fff;
+  }
   .tile-edit-discard-text {
     font-size: 14px;
     font-weight: 600;

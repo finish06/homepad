@@ -19,17 +19,30 @@ const SHOW_OPTIONS: { id: Show; label: string }[] = [
   { id: 'added', label: 'Added' },
 ];
 // What to say when the radio filter alone leaves nothing to show.
-// #801 — the URL key two tiles share when they are the same app: trimmed,
-// lower-cased, without trailing slashes.
-function urlKey(url: string): string {
-  return url.trim().toLowerCase().replace(/\/+$/, '');
-}
-
 const NOTHING_SHOWN: Record<Show, string> = {
   all: 'No apps to show.',
   'not-added': 'Every app is already added.',
   added: 'No added apps yet.',
 };
+
+// #801 — the key two URLs share when they are the same app. The scheme does
+// not count (http and https of one host are one app), nor does the host's
+// case, a default port (80/443) or a trailing slash. The path and query keep
+// their case: /Admin and /admin can be two apps behind one host. A URL that
+// doesn't parse falls back to its trimmed text without trailing slashes.
+function urlKey(url: string): string {
+  const raw = url.trim();
+  if (raw === '') return '';
+  let u: URL;
+  try {
+    u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `http://${raw}`);
+  } catch {
+    return raw.replace(/\/+$/, '');
+  }
+  const port = u.port === '80' || u.port === '443' ? '' : u.port;
+  const path = u.pathname.replace(/\/+$/, '');
+  return `${u.hostname}${port ? `:${port}` : ''}${path}${u.search}`;
+}
 
 export default function LibraryBrowse({
   onClose,
@@ -90,7 +103,17 @@ export default function LibraryBrowse({
     };
   }, []);
 
-  // Esc + scrim dismiss live in Modal (§9); this handler keeps the focus trap.
+  // Esc + scrim dismiss live in Modal (§9). With the #801 duplicate warning up,
+  // a dismiss cancels only the warning (its "Cancel"); the next one closes.
+  function dismiss() {
+    if (dupWarnId !== null) {
+      setDupWarnId(null);
+      return;
+    }
+    onClose();
+  }
+
+  // This handler keeps the focus trap.
   function onPanelKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
     if (e.key !== 'Tab' || !panelRef.current) return;
     // Focus trap — Tab/Shift+Tab cycle only within the dialog.
@@ -126,9 +149,10 @@ export default function LibraryBrowse({
     );
   }
 
-  // #801 — an offer is on the dashboard when the server says so, or when a tile
-  // already has its URL. That one answer drives the Added state, the Added
-  // filter and the duplicate warning.
+  // #801 — THE one "already added" rule. The server's `added` hint (keyed on
+  // source_library_id) comes first; a tile with the same URL (urlKey) is only
+  // the fallback for tiles added by hand. That one answer drives the Added
+  // state, the Added filter and the duplicate warning.
   const dashboardUrls = useMemo(
     () => new Set((dashboard ?? []).map((sv) => urlKey(sv.url)).filter((k) => k !== '')),
     [dashboard],
@@ -188,14 +212,17 @@ export default function LibraryBrowse({
   // its place (or the filter) instead of falling to <body>.
   const refocusAt = useRef<number | null>(null);
   function addFromRow(offer: LibraryOffer, index: number) {
+    if (dupWarnId !== null) dupConfirmed.current = true;
     setDupWarnId(null);
     refocusAt.current = index;
     void add(offer);
   }
 
   // #801 — the warning's focus: Cancel when it opens, back to the row's Added
-  // button when it closes without adding.
+  // button when it closes without adding (whatever other add is in flight).
+  // "Add another" hands focus to the AC-015 refocus below instead.
   const dupWarnWas = useRef<string | null>(null);
+  const dupConfirmed = useRef(false);
   useEffect(() => {
     const was = dupWarnWas.current;
     dupWarnWas.current = dupWarnId;
@@ -203,12 +230,23 @@ export default function LibraryBrowse({
       dupCancelRef.current?.focus();
       return;
     }
-    if (was && busyId === null) {
-      panelRef.current?.querySelector<HTMLElement>(`[data-testid="library-added-${was}"]`)?.focus();
+    if (!was || dupConfirmed.current) {
+      dupConfirmed.current = false;
+      return;
     }
-    // Only a change of the open warning moves focus.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const panel = panelRef.current;
+    if (panel?.contains(document.activeElement) && document.activeElement !== document.body) return;
+    (
+      panel?.querySelector<HTMLElement>(`[data-testid="library-added-${was}"]`) ??
+      panel?.querySelector<HTMLElement>('input[name="library-show"]:checked') ??
+      closeRef.current
+    )?.focus();
   }, [dupWarnId]);
+  // #801 — a warning whose row leaves the view (the filter changed) is
+  // dropped, so it doesn't pop back up when the row returns.
+  useEffect(() => {
+    if (dupWarnId !== null && !visible.some((o) => o.id === dupWarnId)) setDupWarnId(null);
+  }, [visible, dupWarnId]);
   useEffect(() => {
     const i = refocusAt.current;
     const panel = panelRef.current;
@@ -222,7 +260,7 @@ export default function LibraryBrowse({
   }, [visible, busyId]);
 
   return (
-    <Modal onDismiss={onClose} overlayClassName="launcher-overlay" overlayTestId="library-browse-overlay">
+    <Modal onDismiss={dismiss} overlayClassName="launcher-overlay" overlayTestId="library-browse-overlay">
       <div
         ref={panelRef}
         data-testid="library-browse"

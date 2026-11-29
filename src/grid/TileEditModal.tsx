@@ -67,7 +67,7 @@ export default function TileEditModal({
   // icon change (immediate) or the saved text fields (on Save) without a reload.
   onPatch: (partial: Partial<Service>) => void;
   onToast: (message: string, kind: 'success' | 'error') => void;
-  // #801 — remove this tile from the shared catalog. The grid owns it: it drops
+  // #801 — delete this app from the household catalog (every dashboard). The grid owns it: it drops
   // the tile optimistically, closes this dialog and rolls back on failure.
   // Absent: no Remove button.
   onRemove?: () => void;
@@ -97,10 +97,13 @@ export default function TileEditModal({
   const [iconBusy, setIconBusy] = useState<null | 'upload' | 'fetch'>(null);
   const [iconError, setIconError] = useState('');
   const [error, setError] = useState('');
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  // The footer shows at most ONE confirm strip: "Discard changes?" or (#801)
+  // "Delete <app> for everyone?". One state, so Esc always acts on the strip
+  // that is drawn, and asking for one replaces the other.
+  const [footerStrip, setFooterStrip] = useState<null | 'discard' | 'removeTile'>(null);
+  const confirmDiscard = footerStrip === 'discard';
+  const confirmRemoveTile = footerStrip === 'removeTile';
   const [confirmRemove, setConfirmRemove] = useState(false);
-  // #801 — the inline "Remove <app> from the dashboard?" strip in the footer.
-  const [confirmRemoveTile, setConfirmRemoveTile] = useState(false);
   // v22 §5.1 — the active icon theme tab. ALWAYS opens on 'light' (AC-007),
   // regardless of the app theme or which variant(s) exist.
   const [activeTab, setActiveTab] = useState<IconVariant>('light');
@@ -209,7 +212,7 @@ export default function TileEditModal({
 
   function attemptDismiss() {
     if (dirty) {
-      setConfirmDiscard(true);
+      setFooterStrip('discard');
       return;
     }
     onClose();
@@ -218,14 +221,10 @@ export default function TileEditModal({
   function onKeyDown(e: React.KeyboardEvent) {
     if (e.key === 'Escape') {
       e.stopPropagation();
-      // Esc while the tile-remove strip is up = "Keep" (#801).
-      if (confirmRemoveTile) {
-        setConfirmRemoveTile(false);
-        return;
-      }
-      // Esc while the discard strip is up = "Keep editing" (the safe default).
-      if (confirmDiscard) {
-        setConfirmDiscard(false);
+      // Esc while a footer strip is up = its safe default ("Keep editing" /
+      // "Keep"), never a dismiss of the dialog.
+      if (footerStrip !== null) {
+        setFooterStrip(null);
         return;
       }
       attemptDismiss();
@@ -838,7 +837,7 @@ export default function TileEditModal({
               className="tile-edit-btn tile-edit-btn-secondary"
               data-testid="tile-discard-keep"
               ref={keepEditingRef}
-              onClick={() => setConfirmDiscard(false)}
+              onClick={() => setFooterStrip(null)}
             >
               Keep editing
             </button>
@@ -853,26 +852,30 @@ export default function TileEditModal({
           </div>
         ) : confirmRemoveTile && onRemove ? (
           // #801 — inline confirm naming the app; Keep is the focused safe default.
+          // DELETE /api/services/{id} deletes the household catalog row (admin
+          // only; favorites, layout, widget and kid allow-lists cascade), so the
+          // copy says it goes for everyone.
           <div key="remove" className="tile-edit-actions tile-edit-discard" data-testid="tile-remove-confirm" role="alert">
             <span className="tile-edit-discard-text">
-              Remove <strong>{service.name}</strong> from the dashboard?
+              Delete <strong>{service.name}</strong> for everyone in the household? This removes it from every
+              dashboard.
             </span>
             <button
               type="button"
               className="tile-edit-btn tile-edit-btn-secondary"
               data-testid="tile-remove-no"
               ref={removeTileKeepRef}
-              onClick={() => setConfirmRemoveTile(false)}
+              onClick={() => setFooterStrip(null)}
             >
               Keep
             </button>
             <button
               type="button"
-              className="tile-edit-btn tile-edit-btn-danger-outline"
+              className="tile-edit-btn tile-edit-btn-danger"
               data-testid="tile-remove-yes"
               onClick={onRemove}
             >
-              Remove tile
+              Delete for everyone
             </button>
           </div>
         ) : (
@@ -884,8 +887,9 @@ export default function TileEditModal({
                 className="tile-edit-btn tile-edit-btn-text-danger tile-edit-remove"
                 data-testid="tile-remove"
                 aria-label={`Remove ${service.name}`}
-                disabled={busy}
-                onClick={() => setConfirmRemoveTile(true)}
+                // Not while a save or an icon upload/fetch/removal is in flight.
+                disabled={busy || iconBusy !== null}
+                onClick={() => setFooterStrip('removeTile')}
               >
                 Remove tile
               </button>

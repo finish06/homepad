@@ -595,12 +595,20 @@ export default function AppGrid({
     (service: Service, opener: HTMLElement | null) => setEditTarget({ service, opener }),
     [],
   );
-  // Close and return focus to the opening pencil (AC-013), after the modal unmounts.
-  const closeEdit = useCallback(() => {
-    const opener = editTarget?.opener;
-    setEditTarget(null);
-    if (opener) requestAnimationFrame(() => opener.focus());
-  }, [editTarget]);
+  // Close and return focus to the opening pencil (AC-013), after the modal
+  // unmounts. `focusTo` overrides the target when the opener is going away
+  // (#801: its tile was just removed); it is resolved after the re-render.
+  const closeEdit = useCallback(
+    (focusTo?: () => HTMLElement | null | undefined) => {
+      const opener = editTarget?.opener;
+      setEditTarget(null);
+      requestAnimationFrame(() => {
+        const target = focusTo ? focusTo() : opener;
+        target?.focus();
+      });
+    },
+    [editTarget],
+  );
   // Merge a saved/live change into the shared service so the tile updates inline
   // without a reload (AC-004/007/009) — the same array the launcher reads (§3/A12).
   const patchService = useCallback(
@@ -753,8 +761,24 @@ export default function AppGrid({
       const before = svcs ?? [];
       const at = before.findIndex((s) => s.id === target.id);
       const removed = at >= 0 ? before[at] : target;
+      // Focus goes to the neighbouring tile (the next, else the one before), and
+      // to the grid's Add box button when it was the last tile — never <body>.
+      const wraps = Array.from(gridRef.current?.querySelectorAll<HTMLElement>('.app-grid-tool-wrap[data-service-id]') ?? []);
+      const mine = wraps.findIndex((w) => w.dataset.serviceId === target.id);
+      const neighbour = mine >= 0 ? (wraps[mine + 1] ?? wraps[mine - 1]) : undefined;
+      const neighbourId = neighbour?.dataset.serviceId;
       updateSvcs((list) => list.filter((s) => s.id !== target.id));
-      setEditTarget(null);
+      closeEdit(() => {
+        const grid = gridRef.current;
+        const wrap = neighbourId ? findTileWrap(grid, neighbourId) : undefined;
+        return (
+          wrap?.querySelector<HTMLElement>('[data-testid="tile-edit"]') ??
+          wrap?.querySelector<HTMLElement>('[data-testid="tool-link"]') ??
+          grid?.querySelector<HTMLElement>('[data-testid="tile-edit"], [data-testid="tool-link"]') ??
+          grid?.querySelector<HTMLElement>('[data-testid="add-box"]') ??
+          grid
+        );
+      });
       const ok = await deleteService(target.id);
       if (ok) {
         setToast({ msg: `Removed ${target.name}.`, kind: 'success' });
@@ -768,7 +792,7 @@ export default function AppGrid({
       });
       setToast({ msg: `Couldn't remove ${target.name}.`, kind: 'error' });
     },
-    [svcs, updateSvcs, setToast],
+    [svcs, updateSvcs, setToast, closeEdit],
   );
 
   const onCreate = useCallback(async (title: string) => {
@@ -885,13 +909,13 @@ export default function AppGrid({
       </div>
       {addOpen && <AddBoxModal onCreate={onCreate} onClose={() => setAddOpen(false)} />}
       {editTarget && (
-        <ChunkErrorBoundary onClose={closeEdit}>
+        <ChunkErrorBoundary onClose={() => closeEdit()}>
         <Suspense fallback={null}>
           <TileEditModal
             service={editTarget.service}
             categories={cats}
             theme={gridTheme}
-            onClose={closeEdit}
+            onClose={() => closeEdit()}
             onPatch={(partial) => patchService(editTarget.service.id, partial)}
             onToast={(msg, kind) => setToast({ msg, kind })}
             onRemove={() => void onRemoveService(editTarget.service)}
