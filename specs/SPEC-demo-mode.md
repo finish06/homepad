@@ -1,10 +1,10 @@
 # Spec: Demo mode (`HOMEPAD_DEMO`)
 
 **Spec ID:** SPEC-demo-mode
-**Version:** 0.2.0
+**Version:** 0.3.0
 **Created:** 2026-11-28
 **Author:** Claude (from #783, Gus's facts on how the demo runs, and Caleb's direction of 2026-11-28)
-**Status:** Approved — 2026-11-28. Caleb: "Yes. Please. A spec focused on demo. Also, see how we have demo wired up to local Gatus results." He took every answer in §14, including at most one Cloud Run instance. Not built yet.
+**Status:** Approved — 2026-11-28. Caleb: "Yes. Please. A spec focused on demo. Also, see how we have demo wired up to local Gatus results." He took every answer in §14, including at most one Cloud Run instance. **Built, not released** — API in #787 (`73e1473`) and #788 (`285fda6`), web image in #786 (`a30ccfc`). Ships in 18.9.0. See §14a for where the build differs from this text.
 **Repo:** `Code/homepad` (web app at the root, the API in `api/`)
 **Issues:** #783
 **Target version:** 18.9.0 (minor: new env settings, off by default, no migration, no new route)
@@ -437,6 +437,22 @@ Caleb took every recommended answer on 2026-11-28.
 | D-11 | Where does Gus get images? | **GHCR, through an Artifact Registry remote repository, pinned by digest** (§6.9). |
 | D-12 | Which outbound client does the Gatus poller use in demo mode? | **The same public-only one.** The demo's Gatus is a public snapshot. |
 
+## 14a. As built
+
+Built on 2026-11-29 in #787 and #788 (API) and #786 (web image). Where the code differs from the text above:
+
+- **"Lowest id" (§6.6, AC-020).** User ids are random UUIDs, so the reset checks the oldest account (by creation time, then id), as migration `0007` does for the first admin. An empty `users` table also counts as not a demo database.
+- **env-config's 403.** It sends the same JSON as the server-settings routes (`{"error":"demo",…}`), per AC-014. The web app doesn't call it.
+- **Locks.** The reset holds the migrate and import locks as well as the account lock, so a restore can't run in the middle of it.
+- **`HOMEPAD_DEMO_EMAIL`** must be a bare address; the `Name <a@b>` form stops the API.
+- **Startup checks.** In demo mode the API won't start without a public-only outbound client and a password hash. The reset loop starts only after those checks pass, and the seed and reset refuse an empty hash.
+- **What a reset clears in memory.** Saved server settings, the widget cache and its locks, weather settings and failed-login counts. It keeps the per-address limits and the Gatus statuses, which don't come from the database.
+- **The demo account's own role or removal** answers 403 in demo mode, where it was 409 `self`.
+- **Public-only ranges (§6.5).** Wider than listed: also 0.0.0.0/8, 192.0.0.0/24, 192.0.2.0/24, 198.18.0.0/15, 198.51.100.0/24, 203.0.113.0/24, 192.88.99.0/24, 240.0.0.0/4, fec0::/10, 2001:db8::/32 and Teredo 2001::/32, plus 6to4 and IPv4-compatible addresses that wrap a blocked or non-public IPv4. The guard for normal installs is unchanged; its own gap with wrapped addresses is #790.
+- **A changed demo email or password.** A new password takes effect on an empty database or at the next reset. A new email takes effect only on an empty database; on one with users, resets are skipped until it is empty. On Cloud Run every cold start is empty.
+- **`HOMEPAD_API_UPSTREAM` (§6.8).** The block is `location ^~ /api/`, so API paths ending in `.png` or `.js` aren't taken by the static-asset rule. `compose.yaml` and `deploy/compose/nginx.conf` got the same `^~` fix. Host labels may contain underscores; an all-digit host must be a valid IPv4 address; a trailing `/` is refused. When unset, the script also removes a leftover `api-proxy.conf`. The image's `nginx.conf` gains one include line and a comment; with the setting unset, nginx serves the same config as 18.8.0.
+- **Gatus list (§6.10).** The fork's file already had all 52 apps, so it came over unchanged. The homelab's copy is the older one with 51.
+
 ## 15. Sign-offs
 
 | Role | Who | Status |
@@ -444,7 +460,7 @@ Caleb took every recommended answer on 2026-11-28.
 | Product | Caleb | Approved 2026-11-28 — every §14 answer |
 | Design | Kare | Not needed — one line of copy (AC-017) |
 | Deploy | Gus | To do — §13 |
-| Implementation | Claude | Not started |
+| Implementation | Claude | Built — #786, #787, #788 |
 
 ## 16. Revision history
 
@@ -452,3 +468,4 @@ Caleb took every recommended answer on 2026-11-28.
 |------|---------|--------|---------|
 | 2026-11-28 | 0.1.0 | Claude | First draft from #783 and a check of `363861e` and the fork's `demo-seed` at `51211c3`. |
 | 2026-11-28 | 0.2.0 | Claude | Approved. Rewritten around the real Cloud Run demo (#783, Gus's facts): dropped the k3s, Pangolin and "Joe deploys" assumptions, the liveness reseed (old OQ-5) and the deploy-side reset (old OQ-4). Added the 6-hour in-process reset, max instances = 1, Cloud Run's `X-Forwarded-For` chain and its test, `HOMEPAD_API_UPSTREAM` for the web image, images through Artifact Registry, the status-data section, and the Gatus endpoint list. The Gatus client is public-only too. |
+| 2026-11-29 | 0.3.0 | Claude | Built, not released: #786, #787, #788. §14a records where the build differs. |
