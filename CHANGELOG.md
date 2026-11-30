@@ -7,6 +7,15 @@ is the canonical app version and the one the footer version badge renders. The
 "v7…v16" names are milestone/feature **codenames**, not version numbers; where a
 codename maps to a release it is noted in the heading.
 
+## [18.11.1] — 2026-11-30 — Remove app fixes
+
+**Upgrading.** No database or config changes. 18.11.1 includes 18.11.0.
+
+- **One remove question at a time.** In the app edit dialog, only one "Remove app" question can be open at once (#811).
+- **Focus after removing an app** no longer jumps to the wrong place when two removals overlap or the app's box isn't on screen. It lands on the next app's edit pencil (#811).
+- **"Already on the dashboard?"** no longer asks for an app whose address is a path like `/grafana`, and paths now compare like full addresses: a trailing slash or a `#` part doesn't count, and letter case does (#811).
+- **"Show only these"** no longer loses keyboard focus when it was on a box's fold arrow, a box title or Recently opened, including when the box folds again after the filter turns off (#812).
+
 ## [18.11.0] — 2026-11-30 — Remove an app
 
 **Upgrading.** No database or config changes. 18.11.0 includes 18.10.0.
