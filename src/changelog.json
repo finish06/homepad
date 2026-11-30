@@ -2,6 +2,24 @@
   "pending": [],
   "versions": [
     {
+      "version": "18.11.0",
+      "date": "2026-11-30",
+      "changes": [
+        {
+          "type": "feature",
+          "text": "Admins can remove an app from its edit dialog. Adding an app that is already on the dashboard now asks first."
+        },
+        {
+          "type": "security",
+          "text": "Homepad now refuses to fetch blocked addresses even when they are written in IPv6 form."
+        },
+        {
+          "type": "bug-fix",
+          "text": "The health list keeps your keyboard place, and no longer drops a press made while the dashboard reloads."
+        }
+      ]
+    },
+    {
       "version": "18.10.0",
       "date": "2026-11-29",
       "changes": [
