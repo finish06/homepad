@@ -3851,8 +3851,10 @@
     outline: none;
     box-shadow: 0 0 0 2px #6366f1;
   }
+  /* #822 — light favorited ★ = design-system v2 --warning (oklch(0.571 0.129 63.9)):
+     4.61:1 on white, 4.13:1 on the #f2f2f5 glass (1.4.11 needs 3:1). #f59e0b was 2.15:1. */
   .app-grid-tool-fav.is-favorite {
-    color: #f59e0b;
+    color: #ab6401;
     opacity: 1;
   }
   /* v29 §3.2 — the INERT favorite indicator shown outside arrange mode. It paints
