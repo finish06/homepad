@@ -7,6 +7,16 @@ is the canonical app version and the one the footer version badge renders. The
 "v7…v16" names are milestone/feature **codenames**, not version numbers; where a
 codename maps to a release it is noted in the heading.
 
+## [18.11.0] — 2026-11-30 — Remove an app
+
+**Upgrading.** No database or config changes. 18.11.0 includes 18.10.0.
+
+- **Remove an app.** Admins can remove an app from its edit dialog with "Remove app". It asks first and names the app. If the remove fails, the tile comes back and you see an error. There is no undo (#801).
+- **No more accidental duplicates.** Adding an app from the App Library that is already on the dashboard now asks first. "Add another" still adds a second copy if you want one (#801).
+- **Security:** the check that stops Homepad from fetching addresses it shouldn't now also catches those addresses when they are written in IPv6 forms that carry an IPv4 address. This applies to every install, not only the demo (#790).
+- **Health list fixes:** keyboard focus is no longer lost when "Show only these" hides the app you were on, finding an app no longer shows an unrelated "saved groups" message, nothing moves focus while you arrange, and a press made while the dashboard reloads is no longer dropped (#720).
+- **For developers:** three tests that failed at random under load now wait for the right thing (#747, #780, #789).
+
 ## [18.10.0] — 2026-11-29 — Health names what's wrong
 
 **Upgrading.** No database or config changes. 18.10.0 includes 18.9.0.
