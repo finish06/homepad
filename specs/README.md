@@ -1,12 +1,12 @@
 # homepad — Spec Index
 
-**Current as of:** 2026-11-29 (health-triage built; health-widget shipped in 18.8.0 and demo-mode in 18.9.0; earlier rows as of 2026-11-27)  **Maintainer:** Walt (product lead)
+**Current as of:** 2026-11-30 (favorites-recents drafted; health-triage shipped in 18.10.0 and remove-tile in 18.11.0; earlier rows as of 2026-11-29)  **Maintainer:** Walt (product lead)
 
 This directory holds the **current, authoritative** product specs and decisions for
 homepad. Historical specs for shipped versions v2–v10 are in
 [`specs/archive/`](./archive/).
 
-**Spec count.** "N specs" in `CLAUDE.md` and `docs/prd.md` means the feature specs indexed below: the top-level `specs/*.md` files other than `README.md`, `DECISIONS.md` and `test-plan-v1.md`. Count them with `ls specs/*.md | grep -v -e README -e DECISIONS -e test-plan-v1 | wc -l`. Subfolders (`specs/archive/`, `specs/ux/`) are not counted. On 2026-11-29 it is 65, and the section counts in the headings below add up to it (1 + 1 + 2 + 3 + 9 + 9 + 39 + 0 + 1).
+**Spec count.** "N specs" in `CLAUDE.md` and `docs/prd.md` means the feature specs indexed below: the top-level `specs/*.md` files other than `README.md`, `DECISIONS.md` and `test-plan-v1.md`. Count them with `ls specs/*.md | grep -v -e README -e DECISIONS -e test-plan-v1 | wc -l`. Subfolders (`specs/archive/`, `specs/ux/`) are not counted. On 2026-11-30 it is 66, and the section counts in the headings below add up to it (2 + 2 + 3 + 9 + 9 + 39 + 1 + 1).
 
 **Not counted:** [`DECISIONS.md`](./DECISIONS.md) is the decision record. [`test-plan-v1.md`](./test-plan-v1.md) is the AC-to-test methodology reference, not a feature spec.
 
@@ -33,17 +33,14 @@ homepad. Historical specs for shipped versions v2–v10 are in
 
 ---
 
-## Built with its spec — not released yet (1)
+## Shipped — 18.10.0 and 18.11.0, health triage and remove an app (2)
+
+Released on 2026-11-29 (`859f62d`, #799) and 2026-11-30 (`8a8b635`, #810).
 
 | File | Feature | Status |
 |---|---|---|
-| [`SPEC-remove-tile.md`](./SPEC-remove-tile.md) | #801: "Remove app" in the tile edit dialog (admins; removes it for the whole household, with a confirm that names the app and a rollback on failure), and the App Library asks before adding a second copy of an app already on the dashboard (by library offer or address). Web only, no API change | BUILT with its spec in the #801 PR. §13 open choices take the recommended answer unless Caleb vetoes; Kare's design sign-off open |
-
-## Built — not released yet (1)
-
-| File | Feature | Status |
-|---|---|---|
-| [`SPEC-health-triage.md`](./SPEC-health-triage.md) | #720: the health widget names what is down or slow ("Sonarr · down 6m"), a chip press scrolls to the tile, and "Show only these" filters the grid for the session. Web only, no API change. Takes in #726 item 2 without auto-enter | BUILT, not released — #797. Target 18.10.0. Caleb took every §13 recommendation; §14a has where the build differs; Kare's design sign-off open |
+| [`SPEC-health-triage.md`](./SPEC-health-triage.md) | #720: the health widget names what is down or slow ("Sonarr · down 6m"), a chip press scrolls to the tile, and "Show only these" filters the grid for the session. Web only, no API change. Takes in #726 item 2 without auto-enter | SHIPPED — 18.10.0 (2026-11-29): #797; the #802 review follow-ups in 18.11.0. Caleb took every §13 recommendation; §14a has where the build differs; Kare's design sign-off open |
+| [`SPEC-remove-tile.md`](./SPEC-remove-tile.md) | #801: "Remove app" in the tile edit dialog (admins; removes it for the whole household, with a confirm that names the app and a rollback on failure), and the App Library asks before adding a second copy of an app already on the dashboard (by library offer or address). Web only, no API change | SHIPPED — 18.11.0 (2026-11-30): #804. §13 took the recommended answers; Kare's design sign-off open |
 
 ## Shipped — 18.8.0 and 18.9.0, health widget and demo mode (2)
 
@@ -118,7 +115,7 @@ UX artifacts are in [`ux/`](./ux/).
 | [`SPEC-v24-health-meter-banding.md`](./SPEC-v24-health-meter-banding.md) | Homepad v24 — Health-Panel Meter: Status-Banded Tick Strip | SHIPPED — v15.1.0 (impl PR #361, merged 2026-07-14). Walt + Kare co-signed 2026-07-14. |
 | [`SPEC-v25-gatus-key-tile-health.md`](./SPEC-v25-gatus-key-tile-health.md) | homepad v25 — Gatus Endpoint Key on Tiles | SHIPPED — v15.2.0 (`5e82db3`). `Service.gatusKey` on the tile editor. Status line read "Approved … cleared for Stitch" until 2026-09-22. AC-002 amended 2026-10-12 (#367, code wins): `gatus_key` is optional on the client. |
 | [`SPEC-v26-admin-env-config.md`](./SPEC-v26-admin-env-config.md) | homepad v26 — Admin Env-Config Viewer | SHIPPED — v15.3.0 (`28411d3`, PR #374). Live at `src/library/SettingsPanel.tsx` + `GET /api/admin/env-config`. Status line read "Ready for Stitch" until 2026-09-22. Superseded in 18.1.0 by SPEC-admin-server-settings; the web app no longer shows the list. |
-| [`cap3-recently-opened.md`](./cap3-recently-opened.md) | "Recently Opened" Row — Capability #3 | SHIPPED — 16.5.0 (2026-09-22). See §8 for the two deviations from this spec's original guidance. |
+| [`cap3-recently-opened.md`](./cap3-recently-opened.md) | "Recently Opened" Row — Capability #3 | SHIPPED — 16.5.0 (2026-09-22). See §8 for the two deviations from this spec's original guidance. SPEC-favorites-recents (draft, #717) changes its store and rules. |
 | [`cap4-sparkline-dot-tooltip.md`](./cap4-sparkline-dot-tooltip.md) | Sparkline Dot Hover Tooltip — Capability #4 | SHIPPED — 16.5.0 (2026-09-22, restored) — see §8. Originally shipped 2026-06-23 (PR #145), lost 2026-07-02 with its host component. AC-006 (keyboard focus) withdrawn 2026-11-24 (#477); 18.6.0 adds a check summary to the tile link instead. |
 | [`cap5-status-change-toasts.md`](./cap5-status-change-toasts.md) | Status-Change Toast Alerts — Capability #5 | SHIPPED — prod. The AC-015 ghost-toast defect (#147) was fixed in v12.0.3 (`a0b5fd5`); no outstanding work. |
 | [`SPEC-status-degraded-threshold.md`](./SPEC-status-degraded-threshold.md) | "Slow" threshold — `statusDegradedMs` | SHIPPED — v16.2.0 (PR #444). Spec written retroactively 2026-10-11 (#449) from the code on both sides. OQ-1 (no way back to "unset") closed in 18.1.0: Reset goes back to the server default. |
@@ -148,11 +145,13 @@ One part of a shipped spec is also open: Phase 2 of
 Proxmox VE widgets) is not built.
 
 
-## Open — not shipped (0)
+## Open — not shipped (1)
 
 Drafts waiting on answers, and approved specs not built yet.
 
-None. Health-triage, the last one, is built (above).
+| File | Feature | Status |
+|---|---|---|
+| [`SPEC-favorites-recents.md`](./SPEC-favorites-recents.md) | #717: a Favorites box at the top of the grid with the apps you starred (yours only, page order, also kept in their own box), and Recently opened made per person: cleared on sign-out, ⌘K opens counted, favorites left out, no row for kids. Web only, no API change, no migration. §2 says what it builds on | DRAFT 2026-11-30 — target 18.12.0; §13 waits on Caleb; Kare's design sign-off open |
 
 ## Superseded — do not build (1)
 

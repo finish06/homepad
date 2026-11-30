@@ -4,7 +4,7 @@
 **Version:** 0.3.0
 **Created:** 2026-11-28
 **Author:** Claude (Caleb asked 2026-11-28 to build #720 next; this is the spec it needs first)
-**Status:** Approved — Caleb took every recommended answer in §13 on 2026-11-29. **Built, not released** — web in #797. Ships in 18.10.0. §14a records where the build differs from this text. Kare's design sign-off (§14) is still open.
+**Status:** Approved — Caleb took every recommended answer in §13 on 2026-11-29. **Shipped in 18.10.0** (2026-11-29) — web in #797; the #802 review follow-ups shipped in 18.11.0. §14a records where the build differs from this text. Kare's design sign-off (§14) is still open.
 **Repo:** `Code/homepad` (web app only; no API change)
 **Issues:** #720 (health panel as a triage surface). Takes in #726 item 2 (incident focus mode) without the auto-enter, as Caleb asked on #720. #719 (per-tile status popover) is separate; §4.3 says how the two meet.
 **Target version:** 18.10.0 (minor: additive UI, no API or data change)

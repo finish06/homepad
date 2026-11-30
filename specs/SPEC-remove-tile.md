@@ -4,7 +4,7 @@
 **Version:** 0.1.0
 **Created:** 2026-11-29
 **Author:** Claude (Caleb reported #801 on 2026-11-29; this is the spec it needs first)
-**Status:** Built with this spec in one PR (#801). §13's open choices take the recommended answer unless Caleb vetoes them on the PR. Kare's design sign-off (§14) is open.
+**Status:** Shipped in 18.11.0 (2026-11-30), #804. Built with this spec in one PR (#801). §13's open choices take the recommended answer unless Caleb vetoes them on the PR. Kare's design sign-off (§14) is open.
 **Repo:** `Code/homepad` (web app only; no API change)
 **Issues:** #801 (no way to delete an app tile in the UI; duplicates piled up)
 **Target version:** next minor (additive UI, no API or data change)
