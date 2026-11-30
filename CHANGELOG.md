@@ -7,6 +7,15 @@ is the canonical app version and the one the footer version badge renders. The
 "v7…v16" names are milestone/feature **codenames**, not version numbers; where a
 codename maps to a release it is noted in the heading.
 
+## [18.12.0] — 2026-11-30 — Favorites
+
+**Upgrading.** No database or config changes. 18.12.0 includes 18.11.1.
+
+- **Favorites box.** Apps you star now show in a Favorites box at the top of your dashboard, in the same order as on the page. Each person has their own. Starred apps also stay in their usual boxes. If a star fails to save, you see a message (#717).
+- **"Only you see this."** While an admin arranges the dashboard, the Favorites box says it is only theirs, since the rest of the arrangement changes for everyone (#717).
+- **Recently opened is gone.** The Recently opened row above the boxes has been removed; Favorites does its job. The list it kept in your browser is cleared on first load (#717).
+- **The ★ is easier to see in light mode.** Its colour now meets contrast rules and matches the Favorites box (#822).
+
 ## [18.11.1] — 2026-11-30 — Remove app fixes
 
 **Upgrading.** No database or config changes. 18.11.1 includes 18.11.0.
