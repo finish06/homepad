@@ -43,7 +43,9 @@ for (const density of ['large', 'compact', 'list'] as const) {
     await page.goto('/');
     await enterArrange(page);
 
-    const wrap = page.locator('.app-grid-tool-wrap', { hasText: 'Grafana' });
+    // The tile in its own box: a favorite also has a copy in the Favorites
+    // box (SPEC-favorites-recents), which has no pencil.
+    const wrap = page.locator('.app-grid-tool-wrap:not([data-favorite-copy])', { hasText: 'Grafana' });
     const star = wrap.getByTestId('tile-favorite');
     const pencil = wrap.getByTestId('tile-edit');
     await expect(pencil).toBeVisible();

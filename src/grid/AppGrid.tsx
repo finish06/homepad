@@ -39,10 +39,22 @@ import {
   type ServiceStatus,
   type UptimeCheck,
 } from '../api';
-import { boxesFromData, boxWidthPx, contentMaxPx, frameContentPx, DEFAULT_WIDTH, moveCategory, rowFillCounts, SPANS, type Box } from './appGridLayout';
+import {
+  boxesFromData,
+  boxWidthPx,
+  contentMaxPx,
+  favoritesBox,
+  frameContentPx,
+  DEFAULT_WIDTH,
+  isCategoryBox,
+  isFavoritesBox,
+  moveCategory,
+  rowFillCounts,
+  SPANS,
+  type Box,
+} from './appGridLayout';
 import { iconSrc, initialBadge } from '../lib/icons';
 import { useServicesContext } from '../services';
-import { clearRecentlyOpened, recordOpened, useRecentlyOpened } from '../lib/recentlyOpened';
 import {
   cancelPendingShapeWrite,
   FALLBACK_SHAPE,
@@ -54,8 +66,7 @@ import {
 } from './gridShapeCache';
 import { BAND_CLASS, STATUS_LABEL, bandCounts, bandWidths, countPhrase, isDown, statusLine } from '../lib/statusBands';
 import ChunkErrorBoundary from '../ui/ChunkErrorBoundary';
-import { CONTENT_WIDTH } from '../lib/layout';
-import { findBox, findTileWrap, focusFallback, focusSpotOf, forgetOnRealBlur, type FocusSpot } from '../lib/focusKeep';
+import { findBox, findCopyWrap, findTileWrap, firstTileLink, focusFallback, focusSpotOf, forgetOnRealBlur, type FocusSpot } from '../lib/focusKeep';
 import { useResolvedTheme } from '../theme/theme';
 import { type TileDensity } from './tileDensity';
 import { tileStatusLine } from './tileStatus';
@@ -140,6 +151,16 @@ function useViewportWidth(): number {
 const NO_IDS: ReadonlySet<string> = new Set();
 const COLLAPSE_GET_TIMEOUT_MS = 3000;
 const COLLAPSE_SAVE_FAILED = "Couldn't save. Try again.";
+// SPEC-favorites-recents §4.1 — the box an app really lives in: never the
+// Favorites box, whose tiles are copies. Locate and the removal's focus plan
+// both ask this.
+function ownBox(boxes: Box[], id: string): Box | undefined {
+  return boxes.find((b) => !isFavoritesBox(b) && b.tools.some((t) => t.id === id));
+}
+
+// SPEC-favorites-recents §4.3 (OQ-12) and Kare 2.5.
+export const FAVORITE_SAVE_FAILED = "Couldn't save your favorite. Try again.";
+const FAVORITES_ONLY_YOU_ID = 'favorites-only-you';
 const COLLAPSE_NOT_LOADED = "Couldn't load your saved groups, so folds won't be saved this time.";
 // The grid toast's kinds: how each is read, and its edge colour. A 'notice' is
 // visual only: its words go out once through the grid's announcer, after the
@@ -410,28 +431,29 @@ export default function AppGrid({
   // §3.1 — the skeleton draws the last shape this device showed this user, read
   // once on mount; another user's, a bad or a missing entry draws the fallback.
   const [cachedShape] = useState<GridShape | null>(() => readShape(userId));
+  // The category boxes (Uncategorized included): what folds are pruned to.
   const boxes = loading ? [] : boxesFromData(cats, svcs ?? []);
-  // cap3 — the Recently opened row is mounted only outside Edit Dashboard (admin,
-  // AC-008) and with a non-empty catalog (AC-009); it reports whether it drew
-  // anything, so the cached shape knows (AC-005) without AppGrid re-rendering on
-  // every tile open.
-  const recentMounted = !loading && !(isAdmin && editMode) && !attentionOnly && (svcs?.length ?? 0) > 0;
-  const [recentDrawn, setRecentDrawn] = useState(false);
-  const showRecent = recentMounted && recentDrawn;
+  // SPEC-favorites-recents §4.1 — the Favorites box, first when it has apps
+  // (AC-001). `allBoxes` is what the page lays out and the skeleton caches.
+  const favBox = loading ? null : favoritesBox(boxes);
+  const allBoxes = favBox ? [favBox, ...boxes] : boxes;
   // §3.4, §3.6 — a box can fold only outside arrange mode (any user; admin
   // editing implies it), and Uncategorized never folds. While arranging every
   // box shows open and the saved set stays as it is. SPEC-health-triage §4.4 —
   // the same while "Show only these" is on (App owns the rule that arranging
   // turns it off): every box draws open and no fold can be saved.
-  const foldable = (b: Box) => !editMode && !attentionOnly && b.id !== '';
+  // The Favorites box never folds either (OQ-10): isCategoryBox.
+  const foldable = (b: Box) => !editMode && !attentionOnly && isCategoryBox(b);
   const isCollapsed = (b: Box) => foldable(b) && desired.has(b.id);
   // SPEC-health-triage §4.4 — the filtered view: only isDown tiles, boxes with
   // none left out. Arranging wins (App turns the filter off first; this is the
   // belt to that). `boxes` stays the full list: the fold pruning and the
-  // skeleton shape must never see the filtered one.
+  // skeleton shape must never see the filtered one. The Favorites box is
+  // hidden while filtered, so a down app shows once (§4.2, AC-007).
   const viewBoxes = attentionOnly
     ? boxes.map((b) => ({ ...b, tools: b.tools.filter((t) => isDown(t.status)) })).filter((b) => b.tools.length > 0)
-    : boxes;
+    : allBoxes;
+  const ownBoxOf = (id: string) => ownBox(viewBoxes, id);
   // §3.5 — prune both sets to the boxes on screen whenever those change (a box
   // deleted, a grid reload). Pruning alone never sends a PUT.
   const boxIdsKey = loading ? null : boxes.map((b) => b.id).join('\n');
@@ -476,7 +498,8 @@ export default function AppGrid({
   // change signal: a re-render with the same shape keeps the same key, so no
   // write; the ref hands the effect the shape that key was made from.
   // SPEC-group-header-collapse AC-018 — the real folded state goes in too.
-  const shape = loading ? null : shapeOf(boxes, showRecent, isCollapsed);
+  // SPEC-favorites-recents §4.6 — the Favorites box goes in as a normal box.
+  const shape = loading ? null : shapeOf(allBoxes, isCollapsed);
   const shapeKey = shape ? keyOfShape(shape) : '';
   const shapeRef = useRef(shape);
   shapeRef.current = shape;
@@ -506,7 +529,7 @@ export default function AppGrid({
   const arranging = editMode;
   const editing = isAdmin && editMode;
   // SPEC-health-triage §4.3 — locate. AppGrid does it because it owns the
-  // folds. The tile is looked up inside this grid only, never Recently opened.
+  // folds. The tile is looked up in its own box, never the Favorites copy.
   const gridRef = useRef<HTMLDivElement>(null);
   const located = useRef<{ el: HTMLElement; timer: ReturnType<typeof setTimeout> } | null>(null);
   const [pendingLocate, setPendingLocate] = useState<{ id: string; seq: number } | null>(null);
@@ -552,7 +575,7 @@ export default function AppGrid({
     // A newer press replaces one still waiting on its unfold.
     setPendingLocate(null);
     const done = () => reportLocated(locate.seq);
-    const box = viewBoxes.find((b) => b.tools.some((t) => t.id === locate.serviceId));
+    const box = ownBoxOf(locate.serviceId);
     // AC-010 — not on the page: nothing happens.
     if (!box) {
       done();
@@ -592,7 +615,7 @@ export default function AppGrid({
   // is always told.
   useEffect(() => {
     if (!pendingLocate) return;
-    const box = viewBoxes.find((b) => b.tools.some((t) => t.id === pendingLocate.id));
+    const box = ownBoxOf(pendingLocate.id);
     if (editing || locateTile(pendingLocate.id) || !box || isCollapsed(box)) {
       setPendingLocate(null);
       reportLocated(pendingLocate.seq);
@@ -600,14 +623,14 @@ export default function AppGrid({
     // viewBoxes and isCollapsed are remade each render from these.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingLocate, desired, svcs, cats, attentionOnly, editing, locateTile]);
-  // §4.4, AC-029a — what holds focus in the grid or Recently opened: a tile,
-  // a Recently opened item, or a box's chevron or title (focusSpotOf). If a
+  // §4.4, AC-029a — what holds focus in the grid: a tile, a Favorites copy,
+  // or a box's chevron or title (focusSpotOf). If a
   // commit takes it away while focus falls to <body>, focus goes to the first
   // of: that spot drawn again, the first tile left in its box, its box's
   // chevron or title, the first tile left (focusFallback):
   // - filtered (a poll removed a recovered tile, or turning the filter on hid
-  //   the focused UP tile, the chevrons, a box with nothing down or Recently
-  //   opened — #812); with nothing to focus the record waits, marked
+  //   the focused UP tile, the chevrons, a box with nothing down or the
+  //   Favorites box — #812); with nothing to focus the record waits, marked
   //   `filtered`;
   // - the filter has just turned off (`filtered`): once the full grid draws,
   //   else the record is dropped;
@@ -675,7 +698,7 @@ export default function AppGrid({
 
   // SPEC-remove-tile §4.4 — "Remove app" from the edit dialog. The dialog
   // closes and the app leaves the shared array at once (grid, launcher,
-  // Recently opened); then one DELETE. On failure it goes back where it was.
+  // Favorites); then one DELETE. On failure it goes back where it was.
   // The pencil that opened the dialog goes with the tile, so `removeFocus`
   // tells the layout effect below where focus goes once the grid has drawn:
   // the neighbour in the box's own list (not DOM order), else the box title.
@@ -708,7 +731,7 @@ export default function AppGrid({
       // For the rollback's place: the app that followed it, so removals made
       // meanwhile don't shift it.
       const afterId = list0[at + 1]?.id;
-      const box = boxesNow.current.find((b) => b.tools.some((t) => t.id === id));
+      const box = ownBox(boxesNow.current, id);
       const i = box ? box.tools.findIndex((t) => t.id === id) : -1;
       const next = box ? (box.tools[i + 1] ?? box.tools[i - 1])?.id ?? null : null;
       const left: FocusLeft = { el: null };
@@ -760,7 +783,7 @@ export default function AppGrid({
         (plan.next ? pencilOf(plan.next) : null) ??
         box?.querySelector<HTMLElement>('[data-testid="box-title"]') ??
         grid.querySelector<HTMLElement>('[data-testid="tile-edit"]') ??
-        grid.querySelector<HTMLElement>('[data-testid="tool-link"]') ??
+        firstTileLink(grid) ??
         grid.querySelector<HTMLElement>('button:not([disabled]), a[href]');
       target?.focus({ preventScroll: true });
       for (const left of plan.lefts) left.el = target ?? null;
@@ -777,19 +800,59 @@ export default function AppGrid({
   // had). Optimistic pin/unpin with rollback on a failed POST/DELETE; `next` is
   // captured up front so the persist can't send a stale value (the favorites bug
   // fixed in Catalog). Mirrors into the shared services so the launcher stays live.
+  //
+  // SPEC-favorites-recents §4.3 — the Favorites box follows in the same render
+  // (AC-008); the change is announced (AC-010), since the box is often off
+  // screen; a failed save rolls back with a toast (AC-011, OQ-12). Unstarring
+  // from a copy (`fromCopy`) takes the copy away, so `favFocus` tells the
+  // layout effect below where focus goes (AC-012).
+  const favFocus = useRef<{ next: string | null; tile: string } | null>(null);
   const onToggleFavorite = useCallback(
-    async (id: string) => {
+    async (id: string, fromCopy = false) => {
       const current = (svcs ?? []).find((s) => s.id === id);
       if (!current) return;
       const next = !current.favorite;
+      if (fromCopy && !next) {
+        const copies = boxesNow.current.find(isFavoritesBox)?.tools.map((t) => t.id) ?? [];
+        const i = copies.indexOf(id);
+        favFocus.current = { next: copies[i + 1] ?? copies[i - 1] ?? null, tile: id };
+      }
       updateSvcs((list) => list.map((s) => (s.id === id ? { ...s, favorite: next } : s)));
-      const ok = await setFavorite(id, next);
+      setAnnounce(`${current.name} ${next ? 'added to' : 'removed from'} Favorites.`);
+      let ok = false;
+      try {
+        ok = await setFavorite(id, next);
+      } catch {
+        /* a network error is a failed save */
+      }
       if (!ok) {
         updateSvcs((list) => list.map((s) => (s.id === id ? { ...s, favorite: !next } : s)));
+        if (aliveRef.current) {
+          // Correct the announcement too: the screen-reader user heard the
+          // optimistic change.
+          setAnnounce(`Couldn't save. ${current.name} ${next ? 'is not in' : 'is back in'} Favorites.`);
+          setToast({ msg: FAVORITE_SAVE_FAILED, kind: 'error' });
+        }
       }
     },
-    [svcs, updateSvcs],
+    [svcs, updateSvcs, setToast],
   );
+  // AC-012 — after unstarring from a copy: the next copy's ★, else the one
+  // before, else the ★ on the app's own tile. Never <body>, never a scroll.
+  // One-shot: it acts in the commit that draws the change, and only if that
+  // commit took the copy away. A plan whose change never drew (the services
+  // were reloading) is dropped, so it can't move focus on a later render.
+  useLayoutEffect(() => {
+    const plan = favFocus.current;
+    if (!plan) return;
+    favFocus.current = null;
+    const grid = gridRef.current;
+    if (findCopyWrap(grid, plan.tile)) return;
+    const starIn = (wrap: Element | null | undefined) =>
+      wrap?.querySelector<HTMLElement>('[data-testid="tile-favorite"]') ?? null;
+    const target = (plan.next ? starIn(findCopyWrap(grid, plan.next)) : null) ?? starIn(findTileWrap(grid, plan.tile));
+    target?.focus({ preventScroll: true });
+  });
 
   // Optimistic width change: update local state immediately (AC-015 — no
   // reload), persist, and roll back on failure (§4A persist).
@@ -943,7 +1006,7 @@ export default function AppGrid({
   // SPEC-group-header-collapse §3.4, §3.6, §3.7 — who gets a chevron: an adult
   // outside arrange mode, on a real category box (Uncategorized has no id to save).
   const canFold = (b: Box) => !isKid && foldable(b);
-  const sortableBoxes = boxes.filter((b) => b.id !== '');
+  const sortableBoxes = boxes.filter(isCategoryBox);
   const uncatBox = boxes.find((b) => b.id === '');
   // AC-009 / AC-022 — the empty-box button is the admin's, and hides while the
   // dashboard empty state shows (OQ-3). A member or kid never gets it, even if
@@ -964,12 +1027,6 @@ export default function AppGrid({
 
   return (
     <>
-      {/* cap3 — "Recently opened". Hidden in edit mode (AC-008) and when the
-          catalog is empty (AC-009); the component itself hides when nothing
-          resolves (AC-001/AC-006). */}
-      {recentMounted && (
-        <RecentlyOpenedRow items={svcs ?? []} theme={gridTheme} onOpenIframe={openIframe} onDrawn={setRecentDrawn} onFocus={recordFocus} onBlur={forgetFocus} />
-      )}
       <div
         ref={gridRef}
         className={`app-grid${editing ? ' is-editing' : ''}`}
@@ -982,6 +1039,11 @@ export default function AppGrid({
       >
         {editing ? (
           <>
+            {/* §4.2 — first, and outside the drag area: it can't be dragged
+                and no box can be dropped before it. */}
+            {favBox && (
+              <BoxCard key={favBox.id} box={favBox} isAdmin={isAdmin} viewportWidth={viewportWidth} editing={editing} arranging={arranging} lone={loneById.get(favBox.id) ?? false} onWidth={changeWidth} onToggleFavorite={onToggleFavorite} onEdit={openEdit} onOpenIframe={openIframe} onRename={onRenameBox} onDelete={onDeleteBox} showUptimeDisplay={showUptimeDisplay} density={density} />
+            )}
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
               <SortableContext items={sortableBoxes.map((b) => b.id)} strategy={rectSortingStrategy}>
                 {sortableBoxes.map((box) => (
@@ -1108,8 +1170,9 @@ function GridSkeleton({
   // while categories still load. Then the cached boxes draw empty, not full of
   // tiles; with no cache there is nothing to guess from, and a new install has
   // no boxes, so none draw. Otherwise: the cached shape, else the fallback.
+  // An empty dashboard has no favorites, so no Favorites box.
   const shown: GridShape = dashboardEmpty
-    ? { recent: false, boxes: (shape?.boxes ?? []).map((b) => ({ ...b, count: 0 })) }
+    ? { boxes: (shape?.boxes ?? []).filter((b) => !b.favorites).map((b) => ({ ...b, count: 0 })) }
     : (shape ?? FALLBACK_SHAPE);
   const contentWidth = frameContentPx(viewportWidth);
   const floors = shown.boxes.map((b) => boxWidthPx(b.span, contentWidth));
@@ -1126,20 +1189,6 @@ function GridSkeleton({
       <p className="sr-only" role="status" aria-live="polite">
         Loading dashboard…
       </p>
-      {shown.recent && (
-        // AC-005 — the Recently opened row's height, reserved with its own classes.
-        <div className={`${CONTENT_WIDTH} recently-opened`} aria-hidden="true" data-testid="skeleton-recent">
-          <span className="recently-opened-label app-grid-skel-bar">Recently opened</span>
-          <ul className="recently-opened-list">
-            <li>
-              <span className="recently-opened-item">
-                <span className="recently-opened-icon app-grid-skel" />
-                <span className="recently-opened-name">&nbsp;</span>
-              </span>
-            </li>
-          </ul>
-        </div>
-      )}
       <div className="app-grid" data-density={density} aria-hidden="true">
         {shown.boxes.map((b, i) => {
           const hasApps = b.count > 0;
@@ -1269,7 +1318,12 @@ function BoxCard({
   // The width selector, like rename/delete, is an Edit Dashboard affordance:
   // it only appears for an admin in edit mode, and never on the synthetic
   // Uncategorized box (empty id, no real category).
-  const canManage = editing && box.id !== '';
+  const canManage = editing && isCategoryBox(box);
+  // SPEC-favorites-recents §4.1, §4.2 — the Favorites box: a ★ in the
+  // chevron's slot, copies with the ★ control only, and "Only you see this"
+  // while an admin arranges (the one box the shared-catalog banner is not about).
+  const fav = isFavoritesBox(box);
+  const onlyYou = fav && editing;
   const showSelector = canManage;
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(box.title);
@@ -1303,9 +1357,11 @@ function BoxCard({
   return (
     <section
       ref={sortable?.setNodeRef}
-      className={`app-grid-box${sortable?.isDragging ? ' is-grabbed' : ''}${collapsed ? ' is-collapsed' : ''}`}
-      data-testid="app-grid-box"
-      data-box-id={box.id}
+      className={`app-grid-box${sortable?.isDragging ? ' is-grabbed' : ''}${collapsed ? ' is-collapsed' : ''}${fav ? ' is-favorites' : ''}`}
+      data-testid={fav ? 'favorites-box' : 'app-grid-box'}
+      data-box-id={fav ? undefined : box.id}
+      aria-labelledby={fav ? titleId : undefined}
+      aria-describedby={onlyYou ? FAVORITES_ONLY_YOU_ID : undefined}
       style={style}
     >
       <header className="app-grid-box-header">
@@ -1349,9 +1405,19 @@ function BoxCard({
             </svg>
           </button>
         )}
+        {fav && (
+          // Kare 1.1-1.4 — in the chevron's slot, so "Favorites" starts where
+          // every category title does; the same colour as the tile's ★ (#822);
+          // hidden from screen readers and not a control.
+          <span className="app-grid-box-fav-star" data-testid="favorites-box-star" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" focusable="false">
+              <path d="M12 2.5l2.94 5.96 6.58.96-4.76 4.64 1.12 6.55L12 17.52l-5.88 3.09 1.12-6.55-4.76-4.64 6.58-.96z" fill="currentColor" />
+            </svg>
+          </span>
+        )}
         {/* tabIndex -1: App.tsx moves focus here after the Library closes when
             the added app's tile is not rendered (§3.4, AC-011). */}
-        <h2 id={titleId} className="app-grid-box-title" data-testid="box-title" title={box.title} tabIndex={-1}>
+        <h2 id={titleId} className="app-grid-box-title" data-testid={fav ? 'favorites-box-title' : 'box-title'} title={box.title} tabIndex={-1}>
           {box.title}
         </h2>
         <BoxStatusMeta tools={box.tools} />
@@ -1385,6 +1451,13 @@ function BoxCard({
           />
         )}
       </header>
+      {onlyYou && (
+        // Kare 2.1-2.5 — its own line under the title row, starting at the
+        // title's x. Not a live region: it never changes while shown.
+        <p id={FAVORITES_ONLY_YOU_ID} className="app-grid-box-only-you" data-testid="favorites-only-you">
+          Only you see this
+        </p>
+      )}
       {canManage && renaming && (
         // Rename editor (kept below the header so the h2 box-title stays present).
         <div className="app-grid-box-rename">
@@ -1484,6 +1557,15 @@ function BoxCard({
               {EMPTY_BOX_BUTTON}
             </button>
           )}
+        </div>
+      ) : fav ? (
+        // Copies: the same tiles, with the ★ (a control while arranging) and
+        // no pencil or grip, for anyone (AC-005). `copy` keeps them out of
+        // every "find this app's tile" lookup (AC-006).
+        <div className="app-grid-tools" data-testid="box-tools">
+          {box.tools.map((s) => (
+            <ToolLink key={s.id} service={s} theme={theme} editing={false} arranging={arranging} copy onToggleFavorite={onToggleFavorite} onEdit={onEdit} onOpenIframe={onOpenIframe} showUptimeDisplay={showUptimeDisplay} density={density} />
+          ))}
         </div>
       ) : editing && sensors && onTileDragEnd ? (
         // v28 — each box wraps its tile grid in its OWN DndContext (§5.1/§5.4), so
@@ -1920,91 +2002,6 @@ function UptimeSparkline({ checks }: { checks?: UptimeCheck[] }) {
 // as a SIBLING of the <a> (interactive content can't nest in an anchor) — its
 // own <button>, painted above the link, so a real center click hits the star,
 // not the navigation; the handler preventDefault/stopPropagation guard the rest.
-// cap3 — the "Recently opened" strip. Reads the per-browser list, resolves it
-// against the live catalog, and renders a compact row above the grid.
-//
-// SPEC DEVIATION, recorded in the spec: AC-003 says items open "in a new tab —
-// the same behavior as the main tile". Since that was written, v23 made the main
-// tile's behaviour per-service (clickAction: new_tab | same_tab | iframe). The
-// AC's INTENT is "behave like the main tile", so these honour clickAction rather
-// than hardcoding a new tab — hardcoding it would now DIVERGE from the tile.
-// `onDrawn` tells AppGrid whether the row shows anything, for the skeleton
-// cache (SPEC-dashboard-empty-loading AC-005); false again on unmount.
-function RecentlyOpenedRow({
-  items,
-  theme,
-  onOpenIframe,
-  onDrawn,
-  onFocus,
-  onBlur,
-}: {
-  items: Service[];
-  theme: 'light' | 'dark';
-  onOpenIframe: (s: Service) => void;
-  onDrawn: (drawn: boolean) => void;
-  // The grid's focus record (§4.4, #812): the row goes while filtered.
-  onFocus?: (e: React.FocusEvent) => void;
-  onBlur?: (e: React.FocusEvent) => void;
-}) {
-  const recent = useRecentlyOpened(items);
-  const drawn = recent.length > 0;
-  useEffect(() => {
-    onDrawn(drawn);
-    return () => onDrawn(false);
-  }, [drawn, onDrawn]);
-  if (!drawn) return null; // AC-001 / AC-006
-  return (
-    <div className={`${CONTENT_WIDTH} recently-opened`} data-testid="recently-opened-row" onFocus={onFocus} onBlur={onBlur}>
-      <span className="recently-opened-label">Recently opened</span>
-      <ul className="recently-opened-list">
-        {recent.map((s) => {
-          const action = s.clickAction ?? 'new_tab';
-          // AC-004 — opening from the row counts as an open too.
-          const record = () => recordOpened(s.id);
-          const linkProps: React.ComponentPropsWithoutRef<'a'> =
-            action === 'new_tab'
-              ? { target: '_blank', rel: 'noreferrer noopener', onClick: record }
-              : action === 'iframe'
-                ? {
-                    onClick: (e: React.MouseEvent) => {
-                      e.preventDefault();
-                      record();
-                      onOpenIframe(s);
-                    },
-                  }
-                : { onClick: record };
-          return (
-            <li key={s.id}>
-              <a
-                className="recently-opened-item"
-                data-testid="recently-opened-item"
-                data-service-id={s.id}
-                href={safeHref(s.url)}
-                aria-label={s.name}
-                title={s.name}
-                {...linkProps}
-              >
-                <span className="recently-opened-icon">
-                  <img src={iconSrc(s, theme, 0)} alt="" data-fallback={initialBadge(s.name)} />
-                </span>
-                <span className="recently-opened-name">{s.name}</span>
-              </a>
-            </li>
-          );
-        })}
-      </ul>
-      <button
-        type="button"
-        className="recently-opened-clear"
-        data-testid="recently-opened-clear"
-        onClick={() => clearRecentlyOpened()}
-      >
-        Clear
-      </button>
-    </div>
-  );
-}
-
 // The visible widget line. The first field sits in its own span that never
 // shrinks, so it stays readable at 320px while the rest ellipses (AC-009). A
 // stale line leads with ◷ instead of fading, which would drop below AA (AC-012).
@@ -2029,6 +2026,7 @@ function ToolLink({
   showUptimeDisplay,
   density,
   sortable,
+  copy = false,
 }: {
   service: Service;
   theme: 'light' | 'dark';
@@ -2036,7 +2034,8 @@ function ToolLink({
   editing: boolean;
   // v29 — arrange mode (ANY user). Gates the personal ★ control.
   arranging: boolean;
-  onToggleFavorite: (id: string) => void;
+  // `fromCopy` — the ★ pressed was on a Favorites copy (focus plan, AC-012).
+  onToggleFavorite: (id: string, fromCopy?: boolean) => void;
   onEdit: (service: Service, opener: HTMLElement | null) => void;
   // v23 — open the in-app embed overlay for a clickAction='iframe' tile.
   onOpenIframe: (service: Service) => void;
@@ -2048,6 +2047,8 @@ function ToolLink({
   // mode, via SortableTile). Applied to the wrapper (node ref + lifted transform)
   // and the grip <button> (activator ref + listeners). Same shape as BoxSortable.
   sortable?: BoxSortable;
+  // SPEC-favorites-recents §4.1 — a copy in the Favorites box.
+  copy?: boolean;
 }) {
   const fav = service.favorite;
   // SPEC-242 D-4 — one-shot pulse when this tile's status changes on a live poll.
@@ -2070,22 +2071,18 @@ function ToolLink({
   // navigates; iframe keeps href (right-click "open in new tab" still works,
   // AC-007) but intercepts the left-click to open IframeOverlay (AC-005).
   const action = service.clickAction ?? 'new_tab';
-  // cap3 AC-002 — record the open for the "Recently opened" row. Hung off every
-  // branch rather than the anchor alone, because the iframe branch preventDefaults
-  // and would otherwise never count as an open.
-  const record = () => recordOpened(service.id);
+  // SPEC-favorites-recents §4.5 — a press records nothing (Recently opened is gone).
   const linkProps: React.ComponentPropsWithoutRef<'a'> =
     action === 'new_tab'
-      ? { target: '_blank', rel: 'noreferrer noopener', onClick: record }
+      ? { target: '_blank', rel: 'noreferrer noopener' }
       : action === 'iframe'
         ? {
             onClick: (e) => {
               e.preventDefault();
-              record();
               onOpenIframe(service);
             },
           }
-        : { onClick: record }; // same_tab — plain in-tab navigation, no target/rel
+        : {}; // same_tab — plain in-tab navigation, no target/rel
   return (
     <div
       ref={sortable?.setNodeRef}
@@ -2093,6 +2090,7 @@ function ToolLink({
       // SPEC-dashboard-empty-loading §3.4 — App.tsx finds the first app added
       // from a box's Library session by this id to return focus to its tile.
       data-service-id={service.id}
+      data-favorite-copy={copy || undefined}
       style={
         sortable
           ? { transform: CSS.Transform.toString(sortable.transform), transition: sortable.transition }
@@ -2208,7 +2206,7 @@ function ToolLink({
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
-            onToggleFavorite(service.id);
+            onToggleFavorite(service.id, copy);
           }}
         >
           {fav ? '★' : '☆'}

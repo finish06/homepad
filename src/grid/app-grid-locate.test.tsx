@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import AppGrid from './AppGrid';
 import * as api from '../api';
-import { RECENT_KEY } from '../lib/recentlyOpened';
 import { triageFixture } from './app-grid-triage-fixture';
 
 vi.mock('../api', () => ({
@@ -49,16 +48,21 @@ function renderGrid(props: Props = {}) {
   return { ...r, rerender: (next: Props) => r.rerender(<AppGrid {...all} {...next} />) };
 }
 const wrapOf = (id: string) =>
-  document.querySelector(`[data-testid="app-grid"] .app-grid-tool-wrap[data-service-id="${id}"]`) as HTMLElement | null;
+  document.querySelector(`[data-testid="app-grid"] .app-grid-tool-wrap[data-service-id="${id}"]:not([data-favorite-copy])`) as HTMLElement | null;
 const linkOf = (id: string) => wrapOf(id)?.querySelector('[data-testid="tool-link"]') as HTMLElement | null;
 
 describe('locate (AC-007, AC-010, TC-007)', () => {
   it('scrolls the grid tile to the centre, focuses its link and marks it for 2 s', async () => {
-    // Sonarr is in Recently opened too; that copy is never the target.
-    localStorage.setItem(RECENT_KEY, JSON.stringify(['sonarr']));
+    // SPEC-favorites-recents AC-024 — Sonarr is a favorite too, so a copy of
+    // its tile sits first on the page, in the Favorites box; that copy is
+    // never the target.
+    const { cats, svcs } = triageFixture();
+    vi.mocked(api.categories).mockResolvedValue(cats);
+    vi.mocked(api.services).mockResolvedValue(svcs.map((x) => (x.id === 'sonarr' ? { ...x, favorite: true } : x)));
     const { rerender } = renderGrid();
-    await screen.findByTestId('app-grid');
-    await screen.findByTestId('recently-opened-row');
+    await screen.findByTestId('favorites-box');
+    const copy = document.querySelector('[data-favorite-copy][data-service-id="sonarr"]')!;
+    expect(copy).not.toBeNull();
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     rerender({ locate: { serviceId: 'sonarr', seq: 1 } });
     const wrap = wrapOf('sonarr')!;
@@ -66,6 +70,9 @@ describe('locate (AC-007, AC-010, TC-007)', () => {
     expect(wrap).toHaveClass('is-located');
     expect(scrolled.at(-1)!.el).toBe(wrap);
     expect(scrolled.at(-1)!.opts).toEqual({ block: 'center', behavior: 'smooth' });
+    expect(wrap).not.toBe(copy);
+    expect(copy).not.toHaveClass('is-located');
+    expect(copy.contains(document.activeElement)).toBe(false);
     act(() => {
       vi.advanceTimersByTime(2000);
     });

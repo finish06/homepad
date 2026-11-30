@@ -272,6 +272,22 @@ describe('arranging and locate (review of #797)', () => {
     expect(document.body).not.toHaveFocus();
   });
 
+  // Review of #831 — with no Done button (a member arranging), focus goes to
+  // the first box on the page, which is the Favorites box when it shows.
+  it('a member starts arranging from the bar: focus goes to the Favorites title, the first box', async () => {
+    serve({ ...ADMIN, role: 'member' }, fleet().map((x) => (x.id === 'steam' ? { ...x, favorite: true } : x)));
+    await boot();
+    fireEvent.click(toggle());
+    const showAll = screen.getByRole('button', { name: 'Show all apps' });
+    fireEvent.click(screen.getByTestId('settings-gear'));
+    const item = await screen.findByTestId('gear-edit-dashboard');
+    showAll.focus();
+    fireEvent.click(item);
+    await waitFor(() => expect(screen.queryByTestId('attention-filter-banner')).toBeNull());
+    expect(screen.queryByTestId('exit-edit-mode')).toBeNull();
+    await waitFor(() => expect(screen.getByTestId('favorites-box-title')).toHaveFocus());
+  });
+
   it('a chip pressed while arranging scrolls to the tile and leaves focus on the chip', async () => {
     serve(ADMIN, fleet());
     await boot();

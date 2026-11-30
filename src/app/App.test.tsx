@@ -459,7 +459,7 @@ describe('v7 §6 — top bar declutter + user menu', () => {
     render(<App />);
     await dropLoading();
     await openMenu(user);
-    scheduleShapeWrite('u1', { recent: false, boxes: [{ span: 12, count: 3, collapsed: false }] });
+    scheduleShapeWrite('u1', { boxes: [{ span: 12, count: 3, collapsed: false }] });
     await user.click(screen.getByTestId('menu-logout'));
     expect(await screen.findByRole('button', { name: /sign in/i })).toBeInTheDocument();
     expect(localStorage.getItem(SHAPE_KEY)).toBeNull();
@@ -475,7 +475,7 @@ describe('v7 §6 — top bar declutter + user menu', () => {
     render(<App />);
     await dropLoading();
     await openMenu(user);
-    scheduleShapeWrite('u1', { recent: false, boxes: [{ span: 6, count: 1, collapsed: false }] });
+    scheduleShapeWrite('u1', { boxes: [{ span: 6, count: 1, collapsed: false }] });
     await user.click(screen.getByTestId('menu-logout'));
     expect(mockedLogout).toHaveBeenCalled();
     expect(localStorage.getItem(SHAPE_KEY)).toBeNull();

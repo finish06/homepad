@@ -309,7 +309,11 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
     const root = mainRef.current;
     const sw = root?.querySelector<HTMLElement>('[data-testid="health-attention-only"]');
     const headline = root?.querySelector<HTMLElement>('[data-testid="health-headline"]');
-    const firstBox = root?.querySelector<HTMLElement>('[data-testid="app-grid"] [data-testid="box-title"]');
+    // The first box on the page: the Favorites box when it shows (a selector
+    // list matches in document order).
+    const firstBox = root?.querySelector<HTMLElement>(
+      '[data-testid="app-grid"] [data-testid="favorites-box-title"], [data-testid="app-grid"] [data-testid="box-title"]',
+    );
     // Arranging turned it off: focus belongs with the arrange controls (the
     // banner's Done, or the first box), not the health headline.
     const done = root?.querySelector<HTMLElement>('[data-testid="exit-edit-mode"]');
@@ -709,7 +713,7 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
         />
 
         {/* cap5 — ambient status-change toasts; v17 — the alert history. Neither
-            is for a kid (UX §5 keeps tiles, ⌘K, favorites and Recently Opened):
+            is for a kid (UX §5 keeps tiles, ⌘K and favorites):
             "Plex is DOWN" is the admin's business, and the kid header has no
             bell to open the history with. */}
         {/* SPEC-ui-quick-wins AC-009 — a toast's View opens the alert history

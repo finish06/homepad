@@ -1,6 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import type { Category, Service } from '../api';
-import { boxesFromData, boxWidthPx, clampWidth, contentMaxPx, DEFAULT_WIDTH, moveCategory, rowFillCounts, SPANS } from './appGridLayout';
+import {
+  boxesFromData,
+  boxWidthPx,
+  clampWidth,
+  contentMaxPx,
+  DEFAULT_WIDTH,
+  FAVORITES_BOX_ID,
+  favoritesBox,
+  isCategoryBox,
+  isFavoritesBox,
+  moveCategory,
+  rowFillCounts,
+  SPANS,
+  type Box,
+} from './appGridLayout';
 
 // SPEC-app-grid §10.4 (12-column grid, 2026-09-12) + Amendment A1 — pure layout
 // helpers. The flex-wrap page pack + the fixed auto-fill tools track are pure CSS
@@ -201,5 +215,50 @@ describe('moveCategory (AG-EDIT-3 drag-to-reorder)', () => {
     const cats = [c('a', 0), c('b', 1)];
     expect(moveCategory(cats, 'a', 'a')).toBe(cats);
     expect(moveCategory(cats, 'a', 'zzz')).toBe(cats);
+  });
+});
+
+// SPEC-favorites-recents §4.1, AC-001, AC-002 (TC-001).
+describe('favoritesBox', () => {
+  const s = (id: string, categoryId: string | null, favorite: boolean) =>
+    ({ id, name: id, categoryId, favorite, status: 'UP' }) as unknown as Service;
+  const cats: Category[] = [
+    { id: 'c1', name: 'One', sortIndex: 0, gridWidth: 12 },
+    { id: 'c2', name: 'Two', sortIndex: 1, gridWidth: 3 },
+    { id: 'c3', name: 'Three', sortIndex: 2, gridWidth: 4 },
+  ];
+
+  it('holds the favorites in page order: box order, order in the box, Uncategorized last', () => {
+    const svcs = [s('loose', null, true), s('c3b', 'c3', true), s('c1a', 'c1', false), s('c1b', 'c1', true), s('c3a', 'c3', true)];
+    const fav = favoritesBox(boxesFromData(cats, svcs))!;
+    expect(fav.tools.map((t) => t.id)).toEqual(['c1b', 'c3b', 'c3a', 'loose']);
+    expect(fav).toMatchObject({ id: FAVORITES_BOX_ID, title: 'Favorites', width: DEFAULT_WIDTH, kind: 'favorites' });
+  });
+
+  it('is null with no favorites: never an empty box', () => {
+    expect(favoritesBox(boxesFromData(cats, [s('a', 'c1', false)]))).toBeNull();
+    expect(favoritesBox([])).toBeNull();
+  });
+
+  it('never copies from a Favorites box it is given', () => {
+    const boxes = boxesFromData(cats, [s('a', 'c1', true)]);
+    const fav = favoritesBox(boxes)!;
+    expect(favoritesBox([fav, ...boxes])!.tools.map((t) => t.id)).toEqual(['a']);
+  });
+});
+
+describe('isCategoryBox / isFavoritesBox (§4.1, AC-005)', () => {
+  const box = (over: Partial<Box>): Box => ({ id: 'c1', title: 'T', width: 6, tools: [], ...over });
+  it('a real category is a category box', () => {
+    expect(isCategoryBox(box({}))).toBe(true);
+    expect(isFavoritesBox(box({}))).toBe(false);
+  });
+  it('Uncategorized is not', () => {
+    expect(isCategoryBox(box({ id: '' }))).toBe(false);
+  });
+  it('the Favorites box is not, whatever its id', () => {
+    expect(isCategoryBox(box({ id: FAVORITES_BOX_ID, kind: 'favorites' }))).toBe(false);
+    expect(isCategoryBox(box({ id: 'c9', kind: 'favorites' }))).toBe(false);
+    expect(isFavoritesBox(box({ kind: 'favorites' }))).toBe(true);
   });
 });

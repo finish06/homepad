@@ -75,10 +75,15 @@ async function renderGrid(opts: { isAdmin: boolean; editMode: boolean }) {
   await screen.findByTestId('app-grid');
 }
 
+// The app's own tile. A favorite also has a copy in the Favorites box
+// (SPEC-favorites-recents §4.1), which is never "the tile".
 function tileFor(name: string): HTMLElement {
-  const wrap = screen.getByText(name).closest('.app-grid-tool-wrap');
-  expect(wrap).not.toBeNull();
-  return wrap as HTMLElement;
+  const wraps = screen
+    .getAllByText(name)
+    .map((el) => el.closest('.app-grid-tool-wrap'))
+    .filter((w) => w !== null && !w.hasAttribute('data-favorite-copy'));
+  expect(wraps).toHaveLength(1);
+  return wraps[0] as HTMLElement;
 }
 
 describe('v29 — the ★ is only selectable in arrange mode', () => {
@@ -193,7 +198,11 @@ describe('arrange mode opens a folded box (SPEC-group-header-collapse AC-013)', 
       expect(api.setFavorite).toHaveBeenCalledWith('plain', true);
       expect(within(tileFor('Plain App')).queryAllByTestId('tile-edit')).toHaveLength(isAdmin ? 1 : 0);
       rerender(<AppGrid isAdmin={isAdmin} editMode={false} showUptimeDisplay={false} />);
-      expect(screen.queryByText('Plain App')).toBeNull();
+      // Folded again in its own box; now a favorite, it shows in the
+      // Favorites box, which never folds (SPEC-favorites-recents OQ-10).
+      const media = document.querySelector('[data-box-id="c1"]') as HTMLElement;
+      expect(within(media).queryByText('Plain App')).toBeNull();
+      expect(within(screen.getByTestId('favorites-box')).getByText('Plain App')).toBeInTheDocument();
       expect(api.setCollapsedCategories).not.toHaveBeenCalled();
     });
   }
