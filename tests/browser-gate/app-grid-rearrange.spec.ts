@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures';
 import { mockApi, makeCategorized } from './mockApi';
+import { keyboardMoveBox } from './keyboardDrag';
 
 // AG-EDIT (#35 dnd gate) — real-browser only. Edit Dashboard restores drag-to-
 // reorder for the App Grid boxes (a regression: the App Grid replaced Catalog and
@@ -53,20 +54,10 @@ test('keyboard-reordering a box persists the new order (PUT /api/categories/orde
   const titlesBefore = await page.getByTestId('box-title').allTextContents();
   expect(titlesBefore).toEqual(['Group 1', 'Group 2', 'Group 3', 'Group 4']);
 
-  // Grab the FIRST box's grip and move it right via the keyboard. dnd-kit's
-  // KeyboardSensor needs a beat to enter (and settle within) the drag before it
-  // will honour the next key — firing Space→Arrow→Arrow→Space back-to-back drops
-  // keys and the move silently no-ops. So: wait for the grab to actually register
-  // (aria-pressed flips true) before arrowing, and let each arrow settle.
-  const firstGrip = page.getByTestId('box-drag-handle').first();
-  await firstGrip.focus();
-  await page.keyboard.press('Space'); // grab
-  await expect(firstGrip).toHaveAttribute('aria-pressed', 'true'); // grab registered
-  await page.keyboard.press('ArrowRight');
-  await page.waitForTimeout(100);
-  await page.keyboard.press('ArrowRight');
-  await page.waitForTimeout(100);
-  await page.keyboard.press('Space'); // drop
+  // Grab the FIRST box's grip, move it right via the keyboard and drop it.
+  // keyboardMoveBox waits for dnd-kit to announce the move before the drop;
+  // fixed sleeps here were timing-flaky under load (#747).
+  await keyboardMoveBox(page, page.getByTestId('box-drag-handle').first(), 'cat-1');
 
   // The dropped box (Group 1) must have moved out of first place, and the new
   // order must have been persisted as the full id list.
