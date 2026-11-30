@@ -1,11 +1,10 @@
 // SPEC-health-triage §4.4 — "Show only these" in the grid: only down and
-// slow tiles, boxes open with no chevron, no Recently opened or add buttons,
+// slow tiles, boxes open with no chevron, no Favorites box or add buttons,
 // nothing saved, and no skeleton shape written (TC-010, AC-013).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import AppGrid from './AppGrid';
 import * as api from '../api';
-import { RECENT_KEY } from '../lib/recentlyOpened';
 import { SHAPE_KEY } from './gridShapeCache';
 import { triageFixture } from './app-grid-triage-fixture';
 
@@ -28,11 +27,11 @@ beforeEach(() => {
   localStorage.clear();
   const { cats, svcs } = triageFixture();
   vi.mocked(api.categories).mockResolvedValue(cats);
-  vi.mocked(api.services).mockResolvedValue(svcs);
+  // Plex (UP) is a favorite, so the Favorites box shows when not filtered.
+  vi.mocked(api.services).mockResolvedValue(svcs.map((x) => (x.id === 'plex' ? { ...x, favorite: true } : x)));
   // Tools is folded: a filtered view draws boxes open anyway.
   vi.mocked(api.getCollapsedCategories).mockResolvedValue(['c3']);
   vi.mocked(api.setCollapsedCategories).mockResolvedValue(true);
-  localStorage.setItem(RECENT_KEY, JSON.stringify(['plex']));
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -46,17 +45,19 @@ function renderGrid(props: Props = {}) {
   return { ...r, rerender: (next: Props) => r.rerender(<AppGrid {...all} {...next} />) };
 }
 const tileIds = () =>
-  Array.from(document.querySelectorAll('[data-testid="app-grid"] .app-grid-tool-wrap')).map((el) => (el as HTMLElement).dataset.serviceId);
+  Array.from(document.querySelectorAll('[data-testid="app-grid"] .app-grid-tool-wrap:not([data-favorite-copy])')).map((el) => (el as HTMLElement).dataset.serviceId);
 const boxTitles = () => screen.getAllByTestId('box-title').map((h) => h.textContent);
 
 describe('filter on (AC-011, AC-012, TC-010)', () => {
-  it('only isDown tiles; boxes without any gone; boxes open with no chevron; no Recently opened, no add buttons', async () => {
+  it('only isDown tiles; boxes without any gone; boxes open with no chevron; no Favorites box, no add buttons', async () => {
     renderGrid({ attentionOnly: true });
     await screen.findByTestId('app-grid');
     expect(tileIds().sort()).toEqual(['immich', 'loose', 'sonarr']);
     expect(boxTitles()).toEqual(['Media', 'Tools', 'Uncategorized']);
     expect(screen.queryAllByTestId('box-chevron')).toEqual([]);
-    expect(screen.queryByTestId('recently-opened-row')).toBeNull();
+    // SPEC-favorites-recents AC-007 — hidden, so a down app shows once.
+    expect(screen.queryByTestId('favorites-box')).toBeNull();
+    expect(document.querySelectorAll('[data-favorite-copy]')).toHaveLength(0);
     expect(screen.queryByTestId('add-box')).toBeNull();
     expect(screen.queryByTestId('box-add-from-library')).toBeNull();
     expect(screen.getByTestId('app-grid')).toHaveAttribute('data-attention-only', 'true');
@@ -88,11 +89,12 @@ describe('no skeleton shape while filtered (AC-013)', () => {
     expect(localStorage.getItem(SHAPE_KEY)).toBeNull();
     rerender({ attentionOnly: false });
     await waitFor(() => expect(localStorage.getItem(SHAPE_KEY)).not.toBeNull(), { timeout: 3000 });
-    // Media, Games, Tools, Empty and Uncategorized: the full grid, with the
-    // saved fold back on Tools.
+    // Favorites (Plex), Media, Games, Tools, Empty and Uncategorized: the full
+    // grid, with the saved fold back on Tools.
     const shape = JSON.parse(localStorage.getItem(SHAPE_KEY)!);
-    expect(shape.boxes).toHaveLength(5);
-    expect(shape.boxes.map((b: { collapsed: boolean }) => b.collapsed)).toEqual([false, false, true, false, false]);
+    expect(shape.boxes).toHaveLength(6);
+    expect(shape.boxes[0]).toEqual({ span: 6, count: 1, collapsed: false, favorites: true });
+    expect(shape.boxes.map((b: { collapsed: boolean }) => b.collapsed)).toEqual([false, false, false, true, false, false]);
   });
 });
 
@@ -102,7 +104,8 @@ describe('no skeleton shape while filtered (AC-013)', () => {
 // must go to the first tile left, never <body> (AC-029a).
 describe('focus on a tile the filter hides (AC-029a)', () => {
   const linkOf = (id: string) =>
-    document.querySelector(`[data-testid="app-grid"] [data-service-id="${id}"] [data-testid="tool-link"]`) as HTMLElement | null;
+    // The app's own tile, never its Favorites copy.
+    document.querySelector(`[data-testid="app-grid"] [data-service-id="${id}"]:not([data-favorite-copy]) [data-testid="tool-link"]`) as HTMLElement | null;
 
   it('an UP tile focused as the filter turns on: focus goes to the first tile left', async () => {
     const { rerender } = renderGrid();
@@ -158,13 +161,14 @@ describe('focus on a tile the filter hides (AC-029a)', () => {
 });
 
 // #812 — the same gap for what isn't a tile. While filtered no box draws its
-// fold chevron, boxes with nothing down go with their titles, and Recently
-// opened goes. Focus left on one of those as the filter turns on (the Safari
+// fold chevron, boxes with nothing down go with their titles, and the
+// Favorites box goes. Focus left on one of those as the filter turns on (the Safari
 // click again) goes to the box's first tile left, else the first tile left;
 // never <body>.
-describe('focus on a chevron, box title or Recently opened the filter hides (#812, AC-029a)', () => {
+describe('focus on a chevron, box title or Favorites copy the filter hides (#812, AC-029a)', () => {
   const linkOf = (id: string) =>
-    document.querySelector(`[data-testid="app-grid"] [data-service-id="${id}"] [data-testid="tool-link"]`) as HTMLElement | null;
+    // The app's own tile, never its Favorites copy.
+    document.querySelector(`[data-testid="app-grid"] [data-service-id="${id}"]:not([data-favorite-copy]) [data-testid="tool-link"]`) as HTMLElement | null;
   const boxPart = (boxId: string, testId: string) =>
     document.querySelector(`[data-box-id="${boxId}"] [data-testid="${testId}"]`) as HTMLElement | null;
 
@@ -195,11 +199,15 @@ describe('focus on a chevron, box title or Recently opened the filter hides (#81
     expect(linkOf('sonarr')).toHaveFocus();
   });
 
-  it('a Recently opened item: focus goes to the first tile left', async () => {
+  const copyLink = (id: string) =>
+    document.querySelector(`[data-favorite-copy][data-service-id="${id}"] [data-testid="tool-link"]`) as HTMLElement | null;
+
+  it('a Favorites copy: focus goes to the first tile left', async () => {
     const { rerender } = renderGrid();
-    (await screen.findByTestId('recently-opened-item')).focus();
+    await screen.findByTestId('favorites-box');
+    copyLink('plex')!.focus();
     rerender({ attentionOnly: true });
-    expect(screen.queryByTestId('recently-opened-row')).toBeNull();
+    expect(screen.queryByTestId('favorites-box')).toBeNull();
     expect(linkOf('sonarr')).toHaveFocus();
   });
 
@@ -233,18 +241,19 @@ describe('focus on a chevron, box title or Recently opened the filter hides (#81
     expect(boxPart('c3', 'box-chevron')).toHaveFocus();
   });
 
-  // #814 review — focus on Recently opened as the filter turns on with
-  // nothing down: it waits, then goes back to the same item.
-  it('a Recently opened item, with no tile left while filtered: focus goes back to that item', async () => {
+  // #814 review — focus on a Favorites copy as the filter turns on with
+  // nothing down: it waits, then goes back to the same copy.
+  it('a Favorites copy, with no tile left while filtered: focus goes back to that copy', async () => {
     const { cats, svcs } = triageFixture();
-    vi.mocked(api.services).mockResolvedValue(svcs.map((x) => ({ ...x, status: 'UP' as const })));
+    vi.mocked(api.services).mockResolvedValue(svcs.map((x) => ({ ...x, status: 'UP' as const, favorite: x.id === 'plex' })));
     vi.mocked(api.categories).mockResolvedValue(cats);
     const { rerender } = renderGrid();
-    (await screen.findByTestId('recently-opened-item')).focus();
+    await screen.findByTestId('favorites-box');
+    copyLink('plex')!.focus();
     rerender({ attentionOnly: true });
-    expect(screen.queryByTestId('recently-opened-row')).toBeNull();
+    expect(screen.queryByTestId('favorites-box')).toBeNull();
     expect(screen.queryAllByTestId('tool-link')).toEqual([]);
     rerender({ attentionOnly: false });
-    expect(screen.getByTestId('recently-opened-item')).toHaveFocus();
+    expect(copyLink('plex')).toHaveFocus();
   });
 });

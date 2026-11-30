@@ -82,8 +82,9 @@ describe('v20 — favorite ★ touch target & contrast (#255)', () => {
   it('AC-004 — dark-mode ☆, favorited amber, hover, and focus ring are unchanged', () => {
     // Dark resting ☆ still slate-500.
     expect(computed(ruleBody('.dark .app-grid-tool-fav {'), 'color')).toBe('rgb(100, 116, 139)');
-    // Favorited amber in light mode unchanged.
-    expect(computed(ruleBody('.app-grid-tool-fav.is-favorite {'), 'color')).toBe('rgb(245, 158, 11)');
+    // Favorited ★ in light mode: #ab6401 since #822 (was #f59e0b, 2.15:1 on
+    // white; SPEC-favorites-recents AC-014 and tests/infra/favorites-box-css).
+    expect(computed(ruleBody('.app-grid-tool-fav.is-favorite {'), 'color')).toBe('rgb(171, 100, 1)');
     // Hover color unchanged (slate-600).
     expect(computed(ruleBody('.app-grid-tool-fav:hover {'), 'color')).toBe('rgb(71, 85, 105)');
     // Focus-visible ring unchanged (#6366f1). Match the standalone rule whose

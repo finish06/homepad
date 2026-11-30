@@ -4,10 +4,13 @@ import { makeBoxes, mockApi } from './mockApi';
 
 // SPEC-dashboard-empty-loading — the loading skeleton in a real browser.
 // AC-002 (ghost tiles measure as real ones), AC-003 (no layout shift with a
-// matching cache), AC-004 (the fallback keeps the first box and column), AC-005
-// (the Recently opened row is reserved), AC-006 (the shape is written after a
+// matching cache), AC-004 (the fallback keeps the first box and column), AC-006
+// (the shape is written after a
 // load), AC-007 (motion and reduced transparency), AC-008 (ghost contrast),
 // AC-020 (a collapsed box is its header row only).
+// SPEC-favorites-recents AC-021 (a Favorites box loads with no shift, per role
+// and width) and AC-018/AC-022 (an old cache that says the Recently opened row
+// drew draws no row; that row is gone).
 //
 // The "returning visit" is real: a first load writes the shape cache, a reload
 // holds GET /api/services so the skeleton stays up, and the release swaps in
@@ -31,13 +34,21 @@ async function setup(
     width: number;
     density?: 'large' | 'compact' | 'list';
     kid?: boolean;
-    recent?: boolean;
+    // SPEC-favorites-recents — star three apps (two in the 30-app box, one in
+    // the 3-app box), so the grid opens with a Favorites box.
+    favorites?: boolean;
+    // An entry from before 18.12.0 (the Recently opened list) on this device.
+    legacyRecent?: boolean;
     healthBar?: boolean;
     admin?: boolean;
   } = { width: 1440 },
 ) {
   await page.setViewportSize({ width: opts.width, height: 900 });
-  await mockApi(page, FIXTURE.services, FIXTURE.categories, 'member', opts.density ?? 'large');
+  const FAVS = new Set(['svc-2', 'svc-5', 'svc-32']);
+  const services = opts.favorites
+    ? FIXTURE.services.map((s) => ({ ...s, favorite: FAVS.has(s.id) }))
+    : FIXTURE.services;
+  await mockApi(page, services, FIXTURE.categories, 'member', opts.density ?? 'large');
   // SPEC-health-widget §4.5 (#745) — the health widget now holds its loaded
   // height while services load, so the adult cases below are page-level too
   // (closing SPEC-dashboard-empty-loading §8.1). The account here is an 18.7
@@ -55,9 +66,10 @@ async function setup(
           },
     }),
   );
-  if (opts.recent) {
+  if (opts.legacyRecent) {
     await page.addInitScript(() => {
-      if (!localStorage.getItem('homepad.recentlyOpened')) {
+      if (!sessionStorage.getItem('seeded')) {
+        sessionStorage.setItem('seeded', '1');
         localStorage.setItem('homepad.recentlyOpened', JSON.stringify(['svc-1', 'svc-31']));
       }
     });
@@ -77,7 +89,7 @@ async function setup(
   let held: Promise<void> | null = null;
   await page.route('**/api/services', async (route) => {
     if (held) await held;
-    await route.fulfill({ json: { services: FIXTURE.services } });
+    await route.fulfill({ json: { services } });
   });
   return {
     hold() {
@@ -242,36 +254,103 @@ test.describe('dashboard skeleton — geometry (AC-002, AC-003, AC-005)', () => 
     });
   }
 
-  test('the Recently opened row is reserved when the cache says it drew (AC-005)', async ({ page }) => {
-    const api = await setup(page, { width: 1440, recent: true });
-    await firstVisit(page);
-    await expect(page.getByTestId('recently-opened-row')).toBeVisible();
-    expect(JSON.parse((await page.evaluate((k) => localStorage.getItem(k), SHAPE_KEY))!).recent).toBe(true);
-    const inSection = (id: string) =>
-      page.evaluate((tid) => {
-        const el = document.querySelector(`[data-testid="${tid}"]`)!;
-        const r = el.getBoundingClientRect();
-        const sec = el.closest('section')!.getBoundingClientRect();
-        return { y: r.top - sec.top, h: r.height };
-      }, id);
+  // SPEC-favorites-recents AC-018, AC-022 — a device that last loaded 18.11
+  // has a shape saying the row drew, and the old list. The skeleton draws no
+  // row, the grid draws none, the old key goes, and nothing moves.
+  test('an old cache that says Recently opened drew: no row anywhere, the old key goes, no shift', async ({ page }) => {
+    const api = await setup(page, { width: 1440, kid: true, legacyRecent: true });
+    await page.addInitScript((k) => {
+      if (!sessionStorage.getItem('shape-seeded')) {
+        sessionStorage.setItem('shape-seeded', '1');
+        localStorage.setItem(
+          k,
+          JSON.stringify({
+            v: 1,
+            user: 'kid-1',
+            recent: true,
+            boxes: [
+              { span: 6, count: 30, collapsed: false },
+              { span: 6, count: 3, collapsed: false },
+              { span: 12, count: 0, collapsed: false },
+            ],
+          }),
+        );
+      }
+    }, SHAPE_KEY);
     api.hold();
-    await page.reload();
-    await expect(page.getByTestId('skeleton-recent')).toBeVisible();
-    const ghost = await inSection('skeleton-recent');
+    await page.goto('/');
+    await expect(page.getByTestId('app-grid-loading')).toBeVisible();
+    await frames(page);
+    const skeleton = await snap(page, SKELETON);
+    const base = await page.evaluate(() => (window as unknown as { __cls: number }).__cls);
+    expect(await page.locator('[class*="recently-opened"], [data-testid^="recently-opened"], [data-testid="skeleton-recent"]').count()).toBe(0);
     api.release();
-    await expect(page.getByTestId('recently-opened-row')).toBeVisible();
-    const row = await inSection('recently-opened-row');
-    expect(Math.abs(ghost.y - row.y)).toBeLessThanOrEqual(1);
-    expect(Math.abs(ghost.h - row.h)).toBeLessThanOrEqual(1);
-  });
-
-  test('the full returning visit with the row shifts nothing (AC-003 + AC-005)', async ({ page }) => {
-    const api = await setup(page, { width: 1440, recent: true, kid: true });
-    await firstVisit(page);
-    await expect(page.getByTestId('recently-opened-row')).toBeVisible();
-    const { skeleton, real, cls } = await returningVisit(page, api);
+    await expect(page.getByTestId('app-grid')).toBeVisible();
+    await frames(page);
+    await page.waitForTimeout(200);
+    const real = await snap(page, REAL);
+    const cls = (await page.evaluate(() => (window as unknown as { __cls: number }).__cls)) - base;
     expect(cls).toBeLessThan(0.01);
     expectSameGrid(skeleton, real, (s, i) => s.boxes[i].y);
+    expect(await page.locator('[class*="recently-opened"], [data-testid^="recently-opened"]').count()).toBe(0);
+    expect(await page.evaluate(() => localStorage.getItem('homepad.recentlyOpened'))).toBeNull();
+    // The next shape is written without the flag.
+    await expect
+      .poll(async () => JSON.parse((await page.evaluate((k) => localStorage.getItem(k), SHAPE_KEY))!))
+      .not.toHaveProperty('recent');
+  });
+});
+
+// SPEC-favorites-recents AC-021, AC-022 (TC-012) — the Favorites box is a box
+// in the cached shape, so a returning visit draws it first, at its size, and
+// nothing moves, for each role and width.
+test.describe('dashboard skeleton — the Favorites box (SPEC-favorites-recents AC-021)', () => {
+  for (const width of [390, 1024, 1440, 1920]) {
+    for (const role of ['admin', 'member', 'kid'] as const) {
+      test(`${role} at ${width}px: a warm cache with a Favorites box loads with no layout shift`, async ({ page }) => {
+        const api = await setup(page, { width, favorites: true, kid: role === 'kid', admin: role === 'admin' });
+        await firstVisit(page);
+        await expect(page.getByTestId('favorites-box')).toBeVisible();
+        const stored = JSON.parse((await page.evaluate((k) => localStorage.getItem(k), SHAPE_KEY))!);
+        expect(stored.boxes).toHaveLength(4);
+        expect(stored.boxes[0]).toEqual({ span: 6, count: 3, collapsed: false, favorites: true });
+        const { skeleton, real, cls } = await returningVisit(page, api);
+        expect(cls).toBeLessThan(0.01);
+        expectSameGrid(skeleton, real, (s, i) => s.boxes[i].y);
+        expect(Math.abs(skeleton.footerTop - real.footerTop)).toBeLessThanOrEqual(1);
+      });
+    }
+  }
+
+  test('arranging then Done writes the shape once, with the star made while arranging', async ({ page }) => {
+    await setup(page, { width: 1440, favorites: true, admin: true });
+    await firstVisit(page);
+    const before = await page.evaluate((k) => localStorage.getItem(k), SHAPE_KEY);
+    let writes = 0;
+    await page.exposeFunction('__shapeWrite', () => {
+      writes += 1;
+    });
+    await page.evaluate((k) => {
+      const set = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key: string, value: string) {
+        if (key === k) (window as unknown as { __shapeWrite: () => void }).__shapeWrite();
+        return set.call(this, key, value);
+      };
+    }, SHAPE_KEY);
+    await page.getByTestId('settings-gear').click();
+    await page.getByTestId('gear-edit-dashboard').click();
+    // Radarr (svc-33) is not starred yet: star it in its own box.
+    await page.locator('[data-box-id="cat-2"] [data-service-id="svc-33"] [data-testid="tile-favorite"]').click();
+    await expect(page.locator('[data-testid="favorites-box"] [data-service-id="svc-33"]')).toBeVisible();
+    await page.waitForTimeout(800);
+    expect(writes).toBe(0);
+    expect(await page.evaluate((k) => localStorage.getItem(k), SHAPE_KEY)).toBe(before);
+    await page.getByTestId('exit-edit-mode').click();
+    await expect.poll(() => writes, { timeout: 3000 }).toBe(1);
+    await page.waitForTimeout(800);
+    expect(writes).toBe(1);
+    const stored = JSON.parse((await page.evaluate((k) => localStorage.getItem(k), SHAPE_KEY))!);
+    expect(stored.boxes[0].count).toBe(4);
   });
 });
 
@@ -299,7 +378,7 @@ test.describe('dashboard skeleton — the fallback (AC-004, AC-019)', () => {
     await page.addInitScript((k) => {
       localStorage.setItem(
         k,
-        JSON.stringify({ v: 1, user: 'someone-else', recent: true, boxes: [{ span: 12, count: 40, collapsed: false }] }),
+        JSON.stringify({ v: 1, user: 'someone-else', boxes: [{ span: 12, count: 40, collapsed: false }] }),
       );
     }, SHAPE_KEY);
     api.hold();
@@ -307,7 +386,6 @@ test.describe('dashboard skeleton — the fallback (AC-004, AC-019)', () => {
     await expect(page.getByTestId('app-grid-loading')).toBeVisible();
     const skeleton = await snap(page, SKELETON);
     expect(skeleton.boxes).toHaveLength(3);
-    await expect(page.getByTestId('skeleton-recent')).toHaveCount(0);
     api.release();
     await expect(page.getByTestId('app-grid')).toBeVisible();
     const real = await snap(page, REAL);
@@ -327,7 +405,6 @@ test.describe('dashboard skeleton — the fallback (AC-004, AC-019)', () => {
         JSON.stringify({
           v: 1,
           user: 'u1',
-          recent: false,
           boxes: [
             { span: 6, count: 30, collapsed: true },
             { span: 6, count: 30, collapsed: false },

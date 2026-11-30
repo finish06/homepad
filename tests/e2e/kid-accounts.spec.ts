@@ -70,6 +70,9 @@ test('TC-006 — a kid stars an app and switches theme; only allowed writes go o
   await page.reload();
   await expect(page.locator('html')).toHaveClass(/dark/);
   await page.getByRole('button', { name: 'Pick favorites' }).click();
-  await expect(page.getByRole('button', { name: 'Unpin Jellyfin from favorites' })).toBeVisible();
+  // On the tile in its own box; SPEC-favorites-recents gives the kid a
+  // Favorites box too, holding a copy with the same ★.
+  await expect(page.locator('[data-box-id]').getByRole('button', { name: 'Unpin Jellyfin from favorites' })).toBeVisible();
+  await expect(page.getByTestId('favorites-box').getByRole('button', { name: 'Unpin Jellyfin from favorites' })).toBeVisible();
   expect(kid.forbidden).toEqual([]);
 });

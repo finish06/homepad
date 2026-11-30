@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 // SPEC-dashboard-empty-loading AC-014, AC-015, AC-017 (#724) — the retired v7
@@ -7,6 +7,9 @@ import { join, resolve } from 'node:path';
 // class use of one in src/** or index.html, fails here. The live rules that
 // share a prefix with them (the cap3 Recently opened row, .cat-count, the
 // spinner) are checked to still be there, so this can't pass by deleting them.
+//
+// SPEC-favorites-recents AC-018 — the cap3 Recently opened row was removed in
+// 18.12.0; its selectors join the list, and its module stays deleted.
 
 const root = process.cwd();
 const css = readFileSync(resolve(root, 'src/index.css'), 'utf8');
@@ -24,6 +27,13 @@ const RETIRED = [
   'recently-opened-rail',
   'recently-opened-chips',
   'recently-opened-chip',
+  'recently-opened',
+  'recently-opened-label',
+  'recently-opened-list',
+  'recently-opened-item',
+  'recently-opened-icon',
+  'recently-opened-name',
+  'recently-opened-clear',
   'tile-field',
   'category-panel',
   'panel-tiles',
@@ -82,13 +92,6 @@ describe('retired CSS stays deleted (AC-015, AC-017)', () => {
 describe('the live rules that share those prefixes stay (AC-015)', () => {
   const sels = selectors(css);
   it.each([
-    'recently-opened',
-    'recently-opened-label',
-    'recently-opened-list',
-    'recently-opened-item',
-    'recently-opened-icon',
-    'recently-opened-name',
-    'recently-opened-clear',
     'cat-count',
     'app-spinner',
     'user-avatar',
@@ -104,5 +107,21 @@ describe('empty states share .kid-empty (AC-014)', () => {
     for (const id of ['kid-empty', 'admin-empty', 'member-empty']) {
       expect(app).toMatch(new RegExp(`data-testid="${id}"[^>]*className="kid-empty"`));
     }
+  });
+});
+
+describe('the Recently opened row stays removed (SPEC-favorites-recents AC-018)', () => {
+  it('src/lib/recentlyOpened.ts is gone and no source imports it', () => {
+    // legacyKeys.ts names the old storage KEY (homepad.recentlyOpened) to remove it; that is not an import.
+    expect(existsSync(resolve(root, 'src/lib/recentlyOpened.ts'))).toBe(false);
+    const users = sourceFiles(resolve(root, 'src')).filter((f) => /from ['"][./]*lib\/recentlyOpened['"]|['"]\.\/recentlyOpened['"]/.test(readFileSync(f, 'utf8')));
+    expect(users).toEqual([]);
+  });
+
+  it('no source draws its test ids', () => {
+    const users = sourceFiles(resolve(root, 'src')).filter((f) =>
+      /data-testid="(recently-opened|skeleton-recent)/.test(readFileSync(f, 'utf8')),
+    );
+    expect(users).toEqual([]);
   });
 });

@@ -540,10 +540,11 @@ describe('AppGrid favorite toggle (#240, control relocated to arrange mode by v2
     vi.mocked(api.services).mockResolvedValue([{ ...svc('s1', 'Plex', 'c1'), favorite: true }]);
     const user = userEvent.setup();
     await renderGridEdit(false, true);
-    const fav = screen.getByTestId('tile-favorite');
-    await user.click(fav);
+    // The tile in its own box (Plex also has a copy in the Favorites box).
+    const media = screen.getAllByTestId('app-grid-box')[0];
+    await user.click(within(media).getByTestId('tile-favorite'));
     expect(api.setFavorite).toHaveBeenCalledWith('s1', false);
-    await waitFor(() => expect(screen.getByTestId('tile-favorite')).toHaveAttribute('aria-pressed', 'false'));
+    await waitFor(() => expect(within(media).getByTestId('tile-favorite')).toHaveAttribute('aria-pressed', 'false'));
   });
 
   it('rolls the favorite back when the save fails', async () => {
@@ -779,15 +780,17 @@ describe('loading skeleton (AC-001, AC-005, AC-008, AC-020)', () => {
     expect(loading.querySelector('.recently-opened')).toBeNull();
   });
 
-  it('reserves the Recently opened row only when the cache says recent (AC-005)', () => {
+  // SPEC-favorites-recents AC-018, AC-022 — an entry written before 18.12.0
+  // says the Recently opened row drew; that row is gone, so the skeleton draws
+  // its boxes and no row.
+  it('an old cache with recent: true draws its boxes and no Recently opened row', () => {
     vi.mocked(api.categories).mockReturnValue(new Promise(() => {}));
     putShape({ v: 1, user: 'u1', recent: true, boxes: [{ span: 12, count: 2, collapsed: false }] });
-    const { unmount } = render(<AppGrid isAdmin={false} userId="u1" />);
-    expect(screen.getByTestId('app-grid-loading').querySelector('.recently-opened')).not.toBeNull();
-    unmount();
-    putShape({ v: 1, user: 'u1', recent: false, boxes: [{ span: 12, count: 2, collapsed: false }] });
     render(<AppGrid isAdmin={false} userId="u1" />);
-    expect(screen.getByTestId('app-grid-loading').querySelector('.recently-opened')).toBeNull();
+    const loading = screen.getByTestId('app-grid-loading');
+    expect(loading.querySelectorAll('.app-grid-box')).toHaveLength(1);
+    expect(loading.querySelector('[class*="recently-opened"]')).toBeNull();
+    expect(screen.queryByTestId('skeleton-recent')).toBeNull();
   });
 
   it('a collapsed box draws its header row only (AC-020)', () => {
@@ -844,6 +847,24 @@ describe('loading skeleton (AC-001, AC-005, AC-008, AC-020)', () => {
     expect(loading.querySelector('.recently-opened')).toBeNull();
   });
 
+  // SPEC-favorites-recents — an empty dashboard has no favorites: a cached
+  // Favorites box is left out, so no phantom empty box draws and then goes.
+  it('an empty dashboard leaves a cached Favorites box out', () => {
+    vi.mocked(api.categories).mockReturnValue(new Promise(() => {}));
+    putShape({
+      v: 1,
+      user: 'u1',
+      boxes: [
+        { span: 6, count: 2, collapsed: false, favorites: true },
+        { span: 6, count: 4, collapsed: false },
+      ],
+    });
+    render(<AppGrid isAdmin userId="u1" dashboardEmpty />);
+    const boxes = screen.getByTestId('app-grid-loading').querySelectorAll('.app-grid-box');
+    expect(boxes).toHaveLength(1);
+    expect(boxes[0].querySelectorAll('.app-grid-tool')).toHaveLength(0);
+  });
+
   it('with no cache and an empty dashboard, draws no boxes (a new install has none)', () => {
     vi.mocked(api.categories).mockReturnValue(new Promise(() => {}));
     render(<AppGrid isAdmin userId="u1" dashboardEmpty />);
@@ -871,7 +892,7 @@ describe('loading skeleton (AC-001, AC-005, AC-008, AC-020)', () => {
     expect(statuses).toHaveLength(1);
     expect(statuses[0]).toHaveAttribute('aria-live', 'polite');
     expect(statuses[0]).toHaveTextContent('Loading dashboard…');
-    for (const el of loading.querySelectorAll('.app-grid, .recently-opened')) {
+    for (const el of loading.querySelectorAll('.app-grid')) {
       expect(el).toHaveAttribute('aria-hidden', 'true');
     }
     expect(loading.querySelectorAll('a, button, input, select, textarea, [tabindex]')).toHaveLength(0);
@@ -911,7 +932,6 @@ describe('shape cache writes (AC-006)', () => {
     expect(JSON.parse(localStorage.getItem(SHAPE_KEY)!)).toEqual({
       v: 1,
       user: 'u1',
-      recent: false,
       boxes: [
         { span: 4, count: 1, collapsed: false },
         { span: 3, count: 1, collapsed: false },
@@ -979,13 +999,20 @@ describe('shape cache writes (AC-006)', () => {
     expect(JSON.parse(localStorage.getItem(SHAPE_KEY)!).boxes[0].span).toBe(12);
   });
 
-  it('records whether the Recently opened row drew', async () => {
-    localStorage.setItem('homepad.recentlyOpened', JSON.stringify(['s1']));
+  // SPEC-favorites-recents AC-022 — the Favorites box is a box in the shape,
+  // first; the shape has no `recent` field.
+  it('writes the Favorites box as the first box, and no recent flag', async () => {
+    vi.mocked(api.services).mockResolvedValue([svc('s1', 'Plex', 'c1'), { ...svc('s2', 'Grafana', 'c2'), favorite: true }]);
     render(<AppGrid isAdmin={false} userId="u1" />);
     await flush();
-    expect(screen.getByTestId('recently-opened-row')).toBeInTheDocument();
     tick(500);
-    expect(JSON.parse(localStorage.getItem(SHAPE_KEY)!).recent).toBe(true);
+    const stored = JSON.parse(localStorage.getItem(SHAPE_KEY)!);
+    expect(stored).not.toHaveProperty('recent');
+    expect(stored.boxes).toEqual([
+      { span: 6, count: 1, collapsed: false, favorites: true },
+      { span: 4, count: 1, collapsed: false },
+      { span: 3, count: 1, collapsed: false },
+    ]);
   });
 
   it('unmount within 500 ms writes nothing', async () => {

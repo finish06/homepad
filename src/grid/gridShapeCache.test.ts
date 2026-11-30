@@ -30,16 +30,16 @@ afterEach(() => {
 });
 
 describe('shapeOf / scheduleShapeWrite — what is stored (AC-006)', () => {
-  it('writes only the version, the user, recent and per box span, exact count and collapsed', () => {
-    const shape = shapeOf([box('c1', 4, 30), box('c2', 12, 0), box('', 6, 2)], true);
+  it('writes only the version, the user and per box span, exact count and collapsed', () => {
+    const shape = shapeOf([box('c1', 4, 30), box('c2', 12, 0), box('', 6, 2)]);
     scheduleShapeWrite('u1', shape);
     vi.advanceTimersByTime(SHAPE_WRITE_DELAY_MS);
     const s = stored();
-    expect(Object.keys(s).sort()).toEqual(['boxes', 'recent', 'user', 'v']);
+    // SPEC-favorites-recents AC-022 — no `recent` field any more.
+    expect(Object.keys(s).sort()).toEqual(['boxes', 'user', 'v']);
     expect(s).toEqual({
       v: 1,
       user: 'u1',
-      recent: true,
       boxes: [
         { span: 4, count: 30, collapsed: false },
         { span: 12, count: 0, collapsed: false },
@@ -52,21 +52,21 @@ describe('shapeOf / scheduleShapeWrite — what is stored (AC-006)', () => {
   });
 
   it('keeps counts above 12 exact (--grow and --cap use the full count)', () => {
-    scheduleShapeWrite('u1', shapeOf([box('c1', 3, 47)], false));
+    scheduleShapeWrite('u1', shapeOf([box('c1', 3, 47)]));
     vi.advanceTimersByTime(SHAPE_WRITE_DELAY_MS);
     expect(stored().boxes[0].count).toBe(47);
   });
 
   it('writes collapsed as false until #718 supplies it (AC-020)', () => {
-    expect(shapeOf([box('c1', 3, 1)], false).boxes[0].collapsed).toBe(false);
-    expect(shapeOf([box('c1', 3, 1)], false, () => true).boxes[0].collapsed).toBe(true);
+    expect(shapeOf([box('c1', 3, 1)]).boxes[0].collapsed).toBe(false);
+    expect(shapeOf([box('c1', 3, 1)], () => true).boxes[0].collapsed).toBe(true);
   });
 
   it('debounces: a burst is one write, after 500 ms', () => {
     const set = vi.spyOn(Storage.prototype, 'setItem');
-    scheduleShapeWrite('u1', shapeOf([box('c1', 3, 1)], false));
+    scheduleShapeWrite('u1', shapeOf([box('c1', 3, 1)]));
     vi.advanceTimersByTime(200);
-    scheduleShapeWrite('u1', shapeOf([box('c1', 6, 1)], false));
+    scheduleShapeWrite('u1', shapeOf([box('c1', 6, 1)]));
     vi.advanceTimersByTime(SHAPE_WRITE_DELAY_MS - 1);
     expect(set).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
@@ -75,17 +75,17 @@ describe('shapeOf / scheduleShapeWrite — what is stored (AC-006)', () => {
   });
 
   it('skips a write equal to the stored entry', () => {
-    const shape = shapeOf([box('c1', 3, 1)], false);
+    const shape = shapeOf([box('c1', 3, 1)]);
     scheduleShapeWrite('u1', shape);
     vi.advanceTimersByTime(SHAPE_WRITE_DELAY_MS);
     const set = vi.spyOn(Storage.prototype, 'setItem');
-    scheduleShapeWrite('u1', shapeOf([box('c1', 3, 1)], false));
+    scheduleShapeWrite('u1', shapeOf([box('c1', 3, 1)]));
     vi.advanceTimersByTime(SHAPE_WRITE_DELAY_MS);
     expect(set).not.toHaveBeenCalled();
   });
 
   it('cancelPendingShapeWrite drops a queued write', () => {
-    scheduleShapeWrite('u1', shapeOf([box('c1', 3, 1)], false));
+    scheduleShapeWrite('u1', shapeOf([box('c1', 3, 1)]));
     cancelPendingShapeWrite();
     vi.advanceTimersByTime(SHAPE_WRITE_DELAY_MS * 2);
     expect(localStorage.getItem(SHAPE_KEY)).toBeNull();
@@ -95,7 +95,7 @@ describe('shapeOf / scheduleShapeWrite — what is stored (AC-006)', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('quota');
     });
-    scheduleShapeWrite('u1', shapeOf([box('c1', 3, 1)], false));
+    scheduleShapeWrite('u1', shapeOf([box('c1', 3, 1)]));
     expect(() => vi.advanceTimersByTime(SHAPE_WRITE_DELAY_MS)).not.toThrow();
   });
 });
@@ -106,7 +106,17 @@ describe('readShape — per user, bad entries count as missing (AC-006, AC-019)'
 
   it('reads this user\'s entry', () => {
     put(good);
-    expect(readShape('u1')).toEqual({ recent: true, boxes: [{ span: 6, count: 30, collapsed: true }] });
+    expect(readShape('u1')).toEqual({ boxes: [{ span: 6, count: 30, collapsed: true }] });
+  });
+
+  // SPEC-favorites-recents AC-022 — an entry from before 18.12.0 carries
+  // `recent`; it still reads (same version), and the flag is dropped.
+  it('an old entry with recent still reads, without the flag', () => {
+    put(good);
+    expect(readShape('u1')).not.toHaveProperty('recent');
+    const { recent: _gone, ...noRecent } = good;
+    put(noRecent);
+    expect(readShape('u1')).toEqual({ boxes: [{ span: 6, count: 30, collapsed: true }] });
   });
 
   it('another user\'s entry counts as missing', () => {
@@ -128,7 +138,6 @@ describe('readShape — per user, bad entries count as missing (AC-006, AC-019)'
     ['a negative count', { ...good, boxes: [{ span: 6, count: -1, collapsed: false }] }],
     ['a count over 999', { ...good, boxes: [{ span: 6, count: 1000, collapsed: false }] }],
     ['a non-boolean collapsed', { ...good, boxes: [{ span: 6, count: 1, collapsed: 'no' }] }],
-    ['a non-boolean recent', { ...good, recent: 1 }],
     ['boxes not an array', { ...good, boxes: {} }],
   ])('%s counts as missing', (_label, value) => {
     put(value);
@@ -142,9 +151,8 @@ describe('readShape — per user, bad entries count as missing (AC-006, AC-019)'
     expect(readShape('u1')).toBeNull();
   });
 
-  it('the fallback is two half boxes of 3 and one full box of 4, no recent row (OQ-1)', () => {
+  it('the fallback is two half boxes of 3 and one full box of 4 (OQ-1)', () => {
     expect(FALLBACK_SHAPE).toEqual({
-      recent: false,
       boxes: [
         { span: 6, count: 3, collapsed: false },
         { span: 6, count: 3, collapsed: false },
@@ -157,7 +165,7 @@ describe('readShape — per user, bad entries count as missing (AC-006, AC-019)'
 describe('clearShapeCache — sign-out (AC-019)', () => {
   it('cancels a pending write first, then removes the key', () => {
     put();
-    scheduleShapeWrite('u1', shapeOf([box('c1', 12, 1)], false));
+    scheduleShapeWrite('u1', shapeOf([box('c1', 12, 1)]));
     clearShapeCache();
     vi.advanceTimersByTime(SHAPE_WRITE_DELAY_MS * 2);
     expect(localStorage.getItem(SHAPE_KEY)).toBeNull();
@@ -175,12 +183,41 @@ describe('clearShapeCache — sign-out (AC-019)', () => {
   }
 });
 
+// SPEC-favorites-recents §4.6 — the Favorites box is marked in the shape.
+describe('the Favorites box in the shape', () => {
+  const fav: Box = { ...box('__favorites__', 6, 3), kind: 'favorites' };
+  it('shapeOf marks it, and only it, with favorites: true; it is written and read back', () => {
+    const shape = shapeOf([fav, box('c1', 4, 2)]);
+    expect(shape.boxes).toEqual([
+      { span: 6, count: 3, collapsed: false, favorites: true },
+      { span: 4, count: 2, collapsed: false },
+    ]);
+    scheduleShapeWrite('u1', shape);
+    vi.advanceTimersByTime(SHAPE_WRITE_DELAY_MS);
+    expect(Object.keys(stored().boxes[1]).sort()).toEqual(['collapsed', 'count', 'span']);
+    expect(readShape('u1')).toEqual(shape);
+  });
+
+  it('a favorites value other than true counts as missing', () => {
+    localStorage.setItem(
+      SHAPE_KEY,
+      JSON.stringify({ v: 1, user: 'u1', boxes: [{ span: 6, count: 1, collapsed: false, favorites: 'yes' }] }),
+    );
+    expect(readShape('u1')).toBeNull();
+  });
+
+  it('the change key tells it apart from a category box of the same size', () => {
+    expect(shapeKey(shapeOf([fav]))).not.toBe(shapeKey(shapeOf([box('c1', 6, 3)])));
+  });
+});
+
 describe('shapeKey — the compact change key', () => {
   it('encodes every field, and differs when any field differs', () => {
-    const a = { recent: true, boxes: [{ span: 6 as const, count: 30, collapsed: false }, { span: 12 as const, count: 0, collapsed: true }] };
-    expect(shapeKey(a)).toBe('1|6:30:0,12:0:1');
-    expect(shapeKey({ recent: false, boxes: [] })).toBe('0|');
-    expect(shapeKey({ ...a, recent: false })).not.toBe(shapeKey(a));
+    const a = { boxes: [{ span: 6 as const, count: 30, collapsed: false }, { span: 12 as const, count: 0, collapsed: true }] };
+    expect(shapeKey(a)).toBe('2|6:30:0,12:0:1');
+    // Never empty: AppGrid writes only when the key is truthy, and an empty
+    // grid's shape is still written.
+    expect(shapeKey({ boxes: [] })).toBe('0|');
     expect(shapeKey({ ...a, boxes: [{ span: 6, count: 31, collapsed: false }, a.boxes[1]] })).not.toBe(shapeKey(a));
   });
 });

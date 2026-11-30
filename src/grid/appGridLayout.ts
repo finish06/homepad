@@ -102,12 +102,40 @@ export function frameContentPx(vw: number): number {
 // A box is one App Grid container: a category plus the caller's own tools in it.
 // An empty `id` marks the synthetic "Uncategorized" box (no real category → no
 // width selector, no persistence).
+// `kind: 'favorites'` marks the synthetic Favorites box (SPEC-favorites-recents
+// §4.1): the viewer's starred apps, copied from their own boxes.
 export type Box = {
   id: string;
   title: string;
   width: number;
   tools: Service[];
+  kind?: 'favorites';
 };
+
+// SPEC-favorites-recents §4.1 — the Favorites box's id (the name v5 Q2 used).
+export const FAVORITES_BOX_ID = '__favorites__';
+export const FAVORITES_TITLE = 'Favorites';
+
+// isCategoryBox answers "is this a real box": a category the household made,
+// which can fold, be managed and be dragged. Not Uncategorized (empty id) and
+// not the Favorites box. Every such check goes through here (§4.1, AC-005).
+export function isCategoryBox(b: Box): boolean {
+  return b.id !== '' && b.kind === undefined;
+}
+
+export function isFavoritesBox(b: Box): boolean {
+  return b.kind === 'favorites';
+}
+
+// favoritesBox builds the Favorites box from the category boxes (OQ-3): every
+// favorite app in page order (box order, then the order inside each box,
+// Uncategorized last). Null when there are none (AC-001): never an empty box.
+// Half the row as its floor, like Uncategorized (OQ-4).
+export function favoritesBox(boxes: Box[]): Box | null {
+  const tools = boxes.filter((b) => !isFavoritesBox(b)).flatMap((b) => b.tools.filter((t) => t.favorite));
+  if (tools.length === 0) return null;
+  return { id: FAVORITES_BOX_ID, title: FAVORITES_TITLE, width: DEFAULT_WIDTH, tools, kind: 'favorites' };
+}
 
 const UNCATEGORIZED_TITLE = 'Uncategorized';
 
