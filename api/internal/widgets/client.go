@@ -28,7 +28,9 @@ import (
 //     key to another host;
 //   - link-local (169.254.0.0/16, fe80::/10, which covers the cloud metadata
 //     endpoints), fd00:ec2::254, unspecified and multicast addresses are
-//     refused. The check runs on the RESOLVED address: the dialer resolves the
+//     refused, also as IPv4-mapped or NAT64 IPv6. A link-local IPv4 address
+//     is refused inside the other IPv6 forms that carry one too (embeddedV4).
+//     The check runs on the RESOLVED address: the dialer resolves the
 //     host itself, refuses the whole answer if any address is blocked, and
 //     dials only the checked IP, so a rebinding hostname can't get past it. A
 //     Control hook re-checks the address the socket actually connects to;
@@ -149,7 +151,21 @@ func (c *Client) PublicOnly() bool { return c.publicOnly }
 
 // blocked reports whether this client refuses ip.
 func (c *Client) blocked(ip net.IP) bool {
-	return IsBlockedIP(ip) || (c.publicOnly && IsNonPublicIP(ip))
+	n, wrapped := decode(ip)
+	if n == nil {
+		return true
+	}
+	return blockedIn(n, wrapped) || (c.publicOnly && nonPublicIn(n, wrapped))
+}
+
+// decode is the one preparation both guards share: ip normalized, and the
+// IPv4 addresses it wraps. A nil ip stays nil, which both guards refuse.
+func decode(ip net.IP) (net.IP, []net.IP) {
+	if ip == nil {
+		return nil, nil
+	}
+	ip = normalizeIP(ip)
+	return ip, embeddedV4(ip)
 }
 
 // HTTPClient is the guarded client as a plain *http.Client, for code that
@@ -224,33 +240,120 @@ var (
 	metadataV6 = net.ParseIP("fd00:ec2::254")
 	nat64      = mustCIDR("64:ff9b::/96")
 	// nonPublicNets is what IsNonPublicIP refuses on top of private and
-	// loopback: carrier-grade NAT, "this network", IETF protocol
+	// loopback. It follows the IANA IPv4 and IPv6 Special-Purpose Address
+	// Registries: every entry that isn't globally reachable, apart from
+	// globallyReachable, plus the deprecated 6to4 relay and site-local
+	// ranges. IPv4: carrier-grade NAT, "this network", IETF protocol
 	// assignments, the three documentation nets, the old 6to4 relay,
-	// benchmarking, reserved plus broadcast; IPv6 documentation, Teredo and
-	// site-local.
+	// benchmarking, reserved plus broadcast. IPv6: local-use NAT64,
+	// discard-only, the dummy prefix, IETF protocol assignments (Teredo,
+	// benchmarking and ORCHID among them), the two documentation prefixes,
+	// SRv6 SIDs and site-local.
 	nonPublicNets = []*net.IPNet{
 		mustCIDR("100.64.0.0/10"), mustCIDR("0.0.0.0/8"), mustCIDR("192.0.0.0/24"),
 		mustCIDR("192.0.2.0/24"), mustCIDR("198.51.100.0/24"), mustCIDR("203.0.113.0/24"),
 		mustCIDR("192.88.99.0/24"), mustCIDR("198.18.0.0/15"), mustCIDR("240.0.0.0/4"),
-		mustCIDR("2001:db8::/32"), mustCIDR("2001::/32"), mustCIDR("fec0::/10"),
+		nat64LocalUse, mustCIDR("100::/64"), mustCIDR("100:0:0:1::/64"), mustCIDR("2001::/23"),
+		mustCIDR("2001:db8::/32"), mustCIDR("3fff::/20"), mustCIDR("5f00::/16"), mustCIDR("fec0::/10"),
 	}
-	// The IPv6 forms that carry an IPv4 address inside, and where it sits.
-	v4Compatible = mustCIDR("::/96")     // ::a.b.c.d, the last 4 bytes
-	sixToFour    = mustCIDR("2002::/16") // 2002:aabb:ccdd::, bytes 2 to 5
+	// globallyReachable are the registry entries inside nonPublicNets that
+	// it marks globally reachable: the PCP and TURN anycast addresses, DNS-SD
+	// SRP, AMT, AS112, ORCHIDv2 and DRIP.
+	globallyReachable = []*net.IPNet{
+		mustCIDR("192.0.0.9/32"), mustCIDR("192.0.0.10/32"),
+		mustCIDR("2001:1::1/128"), mustCIDR("2001:1::2/128"), mustCIDR("2001:1::3/128"),
+		mustCIDR("2001:3::/32"), mustCIDR("2001:4:112::/48"), mustCIDR("2001:20::/28"), mustCIDR("2001:30::/28"),
+	}
+	// The IPv6 forms that carry an IPv4 address inside (see embeddedV4).
+	v4Compatible   = mustCIDR("::/96")           // ::a.b.c.d
+	v4Translated   = mustCIDR("::ffff:0:0:0/96") // SIIT, ::ffff:0:a.b.c.d
+	sixToFour      = mustCIDR("2002::/16")       // 2002:aabb:ccdd::
+	teredo         = mustCIDR("2001::/32")       // 2001:0:server:flags:port:~client
+	nat64LocalUse  = mustCIDR("64:ff9b:1::/48")  // RFC 8215, any RFC 6052 prefix length
+	isatapIIDBytes = []byte{0x00, 0x5e, 0xfe}    // interface ID 0?00:5efe:a.b.c.d
 )
 
-// wrappedV4 is the IPv4 address inside an IPv4-compatible or 6to4 address,
-// or nil. ip is already normalized, so IPv4-mapped and NAT64 are 4 bytes.
-func wrappedV4(ip net.IP) net.IP {
-	switch {
-	case len(ip) != net.IPv6len:
+// embeddedV4 is every IPv4 address ip carries inside an IPv6 form, or none.
+// ip is already normalized, so IPv4-mapped and well-known NAT64 addresses are
+// 4 bytes and have nothing left inside. Each prefix has its own layout, so
+// only the reading that fits it is made:
+//
+//   - IPv4-compatible ::a.b.c.d and IPv4-translated ::ffff:0:a.b.c.d: the
+//     last 4 bytes;
+//   - 6to4 2002::/16: bytes 2 to 5, and an ISATAP interface ID under it (a
+//     6to4 site can run ISATAP);
+//   - Teredo 2001::/32: the client, at bytes 12 to 15, stored inverted. That
+//     is where a relay sends the traffic; the server field only names the
+//     server the client qualified with;
+//   - local-use NAT64 64:ff9b:1::/48: each RFC 6052 layout the address is
+//     written for (see nat64LocalUseV4);
+//   - ISATAP, under any other prefix: see isatapV4. Teredo, local-use NAT64,
+//     IPv4-compatible and IPv4-translated use bytes 8 to 11 for something
+//     else, so it isn't read under them.
+func embeddedV4(ip net.IP) []net.IP {
+	if len(ip) != net.IPv6len {
 		return nil
-	case v4Compatible.Contains(ip):
-		return ip[12:16]
-	case sixToFour.Contains(ip):
-		return ip[2:6]
 	}
-	return nil
+	switch {
+	case v4Compatible.Contains(ip), v4Translated.Contains(ip):
+		return []net.IP{ip[12:16]}
+	case sixToFour.Contains(ip):
+		return append([]net.IP{ip[2:6]}, isatapV4(ip)...)
+	case teredo.Contains(ip):
+		return []net.IP{{^ip[12], ^ip[13], ^ip[14], ^ip[15]}}
+	case nat64LocalUse.Contains(ip):
+		return nat64LocalUseV4(ip)
+	}
+	return isatapV4(ip)
+}
+
+// isatapV4 is the IPv4 address in an ISATAP interface ID (0000:5efe or
+// 0200:5efe, then the address), or none. ISATAP carries a node's unicast
+// IPv4 address, so an ID that ends in "this network" (0.0.0.0/8), multicast
+// or broadcast isn't ISATAP and is read as an ordinary interface ID.
+func isatapV4(ip net.IP) []net.IP {
+	if ip[8]&^0x03 != 0 || !bytes.Equal(ip[9:12], isatapIIDBytes) {
+		return nil
+	}
+	v4 := ip[12:16]
+	if v4[0] == 0 || v4.IsMulticast() || v4.Equal(net.IPv4bcast) {
+		return nil
+	}
+	return []net.IP{v4}
+}
+
+// nat64LocalUseV4 reads ip, inside 64:ff9b:1::/48, with each RFC 6052 layout
+// it can be in. The operator picks the prefix length, and the address
+// doesn't say which, so the guard reads every layout the address is written
+// in RFC 6052 form for. /96 always fits. A shorter layout (/48, /56, /64)
+// fits only when its "u" octet (byte 8) is zero, which RFC 6052 requires,
+// and its suffix is zero, which RFC 6052 asks for. Without the suffix test,
+// a /96 address whose operator prefix reads as 169.254.x.x in a shorter
+// layout would be refused, and its household app with it.
+func nat64LocalUseV4(ip net.IP) []net.IP {
+	out := []net.IP{ip[12:16]} // /96
+	if ip[8] != 0 {
+		return out
+	}
+	if allZero(ip[13:16]) {
+		out = append(out, net.IP{ip[9], ip[10], ip[11], ip[12]}) // /64
+	}
+	if allZero(ip[12:16]) {
+		out = append(out, net.IP{ip[7], ip[9], ip[10], ip[11]}) // /56
+	}
+	if allZero(ip[11:16]) {
+		out = append(out, net.IP{ip[6], ip[7], ip[9], ip[10]}) // /48
+	}
+	return out
+}
+
+func allZero(b []byte) bool {
+	for _, x := range b {
+		if x != 0 {
+			return false
+		}
+	}
+	return true
 }
 
 // normalizeIP is the form both guards check: an IPv4 address as 4 bytes,
@@ -274,15 +377,36 @@ func mustCIDR(s string) *net.IPNet {
 }
 
 // IsBlockedIP reports whether the guard refuses ip (AC-018): link-local
-// (169.254.0.0/16, fe80::/10) including through IPv4-mapped and NAT64 forms,
-// the AWS IPv6 metadata address fd00:ec2::254, and the unspecified and
-// multicast addresses, which name no app. Private and loopback addresses are
-// allowed: they are where homelab apps live (Q5 a).
+// (169.254.0.0/16, fe80::/10), the AWS IPv6 metadata address fd00:ec2::254,
+// and the unspecified and multicast addresses, which name no app. It also
+// looks inside every IPv6 form that carries an IPv4 address (IPv4-mapped and
+// NAT64 by normalizing, then IPv4-compatible, IPv4-translated, 6to4, Teredo,
+// local-use NAT64 and ISATAP; see embeddedV4) and refuses a link-local IPv4
+// address there, so 2002:a9fe:a9fe:: is the metadata address too (#790). A
+// wrapped unspecified or multicast IPv4 address reaches nothing through
+// those forms, and all-zero fields are common in them, so it doesn't count.
+// Private and loopback addresses are allowed, in any of those forms: they
+// are where homelab apps live (Q5 a).
 func IsBlockedIP(ip net.IP) bool {
-	if ip == nil {
+	n, wrapped := decode(ip)
+	return n == nil || blockedIn(n, wrapped)
+}
+
+// blockedIn is IsBlockedIP on a normalized address and what it wraps.
+func blockedIn(ip net.IP, wrapped []net.IP) bool {
+	if isBlocked(ip) {
 		return true
 	}
-	ip = normalizeIP(ip)
+	for _, v4 := range wrapped {
+		if v4.IsLinkLocalUnicast() {
+			return true
+		}
+	}
+	return false
+}
+
+// isBlocked is IsBlockedIP's test on one normalized address.
+func isBlocked(ip net.IP) bool {
 	switch {
 	case ip.IsLinkLocalUnicast(), ip.IsLinkLocalMulticast(), ip.IsInterfaceLocalMulticast():
 		return true
@@ -295,25 +419,43 @@ func IsBlockedIP(ip net.IP) bool {
 }
 
 // IsNonPublicIP reports whether ip is not on the public internet: private
-// (10/8, 172.16/12, 192.168/16), loopback (127/8, ::1), or one of
-// nonPublicNets. It looks through IPv4-mapped and NAT64 forms, and through
-// IPv4-compatible (::a.b.c.d) and 6to4 (2002::/16) ones: a wrapped IPv4
-// address is non-public when it is non-public itself or IsBlockedIP refuses
-// it (2002:a9fe:a9fe:: is the metadata address). A WithPublicOnly client
-// refuses these on top of IsBlockedIP. IsBlockedIP itself, the guard
-// without the option, doesn't look inside those two forms.
+// (10/8, 172.16/12, 192.168/16, fc00::/7), loopback (127/8, ::1), or one of
+// nonPublicNets. It looks inside the same IPv4-carrying forms as IsBlockedIP,
+// more strictly: a wrapped IPv4 address makes ip non-public when it is
+// non-public itself or the bare address would be blocked (unspecified and
+// multicast included). A WithPublicOnly client refuses these on top of
+// IsBlockedIP.
 func IsNonPublicIP(ip net.IP) bool {
-	if ip == nil {
-		return true
+	n, wrapped := decode(ip)
+	return n == nil || nonPublicIn(n, wrapped)
+}
+
+// nonPublicIn is IsNonPublicIP on a normalized address and what it wraps.
+func nonPublicIn(ip net.IP, wrapped []net.IP) bool {
+	for _, v4 := range wrapped {
+		if isBlocked(v4) || isNonPublic(v4) {
+			return true
+		}
 	}
-	ip = normalizeIP(ip)
-	if v4 := wrappedV4(ip); v4 != nil {
-		return IsBlockedIP(v4) || IsNonPublicIP(v4)
-	}
+	return isNonPublic(ip)
+}
+
+// isNonPublic is IsNonPublicIP's test on one normalized address.
+func isNonPublic(ip net.IP) bool {
 	if ip.IsLoopback() || ip.IsPrivate() {
 		return true
 	}
 	for _, n := range nonPublicNets {
+		if n.Contains(ip) {
+			return !reachable(ip)
+		}
+	}
+	return false
+}
+
+// reachable reports whether ip is one of the globallyReachable exceptions.
+func reachable(ip net.IP) bool {
+	for _, n := range globallyReachable {
 		if n.Contains(ip) {
 			return true
 		}
