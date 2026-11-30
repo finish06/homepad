@@ -82,8 +82,7 @@ describe('v20 — favorite ★ touch target & contrast (#255)', () => {
   it('AC-004 — dark-mode ☆, favorited amber, hover, and focus ring are unchanged', () => {
     // Dark resting ☆ still slate-500.
     expect(computed(ruleBody('.dark .app-grid-tool-fav {'), 'color')).toBe('rgb(100, 116, 139)');
-    // Favorited amber in light mode unchanged.
-    expect(computed(ruleBody('.app-grid-tool-fav.is-favorite {'), 'color')).toBe('rgb(245, 158, 11)');
+    // Favorited light-mode color is pinned by the #822 block below.
     // Hover color unchanged (slate-600).
     expect(computed(ruleBody('.app-grid-tool-fav:hover {'), 'color')).toBe('rgb(71, 85, 105)');
     // Focus-visible ring unchanged (#6366f1). Match the standalone rule whose
@@ -91,5 +90,40 @@ describe('v20 — favorite ★ touch target & contrast (#255)', () => {
     expect(css).toMatch(/\.app-grid-tool-fav:focus-visible\s*\{[^}]*box-shadow:\s*0 0 0 2px #6366f1/);
     // Resting opacity kept at 0.5 (§8.3).
     expect(computed(ruleBody('.app-grid-tool-fav {'), 'opacity')).toBe('0.5');
+  });
+});
+
+// #822 (Kare) — the favorited ★ is an informational graphic (the inert indicator
+// is role="img" with a name), so WCAG 2.2 SC 1.4.11 needs ≥3:1 against what sits
+// next to it. Light #f59e0b measured 2.15:1 on white and 1.92:1 on the #f2f2f5
+// glass composite. Fix: design-system v2 utility --warning,
+// oklch(0.571 0.129 63.9) = #ab6401. Dark (#fbbf24, 9.89:1) stays as is.
+// SPEC-favorites-recents §14 change 1.2: the Favorites-box title ★ uses this
+// same value.
+function luminance(rgb: string): number {
+  const [r, g, b] = (rgb.match(/\d+/g) ?? []).slice(0, 3).map((n) => {
+    const c = Number(n) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+describe('#822 — favorited ★ contrast in light mode', () => {
+  it('#822 — light favorited ★ is #ab6401 (design-system v2 --warning)', () => {
+    expect(computed(ruleBody('.app-grid-tool-fav.is-favorite {'), 'color')).toBe('rgb(171, 100, 1)');
+  });
+
+  it('#822 — light favorited ★ is ≥3:1 on white and on the #f2f2f5 glass composite', () => {
+    const star = computed(ruleBody('.app-grid-tool-fav.is-favorite {'), 'color');
+    expect(contrast(star, 'rgb(255, 255, 255)')).toBeGreaterThanOrEqual(3);
+    expect(contrast(star, 'rgb(242, 242, 245)')).toBeGreaterThanOrEqual(3);
+  });
+
+  it('#822 — dark favorited ★ stays #fbbf24', () => {
+    expect(computed(ruleBody('.dark .app-grid-tool-fav.is-favorite {'), 'color')).toBe('rgb(251, 191, 36)');
   });
 });
