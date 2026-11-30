@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { mockApi } from './mockApi';
+import { keyboardMoveBox } from './keyboardDrag';
 
 // SPEC-group-header-collapse (#718) in a real browser: the box header's count
 // pill, status bar, "N down" badge and chevron. jsdom has no layout, colour or
@@ -346,16 +347,28 @@ test.describe('arrange mode with a collapsed box in the saved set (AC-013, AC-01
         const b = (await plex.getByTestId(id).boundingBox())!;
         expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(24);
       }
-      // The box grip on a formerly folded box is there and nothing covers it.
-      // The drag itself is the rearrange gate's: in arrange mode no box is
-      // folded, so the DOM it drags is the same as with an empty saved set. A
-      // keyboard drag here was timing-flaky under load (QA on #746).
+      // The box grip on a formerly folded box is there, nothing covers it, and
+      // a keyboard drag still moves the box. The order PUT answers 204 as the
+      // server does; the catch-all's 200 would read as a failure and roll the
+      // move back. The drag was taken out after it flaked under load (QA on
+      // #746); keyboardMoveBox fixed the cause (#747).
       const grip = box(page, 'cat-1').getByTestId('box-drag-handle');
       const gripHit = await grip.evaluate((el) => {
         const r = el.getBoundingClientRect();
         return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
       });
       expect(gripHit, 'the box grip is covered').toBe(true);
+      let order: string[] | null = null;
+      await page.route('**/api/categories/order', (route) => {
+        order = (route.request().postDataJSON() as { order: string[] }).order;
+        return route.fulfill({ status: 204, body: '' });
+      });
+      await keyboardMoveBox(page, grip, 'cat-1');
+      await expect
+        .poll(async () => (await page.getByTestId('box-title').allTextContents())[0])
+        .not.toBe('Media and home automation services');
+      await expect.poll(() => order?.[0]).not.toBe('cat-1');
+      await expect(page.getByTestId('app-grid-announce')).toContainText('moved to position');
       // The width selector still works on the formerly folded box.
       await box(page, 'cat-1').getByTestId('width-btn-12').click();
       await expect(box(page, 'cat-1').getByTestId('width-btn-12')).toHaveAttribute('aria-pressed', 'true');
