@@ -32,13 +32,31 @@ import { test as base, expect, type Browser, type BrowserContext, type BrowserCo
 // sets a z-index, so the layout and hit targets the tests see are the same.
 // No e2e spec checks pixels or the glass. Desktop Chromium keeps the real
 // styles.
-const NO_BACKDROP_FILTER =
-  '*, *::before, *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }';
+//
+// #780: the same stylesheet turns box-shadow off too. With the blur gone, the
+// shadows were the next cost: every tile, box, menu and panel has a blurred
+// one, and WebKit paints each in software. Playwright's "stable" check waits
+// for two animation frames before every click, and the first frames after the
+// dashboard or a panel appears are the slow ones (1 to 1.5 s each). In the
+// Playwright Linux image with 2 CPUs and 4 workers, the click on the account
+// menu took 3.2 to 3.8 s and status-widgets TC-008 took about 14 s. Without
+// the shadows they took 1.1 to 1.6 s and about 10 s. With 6 workers, TC-008
+// ran out of its 30 s in 2 of 3 runs. Turning off filter, background images
+// or motion instead made little or no difference.
+// box-shadow changes no layout, stacking or hit target, so unlike the blur it
+// needs no layout check. No e2e spec reads a shadow.
+const CHEAP_PAINT = [
+  '*, *::before, *::after {',
+  '  -webkit-backdrop-filter: none !important;',
+  '  backdrop-filter: none !important;',
+  '  box-shadow: none !important;',
+  '}',
+].join('\n');
 
-function addNoBackdropFilter(css: string) {
+function addCheapPaint(css: string) {
   const add = () => {
     const style = document.createElement('style');
-    style.dataset.e2e = 'no-backdrop-filter';
+    style.dataset.e2e = 'cheap-paint';
     style.textContent = css;
     (document.head ?? document.documentElement).appendChild(style);
   };
@@ -59,7 +77,7 @@ function addNoBackdropFilter(css: string) {
 }
 
 async function prepare(context: BrowserContext, browserName: string): Promise<BrowserContext> {
-  if (browserName === 'webkit') await context.addInitScript(addNoBackdropFilter, NO_BACKDROP_FILTER);
+  if (browserName === 'webkit') await context.addInitScript(addCheapPaint, CHEAP_PAINT);
   return context;
 }
 

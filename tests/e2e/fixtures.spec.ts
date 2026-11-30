@@ -2,11 +2,12 @@ import { devices, type Page } from '@playwright/test';
 import { mockAdminAccounts } from '../browser-gate/kidMocks';
 import { newContext, test, expect } from './fixtures';
 
-// #739 — the fixture in ./fixtures.ts turns backdrop-filter off in WebKit only.
+// #739, #780 — the fixture in ./fixtures.ts turns backdrop-filter and
+// box-shadow off in WebKit only.
 // Checked on the built app, because a grep of fixtures.ts cannot show that the
 // style lands before the first frame or that it wins over the app's CSS.
 
-test('WebKit pages paint without backdrop-filter from the first frame; Chromium keeps the glass', async ({
+test('WebKit pages paint without backdrop-filter or box-shadow from the first frame; Chromium keeps both', async ({
   page,
   browserName,
 }) => {
@@ -16,7 +17,7 @@ test('WebKit pages paint without backdrop-filter from the first frame; Chromium 
   await page.addInitScript(() => {
     requestAnimationFrame(() => {
       (window as unknown as { __styleAtFirstFrame: boolean }).__styleAtFirstFrame = !!document.querySelector(
-        'style[data-e2e="no-backdrop-filter"]',
+        'style[data-e2e="cheap-paint"]',
       );
     });
   });
@@ -25,17 +26,19 @@ test('WebKit pages paint without backdrop-filter from the first frame; Chromium 
   const tile = page.getByTestId('tool-link').first();
   await expect(tile).toBeVisible();
 
-  const filter = await tile.evaluate((el) => {
+  const { filter, shadow } = await tile.evaluate((el) => {
     const s = getComputedStyle(el);
-    return s.backdropFilter || s.getPropertyValue('-webkit-backdrop-filter');
+    return { filter: s.backdropFilter || s.getPropertyValue('-webkit-backdrop-filter'), shadow: s.boxShadow };
   });
   const atFirstFrame = await page.evaluate(() => (window as unknown as { __styleAtFirstFrame?: boolean }).__styleAtFirstFrame);
 
   if (browserName === 'webkit') {
     expect(filter).toBe('none');
+    expect(shadow).toBe('none');
     expect(atFirstFrame).toBe(true);
   } else {
     expect(filter).toContain('blur(');
+    expect(shadow).not.toBe('none');
     expect(atFirstFrame).toBe(false);
   }
 });
