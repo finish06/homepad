@@ -741,7 +741,11 @@ export default function TileEditModal({
                       className="tile-edit-btn-text is-danger"
                       data-testid="tile-icon-remove"
                       disabled={iconBusy !== null}
-                      onClick={() => setConfirmRemove(true)}
+                      onClick={() => {
+                        // One question at a time: the app's remove strip closes.
+                        setConfirmTileRemove(false);
+                        setConfirmRemove(true);
+                      }}
                     >
                       Remove {activeTab} icon
                     </button>

@@ -1,9 +1,11 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
 import userEvent from '@testing-library/user-event';
 import AppGrid from './AppGrid';
 import type { Category, Service } from '../api';
 import * as api from '../api';
+import type { ServicesContextValue } from '../services';
 
 // SPEC-remove-tile §4.4 (#801) — removing an app from the grid: optimistic,
 // one DELETE, a toast, rollback on failure, and focus that never falls to
@@ -25,6 +27,28 @@ vi.mock('../api', () => ({
   uploadIcon: vi.fn(),
   deleteIcon: vi.fn(),
   fetchIcon: vi.fn(),
+}));
+
+// Null by default: AppGrid then owns its own list (the provider-less path the
+// tests above use). WithProvider sets it so a test can change the shared list
+// under an open dialog, as a poll or another component would. It is the full
+// context type, so a new field AppGrid starts reading shows up here as a type
+// error rather than as "not a function" at run time.
+const ctxNow: { current: ServicesContextValue | null } = { current: null };
+const ctxOf = (
+  items: Service[] | null,
+  setItems: React.Dispatch<React.SetStateAction<Service[] | null>>,
+): ServicesContextValue => ({
+  items,
+  setItems,
+  lastUpdatedAt: null,
+  recentChanges: [],
+  clearRecentChanges: () => {},
+  refresh: () => Promise.resolve('refreshed'),
+});
+vi.mock('../services', async (orig) => ({
+  ...(await orig<typeof import('../services')>()),
+  useServicesContext: () => ctxNow.current,
 }));
 
 const cat = (id: string, name: string, sortIndex: number): Category => ({ id, name, sortIndex, gridWidth: 4 });
@@ -51,7 +75,10 @@ beforeEach(() => {
   vi.mocked(api.getCollapsedCategories).mockResolvedValue([]);
 });
 
-afterEach(() => vi.clearAllMocks());
+afterEach(() => {
+  vi.clearAllMocks();
+  ctxNow.current = null;
+});
 
 const tileNames = () => screen.getAllByTestId('tool-link').map((a) => a.textContent ?? '');
 const hasTile = (name: string) => tileNames().some((t) => t.includes(name));
@@ -154,6 +181,69 @@ describe('SPEC-remove-tile — removing an app from the grid', () => {
     expect(await screen.findByTestId('tile-toast')).toHaveTextContent("Couldn't remove Sonarr.");
     await waitFor(() => expect(hasTile('Sonarr')).toBe(true));
     expect(title).toHaveFocus();
+  });
+
+  it('AC-006 — overlapping removals: a rollback checks where ITS removal left focus', async () => {
+    vi.mocked(api.services).mockResolvedValue([
+      svc('s1', 'Plex', 'c1'),
+      svc('s2', 'Sonarr', 'c1'),
+      svc('s3', 'Radarr', 'c1'),
+      svc('s4', 'Grafana', 'c2'),
+      svc('s5', 'Loki', 'c2'),
+    ]);
+    let settleSonarr!: (ok: boolean) => void;
+    vi.mocked(api.deleteService).mockImplementation((id) =>
+      id === 's2' ? new Promise<boolean>((r) => (settleSonarr = r)) : Promise.resolve(true),
+    );
+    const u = userEvent.setup();
+    render(<AppGrid isAdmin editMode />);
+    await screen.findByRole('button', { name: 'Edit Sonarr' });
+    // Sonarr's DELETE hangs; its removal leaves focus on Radarr.
+    await removeVia(u, 'Sonarr');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit Radarr' })).toHaveFocus());
+    // A second removal in another box leaves focus on Loki.
+    await removeVia(u, 'Grafana');
+    expect(await screen.findByTestId('tile-toast')).toHaveTextContent('Grafana removed.');
+    const loki = screen.getByRole('button', { name: 'Edit Loki' });
+    await waitFor(() => expect(loki).toHaveFocus());
+    // Sonarr's DELETE fails. Focus moved on from where Sonarr's removal left it
+    // (Radarr), so the rollback leaves it on Loki.
+    settleSonarr(false);
+    await waitFor(() => expect(hasTile('Sonarr')).toBe(true));
+    expect(screen.getByTestId('tile-toast')).toHaveTextContent("Couldn't remove Sonarr.");
+    expect(loki).toHaveFocus();
+  });
+
+  it('AC-006 — a tile no box draws any more: focus never lands on the Uncategorized title', async () => {
+    const initial = [svc('s1', 'Plex', 'c1'), svc('s4', 'Grafana', 'c2'), svc('s9', 'Loose', null)];
+    let setList!: React.Dispatch<React.SetStateAction<Service[] | null>>;
+    function WithProvider() {
+      const [items, setItems] = useState<Service[] | null>(initial);
+      setList = setItems;
+      ctxNow.current = ctxOf(items, setItems);
+      return <AppGrid isAdmin editMode />;
+    }
+    vi.mocked(api.deleteService).mockResolvedValue(true);
+    const u = userEvent.setup();
+    render(<WithProvider />);
+    await u.click(await screen.findByRole('button', { name: 'Edit Grafana' }));
+    await screen.findByRole('button', { name: 'Remove app' });
+    // Under the open dialog the shared list moves Grafana to a box that no
+    // longer exists, so no box draws it when Remove is pressed.
+    act(() => setList((l) => l!.map((s) => (s.id === 's4' ? { ...s, categoryId: 'gone' } : s))));
+    expect(hasTile('Grafana')).toBe(false);
+    await u.click(screen.getByRole('button', { name: 'Remove app' }));
+    await u.click(screen.getByTestId('tile-remove-yes'));
+    expect(await screen.findByTestId('tile-toast')).toHaveTextContent('Grafana removed.');
+    const uncategorized = screen
+      .getAllByTestId('box-title')
+      .find((h) => h.closest('[data-box-id]')?.getAttribute('data-box-id') === '')!;
+    expect(uncategorized).toBeDefined();
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+    expect(uncategorized).not.toHaveFocus();
+    // It lands on a tile's pencil, not on a box header's drag handle or
+    // collapse button that comes first in document order, nor on an app link.
+    expect(document.activeElement).toHaveAttribute('data-testid', 'tile-edit');
   });
 
   it('Keep sends nothing and the tile stays', async () => {

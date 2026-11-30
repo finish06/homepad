@@ -153,6 +153,18 @@ describe('SPEC-remove-tile — Remove app in the edit dialog', () => {
     expect(screen.getByRole('button', { name: 'Remove app' })).toBeDisabled();
   });
 
+  it('one question at a time: "Remove {tab} icon" closes the app\'s remove strip', async () => {
+    const u = userEvent.setup();
+    const { onRemove } = renderModal();
+    await u.click(screen.getByRole('button', { name: 'Remove app' }));
+    expect(screen.getByTestId('tile-remove-confirm')).toBeInTheDocument();
+    await u.click(screen.getByTestId('tile-icon-remove'));
+    expect(screen.getByTestId('tile-icon-remove-confirm')).toBeInTheDocument();
+    expect(screen.queryByTestId('tile-remove-confirm')).toBeNull();
+    expect(screen.getByTestId('tile-icon-remove-no')).toHaveFocus();
+    expect(onRemove).not.toHaveBeenCalled();
+  });
+
   it('without onRemove (older callers) there is no Remove button', async () => {
     render(<TileEditModal service={service} categories={cats} theme="light" onClose={vi.fn()} onPatch={vi.fn()} onToast={vi.fn()} />);
     await screen.findByTestId('tile-edit-modal');

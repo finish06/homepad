@@ -1,7 +1,7 @@
 # Spec: Remove an app tile
 
 **Spec ID:** SPEC-remove-tile
-**Version:** 0.1.0
+**Version:** 0.1.2
 **Created:** 2026-11-29
 **Author:** Claude (Caleb reported #801 on 2026-11-29; this is the spec it needs first)
 **Status:** Shipped in 18.11.0 (2026-11-30), #804. Built with this spec in one PR (#801). §13's open choices take the recommended answer unless Caleb vetoes them on the PR. Kare's design sign-off (§14) is open.
@@ -76,7 +76,7 @@ Removing an app removes it **for everyone in the household**: every member's and
 
 In the dialog's footer, on the left, apart from Cancel and Save: a text button "Remove app" in the danger colour (`tile-edit-btn-text is-danger`, 44px tall). It is in the footer, not the body, so it is always in reach (the footer is sticky) and never next to the icon's own "Remove light icon".
 
-It is disabled while a save is in flight, and so is the confirm's "Remove app". While the confirm is up the form doesn't save (Enter in a field does nothing), and close or the scrim drops the confirm first, then asks about unsaved edits as usual.
+It is disabled while a save is in flight, and so is the confirm's "Remove app". One question at a time: "Remove app" closes the icon's own "Remove {tab} icon?" confirm, and "Remove {tab} icon" closes the app's strip (#811). While the confirm is up the form doesn't save (Enter in a field does nothing), and close or the scrim drops the confirm first, then asks about unsaved edits as usual.
 
 ### 4.3 The confirm
 
@@ -104,7 +104,7 @@ On "Remove app":
 5. **Failure** (403, 5xx, network): the app goes back at the place it had in the list (before the app that followed it), and an error toast says "Couldn't remove Sonarr. It's back on the dashboard." The rollback runs even if the grid has unmounted meanwhile, so the launcher and Favorites get it back too.
 6. **A 404** means another admin removed it first. It counts as removed: `deleteService` returns true for 204 and 404, so no ghost tile comes back (OQ-5).
 
-**Focus.** The pencil that opened the dialog is gone with the tile, so focus moves to the next tile's pencil in the same box (by the box's list, not DOM order), else the previous one, else the box's title. On a rollback focus goes to the restored tile's pencil, if focus is not somewhere else real by then. That is decided once, in the commit that draws the tile back; if the tile isn't drawn then, focus is left alone.
+**Focus.** The pencil that opened the dialog is gone with the tile, so focus moves to the next tile's pencil in the same box (by the box's list, not DOM order), else the previous one, else the box's title. If no box draws the tile when Remove is pressed, focus goes to any control left in the grid, never to the Uncategorized title by mistake (#811). On a rollback focus goes to the restored tile's pencil, if focus is still where that removal left it (or on `<body>`). Each removal keeps its own "where focus was left", so with two slow removals at once the first one's rollback never takes focus from what the second one did (#811). That is decided once, in the commit that draws the tile back; if the tile isn't drawn then, focus is left alone.
 
 **What comes back.** The rollback restores the list's entry as it was when Remove was pressed, so an icon changed in the dialog comes back too. Status catches up on the next poll.
 
@@ -115,7 +115,7 @@ A poll during the request merges status by id into the current list. It never ad
 An offer counts as **on the dashboard** when either is true:
 
 - an app on the dashboard has `sourceLibraryId` equal to the offer's id, or the server's `added` hint is true;
-- an app on the dashboard has the same address as the offer. An address with no scheme (`sonarr.lan:8989`) reads as `http://`, as the address bar would. Two addresses are the same when they parse to the same scheme, host and port, path without trailing slashes, and query. The host and scheme compare case-blind. The key is built from scheme and host, not `origin`, which is "null" for schemes like `smb://`. An address that has no host (a bare `sonarr.lan:8989`) or doesn't parse compares as trimmed, lower-case text without trailing slashes.
+- an app on the dashboard has the same address as the offer. An address with no scheme (`sonarr.lan:8989`) reads as `http://`, as the address bar would. Two addresses are the same when they parse to the same scheme, host and port, path without trailing slashes, and query. The host and scheme compare case-blind. The key is built from scheme and host, not `origin`, which is "null" for schemes like `smb://`. An address that has no host (a bare `sonarr.lan:8989`) or doesn't parse compares as trimmed, lower-case text without trailing slashes. A root-relative path (`/grafana`) is on the dashboard's own site, so it never gets `http://` put in front and never matches an offer's host (#811). It follows the same path and query rules as a full address: trailing slashes go (also before `?` or `#`), the fragment never counts, and the path and query keep their case (#813).
 
 The `Added` / `Not added` filter uses the same rule.
 
@@ -230,6 +230,8 @@ Gates: `npm run lint`, `npm run typecheck`, `npx vitest run`, `npm run test:gate
 | Date | Version | Author | Changes |
 |------|---------|--------|---------|
 | 2026-11-29 | 0.1.0 | Claude | First draft from #801 and the code at `859f62d`. Built in the same PR. |
+| 2026-11-30 | 0.1.1 | Claude | #811, the four edge cases left from #804's last review: one confirm at a time both ways, a per-removal focus record, no `''` box id for an undrawn tile, root-relative addresses compare as text. |
+| 2026-11-30 | 0.1.2 | Claude | #813 review: root-relative addresses use the same path and query rules as full addresses, not a text compare. |
 
 ## 13. Open questions
 
