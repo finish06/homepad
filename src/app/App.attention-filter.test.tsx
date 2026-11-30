@@ -353,3 +353,45 @@ describe('kids (AC-020)', () => {
     expect(screen.queryByTestId('health-attention-only')).toBeNull();
   });
 });
+
+// #812 — a box title in the filtered grid whose box goes when its last tile
+// recovers: focus stays in the grid, never <body>.
+describe('focus on a box title the filtered grid removes (#812)', () => {
+  const titleOf = (boxId: string) =>
+    document.querySelector(`[data-box-id="${boxId}"] [data-testid="box-title"]`) as HTMLElement | null;
+  const linkOf = (id: string) =>
+    document.querySelector(`[data-testid="app-grid"] [data-service-id="${id}"] [data-testid="tool-link"]`) as HTMLElement | null;
+
+  it('others still down: focus goes to the first tile left', async () => {
+    serve(ADMIN, fleet({ steam: 'DOWN' }));
+    await boot();
+    fireEvent.click(toggle());
+    titleOf('c2')!.focus();
+    await poll(fleet());
+    await waitFor(() => expect(titleOf('c2')).toBeNull());
+    expect(linkOf('sonarr')).toHaveFocus();
+  });
+
+  it('none left: focus goes back to that title once the full grid draws it', async () => {
+    serve(ADMIN, fleet());
+    await boot();
+    fireEvent.click(toggle());
+    titleOf('c1')!.focus();
+    await poll(fleet({ sonarr: 'UP', radarr: 'UP' }));
+    await waitFor(() => expect(said()).toBe('Everything is back up. Showing all apps.'));
+    expect(titleOf('c1')).toHaveFocus();
+  });
+
+  // #814 review — a tile that recovers while filtered: focus goes to the
+  // first tile left in its own box, not the first tile in the grid.
+  it("a focused tile recovers: focus goes to the first tile left in its box", async () => {
+    // Filtered: Media (Sonarr, Radarr), Games (Steam, Epic).
+    serve(ADMIN, [...fleet({ steam: 'DOWN' }), s('epic', 'c2', 'DOWN')]);
+    await boot();
+    fireEvent.click(toggle());
+    linkOf('epic')!.focus();
+    await poll([...fleet({ steam: 'DOWN' }), s('epic', 'c2', 'UP')]);
+    await waitFor(() => expect(linkOf('epic')).toBeNull());
+    expect(linkOf('steam')).toHaveFocus();
+  });
+});

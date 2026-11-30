@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { safeHref } from '../lib/safeUrl';
 import Modal from '../ui/Modal';
 import {
@@ -55,7 +55,7 @@ import {
 import { BAND_CLASS, STATUS_LABEL, bandCounts, bandWidths, countPhrase, isDown, statusLine } from '../lib/statusBands';
 import ChunkErrorBoundary from '../ui/ChunkErrorBoundary';
 import { CONTENT_WIDTH } from '../lib/layout';
-import { closestTileWrap, findTileWrap, forgetOnRealBlur } from '../lib/focusKeep';
+import { findBox, findTileWrap, focusFallback, focusSpotOf, forgetOnRealBlur, type FocusSpot } from '../lib/focusKeep';
 import { useResolvedTheme } from '../theme/theme';
 import { type TileDensity } from './tileDensity';
 import { tileStatusLine } from './tileStatus';
@@ -600,17 +600,30 @@ export default function AppGrid({
     // viewBoxes and isCollapsed are remade each render from these.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingLocate, desired, svcs, cats, attentionOnly, editing, locateTile]);
-  // §4.4, AC-029a — the tile link that holds focus. If a commit takes it
-  // away while focus falls to <body>:
+  // §4.4, AC-029a — what holds focus in the grid or Recently opened: a tile,
+  // a Recently opened item, or a box's chevron or title (focusSpotOf). If a
+  // commit takes it away while focus falls to <body>, focus goes to the first
+  // of: that spot drawn again, the first tile left in its box, its box's
+  // chevron or title, the first tile left (focusFallback):
   // - filtered (a poll removed a recovered tile, or turning the filter on hid
-  //   the focused UP tile): focus goes to the first tile left; with none left
-  //   the record waits, marked `filtered`;
-  // - the filter has just turned off (`filtered`): focus goes back to that
-  //   tile once the full grid draws it, else the record is dropped;
+  //   the focused UP tile, the chevrons, a box with nothing down or Recently
+  //   opened — #812); with nothing to focus the record waits, marked
+  //   `filtered`;
+  // - the filter has just turned off (`filtered`): once the full grid draws,
+  //   else the record is dropped;
   // - otherwise (arranging redrew the grid, a tile was removed): dropped, so
   //   it can never move focus later.
   // Never into a drag item, and never if focus moved somewhere real.
-  const tileFocus = useRef<{ el: HTMLElement; id: string; filtered: boolean } | null>(null);
+  const tileFocus = useRef<{ el: HTMLElement; spot: FocusSpot; filtered: boolean } | null>(null);
+  const recordFocus = useCallback(
+    (e: React.FocusEvent) => {
+      const el = e.target as HTMLElement;
+      const spot = focusSpotOf(el);
+      tileFocus.current = spot ? { el, spot, filtered: attentionOnly } : null;
+    },
+    [attentionOnly],
+  );
+  const forgetFocus = useMemo(() => forgetOnRealBlur(tileFocus), []);
   useLayoutEffect(() => {
     const rec = tileFocus.current;
     if (!rec || rec.el.isConnected) return;
@@ -620,8 +633,7 @@ export default function AppGrid({
       return;
     }
     rec.filtered = true;
-    const link = findTileWrap(gridRef.current, rec.id)?.querySelector<HTMLElement>('[data-testid="tool-link"]');
-    const target = link ?? (attentionOnly ? gridRef.current?.querySelector<HTMLElement>('[data-testid="tool-link"]') : null);
+    const target = focusFallback(gridRef.current, rec.spot);
     if (target) {
       tileFocus.current = null;
       target.focus({ preventScroll: true });
@@ -733,9 +745,7 @@ export default function AppGrid({
       findTileWrap(grid, id)?.querySelector<HTMLElement>('[data-testid="tile-edit"]') ?? null;
     removeFocus.current = null;
     if (plan.kind === 'gone') {
-      const box = Array.from(grid.querySelectorAll<HTMLElement>('[data-box-id]')).find(
-        (el) => el.dataset.boxId === plan.boxId,
-      );
+      const box = findBox(grid, plan.boxId);
       const target =
         (plan.next ? pencilOf(plan.next) : null) ??
         box?.querySelector<HTMLElement>('[data-testid="box-title"]') ??
@@ -946,7 +956,7 @@ export default function AppGrid({
           catalog is empty (AC-009); the component itself hides when nothing
           resolves (AC-001/AC-006). */}
       {recentMounted && (
-        <RecentlyOpenedRow items={svcs ?? []} theme={gridTheme} onOpenIframe={openIframe} onDrawn={setRecentDrawn} />
+        <RecentlyOpenedRow items={svcs ?? []} theme={gridTheme} onOpenIframe={openIframe} onDrawn={setRecentDrawn} onFocus={recordFocus} onBlur={forgetFocus} />
       )}
       <div
         ref={gridRef}
@@ -954,11 +964,8 @@ export default function AppGrid({
         data-testid="app-grid"
         data-editing={editing || undefined}
         data-attention-only={attentionOnly || undefined}
-        onFocus={(e) => {
-          const wrap = closestTileWrap(e.target as HTMLElement);
-          tileFocus.current = wrap ? { el: e.target as HTMLElement, id: wrap.dataset.serviceId!, filtered: attentionOnly } : null;
-        }}
-        onBlur={forgetOnRealBlur(tileFocus)}
+        onFocus={recordFocus}
+        onBlur={forgetFocus}
         data-density={density}
       >
         {editing ? (
@@ -1916,11 +1923,16 @@ function RecentlyOpenedRow({
   theme,
   onOpenIframe,
   onDrawn,
+  onFocus,
+  onBlur,
 }: {
   items: Service[];
   theme: 'light' | 'dark';
   onOpenIframe: (s: Service) => void;
   onDrawn: (drawn: boolean) => void;
+  // The grid's focus record (§4.4, #812): the row goes while filtered.
+  onFocus?: (e: React.FocusEvent) => void;
+  onBlur?: (e: React.FocusEvent) => void;
 }) {
   const recent = useRecentlyOpened(items);
   const drawn = recent.length > 0;
@@ -1930,7 +1942,7 @@ function RecentlyOpenedRow({
   }, [drawn, onDrawn]);
   if (!drawn) return null; // AC-001 / AC-006
   return (
-    <div className={`${CONTENT_WIDTH} recently-opened`} data-testid="recently-opened-row">
+    <div className={`${CONTENT_WIDTH} recently-opened`} data-testid="recently-opened-row" onFocus={onFocus} onBlur={onBlur}>
       <span className="recently-opened-label">Recently opened</span>
       <ul className="recently-opened-list">
         {recent.map((s) => {
