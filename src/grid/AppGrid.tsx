@@ -679,15 +679,19 @@ export default function AppGrid({
   // The pencil that opened the dialog goes with the tile, so `removeFocus`
   // tells the layout effect below where focus goes once the grid has drawn:
   // the neighbour in the box's own list (not DOM order), else the box title.
+  // `left` is per removal: the layout effect writes what that removal put focus
+  // on, and only that removal's rollback reads it. A rollback moves focus to the
+  // restored pencil only if focus is still there: anything the user did
+  // meanwhile (another dialog, the search, another removal) wins. `boxId` is
+  // null when no box drew the tile; '' is Uncategorized's real id. A removal
+  // that lands before the last one's plan was drawn takes over its `lefts`, so
+  // both removals learn where focus ended up.
+  type FocusLeft = { el: Element | null };
   const removeFocus = useRef<
-    | { kind: 'gone'; id: string; boxId: string; next: string | null }
+    | { kind: 'gone'; id: string; boxId: string | null; next: string | null; lefts: FocusLeft[] }
     | { kind: 'back'; id: string; from: Element | null }
     | null
   >(null);
-  // What the removal put focus on. A rollback moves focus to the restored
-  // pencil only if it is still there: anything the user did meanwhile (another
-  // dialog, the search) wins.
-  const focusAfterRemove = useRef<Element | null>(null);
   // The boxes this render drew, read at press time (a fresh array each render).
   const boxesNow = useRef(viewBoxes);
   boxesNow.current = viewBoxes;
@@ -707,8 +711,10 @@ export default function AppGrid({
       const box = boxesNow.current.find((b) => b.tools.some((t) => t.id === id));
       const i = box ? box.tools.findIndex((t) => t.id === id) : -1;
       const next = box ? (box.tools[i + 1] ?? box.tools[i - 1])?.id ?? null : null;
-      removeFocus.current = { kind: 'gone', id, boxId: box?.id ?? '', next };
-      focusAfterRemove.current = null;
+      const left: FocusLeft = { el: null };
+      const pending = removeFocus.current;
+      const lefts = pending?.kind === 'gone' ? [...pending.lefts, left] : [left];
+      removeFocus.current = { kind: 'gone', id, boxId: box ? box.id : null, next, lefts };
       updateSvcs((list) => list.filter((s) => s.id !== id));
       const ok = await Promise.resolve()
         .then(() => deleteService(id))
@@ -726,32 +732,38 @@ export default function AppGrid({
         return [...list.slice(0, j), snapshot, ...list.slice(j)];
       });
       if (!aliveRef.current) return;
-      removeFocus.current = { kind: 'back', id, from: focusAfterRemove.current };
+      removeFocus.current = { kind: 'back', id, from: left.el };
       setToast({ msg: `Couldn't remove ${snapshot.name}. It's back on the dashboard.`, kind: 'error' });
     },
     [svcs, updateSvcs, setToast],
   );
   // AC-006 — after a removal: the neighbour's pencil, else the box title, else
-  // any control left in the grid; never <body>. After a rollback: the restored
-  // tile's pencil, unless focus has moved on from where we left it. Both plans
-  // are one-shot: they act in the commit that draws the change (the removal
-  // and the rollback are each one batched update) and are dropped either way,
-  // so focus never jumps later.
+  // any pencil, tile or control left in the grid; never <body>. After a
+  // rollback: the restored tile's pencil, unless focus has moved on from where
+  // we left it. Both plans are one-shot: they act in the commit that draws the
+  // change (the removal and the rollback are each one batched update) and are
+  // dropped either way, even when no grid is drawn, so focus never jumps later.
   useLayoutEffect(() => {
     const plan = removeFocus.current;
     const grid = gridRef.current;
-    if (!plan || !grid) return;
+    if (!plan) return;
+    removeFocus.current = null;
+    if (!grid) return;
     const pencilOf = (id: string) =>
       findTileWrap(grid, id)?.querySelector<HTMLElement>('[data-testid="tile-edit"]') ?? null;
-    removeFocus.current = null;
     if (plan.kind === 'gone') {
-      const box = findBox(grid, plan.boxId);
+      const box = plan.boxId === null ? undefined : findBox(grid, plan.boxId);
+      // Separate queries, not one selector list: a list returns the first match
+      // in document order, which would be a box header's button, not a tile. A
+      // pencil first, as on every other path, so Enter doesn't open an app.
       const target =
         (plan.next ? pencilOf(plan.next) : null) ??
         box?.querySelector<HTMLElement>('[data-testid="box-title"]') ??
-        grid.querySelector<HTMLElement>('[data-testid="tool-link"], button:not([disabled]), a[href]');
+        grid.querySelector<HTMLElement>('[data-testid="tile-edit"]') ??
+        grid.querySelector<HTMLElement>('[data-testid="tool-link"]') ??
+        grid.querySelector<HTMLElement>('button:not([disabled]), a[href]');
       target?.focus({ preventScroll: true });
-      focusAfterRemove.current = target ?? null;
+      for (const left of plan.lefts) left.el = target ?? null;
       return;
     }
     const pencil = pencilOf(plan.id);

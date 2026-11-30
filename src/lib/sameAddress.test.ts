@@ -27,6 +27,22 @@ describe('sameAddress', () => {
     ['Sonarr.lan:8989/', 'sonarr.lan:8989', true],
     ['sonarr.lan:8989', 'http://sonarr.lan:8989', true],
     ['sonarr.lan:8989', 'https://sonarr.lan:8989', false],
+    // A root-relative path is on the dashboard's own site: never a host.
+    ['/grafana', 'http://grafana', false],
+    ['/grafana', 'grafana', false],
+    ['/a/b', 'http://a/b', false],
+    ['/grafana/', '/grafana', true],
+    ['/grafana', '/sonarr', false],
+    // ...and follows the same path and query rules as a full URL.
+    ['/grafana/?orgId=1', '/grafana?orgId=1', true],
+    ['/grafana#home', '/grafana', true],
+    ['/grafana/#home', '/grafana', true],
+    ['/App?token=AbC', '/app?token=abc', false],
+    ['/grafana?orgId=1', '/grafana?orgId=2', false],
+    ['/', '/', true],
+    ['/?a=1', '?a=1', false],
+    ['/?a=1', '//?a=1', false],
+    ['/?a=1', '/?a=1', true],
     ['', '', false],
     ['  ', 'https://jf.x', false],
   ])('%j vs %j → %s', (a, b, want) => {
