@@ -156,3 +156,95 @@ describe('focus on a tile the filter hides (AC-029a)', () => {
     expect(linkOf('sonarr')).not.toHaveFocus();
   });
 });
+
+// #812 — the same gap for what isn't a tile. While filtered no box draws its
+// fold chevron, boxes with nothing down go with their titles, and Recently
+// opened goes. Focus left on one of those as the filter turns on (the Safari
+// click again) goes to the box's first tile left, else the first tile left;
+// never <body>.
+describe('focus on a chevron, box title or Recently opened the filter hides (#812, AC-029a)', () => {
+  const linkOf = (id: string) =>
+    document.querySelector(`[data-testid="app-grid"] [data-service-id="${id}"] [data-testid="tool-link"]`) as HTMLElement | null;
+  const boxPart = (boxId: string, testId: string) =>
+    document.querySelector(`[data-box-id="${boxId}"] [data-testid="${testId}"]`) as HTMLElement | null;
+
+  it("a box's chevron: focus goes to that box's first tile left", async () => {
+    const { rerender } = renderGrid();
+    await screen.findByTestId('app-grid');
+    // Tools (folded): its first tile left is Immich, not the grid's first (Sonarr).
+    boxPart('c3', 'box-chevron')!.focus();
+    rerender({ attentionOnly: true });
+    expect(screen.queryAllByTestId('box-chevron')).toEqual([]);
+    expect(linkOf('immich')).toHaveFocus();
+  });
+
+  it("the chevron of a box the filter removes: focus goes to the first tile left", async () => {
+    const { rerender } = renderGrid();
+    await screen.findByTestId('app-grid');
+    boxPart('c2', 'box-chevron')!.focus();
+    rerender({ attentionOnly: true });
+    expect(document.querySelector('[data-box-id="c2"]')).toBeNull();
+    expect(linkOf('sonarr')).toHaveFocus();
+  });
+
+  it('the title of a box the filter removes: focus goes to the first tile left', async () => {
+    const { rerender } = renderGrid();
+    await screen.findByTestId('app-grid');
+    boxPart('c2', 'box-title')!.focus();
+    rerender({ attentionOnly: true });
+    expect(linkOf('sonarr')).toHaveFocus();
+  });
+
+  it('a Recently opened item: focus goes to the first tile left', async () => {
+    const { rerender } = renderGrid();
+    (await screen.findByTestId('recently-opened-item')).focus();
+    rerender({ attentionOnly: true });
+    expect(screen.queryByTestId('recently-opened-row')).toBeNull();
+    expect(linkOf('sonarr')).toHaveFocus();
+  });
+
+  it('a chevron the user left before the filter turned on: focus is not moved', async () => {
+    const { rerender } = renderGrid();
+    await screen.findByTestId('app-grid');
+    const chev = boxPart('c1', 'box-chevron')!;
+    chev.focus();
+    chev.blur();
+    await new Promise((r) => setTimeout(r, 0));
+    rerender({ attentionOnly: true });
+    expect(document.body).toHaveFocus();
+  });
+
+  it('a box title that stays: focus is not moved', async () => {
+    const { rerender } = renderGrid();
+    await screen.findByTestId('app-grid');
+    boxPart('c1', 'box-title')!.focus();
+    rerender({ attentionOnly: true });
+    expect(boxPart('c1', 'box-title')).toHaveFocus();
+  });
+
+  // #814 review — the filter turns off and the tile's box is folded again:
+  // focus goes to that box's chevron, never <body>.
+  it("a tile whose box is folded again as the filter turns off: focus goes to the box's chevron", async () => {
+    const { rerender } = renderGrid({ attentionOnly: true });
+    await screen.findByTestId('app-grid');
+    linkOf('immich')!.focus();
+    rerender({ attentionOnly: false });
+    expect(linkOf('immich')).toBeNull();
+    expect(boxPart('c3', 'box-chevron')).toHaveFocus();
+  });
+
+  // #814 review — focus on Recently opened as the filter turns on with
+  // nothing down: it waits, then goes back to the same item.
+  it('a Recently opened item, with no tile left while filtered: focus goes back to that item', async () => {
+    const { cats, svcs } = triageFixture();
+    vi.mocked(api.services).mockResolvedValue(svcs.map((x) => ({ ...x, status: 'UP' as const })));
+    vi.mocked(api.categories).mockResolvedValue(cats);
+    const { rerender } = renderGrid();
+    (await screen.findByTestId('recently-opened-item')).focus();
+    rerender({ attentionOnly: true });
+    expect(screen.queryByTestId('recently-opened-row')).toBeNull();
+    expect(screen.queryAllByTestId('tool-link')).toEqual([]);
+    rerender({ attentionOnly: false });
+    expect(screen.getByTestId('recently-opened-item')).toHaveFocus();
+  });
+});
