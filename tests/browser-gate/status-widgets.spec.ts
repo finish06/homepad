@@ -164,6 +164,79 @@ test.describe('the clock and weather cards (UX §4)', () => {
     expect(sw).toBeLessThanOrEqual(390);
   });
 
+  // #775 — the credit link has a 44×44 tap target (principle 3), not just its
+  // 16.5px line. The link's own box is unchanged (so the card can't grow and
+  // the focus ring stays on the word); an invisible ::after takes the taps.
+  // Nothing on the reading above it opens the link, and the target covers no
+  // other control.
+  for (const [width, height] of [
+    [390, 844],
+    [768, 1024],
+    [1440, 900],
+  ] as const) {
+    test(`${width}: the Open-Meteo credit has a 44×44 tap target that leaves the layout and the reading alone`, async ({ page }) => {
+      const s = await strip(page, width, height);
+      const credit = s.getByRole('link', { name: 'Open-Meteo' });
+      const m = await credit.evaluate((el) => {
+        const link = el.getBoundingClientRect();
+        const r = document.createRange();
+        r.selectNodeContents(el);
+        const text = r.getBoundingClientRect();
+        const after = getComputedStyle(el, '::after');
+        // The target's rect: the ::after's resolved geometry, or the link's
+        // own box when there is no ::after.
+        const has = after.content !== 'none' && after.position === 'absolute';
+        const w = has ? parseFloat(after.width) : link.width;
+        const h = has ? parseFloat(after.height) : link.height;
+        const top = has ? link.top + parseFloat(after.top) : link.top;
+        const left = link.left + link.width / 2 - w / 2;
+        const target = { left, top, right: left + w, bottom: top + h, w, h };
+        // Every probe point inside the target lands on the link.
+        let misses = 0;
+        for (let i = 0; i <= 4; i++)
+          for (let j = 0; j <= 4; j++) {
+            const x = target.left + 1 + ((target.w - 2) * i) / 4;
+            const y = target.top + 1 + ((target.h - 2) * j) / 4;
+            if (document.elementFromPoint(x, y)?.closest('.glance-credit') !== el) misses++;
+          }
+        // No point on the reading above opens the link.
+        const read = document.querySelector('.glance-weather-read')!.getBoundingClientRect();
+        let readHits = 0;
+        for (let i = 0; i <= 8; i++)
+          for (let j = 0; j <= 4; j++) {
+            const x = read.left + 1 + ((read.width - 2) * i) / 8;
+            const y = read.top + 1 + ((read.height - 2) * j) / 4;
+            if (document.elementFromPoint(x, y)?.closest('.glance-credit')) readHits++;
+          }
+        // No other control overlaps the target.
+        const others = Array.from(document.querySelectorAll('a, button, input, select, textarea, [role="button"], [tabindex]'))
+          .filter((o) => o !== el)
+          .map((o) => o.getBoundingClientRect())
+          .filter((o) => o.width > 0 && o.height > 0)
+          .filter((o) => o.left < target.right && o.right > target.left && o.top < target.bottom && o.bottom > target.top).length;
+        return {
+          target,
+          misses,
+          readHits,
+          others,
+          linkH: link.height,
+          linkW: link.width,
+          textW: text.width,
+          fontSize: getComputedStyle(el).fontSize,
+        };
+      });
+      expect(m.target.w, 'target width').toBeGreaterThanOrEqual(44);
+      expect(m.target.h, 'target height').toBeGreaterThanOrEqual(44);
+      expect(m.misses, 'points in the target that miss the link').toBe(0);
+      expect(m.readHits, 'points on the reading that open the link').toBe(0);
+      expect(m.others, 'other controls under the target').toBe(0);
+      // The link itself is still the 11px word on its 16.5px line, no wider.
+      expect(m.fontSize).toBe('11px');
+      expect(m.linkH).toBeCloseTo(16.5, 0);
+      expect(m.linkW).toBeLessThanOrEqual(m.textW + 1);
+    });
+  }
+
   test('no request to Open-Meteo from the browser', async ({ page }) => {
     const external: string[] = [];
     page.on('request', (r) => {
