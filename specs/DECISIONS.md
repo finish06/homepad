@@ -2,6 +2,16 @@
 
 Decisions made under authority delegated by Caleb → Joe (2026-06-11). Newest on top.
 
+## 2026-11-30 — The accent drives the chrome, through safe tokens (#724, #820): Caleb's call
+
+Option B. The accent colours focus rings, the locate ring, pressed and primary
+fills, the pencil and the update banner, through `--accent-ui` (≥3:1 against
+the box) and `--accent-ui-ink` (≥4.5:1 on it), set per accent and per mode. A CI
+test checks all 8 accents in both modes. Status colours and body text stay
+accent-proof (#352); the red accent's ring moves to rose so it can't read as
+DOWN. This amends SPEC-glass-v2-accent, which kept the accent off every ring.
+Kare signed off (comment 21485 on #724). See SPEC-accent-ui.
+
 ## 2026-11-25 — Folds are not saved after a failed load (#718): Caleb's call
 
 Caleb reversed SPEC-group-header-collapse §3.5. If the saved folded groups fail
