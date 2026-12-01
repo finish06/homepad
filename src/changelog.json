@@ -2,6 +2,16 @@
   "pending": [],
   "versions": [
     {
+      "version": "18.13.1",
+      "date": "2026-12-01",
+      "changes": [
+        {
+          "type": "enhancement",
+          "text": "The public demo now runs this release, with Favorites, accent colours and the newer health view."
+        }
+      ]
+    },
+    {
       "version": "18.13.0",
       "date": "2026-12-01",
       "changes": [
