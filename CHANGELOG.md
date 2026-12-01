@@ -7,6 +7,19 @@ is the canonical app version and the one the footer version badge renders. The
 "v7…v16" names are milestone/feature **codenames**, not version numbers; where a
 codename maps to a release it is noted in the heading.
 
+## [18.13.0] — 2026-12-01 — Your accent, everywhere
+
+**Upgrading.** No database or config changes. 18.13.0 includes 18.12.0.
+
+- **Your accent colour now runs through the app.** Focus rings, the health "find" ring, Save, Open, Add, sign-in and the settings switches all use the accent you picked, in a shade that stays readable. Yellow and orange no longer give a faint focus ring in light mode (#724, #820).
+- **Health names stay readable on smaller screens.** The health list shows 1 app on phones, 2 on tablets and 3 on wide screens, so app names are no longer cut to nothing (#816).
+- **Health text is easier to read.** "down" and "slow" now meet contrast rules on the list and on app tiles. The "Show only these" switch has a visible edge (#817, #818).
+- **The phone health card no longer jumps.** It holds its size while loading, and its status light sits next to the headline (#819).
+- **The dashboard loads in its final columns** on return visits, instead of jumping into place (#773).
+- **On an iPad held upright,** "Updated just now" no longer hides under the search box (#774).
+- **The weather credit link is easier to tap** (#775).
+- **For developers:** tests wait longer on busy CI runners instead of failing at random (#828), and the 1024–1439px widget layout is now covered by browser tests (#772).
+
 ## [18.12.0] — 2026-11-30 — Favorites
 
 **Upgrading.** No database or config changes. 18.12.0 includes 18.11.1.
