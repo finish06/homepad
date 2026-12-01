@@ -1,9 +1,10 @@
 // SPEC-v15-design-system §2/§3.6 — the personal ACCENT preference (the "chrome"
-// hue, one of the two v15 colour axes). The accent drives *personality only* —
-// the wordmark/avatar gradient, focus rings, the ambient field tint and the
-// glass edges — and NEVER body text, tile identity or status, so a user can pick
-// any of the eight accents in either mode without moving a single WCAG-measured
-// contrast (§2, the accent-proof rule).
+// hue, one of the two v15 colour axes). The accent drives the wordmark/avatar
+// gradient, the ambient field tint and, since SPEC-accent-ui (#724 Option B), the
+// chrome: focus rings, pressed and primary fills via the contrast-safe
+// `--accent-ui` / `--accent-ui-ink` tokens, which tests/infra/accent-ui-contrast
+// checks for every accent here in both modes. It NEVER touches body text, tile
+// identity or status (§2, the accent-proof rule).
 //
 // v15 applies the accent by setting `data-theme` on <html>; the stylesheet's
 // `[data-theme="…"]` blocks own every colour value (including the `--accent-1/2`

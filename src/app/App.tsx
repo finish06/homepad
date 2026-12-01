@@ -158,7 +158,7 @@ export default function App() {
   return (
     <ThemeProvider userPref={user?.themePref}>
       {loading ? (
-        // #184 — a real loading state: an indigo spinner + an AA-contrast,
+        // #184 — a real loading state: an accent spinner + an AA-contrast,
         // screen-reader-announced label, replacing the bare low-contrast text.
         <main
           role="status"

@@ -7,8 +7,8 @@
    `rgb(var(--accent-1) / <alpha>)`. Defaults are the brand indigo/purple pair
    (byte-identical to the pre-v2 hardcoded blob colors); accent.ts overrides
    them inline on <html> when the user picks a different ROYGBIV accent. Only
-   AMBIENT color rides these vars — never a text/icon/ring token, so accent
-   choice can not move any WCAG-measured contrast. */
+   AMBIENT color rides these vars. Rings and fills use --accent-ui below
+   (SPEC-accent-ui), which is contrast-checked per accent and mode. */
 :root {
   /* SPEC-ui-quick-wins AC-002 — native chrome (scrollbars, form controls) follows
      the theme. It rides the `dark` class, which index.html's inline script sets
@@ -83,6 +83,13 @@
   --accent-mid: #5a9bff;
   --accent-3: #2e63e0;
   --on-accent: #fff;
+  /* SPEC-accent-ui — the contrast-safe chrome accent (#724 Option B, #820): rings,
+     pressed and primary fills. >=3:1 vs the box, ink >=4.5:1 on it, for every
+     accent in both modes (tests/infra/accent-ui-contrast.test.ts). Light values
+     are per accent below; dark uses --accent. */
+  --accent-ui: #2e63e0;
+  --accent-ui-ink: #fff;
+  --accent-ui-hover: color-mix(in srgb, var(--accent-ui) 85%, #000);
   --amb: rgba(58, 108, 224, 0.16);
   --bg-1: #eef3fb;
   --bg-2: #e2eaf6;
@@ -130,6 +137,9 @@
      resting boundary is carried by the focus ring (§5.2), not this fill. */
   --v-field: rgba(255, 255, 255, 0.07);
   --v-field-fill: #171b24;
+  --accent-ui: var(--accent);
+  --accent-ui-ink: #0b0d16;
+  --accent-ui-hover: color-mix(in srgb, var(--accent-ui) 85%, #fff);
   /* Default accent (blue) dark field — restated by .dark[data-theme] blocks. */
   --amb: rgba(58, 108, 224, 0.26);
   --bg-1: #0d1526;
@@ -183,15 +193,15 @@
 .dark[data-theme="pink"] { --amb: rgba(236, 80, 150, 0.22); --bg-1: #210e1a; --bg-2: #150a11; }
 .dark[data-theme="purple"] { --amb: rgba(150, 110, 246, 0.24); --bg-1: #150e26; --bg-2: #0d0916; }
 
-/* Light field per accent (§3.6 pale washes). */
-:root:not(.dark)[data-theme="blue"] { --amb: rgba(58, 108, 224, 0.16); --bg-1: #eef3fb; --bg-2: #e2eaf6; }
-:root:not(.dark)[data-theme="teal"] { --amb: rgba(30, 190, 180, 0.15); --bg-1: #e9f6f6; --bg-2: #d9eeee; }
-:root:not(.dark)[data-theme="green"] { --amb: rgba(28, 176, 118, 0.15); --bg-1: #ecf6f1; --bg-2: #deeee6; }
-:root:not(.dark)[data-theme="yellow"] { --amb: rgba(210, 168, 40, 0.16); --bg-1: #f9f4e3; --bg-2: #f2ebd1; }
-:root:not(.dark)[data-theme="orange"] { --amb: rgba(230, 120, 48, 0.15); --bg-1: #fbf1e8; --bg-2: #f5e5d6; }
-:root:not(.dark)[data-theme="red"] { --amb: rgba(214, 58, 62, 0.15); --bg-1: #fbeef0; --bg-2: #f5e1e5; }
-:root:not(.dark)[data-theme="pink"] { --amb: rgba(236, 80, 150, 0.15); --bg-1: #fbeef5; --bg-2: #f5dfeb; }
-:root:not(.dark)[data-theme="purple"] { --amb: rgba(150, 110, 246, 0.16); --bg-1: #f2eefb; --bg-2: #e7dff6; }
+/* Light field + --accent-ui per accent (§3.6 pale washes; SPEC-accent-ui §4.1). */
+:root:not(.dark)[data-theme="blue"] { --amb: rgba(58, 108, 224, 0.16); --bg-1: #eef3fb; --bg-2: #e2eaf6; --accent-ui: #2e63e0; }
+:root:not(.dark)[data-theme="teal"] { --amb: rgba(30, 190, 180, 0.15); --bg-1: #e9f6f6; --bg-2: #d9eeee; --accent-ui: #0f766e; }
+:root:not(.dark)[data-theme="green"] { --amb: rgba(28, 176, 118, 0.15); --bg-1: #ecf6f1; --bg-2: #deeee6; --accent-ui: #0b7a4a; }
+:root:not(.dark)[data-theme="yellow"] { --amb: rgba(210, 168, 40, 0.16); --bg-1: #f9f4e3; --bg-2: #f2ebd1; --accent-ui: #8a5a00; }
+:root:not(.dark)[data-theme="orange"] { --amb: rgba(230, 120, 48, 0.15); --bg-1: #fbf1e8; --bg-2: #f5e5d6; --accent-ui: #b45309; }
+:root:not(.dark)[data-theme="red"] { --amb: rgba(214, 58, 62, 0.15); --bg-1: #fbeef0; --bg-2: #f5e1e5; --accent-ui: #b91c4a; }
+:root:not(.dark)[data-theme="pink"] { --amb: rgba(236, 80, 150, 0.15); --bg-1: #fbeef5; --bg-2: #f5dfeb; --accent-ui: #c0306e; }
+:root:not(.dark)[data-theme="purple"] { --amb: rgba(150, 110, 246, 0.16); --bg-1: #f2eefb; --bg-2: #e7dff6; --accent-ui: #6a4fcf; }
 
 /* v7 ux-redesign (specs/v7-ux-redesign.md §2–5). The gradients, soft shadows,
    status glow and accent chip are expressed as @layer component classes so the
@@ -238,13 +248,9 @@
     width: 32px;
     height: 32px;
     border-radius: 9999px;
-    border: 3px solid rgba(99, 102, 241, 0.2);
-    border-top-color: #4f46e5; /* indigo-600 — 6.29:1 on white */
+    border: 3px solid color-mix(in srgb, var(--accent-ui) 20%, transparent);
+    border-top-color: var(--accent-ui); /* SPEC-accent-ui — >=3:1 on the box */
     animation: app-spin 0.7s linear infinite;
-  }
-  .dark .app-spinner {
-    border-color: rgba(129, 140, 248, 0.25);
-    border-top-color: #818cf8; /* indigo-400 — reads on the dark canvas */
   }
   @keyframes app-spin {
     to {
@@ -631,7 +637,7 @@
     transition: transform 0.15s ease, border-color 0.18s ease;
   }
   .health-chip:hover { transform: translateY(-1px); }
-  .health-chip:focus-visible { box-shadow: 0 0 0 2px var(--accent-3); }
+  .health-chip:focus-visible { box-shadow: 0 0 0 2px var(--accent-ui); }
   .health-chip-n {
     font-family: var(--mono, ui-monospace, monospace);
     font-size: 22px;
@@ -728,7 +734,7 @@
     white-space: nowrap;
   }
   .health-attention-chip:hover .health-attention-pill { border-color: color-mix(in srgb, var(--v-txt) 30%, transparent); }
-  .health-attention-chip:focus-visible .health-attention-pill { box-shadow: 0 0 0 2px var(--accent-3); }
+  .health-attention-chip:focus-visible .health-attention-pill { box-shadow: 0 0 0 2px var(--accent-ui); }
   .health-attention-dot {
     flex-shrink: 0;
     width: 8px;
@@ -792,11 +798,11 @@
     cursor: pointer;
     outline: none;
   }
-  .health-attention-only:focus-visible { box-shadow: 0 0 0 2px var(--accent-3); }
+  .health-attention-only:focus-visible { box-shadow: 0 0 0 2px var(--accent-ui); }
   .health-attention-only[aria-pressed='true'] {
-    background: var(--accent-3);
-    border-color: var(--accent-3);
-    color: var(--on-accent, #fff);
+    background: var(--accent-ui);
+    border-color: var(--accent-ui);
+    color: var(--accent-ui-ink);
   }
   /* The reserve's stand-in for the switch is a span; give it the same box. */
   span.health-attention-only {
@@ -1229,14 +1235,13 @@
     padding: 0 14px;
     border: 0;
     background: none;
-    color: var(--accent-3);
+    color: var(--accent-ui);
     font: inherit;
     cursor: pointer;
     border-radius: 10px;
     outline: none;
   }
-  .attention-filter-banner-all:focus-visible { box-shadow: 0 0 0 2px var(--accent-3); }
-  .dark .attention-filter-banner-all { color: var(--accent); }
+  .attention-filter-banner-all:focus-visible { box-shadow: 0 0 0 2px var(--accent-ui); }
 
   /* §2 Motion — disable transforms under prefers-reduced-motion, keep opacity. */
   @media (prefers-reduced-motion: reduce) {
@@ -1334,7 +1339,7 @@
     background: transparent;
     font-size: 15px;
     color: var(--v-txt);
-    caret-color: var(--accent-3);
+    caret-color: var(--accent-ui);
   }
   /* §9 correction #2 — placeholder was --faint (≈2.7–3.3:1); --v-muted is AA. */
   .launcher-input::placeholder {
@@ -1429,9 +1434,9 @@
     width: 22px;
     height: 22px;
     border-radius: 6px;
-    color: #fff;
+    color: var(--accent-ui-ink);
     font-size: 12px;
-    background: linear-gradient(135deg, #4f46e5, #6366f1);
+    background: var(--accent-ui);
   }
 
   .launcher-no-results {
@@ -1443,7 +1448,7 @@
     width: 56px;
     height: 56px;
     margin: 0 auto 10px;
-    color: #818cf8;
+    color: var(--accent-ui);
   }
   .launcher-no-results-title {
     color: #475069;
@@ -1502,7 +1507,7 @@
   }
   .launcher-trigger:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 2px var(--accent-3);
+    box-shadow: 0 0 0 2px var(--accent-ui);
   }
   .launcher-trigger-glyph {
     flex: none;
@@ -1556,7 +1561,7 @@
     background: rgba(255, 255, 255, 0.05);
   }
   .dark .launcher-row[data-selected='true'] {
-    background: rgba(99, 102, 241, 0.18);
+    background: color-mix(in srgb, var(--accent-3) 18%, transparent);
   }
   .dark .launcher-row-name {
     color: #e6e9f2;
@@ -1582,7 +1587,7 @@
   }
   .dark .launcher-trigger:hover {
     border-color: rgba(129, 140, 248, 0.45);
-    background: rgba(99, 102, 241, 0.12);
+    background: color-mix(in srgb, var(--accent-3) 12%, transparent);
   }
   /* #97 — keycap on dark surfaces: faint raised key, no accent tint. */
   .dark .launcher-trigger-kbd {
@@ -1910,11 +1915,11 @@
     font-weight: 600;
   }
   .library-add {
-    color: #fff;
-    background: linear-gradient(135deg, #4f46e5, #6366f1);
+    color: var(--accent-ui-ink);
+    background: var(--accent-ui);
   }
   .library-add:hover {
-    filter: brightness(1.05);
+    background: var(--accent-ui-hover);
   }
   .library-added {
     color: #047857;
@@ -2253,14 +2258,14 @@
     transition: left 150ms ease-out;
   }
   .settings-switch[aria-checked='true']::before {
-    background: #4f46e5;
+    background: var(--accent-ui);
     border-color: transparent;
   }
   .settings-switch[aria-checked='true'] .settings-switch-thumb {
     left: 22px;
   }
   .settings-switch:focus-visible {
-    outline: 2px solid #4f46e5;
+    outline: 2px solid var(--accent-ui);
     outline-offset: 2px;
     border-radius: 999px;
   }
@@ -2294,9 +2299,8 @@
     background: rgba(255, 255, 255, 0.1);
     border-color: rgba(255, 255, 255, 0.45);
   }
-  .dark .settings-switch[aria-checked='true']::before {
-    background: #6366f1;
-    border-color: transparent;
+  .dark .settings-switch[aria-checked='true'] .settings-switch-thumb {
+    background: var(--accent-ui-ink); /* the thumb reads on the pastel track */
   }
   .dark .settings-switch-thumb {
     background: #e6e9f2;
@@ -2404,7 +2408,7 @@
   }
   .settings-input:focus {
     outline: none;
-    border-color: #6366f1;
+    border-color: var(--accent-ui);
   }
   .settings-list {
     margin-top: 12px;
@@ -2623,7 +2627,7 @@
     background: #f4f5fb;
   }
   .accounts-row--kid:focus-visible {
-    outline: 2px solid #6366f1;
+    outline: 2px solid var(--accent-ui);
     outline-offset: 2px;
   }
   .accounts-row--skeleton {
@@ -2771,7 +2775,7 @@
       0 0 0 4px #fff;
   }
   .kid-swatch input:focus-visible + .kid-swatch-dot {
-    outline: 2px solid #6366f1;
+    outline: 2px solid var(--accent-ui);
     outline-offset: 5px;
   }
   .kid-apps-head {
@@ -2849,8 +2853,8 @@
   }
   .kid-tristate[data-state='true'] .kid-tristate-box,
   .kid-tristate[data-state='mixed'] .kid-tristate-box {
-    border-color: #4f46e5;
-    background-color: #4f46e5;
+    border-color: var(--accent-ui);
+    background-color: var(--accent-ui);
   }
   .kid-tristate[data-state='true'] .kid-tristate-box {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
@@ -2880,13 +2884,13 @@
     cursor: pointer;
   }
   .kid-chip:has(input:checked) {
-    border-color: #6366f1;
-    background: #eef0fe;
+    border-color: var(--accent-ui);
+    background: color-mix(in srgb, var(--accent-ui) 12%, transparent);
   }
   .kid-chip input {
     width: 18px;
     height: 18px;
-    accent-color: #4f46e5;
+    accent-color: var(--accent-ui);
   }
   .kid-chip-icon {
     width: 20px;
@@ -2979,13 +2983,16 @@
   .dark .kid-chip {
     border-color: rgba(255, 255, 255, 0.14);
   }
-  .dark .kid-chip:has(input:checked) {
-    border-color: #818cf8;
-    background: rgba(99, 102, 241, 0.18);
-  }
   .dark .kid-tristate-box {
     background-color: #11151c;
     border-color: #64748b;
+  }
+  /* SPEC-accent-ui — the dark fill is the pastel --accent-ui, so the mark is ink. */
+  .dark .kid-tristate[data-state='true'] .kid-tristate-box {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b0d16' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+  }
+  .dark .kid-tristate[data-state='mixed'] .kid-tristate-box {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='%230b0d16' stroke-width='4' stroke-linecap='round'%3E%3Cpath d='M6 12h12'/%3E%3C/svg%3E");
   }
   .dark .kid-warning {
     color: #fbbf24;
@@ -3172,7 +3179,7 @@
   }
   .app-grid-box-chevron:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 2px #6366f1;
+    box-shadow: 0 0 0 2px var(--accent-ui);
   }
   .app-grid-box-chevron svg {
     transition: transform 150ms ease;
@@ -3331,10 +3338,10 @@
   }
   .app-grid-box-grip:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 2px #6366f1;
+    box-shadow: 0 0 0 2px var(--accent-ui);
   }
   .app-grid-box-grip[aria-pressed='true'] {
-    color: #6366f1;
+    color: var(--accent-ui);
     cursor: grabbing;
   }
   .dark .app-grid-box-grip {
@@ -3374,7 +3381,7 @@
   }
   .app-grid-box-action:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 2px #6366f1;
+    box-shadow: 0 0 0 2px var(--accent-ui);
   }
   .app-grid-box-action:disabled {
     opacity: 0.5;
@@ -3554,12 +3561,12 @@
      so a mouse user (no :focus-visible) sees where it is. Under reduced
      motion the ring just appears and goes. */
   .app-grid-tool-wrap.is-located > .app-grid-tool {
-    outline: 3px solid var(--accent-3);
+    outline: 3px solid var(--accent-ui);
     outline-offset: 2px;
     animation: tile-located 2s ease-out both;
   }
   @keyframes tile-located {
-    0%, 70% { outline-color: var(--accent-3); }
+    0%, 70% { outline-color: var(--accent-ui); }
     100% { outline-color: transparent; }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -3610,7 +3617,7 @@
   }
   .app-grid-tool:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 2px var(--accent-3);
+    box-shadow: 0 0 0 2px var(--accent-ui);
   }
   @media (prefers-reduced-motion: reduce) {
     .app-grid-tool,
@@ -3828,7 +3835,7 @@
   }
   .app-grid-tool-fav:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 2px #6366f1;
+    box-shadow: 0 0 0 2px var(--accent-ui);
   }
   /* #822 — light ★ #ab6401 (v2 --warning): 4.61:1 on white, where #f59e0b
      was 2.15:1 (WCAG 1.4.11 asks 3:1). The Favorites box's title ★ uses the
@@ -3882,7 +3889,7 @@
     border: none;
     border-radius: 999px;
     background: transparent;
-    color: #4f46e5;
+    color: var(--accent-ui);
     font-size: 16px;
     line-height: 1;
     cursor: pointer;
@@ -3904,32 +3911,19 @@
     opacity: 1;
   }
   .app-grid-tool-edit:hover {
-    background: rgba(79, 70, 229, 0.1);
-    color: #4338ca;
+    background: color-mix(in srgb, var(--accent-ui) 12%, transparent);
+    color: var(--accent-ui-hover);
   }
   .app-grid-tool-edit:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 2px #4f46e5;
-  }
-  .dark .app-grid-tool-edit {
-    color: #818cf8;
-  }
-  .dark .app-grid-tool-edit:hover {
-    background: rgba(129, 140, 248, 0.16);
-    color: #a5b4fc;
-  }
-  .dark .app-grid-tool-edit:focus-visible {
-    box-shadow: 0 0 0 2px #818cf8;
+    box-shadow: 0 0 0 2px var(--accent-ui);
   }
   /* Edit-mode tile treatment (§8.1): a 2px INSET accent ring marks each editable
      tile — enough to read "tap to edit" without a dim/scrim that would fight the
      icon or label (Walt's constraint). Only while the wrap is in edit mode. */
   .app-grid-tool-wrap.is-editing .app-grid-tool {
-    outline: 2px solid #4f46e5;
+    outline: 2px solid var(--accent-ui);
     outline-offset: -2px;
-  }
-  .dark .app-grid-tool-wrap.is-editing .app-grid-tool {
-    outline-color: #818cf8;
   }
   /* v28 §8.2 — the tile drag grip: a 34×34 painted braille glyph with an invisible
      centred 44×44 ::before hit area (design-principle 3, 0px layout shift), built
@@ -3977,10 +3971,10 @@
   }
   .app-grid-tool-grip:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 2px #4f46e5;
+    box-shadow: 0 0 0 2px var(--accent-ui);
   }
   .app-grid-tool-grip[aria-pressed='true'] {
-    color: #4f46e5;
+    color: var(--accent-ui);
     cursor: grabbing;
   }
   .dark .app-grid-tool-grip {
@@ -3990,11 +3984,8 @@
     color: #cbd5e1;
     background: rgba(255, 255, 255, 0.08);
   }
-  .dark .app-grid-tool-grip:focus-visible {
-    box-shadow: 0 0 0 2px #818cf8;
-  }
   .dark .app-grid-tool-grip[aria-pressed='true'] {
-    color: #818cf8;
+    color: var(--accent-ui); /* beats the .dark rest colour above */
   }
   /* v28 §8.3 — lifted / dragging tile. The scale is on the inner .app-grid-tool
      (dnd-kit owns the wrapper's transform for translation, so scaling the child
@@ -4006,11 +3997,8 @@
   .app-grid-tool-wrap.is-grabbed .app-grid-tool {
     transform: scale(1.03);
     box-shadow: 0 14px 32px var(--v-shadow), inset 0 1px 0 var(--v-tilehi);
-    border-color: #4f46e5;
+    border-color: var(--accent-ui);
     cursor: grabbing;
-  }
-  .dark .app-grid-tool-wrap.is-grabbed .app-grid-tool {
-    border-color: #818cf8;
   }
   /* v28 §8.5 — reduced motion: drop the scale (a motion cue) but KEEP the
      elevation + accent border (static cues), and snap siblings instead of sliding.
@@ -4426,7 +4414,7 @@
   }
   .density-toggle-btn:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 2px var(--accent-3, #6366f1);
+    box-shadow: 0 0 0 2px var(--accent-ui);
   }
   .density-toggle-btn.is-selected {
     color: #0f172a;
@@ -4525,18 +4513,18 @@
     background: transparent;
   }
   .app-grid-width-btn.is-selected {
-    color: #fff;
+    color: var(--accent-ui-ink);
     font-weight: 700;
   }
   .app-grid-width-btn.is-selected::before {
-    background: #4f46e5;
-    border-color: #4f46e5;
+    background: var(--accent-ui);
+    border-color: var(--accent-ui);
   }
   .app-grid-width-btn:focus-visible {
     outline: none;
   }
   .app-grid-width-btn:focus-visible::before {
-    box-shadow: 0 0 0 2px #6366f1;
+    box-shadow: 0 0 0 2px var(--accent-ui);
   }
   /* + Add box: dashed full-width bar at the grid's end (§6.5). flex-basis:100%
      so it takes its own full row in the flex-wrap page (was grid-column:1/-1). */
@@ -4558,11 +4546,11 @@
     color: #aab2c5;
   }
   .app-grid-add:hover {
-    background: rgba(99, 102, 241, 0.03);
+    background: color-mix(in srgb, var(--accent-ui) 3%, transparent);
     color: #0f172a;
   }
   .dark .app-grid-add:hover {
-    background: rgba(99, 102, 241, 0.06);
+    background: color-mix(in srgb, var(--accent-ui) 6%, transparent);
     color: #e6e9f2;
   }
   .app-grid-add-error {
@@ -4708,11 +4696,8 @@
     background: rgba(255, 255, 255, 0.08);
   }
   .tile-edit-close:focus-visible {
-    outline: 2px solid #4f46e5;
+    outline: 2px solid var(--accent-ui);
     outline-offset: 2px;
-  }
-  .dark .tile-edit-close:focus-visible {
-    outline-color: #818cf8;
   }
   /* Only the field region scrolls (§8.2). */
   .tile-edit-body {
@@ -4753,13 +4738,9 @@
     border-color: #808080; /* control-border dark — 4.31:1 */
   }
   .tile-edit-input:focus-visible {
-    outline: 2px solid #4f46e5;
+    outline: 2px solid var(--accent-ui);
     outline-offset: 1px;
-    border-color: #4f46e5;
-  }
-  .dark .tile-edit-input:focus-visible {
-    outline-color: #818cf8;
-    border-color: #818cf8;
+    border-color: var(--accent-ui);
   }
   /* v25 §8.4 — the UA-default placeholder (~3.4:1) misses AA; pin the modal input
      token so the new Gatus-key placeholder AND the pre-existing URL-fallback
@@ -4837,20 +4818,16 @@
     background: #ffffff; /* raised thumb (elevation cue only) */
     color: #4f46e5; /* accent label — 6.29:1, weight 600 */
     font-weight: 600;
-    border-color: #4f46e5; /* accent indicator — 4.99:1 vs inactive track */
+    border-color: var(--accent-ui); /* accent indicator — SPEC-accent-ui, >=3:1 */
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
   }
   .dark .tile-icon-tab.is-active {
     background: #26262a;
     color: #818cf8; /* accent label — 5.05:1 */
-    border-color: #818cf8; /* accent indicator — 6.37:1 vs inactive track */
   }
   .tile-icon-tab:focus-visible {
-    outline: 2px solid #4f46e5;
+    outline: 2px solid var(--accent-ui);
     outline-offset: 2px;
-  }
-  .dark .tile-icon-tab:focus-visible {
-    outline-color: #818cf8;
   }
   /* Leading status dot — a filled secondary cue; dimmed when inactive. */
   .tile-icon-tab-dot {
@@ -5018,22 +4995,17 @@
     cursor: default;
   }
   .tile-edit-btn:focus-visible {
-    outline: 2px solid #4f46e5;
+    outline: 2px solid var(--accent-ui);
     outline-offset: 2px;
   }
-  .dark .tile-edit-btn:focus-visible {
-    outline-color: #818cf8;
-  }
   .tile-edit-btn-primary {
-    background: #4f46e5; /* indigo-600 — white-on-fill 6.29:1 in BOTH themes */
-    color: #ffffff;
-  }
-  .dark .tile-edit-btn-primary {
-    background: #4f46e5; /* decision 1 — do NOT lighten in dark */
-    color: #ffffff;
+    /* SPEC-accent-ui — ink >=4.5:1 on the fill for every accent, both modes
+       (supersedes decision 1: dark now lightens the fill and darkens the ink). */
+    background: var(--accent-ui);
+    color: var(--accent-ui-ink);
   }
   .tile-edit-btn-primary:hover:not(:disabled) {
-    background: #4338ca;
+    background: var(--accent-ui-hover);
   }
   .tile-edit-btn-secondary {
     background: #f0f0f0;
@@ -5239,11 +5211,8 @@
     background: rgba(255, 255, 255, 0.08);
   }
   .iframe-overlay-close:focus-visible {
-    outline: 2px solid #4f46e5;
+    outline: 2px solid var(--accent-ui);
     outline-offset: 2px;
-  }
-  .dark .iframe-overlay-close:focus-visible {
-    outline-color: #818cf8;
   }
   .iframe-overlay-body {
     position: relative;
@@ -5273,11 +5242,11 @@
     height: 34px;
     border-radius: 50%;
     border: 3px solid rgba(16, 24, 40, 0.15);
-    border-top-color: #4f46e5;
+    border-top-color: var(--accent-ui);
   }
   .dark .iframe-overlay-spinner-ring {
     border-color: rgba(255, 255, 255, 0.15);
-    border-top-color: #818cf8;
+    border-top-color: var(--accent-ui);
   }
   @media (prefers-reduced-motion: no-preference) {
     .iframe-overlay-spinner-ring {
@@ -5317,16 +5286,16 @@
     min-height: 44px;
     padding: 0 20px;
     border-radius: 10px;
-    background: #4f46e5;
-    color: #ffffff;
+    background: var(--accent-ui);
+    color: var(--accent-ui-ink);
     font-weight: 600;
     text-decoration: none;
   }
   .iframe-overlay-fallback-open:hover {
-    background: #4338ca;
+    background: var(--accent-ui-hover);
   }
   .iframe-overlay-fallback-open:focus-visible {
-    outline: 2px solid #4f46e5;
+    outline: 2px solid var(--accent-ui);
     outline-offset: 2px;
   }
   @media (max-width: 640px) {
@@ -5455,10 +5424,10 @@
   .auth-field::placeholder {
     color: var(--v-muted);
   }
-  /* Focus carries the 1.4.11-compliant >=3:1 indicator (4.69:1, §5.2). */
+  /* Focus carries the 1.4.11 >=3:1 indicator: --accent-ui (SPEC-accent-ui, #820). */
   .auth-field:focus {
     border-color: var(--accent);
-    box-shadow: inset 0 1px 0 var(--v-hi2), 0 0 0 2px var(--accent-mid);
+    box-shadow: inset 0 1px 0 var(--v-hi2), 0 0 0 2px var(--accent-ui);
   }
   /* #5 autofill — Chrome/Safari/Bitwarden paint background-color !important over
      the field; the inset box-shadow trick (opaque --v-field-fill) hides it and
@@ -5474,26 +5443,27 @@
     transition: background-color 9999s ease-out;
   }
   .auth-field:-webkit-autofill:focus {
-    -webkit-box-shadow: inset 0 0 0 1000px var(--v-field-fill), 0 0 0 2px var(--accent-mid);
+    -webkit-box-shadow: inset 0 0 0 1000px var(--v-field-fill), 0 0 0 2px var(--accent-ui);
   }
 
   .auth-cta {
-    /* #3 solid --accent-3 (the brand gradient fails AA at its purple end). */
-    background: var(--accent-3);
-    color: var(--on-accent);
+    /* #3 a solid fill (the brand gradient fails AA at its purple end);
+       SPEC-accent-ui — ink >=4.5:1 on it for every accent, both modes. */
+    background: var(--accent-ui);
+    color: var(--accent-ui-ink);
     border: none;
     border-radius: var(--r-tile);
     font-weight: 600;
   }
   .auth-cta:hover:not(:disabled) {
-    filter: brightness(1.06);
+    background: var(--accent-ui-hover);
   }
   .auth-cta:disabled {
     filter: saturate(0.85) brightness(0.9);
     cursor: default;
   }
   .auth-cta:focus-visible {
-    outline: 2px solid var(--accent-mid);
+    outline: 2px solid var(--accent-ui);
     outline-offset: 2px;
   }
 
@@ -5506,7 +5476,7 @@
     color: var(--v-txt);
   }
   .auth-secondary:focus-visible {
-    outline: 2px solid var(--accent-mid);
+    outline: 2px solid var(--accent-ui);
     outline-offset: 2px;
     border-radius: var(--r-chip);
   }
@@ -5533,7 +5503,7 @@
     cursor: default;
   }
   .auth-oidc:focus-visible {
-    outline: 2px solid var(--accent-mid);
+    outline: 2px solid var(--accent-ui);
     outline-offset: 2px;
   }
 

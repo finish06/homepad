@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 
 // v21 — pencil edit affordance a11y MEASUREMENT gate (spec §8.1, Kare). Mirrors
 // the v20 ★ gate: keep a 34×34 painted glyph and extend ONLY a transparent
-// centered ::before to 44×44 (zero layout shift, no ★ collision). Accent (indigo)
+// centered ::before to 44×44 (zero layout shift, no ★ collision). Accent (--accent-ui)
 // glyph, theme-aware; resting opacity ~0.85 (more present than the ★'s 0.5, since
 // in edit mode the pencil is the primary per-tile action). The tile gains a 2px
 // inset accent ring in edit mode. jsdom resolves single extracted rules (no
@@ -58,9 +58,11 @@ describe('v21 — pencil edit affordance touch target (§8.1)', () => {
     expect(body).toMatch(/right:\s*4px/);
   });
 
-  it('paints the accent (indigo) glyph, theme-aware, resting opacity ~0.85', () => {
-    expect(computed(ruleBody('.app-grid-tool-edit {'), 'color')).toBe('rgb(79, 70, 229)'); // #4f46e5 light
-    expect(computed(ruleBody('.dark .app-grid-tool-edit {'), 'color')).toBe('rgb(129, 140, 248)'); // #818cf8 dark
+  it('paints the accent glyph, theme-aware, resting opacity ~0.85', () => {
+    // SPEC-accent-ui: one mode-aware token (light per accent, dark = --accent),
+    // contrast-checked in tests/infra/accent-ui-contrast; no .dark override.
+    expect(ruleBody('.app-grid-tool-edit {')).toMatch(/color:\s*var\(--accent-ui\)/);
+    expect(css).not.toMatch(/\.dark \.app-grid-tool-edit \{/);
     expect(parseFloat(computed(ruleBody('.app-grid-tool-edit {'), 'opacity'))).toBeCloseTo(0.85, 2);
   });
 

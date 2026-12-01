@@ -45,7 +45,7 @@ export default function ThemeControl() {
             onClick={() => choose(seg.value)}
             className={`inline-flex min-h-[44px] items-center justify-center rounded-md px-2.5 py-1 text-xs font-medium transition ${
               active
-                ? 'bg-indigo-600 text-white'
+                ? 'bg-[color:var(--accent-ui)] text-[color:var(--accent-ui-ink)]'
                 : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800'
             }`}
           >

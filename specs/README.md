@@ -152,7 +152,7 @@ Drafts waiting on answers, and approved specs not built yet.
 | File | Feature | Status |
 |---|---|---|
 | [`SPEC-favorites-recents.md`](./SPEC-favorites-recents.md) | #717: a Favorites box at the top of the grid with the apps you starred (yours only, page order, also kept in their own box), with "Only you see this" while an admin arranges; the Recently opened row removed (0.3.0, Caleb 2026-11-30); #822's light ★ colour. Web only, no API change, no migration. §2 says what it builds on | APPROVED 2026-11-30 (0.3.0) — target 18.12.0; Kare's design sign-off given with changes, folded in |
-| [`SPEC-accent-ui.md`](./SPEC-accent-ui.md) | #724 Option B and #820: the accent drives the chrome through contrast-safe `--accent-ui` / `--accent-ui-ink` tokens (focus and locate rings, pressed and primary fills, the pencil, the update banner), ≥3:1 vs the box and ≥4.5:1 ink for all 8 accents in both modes, with a CI contrast test. Web only, no API change | APPROVED 2026-11-30 — Product: Caleb chose Option B; Design: Kare signed (comment 21485 on #724). Not built yet |
+| [`SPEC-accent-ui.md`](./SPEC-accent-ui.md) | #724 Option B and #820: the accent drives the chrome through contrast-safe `--accent-ui` / `--accent-ui-ink` tokens (focus and locate rings, pressed and primary fills, the pencil, the update banner), ≥3:1 vs the box and ≥4.5:1 ink for all 8 accents in both modes, with a CI contrast test. Web only, no API change | BUILT 2026-11-30, not yet released — Product: Caleb chose Option B; Design: Kare signed (comment 21485 on #724) |
 
 ## Superseded — do not build (1)
 

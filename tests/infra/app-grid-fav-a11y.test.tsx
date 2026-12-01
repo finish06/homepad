@@ -87,9 +87,10 @@ describe('v20 — favorite ★ touch target & contrast (#255)', () => {
     expect(computed(ruleBody('.app-grid-tool-fav.is-favorite {'), 'color')).toBe('rgb(171, 100, 1)');
     // Hover color unchanged (slate-600).
     expect(computed(ruleBody('.app-grid-tool-fav:hover {'), 'color')).toBe('rgb(71, 85, 105)');
-    // Focus-visible ring unchanged (#6366f1). Match the standalone rule whose
-    // block carries the box-shadow (not the earlier combined opacity:1 rule).
-    expect(css).toMatch(/\.app-grid-tool-fav:focus-visible\s*\{[^}]*box-shadow:\s*0 0 0 2px #6366f1/);
+    // Focus-visible ring is the accent ring (SPEC-accent-ui; was #6366f1). Match
+    // the standalone rule whose block carries the box-shadow (not the earlier
+    // combined opacity:1 rule).
+    expect(css).toMatch(/\.app-grid-tool-fav:focus-visible\s*\{[^}]*box-shadow:\s*0 0 0 2px var\(--accent-ui\)/);
     // Resting opacity kept at 0.5 (§8.3).
     expect(computed(ruleBody('.app-grid-tool-fav {'), 'opacity')).toBe('0.5');
   });
