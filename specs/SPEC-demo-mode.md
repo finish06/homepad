@@ -1,10 +1,10 @@
 # Spec: Demo mode (`HOMEPAD_DEMO`)
 
 **Spec ID:** SPEC-demo-mode
-**Version:** 0.3.0
+**Version:** 0.4.0
 **Created:** 2026-11-28
 **Author:** Claude (from #783, Gus's facts on how the demo runs, and Caleb's direction of 2026-11-28)
-**Status:** Approved — 2026-11-28. Caleb: "Yes. Please. A spec focused on demo. Also, see how we have demo wired up to local Gatus results." He took every answer in §14, including at most one Cloud Run instance. **Shipped — 18.9.0 (2026-11-28, #792).** API in #787 (`73e1473`) and #788 (`285fda6`), web image in #786 (`a30ccfc`). See §14a for where the build differs from this text.
+**Status:** Approved — 2026-11-28. Caleb: "Yes. Please. A spec focused on demo. Also, see how we have demo wired up to local Gatus results." He took every answer in §14, including at most one Cloud Run instance. **Shipped — 18.9.0 (2026-11-28, #792).** API in #787 (`73e1473`) and #788 (`285fda6`), web image in #786 (`a30ccfc`). See §14a for where the build differs from this text. **Close-out — 18.13.1 (2026-12-01):** the live demo was checked against §13 on 18.9.0 (§14b). Caleb asked for #783 to be closed in 18.13.1. The demo moves to 18.13.1, and the follow-ups are tracked on #783.
 **Repo:** `Code/homepad` (web app at the root, the API in `api/`)
 **Issues:** #783
 **Target version:** 18.9.0 (minor: new env settings, off by default, no migration, no new route)
@@ -453,13 +453,32 @@ Built on 2026-11-29 in #787 and #788 (API) and #786 (web image). Where the code 
 - **`HOMEPAD_API_UPSTREAM` (§6.8).** The block is `location ^~ /api/`, so API paths ending in `.png` or `.js` aren't taken by the static-asset rule. `compose.yaml` and `deploy/compose/nginx.conf` got the same `^~` fix. Host labels may contain underscores; an all-digit host must be a valid IPv4 address; a trailing `/` is refused. When unset, the script also removes a leftover `api-proxy.conf`. The image's `nginx.conf` gains one include line and a comment; with the setting unset, nginx serves the same config as 18.8.0.
 - **Gatus list (§6.10).** The fork's file already had all 52 apps, so it came over unchanged. The homelab's copy is the older one with 51.
 
+## 14b. Live check — 2026-12-01
+
+Checked from outside against demo.gethomepad.dev on 18.9.0 (`e5b4054`), using §13 "Verify":
+
+| Step | Result |
+|---|---|
+| 1. `/version.json` | 18.9.0, `e5b4054` ✓ |
+| 2. `demo: on` log line, no trusted-proxies warning | Not checked from outside: needs the Cloud Run logs (Gus) |
+| 3. Published login, board | Signs in as admin; 12 groups, 52 apps ✓. Health: 48 UP, 2 DEGRADED, Nextcloud DOWN (a real outage), File Browser UNKNOWN (no check in the homelab Gatus yet: Joe's follow-up in §13) |
+| 4. Server settings hidden | `server-settings` and `env-config` both 403 `demo` ✓ |
+| 5. nginx peer range | Not checked from outside: needs the web access log (Gus) |
+| 6. Per-address limit | 12 sign-ins with made-up emails from one address: 11th and 12th are 429 ✓. The second-network half was not run |
+| 7. No lockout for the demo login | 11 wrong passwords, then the right one: 200 ✓ |
+
+**Left after 18.13.1, tracked on #783:**
+- Gus: move the demo to 18.13.1, confirm max instances = 1 (D-9), and run steps 2 and 5.
+- Joe: retire `demo-seed` (keep `demo/sync-main`); copy `deploy/demo/gatus-endpoints.json` into the homelab Gatus; drop `errors` in the snapshot publisher; delete the stale k3s `homepad-demo` namespace and its check.
+- Caleb: the GCP budget alert.
+
 ## 15. Sign-offs
 
 | Role | Who | Status |
 |------|-----|--------|
 | Product | Caleb | Approved 2026-11-28 — every §14 answer |
 | Design | Kare | Not needed — one line of copy (AC-017) |
-| Deploy | Gus | To do — §13 |
+| Deploy | Gus | Deployed 18.9.0 on 2026-11-29. Moving to 18.13.1, with the two log checks (§14b) |
 | Implementation | Claude | Built — #786, #787, #788 |
 
 ## 16. Revision history
@@ -469,3 +488,4 @@ Built on 2026-11-29 in #787 and #788 (API) and #786 (web image). Where the code 
 | 2026-11-28 | 0.1.0 | Claude | First draft from #783 and a check of `363861e` and the fork's `demo-seed` at `51211c3`. |
 | 2026-11-28 | 0.2.0 | Claude | Approved. Rewritten around the real Cloud Run demo (#783, Gus's facts): dropped the k3s, Pangolin and "Joe deploys" assumptions, the liveness reseed (old OQ-5) and the deploy-side reset (old OQ-4). Added the 6-hour in-process reset, max instances = 1, Cloud Run's `X-Forwarded-For` chain and its test, `HOMEPAD_API_UPSTREAM` for the web image, images through Artifact Registry, the status-data section, and the Gatus endpoint list. The Gatus client is public-only too. |
 | 2026-11-29 | 0.3.0 | Claude | Built, not released: #786, #787, #788. §14a records where the build differs. |
+| 2026-12-01 | 0.4.0 | Claude | Close-out for 18.13.1: live check of the 18.9.0 demo (§14b), the remaining deploy and homelab items, and the Deploy sign-off. |

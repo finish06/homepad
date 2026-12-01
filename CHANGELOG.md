@@ -7,6 +7,13 @@ is the canonical app version and the one the footer version badge renders. The
 "v7…v16" names are milestone/feature **codenames**, not version numbers; where a
 codename maps to a release it is noted in the heading.
 
+## [18.13.1] — 2026-12-01 — Demo mode, closed out
+
+**Upgrading.** No app, database or config changes. 18.13.1 is 18.13.0 plus docs.
+
+- **The public demo moves to this release.** demo.gethomepad.dev has run the standard images in demo mode since 18.9.0. It now runs 18.13.1, so it shows Favorites, accent colours and the newer health view (#783).
+- **Demo mode was checked on the live demo:** the shared login can't be locked out, server settings stay hidden, and sign-ins with unknown emails are still limited per address. The spec records the check and the few hosting follow-ups that remain (#783).
+
 ## [18.13.0] — 2026-12-01 — Your accent, everywhere
 
 **Upgrading.** No database or config changes. 18.13.0 includes 18.12.0.

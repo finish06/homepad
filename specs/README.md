@@ -49,7 +49,7 @@ Both released on 2026-11-28 (`363861e`, #782; `e5b4054`, #792).
 | File | Feature | Status |
 |---|---|---|
 | [`SPEC-health-widget.md`](./SPEC-health-widget.md) | Health becomes the third widget beside clock and weather: a household on/off, one per-user list of hidden widgets (replaces `showHealthBar` and `showWidgets`, kept until 19.0.0), one widget area that keeps its space while loading (#745) | SHIPPED — 18.8.0 (2026-11-28): #769, #770 and the Kare follow-up (#771, #772). Kare signed off the look 2026-11-30, with changes (#819) shipped in PR #823 |
-| [`SPEC-demo-mode.md`](./SPEC-demo-mode.md) | #783: `HOMEPAD_DEMO`, so the Cloud Run demo at demo.gethomepad.dev runs the standard images: boot seed of the demo login and 52-app board, no lockout or per-IP limit for the demo account, guards for a public admin, a 6-hour reset, and `HOMEPAD_API_UPSTREAM` for the web image | SHIPPED — 18.9.0 (2026-11-28): #787, #788 (API), #786 (web image). Gus's Cloud Run changes are in §13 |
+| [`SPEC-demo-mode.md`](./SPEC-demo-mode.md) | #783: `HOMEPAD_DEMO`, so the Cloud Run demo at demo.gethomepad.dev runs the standard images: boot seed of the demo login and 52-app board, no lockout or per-IP limit for the demo account, guards for a public admin, a 6-hour reset, and `HOMEPAD_API_UPSTREAM` for the web image | SHIPPED — 18.9.0 (2026-11-28): #787, #788 (API), #786 (web image). Gus's Cloud Run changes are in §13. Live-checked 2026-12-01 (§14b); closed out in 18.13.1 |
 
 ## Shipped — 18.7.0, M10 UI review first batch (3)
 
