@@ -311,7 +311,8 @@ test.describe('tile status line contrast, pixel-sampled (#817)', () => {
 
 // #818 (Kare) — at rest, "Show only these" had a transparent fill and a 1.05:1
 // border, so it read as a label beside the pills. It wears the pill's fill and
-// border; pressed, it keeps the accent fill.
+// border; pressed, it keeps the accent fill (--accent-ui since SPEC-accent-ui;
+// in dark that is --accent, not --accent-3).
 test.describe('"Show only these" has the chip pill\'s edge at rest (#818)', () => {
   for (const scheme of ['light', 'dark'] as const)
     test(scheme, async ({ page }) => {
@@ -328,7 +329,7 @@ test.describe('"Show only these" has the chip pill\'s edge at rest (#818)', () =
             pill: [pill.backgroundColor, pill.borderTopColor],
             sw: [sw.backgroundColor, sw.borderTopColor],
             swHeight: document.querySelector('[data-testid="health-attention-only"]')!.getBoundingClientRect().height,
-            accent: getComputedStyle(document.documentElement).getPropertyValue('--accent-3').trim(),
+            accent: getComputedStyle(document.documentElement).getPropertyValue('--accent-ui').trim(),
           };
         });
       const rest = await look();
