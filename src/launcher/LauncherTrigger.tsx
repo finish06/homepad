@@ -34,7 +34,7 @@ export default function LauncherTrigger() {
       aria-expanded={open}
       aria-keyshortcuts="Meta+K Control+K"
       aria-label="Open quick launcher"
-      className="launcher-trigger"
+      className="launcher-trigger min-w-[44px]"
     >
       <svg
         data-testid="launcher-trigger-glyph"
@@ -47,10 +47,12 @@ export default function LauncherTrigger() {
           fill="currentColor"
         />
       </svg>
-      {/* Label + chord hint: hidden on phones (icon-only), shown at ≥640px (§9). */}
-      <span data-testid="launcher-trigger-hint" className="launcher-trigger-hint hidden sm:flex">
-        <span className="launcher-trigger-placeholder">{web ? 'Search apps and the web' : 'Search…'}</span>
-        <kbd className="launcher-trigger-kbd">{isMac() ? '⌘K' : 'Ctrl K'}</kbd>
+      {/* Label + chord hint: hidden on phones (icon-only), shown at ≥640px (§9).
+          #774 — when the header is tight the label truncates; the pill never
+          slides under its neighbours. */}
+      <span data-testid="launcher-trigger-hint" className="launcher-trigger-hint hidden min-w-0 sm:flex">
+        <span className="launcher-trigger-placeholder min-w-0 truncate">{web ? 'Search apps and the web' : 'Search…'}</span>
+        <kbd className="launcher-trigger-kbd flex-none">{isMac() ? '⌘K' : 'Ctrl K'}</kbd>
       </span>
     </button>
   );
