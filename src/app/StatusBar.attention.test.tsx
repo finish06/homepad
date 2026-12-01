@@ -52,12 +52,13 @@ function setItems(items: Service[] | null, lastUpdatedAt: number | null = items 
   });
 }
 
-// The cap reads `(max-width: 720px)` during render.
-function viewport(narrow: boolean) {
+// The cap reads `(max-width: …)` queries during render; this answers each one
+// for a viewport `width` px wide.
+function viewport(width: number) {
   vi.stubGlobal(
     'matchMedia',
     vi.fn((q: string) => ({
-      matches: q === '(max-width: 720px)' ? narrow : false,
+      matches: width <= Number(/max-width:\s*(\d+)px/.exec(q)?.[1] ?? Infinity),
       media: q,
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
@@ -81,7 +82,7 @@ const chips = () => screen.queryAllByTestId('health-attention-chip');
 
 beforeEach(() => {
   localStorage.clear();
-  viewport(false);
+  viewport(1440);
 });
 afterEach(() => {
   cleanup();
@@ -115,54 +116,61 @@ describe('which chips (AC-001, TC-001)', () => {
 });
 
 describe('the cap and "+N more" (AC-004, TC-004)', () => {
-  it('3 chips and "+2 more" above 720px; 2 and "+3 more" at 720px and below', () => {
-    setItems(FIVE);
-    render(<StatusBar />);
-    expect(chips().map((c) => c.dataset.serviceId)).toEqual(['lidarr', 'sonarr', 'radarr']);
-    expect(screen.getByTestId('health-attention-more')).toHaveTextContent('+2 more');
-    cleanup();
-    viewport(true);
-    render(<StatusBar />);
-    expect(chips()).toHaveLength(2);
-    expect(screen.getByTestId('health-attention-more')).toHaveTextContent('+3 more');
-  });
+  // #816 (Kare) — the cap follows the width so each named chip keeps room
+  // for its name: 1 at 480px and below, 2 at 481–1023px, 3 at 1024px and up.
+  for (const [width, n] of [
+    [390, 1],
+    [480, 1],
+    [481, 2],
+    [768, 2],
+    [1023, 2],
+    [1024, 3],
+    [1440, 3],
+  ] as const)
+    it(`${width}px: ${n} named chip${n === 1 ? '' : 's'} and "+${5 - n} more"`, () => {
+      viewport(width);
+      setItems(FIVE);
+      render(<StatusBar />);
+      expect(chips().map((c) => c.dataset.serviceId)).toEqual(['lidarr', 'sonarr', 'radarr'].slice(0, n));
+      expect(screen.getByTestId('health-attention-more')).toHaveTextContent(`+${5 - n} more`);
+    });
 
   // Review of #797: the store listened to the list that existed when it
   // subscribed. When window.matchMedia is replaced (tests and polyfills do),
-  // the new list's changes must still reach the cap.
+  // the new lists' changes must still reach the cap.
   it('follows a rebuilt MediaQueryList: a viewport change still moves the cap', () => {
-    function liveList() {
+    // One list per query, all driven by one viewport width.
+    function liveMatchMedia() {
       const subs = new Set<() => void>();
-      const list = {
-        matches: false,
-        media: '(max-width: 720px)',
+      let width = 1440;
+      const mm = vi.fn((q: string) => ({
+        get matches() {
+          return width <= Number(/max-width:\s*(\d+)px/.exec(q)?.[1] ?? Infinity);
+        },
+        media: q,
         addEventListener: (_: string, cb: () => void) => subs.add(cb),
         removeEventListener: (_: string, cb: () => void) => subs.delete(cb),
-        fire(matches: boolean) {
-          list.matches = matches;
-          subs.forEach((cb) => cb());
-        },
+      }));
+      const resize = (w: number) => {
+        width = w;
+        subs.forEach((cb) => cb());
+        window.dispatchEvent(new Event('resize'));
       };
-      return list;
+      return { mm, resize };
     }
     setItems(FIVE);
-    const first = liveList();
-    vi.stubGlobal('matchMedia', vi.fn(() => first));
+    const first = liveMatchMedia();
+    vi.stubGlobal('matchMedia', first.mm);
     const { rerender } = render(<StatusBar />);
     expect(chips()).toHaveLength(3);
-    const second = liveList();
-    vi.stubGlobal('matchMedia', vi.fn(() => second));
+    const second = liveMatchMedia();
+    vi.stubGlobal('matchMedia', second.mm);
     rerender(<StatusBar />);
-    // The viewport narrows: the new list matches, and the window resizes.
-    act(() => {
-      second.fire(true);
-      window.dispatchEvent(new Event('resize'));
-    });
+    act(() => second.resize(768));
     expect(chips()).toHaveLength(2);
-    act(() => {
-      second.fire(false);
-      window.dispatchEvent(new Event('resize'));
-    });
+    act(() => second.resize(390));
+    expect(chips()).toHaveLength(1);
+    act(() => second.resize(1440));
     expect(chips()).toHaveLength(3);
   });
 
@@ -391,6 +399,62 @@ describe('the loading reserve and its cache (AC-024, TC-021)', () => {
     expect(() => render(<StatusBar userId="u1" />)).not.toThrow();
     expect(screen.queryByTestId('health-attention-reserve')).toBeNull();
     vi.restoreAllMocks();
+  });
+});
+
+// #819 (Kare) — the subline holds the height of this user's last loaded
+// subline, not the worst case, so a one-line subline leaves no blank line on a
+// phone. The worst case is only for a first visit.
+describe("the subline holds the user's last loaded subline (#819)", () => {
+  const SUBLINE_KEY = 'homepad:health-subline';
+  const WORST = '000 services across 00 groups · 000 monitored';
+  const reserve = () => screen.getByTestId('health-subline').getAttribute('data-reserve');
+
+  it('a loaded subline is cached for this user', () => {
+    setItems([svc('Sonarr', 'UP'), downFor('Radarr', 6)]);
+    render(<StatusBar userId="u1" />);
+    expect(JSON.parse(localStorage.getItem(SUBLINE_KEY) ?? 'null')).toEqual({
+      v: 1,
+      user: 'u1',
+      text: '2 services across 1 group · 2 monitored',
+    });
+  });
+
+  it('nothing is cached while loading, or without a user', () => {
+    setItems(null);
+    render(<StatusBar userId="u1" />);
+    cleanup();
+    setItems([svc('Sonarr', 'UP')]);
+    render(<StatusBar />);
+    expect(localStorage.getItem(SUBLINE_KEY)).toBeNull();
+  });
+
+  it('the next load holds the cached subline, loading and loaded', () => {
+    localStorage.setItem(SUBLINE_KEY, JSON.stringify({ v: 1, user: 'u1', text: '7 services across 4 groups · 7 monitored' }));
+    setItems(null);
+    const { rerender } = render(<StatusBar userId="u1" />);
+    expect(reserve()).toBe('7 services across 4 groups · 7 monitored');
+    // Held for the whole visit, so the loaded card is the loading card's height.
+    setItems([svc('Sonarr', 'UP')]);
+    rerender(<StatusBar userId="u1" />);
+    expect(reserve()).toBe('7 services across 4 groups · 7 monitored');
+  });
+
+  it("a first visit, another user's entry or a bad one holds the worst case", () => {
+    setItems(null);
+    render(<StatusBar userId="u1" />);
+    expect(reserve()).toBe(WORST);
+    cleanup();
+    localStorage.setItem(SUBLINE_KEY, JSON.stringify({ v: 1, user: 'u2', text: '7 services' }));
+    render(<StatusBar userId="u1" />);
+    expect(reserve()).toBe(WORST);
+    cleanup();
+    for (const bad of ['{nope', JSON.stringify({ v: 1, user: 'u1', text: '' }), JSON.stringify({ v: 2, user: 'u1', text: 'x' })]) {
+      localStorage.setItem(SUBLINE_KEY, bad);
+      render(<StatusBar userId="u1" />);
+      expect(reserve()).toBe(WORST);
+      cleanup();
+    }
   });
 });
 

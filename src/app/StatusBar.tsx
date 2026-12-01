@@ -21,7 +21,7 @@ import type { Service, ServiceStatus } from '../api';
 import { BAND_CLASS, bandOf, isDown } from '../lib/statusBands';
 import { attentionLabel, attentionOrder, type AttentionItem } from './attention';
 import { forgetOnRealBlur, useOnUnmountWithFocus } from '../lib/focusKeep';
-import { readRowShown, writeRowShown } from './healthAttentionCache';
+import { readRowShown, readSubline, writeRowShown, writeSubline } from './healthAttentionCache';
 
 // Which chip's popover is open (if any).
 type PeekStatus = 'UP' | 'DOWN_DEGRADED' | 'NOT_MONITORED';
@@ -34,32 +34,36 @@ export type HealthVariant = 'loading' | 'not-monitored' | 'stale' | 'attention' 
 // up: a new down or slow count with the same variant must not re-render Home.
 export type HealthVerdict = { variant: HealthVariant };
 
-// SPEC-health-triage §4.1 — the chip cap: 3 above 720px, 2 at 720px and below.
-// Read during render, so the first paint has the right count; matchMedia is
-// absent in jsdom and very old browsers, which count as wide.
-const NARROW_QUERY = '(max-width: 720px)';
-// One MediaQueryList, not a new one per render: the panel re-renders every
-// second. Re-made only if window.matchMedia itself is replaced (tests do).
-let narrowMql: { mm: typeof window.matchMedia | undefined; list: MediaQueryList | null } | null = null;
-function narrowList(): MediaQueryList | null {
+// SPEC-health-triage §4.1 — the chip cap follows the width, so each named
+// chip keeps room for its name (#816): 1 at 480px and below, 2 at 481–1023px,
+// 3 from 1024px. Read during render, so the first paint has the right count;
+// matchMedia is absent in jsdom and very old browsers, which count as wide.
+const CAP_QUERIES = ['(max-width: 480px)', '(max-width: 1023px)'];
+// One MediaQueryList per query, not new ones per render: the panel re-renders
+// every second. Re-made only if window.matchMedia itself is replaced (tests do).
+let capMql: { mm: typeof window.matchMedia | undefined; lists: (MediaQueryList | null)[] } | null = null;
+function capLists(): (MediaQueryList | null)[] {
   const mm = window.matchMedia;
-  if (!narrowMql || narrowMql.mm !== mm) narrowMql = { mm, list: mm?.(NARROW_QUERY) ?? null };
-  return narrowMql.list;
+  if (!capMql || capMql.mm !== mm) capMql = { mm, lists: CAP_QUERIES.map((q) => mm?.(q) ?? null) };
+  return capMql.lists;
 }
-// Changes come from the list's own `change` and from window `resize`. A
+// Changes come from the lists' own `change` and from window `resize`. A
 // width query only changes when the viewport does, so `resize` still reaches
-// the cap if the list is re-made after subscribing (a test or a polyfill
-// replacing matchMedia); readNarrow always reads the current list.
-function subscribeNarrow(cb: () => void) {
-  const mq = narrowList();
-  mq?.addEventListener?.('change', cb);
+// the cap if the lists are re-made after subscribing (a test or a polyfill
+// replacing matchMedia); readCap always reads the current lists.
+function subscribeCap(cb: () => void) {
+  const lists = capLists();
+  lists.forEach((mq) => mq?.addEventListener?.('change', cb));
   window.addEventListener('resize', cb);
   return () => {
-    mq?.removeEventListener?.('change', cb);
+    lists.forEach((mq) => mq?.removeEventListener?.('change', cb));
     window.removeEventListener('resize', cb);
   };
 }
-const readNarrow = () => narrowList()?.matches ?? false;
+function readCap() {
+  const [phone, tablet] = capLists();
+  return phone?.matches ? 1 : tablet?.matches ? 2 : 3;
+}
 
 // Status-dot color coding in the popover, matching the tiles (Catalog.tsx):
 // UP green, DOWN/DEGRADED red, NOT_MONITORED dashed neutral ring.
@@ -96,7 +100,8 @@ const PEEK_META: Record<PeekStatus, { testId: string; label: string; match: (s: 
 const MONITORING_DOCS_URL = 'https://github.com/finish06/homepad/blob/main/docs/monitoring.md';
 
 // SPEC-health-widget (#771) — the longest common loaded headline and subline,
-// held by the verdict's text cells in every state (see the JSX).
+// held by the verdict's text cells in every state (see the JSX). The subline
+// holds this user's last loaded subline instead when there is one (#819).
 const HEADLINE_RESERVE = '00 services need attention';
 const SUBLINE_RESERVE = '000 services across 00 groups · 000 monitored';
 
@@ -175,9 +180,12 @@ export default function StatusBar({
   // AC-029a — set by the row as it unmounts with focus inside it; the layout
   // effect below then moves focus to the headline, never <body>.
   const rowHadFocus = useRef(false);
-  const narrow = useSyncExternalStore(subscribeNarrow, readNarrow, () => false);
+  const cap = useSyncExternalStore(subscribeCap, readCap, () => 3);
   // §4.2 — read once: did the row show after this user's last load?
   const [reserveRow] = useState(() => readRowShown(userId));
+  // #819 — read once and held for the visit, loading and loaded, so the
+  // card is as tall loaded as it was loading.
+  const [sublineReserve] = useState(() => readSubline(userId) ?? SUBLINE_RESERVE);
 
   // Freshness self-tick — recompute the "updated Xs ago" label each second so it
   // counts up (and crosses the stale thresholds) without a new fetch.
@@ -290,7 +298,6 @@ export default function StatusBar({
   // The order is kept across the one-second tick; only the shown labels are
   // redone each second.
   const ordered = useMemo(() => (rowShown ? attentionOrder(items ?? []) : []), [rowShown, items]);
-  const cap = narrow ? 2 : 3;
   const named = (ordered.length > cap ? ordered.slice(0, cap) : ordered).map((sv) => attentionLabel(sv, now));
   const moreCount = ordered.length - named.length;
 
@@ -349,6 +356,17 @@ export default function StatusBar({
     headline = 'All systems operational';
     subline = `${total} service${total === 1 ? '' : 's'} across ${groups} group${groups === 1 ? '' : 's'} · ${monitored} monitored`;
   }
+
+  // #819 — the loaded subline, for the next load's reserve. Written when it
+  // changes, not on every poll.
+  const writtenSubline = useRef<string | null>(null);
+  useEffect(() => {
+    if (loading) return;
+    const key = `${userId}|${subline}`;
+    if (writtenSubline.current === key) return;
+    writtenSubline.current = key;
+    writeSubline(userId, subline);
+  }, [loading, subline, userId]);
 
   // AC-003 — the preference gates exactly this block (chips + meter + legend).
   // Falsy means the block is UNMOUNTED, not visually hidden: the chips are real
@@ -432,7 +450,7 @@ export default function StatusBar({
             >
               <span>{headline}</span>
             </h2>
-            <p data-testid="health-subline" className="health-subline" data-reserve={SUBLINE_RESERVE}>
+            <p data-testid="health-subline" className="health-subline" data-reserve={sublineReserve}>
               <span>{subline}</span>
               {counts && (
                 <span className="health-subline-counts">

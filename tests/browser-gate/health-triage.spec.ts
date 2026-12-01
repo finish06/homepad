@@ -124,6 +124,232 @@ test.describe('the row is one line, two at 720px and below (TC-019)', () => {
       });
 });
 
+// #816 (Kare) — a chip names its service. Below ~1000px the names were cut to
+// nothing (390: 0px; 768: 4px), so the cap follows the width: 1 named chip at
+// 480px and below, 2 at 481–1023px, 3 from 1024px. Each name shows in full or
+// at least 64px of it, and no pill's content runs past its edge.
+const LONG4 = ['Kids Videos Library', 'Music Streaming Hub', 'Movies and Television', 'Photo Backup Server'];
+const fourLongDown = (list: ServiceRow[]) =>
+  list.map((s, i) => (i < 4 ? { ...s, name: LONG4[i], ...downFor(6 + i * 4) } : s));
+
+// What #816 measures, per visible chip; and whether the row had room left.
+const chipNames = (page: Page) =>
+  page.evaluate(() => {
+    const row = document.querySelector('[data-testid="health-attention"]')!.getBoundingClientRect();
+    const list = document.querySelector('.health-attention-list')!.getBoundingClientRect();
+    const sw = document.querySelector('[data-testid="health-attention-only"]')?.getBoundingClientRect();
+    // The list may end at the switch when they share a line, else at the row's edge.
+    const end = sw && Math.abs(sw.top - list.top) < 2 ? sw.left - 12 : row.right;
+    const chips = Array.from(document.querySelectorAll('[data-testid="health-attention-chip"]')).map((c) => {
+      const name = c.querySelector('.health-attention-name') as HTMLElement;
+      const pill = c.querySelector('.health-attention-pill') as HTMLElement;
+      // The name's text, measured whole, against the box it is drawn in.
+      const probe = document.createElement('span');
+      probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;font:inherit';
+      probe.textContent = name.textContent;
+      name.parentElement!.appendChild(probe);
+      const full = probe.getBoundingClientRect().width;
+      probe.remove();
+      return {
+        name: name.textContent,
+        shown: name.getBoundingClientRect().width,
+        full,
+        pillOverflow: pill.scrollWidth - pill.clientWidth,
+      };
+    });
+    return { chips, roomLeft: end - list.right };
+  });
+
+function expectNamed(m: Awaited<ReturnType<typeof chipNames>>) {
+  for (const c of m.chips) {
+    const whole = c.shown >= c.full - 0.5;
+    expect(whole || c.shown >= 64, `${c.name}: ${c.shown.toFixed(1)}px of ${c.full.toFixed(1)}px`).toBe(true);
+    // A name is cut only when the row has no room left for it.
+    if (!whole) expect(m.roomLeft, `${c.name} cut with ${m.roomLeft.toFixed(1)}px to spare`).toBeLessThanOrEqual(1);
+    expect(c.pillOverflow, `${c.name}: pill content overflows`).toBeLessThanOrEqual(0);
+  }
+}
+
+test.describe('every chip shows its service name (#816)', () => {
+  for (const width of [390, 480, 481, 768, 1023, 1024, 1440])
+    test(`${width}px, 4 long-named apps down`, async ({ page }) => {
+      await open(page, width, { role: 'member', services: fourLongDown });
+      await expect(page.getByTestId('health-attention')).toBeVisible();
+      const m = await chipNames(page);
+      expect(m.chips).toHaveLength(width >= 1024 ? 3 : width > 480 ? 2 : 1);
+      expectNamed(m);
+      expect(await scrollWidth(page)).toBeLessThanOrEqual(width);
+    });
+
+  // The longest state ("slow 12.4 s") at each band's narrow end and where
+  // the switch joins the chips' line: nothing is drawn past a pill's edge.
+  for (const width of [481, 721, 1024])
+    test(`${width}px, 4 long-named apps slow at 12.4 s`, async ({ page }) => {
+      await open(page, width, {
+        role: 'member',
+        services: (list) => list.map((s, i) => (i < 4 ? { ...s, name: LONG4[i], ...slowAt(12_400) } : s)),
+      });
+      await expect(page.getByTestId('health-attention')).toBeVisible();
+      expectNamed(await chipNames(page));
+      expect(await scrollWidth(page)).toBeLessThanOrEqual(width);
+    });
+});
+
+// #817 (Kare) — axe can't composite the glass pill, so it passed state text
+// at 3.5:1. Sample the rendered pill pixels beside the text and measure the
+// state text against the lightest of them: 4.5:1 for 12px text (WCAG 1.4.3).
+type RGB = [number, number, number];
+const luminance = ([r, g, b]: RGB) => {
+  const ch = (v: number) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * ch(r) + 0.7152 * ch(g) + 0.0722 * ch(b);
+};
+const ratio = (a: RGB, b: RGB) => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+async function pixel(page: Page, x: number, y: number): Promise<RGB> {
+  const png = await page.screenshot({ clip: { x: Math.round(x), y: Math.round(y), width: 1, height: 1 }, animations: 'disabled' });
+  return page.evaluate(async (b64) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${b64}`;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = c.height = 1;
+    const ctx = c.getContext('2d')!;
+    ctx.drawImage(img, 0, 0);
+    const d = ctx.getImageData(0, 0, 1, 1).data;
+    return [d[0], d[1], d[2]] as RGB;
+  }, png.toString('base64'));
+}
+
+test.describe('chip state text contrast, pixel-sampled (#817)', () => {
+  for (const scheme of ['light', 'dark'] as const)
+    for (const width of [390, 768, 1280])
+      test(`${scheme}, ${width}px: "down" and "slow" are at least 4.5:1 on the pill`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+        // One down, one slow: down sorts first, so every width's cap shows it;
+        // 768 and 1280 show the slow one too.
+        await open(page, width, {
+          role: 'member',
+          services: (list) => list.map((s, i) => (i === 0 ? { ...s, ...downFor(6) } : i === 1 ? { ...s, ...slowAt(2400) } : s)),
+        });
+        if (scheme === 'dark') await page.evaluate(() => document.documentElement.classList.add('dark'));
+        await expect(page.getByTestId('health-attention')).toBeVisible();
+        await page.mouse.move(0, 0);
+        const chips = await page.evaluate(() =>
+          Array.from(document.querySelectorAll('[data-testid="health-attention-chip"]')).map((c) => {
+            const pill = c.querySelector('.health-attention-pill')!.getBoundingClientRect();
+            const state = c.querySelector('.health-attention-state')!;
+            const m = getComputedStyle(state).color.match(/[\d.]+/g)!.map(Number);
+            return {
+              status: (c as HTMLElement).dataset.status!,
+              color: [m[0], m[1], m[2]] as [number, number, number],
+              // Inside the border, in the side padding, clear of the text.
+              samples: [
+                [pill.left + 5, pill.top + pill.height / 2],
+                [pill.right - 5, pill.top + pill.height / 2],
+                [pill.right - 8, pill.top + 5],
+              ],
+            };
+          }),
+        );
+        const statuses = new Set(chips.map((c) => c.status));
+        expect(statuses.has('DOWN')).toBe(true);
+        if (width > 480) expect(statuses.has('DEGRADED')).toBe(true);
+        for (const c of chips) {
+          const bgs = await Promise.all(c.samples.map(([x, y]) => pixel(page, x, y)));
+          const worst = Math.min(...bgs.map((bg) => ratio(c.color, bg)));
+          expect(worst, `${c.status} rgb(${c.color}) on ${JSON.stringify(bgs)}`).toBeGreaterThanOrEqual(4.5);
+        }
+      });
+});
+
+// #817 — the tile's status line ("Offline · 6 min", "Slow · 2.4 s") is the
+// same status-as-small-text on glass, so it takes the same text tokens.
+test.describe('tile status line contrast, pixel-sampled (#817)', () => {
+  for (const scheme of ['light', 'dark'] as const)
+    for (const density of ['compact', 'list'] as const)
+      test(`${scheme}, ${density}: "Offline" and "Slow" are at least 4.5:1 on the tile`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+        await page.setViewportSize({ width: 1280, height: 900 });
+        await mockWidgets(page, {
+          role: 'member',
+          density,
+          info: INFO_OFF,
+          services: (list) => list.map((s, i) => (i === 1 ? { ...s, ...downFor(6) } : i === 4 ? { ...s, ...slowAt(2400) } : s)),
+        });
+        await page.goto('/');
+        await expect(page.getByTestId('health-attention')).toBeVisible();
+        if (scheme === 'dark') await page.evaluate(() => document.documentElement.classList.add('dark'));
+        await page.mouse.move(0, 0);
+        const lines = await page.evaluate(() =>
+          Array.from(document.querySelectorAll('.app-grid-tool-statusline[data-status="DOWN"], .app-grid-tool-statusline[data-status="DEGRADED"]')).map((e) => {
+            const r = e.getBoundingClientRect();
+            const m = getComputedStyle(e).color.match(/[\d.]+/g)!.map(Number);
+            return {
+              status: (e as HTMLElement).dataset.status!,
+              color: [m[0], m[1], m[2]] as [number, number, number],
+              // The tile just past the line's end, and just above its start.
+              samples: [
+                [r.right + 3, r.top + r.height / 2],
+                [r.left + 2, r.top - 2],
+              ],
+            };
+          }),
+        );
+        expect(lines.map((l) => l.status).sort()).toEqual(['DEGRADED', 'DOWN']);
+        for (const l of lines) {
+          const bgs = await Promise.all(l.samples.map(([x, y]) => pixel(page, x, y)));
+          const worst = Math.min(...bgs.map((bg) => ratio(l.color, bg)));
+          expect(worst, `${l.status} rgb(${l.color}) on ${JSON.stringify(bgs)}`).toBeGreaterThanOrEqual(4.5);
+        }
+      });
+});
+
+// #818 (Kare) — at rest, "Show only these" had a transparent fill and a 1.05:1
+// border, so it read as a label beside the pills. It wears the pill's fill and
+// border; pressed, it keeps the accent fill.
+test.describe('"Show only these" has the chip pill\'s edge at rest (#818)', () => {
+  for (const scheme of ['light', 'dark'] as const)
+    test(scheme, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await open(page, 1440, { role: 'member', services: fleet(3) });
+      if (scheme === 'dark') await page.evaluate(() => document.documentElement.classList.add('dark'));
+      await page.mouse.move(0, 0);
+      const look = () =>
+        page.evaluate(() => {
+          const cs = (sel: string) => getComputedStyle(document.querySelector(sel)!);
+          const pill = cs('.health-attention-pill');
+          const sw = cs('[data-testid="health-attention-only"]');
+          return {
+            pill: [pill.backgroundColor, pill.borderTopColor],
+            sw: [sw.backgroundColor, sw.borderTopColor],
+            swHeight: document.querySelector('[data-testid="health-attention-only"]')!.getBoundingClientRect().height,
+            accent: getComputedStyle(document.documentElement).getPropertyValue('--accent-3').trim(),
+          };
+        });
+      const rest = await look();
+      expect(rest.sw).toEqual(rest.pill);
+      expect(rest.swHeight).toBeGreaterThanOrEqual(44);
+      await page.getByTestId('health-attention-only').click();
+      await page.mouse.move(0, 0);
+      const on = await page.evaluate(() => getComputedStyle(document.querySelector('[data-testid="health-attention-only"]')!).backgroundColor);
+      expect(on).not.toBe(rest.pill[0]);
+      const accent = await page.evaluate((hex) => {
+        const d = document.createElement('div');
+        d.style.color = hex;
+        document.body.appendChild(d);
+        const c = getComputedStyle(d).color;
+        d.remove();
+        return c;
+      }, rest.accent);
+      expect(on).toBe(accent);
+    });
+});
+
 test.describe('the guard (AC-025, TC-022)', () => {
   test('STALE: the verdict, Retry and no row; a filter that was on turns off and every tile comes back', async ({ page }) => {
     await page.clock.install();
@@ -201,7 +427,7 @@ test.describe('tab order matches screen order (AC-029, TC-024)', () => {
         if (f.id === 'health-attention-only') break;
       }
       const ids = seen.map((s) => s.id);
-      const chips = width > 720 ? 3 : 2;
+      const chips = width >= 1024 ? 3 : width > 480 ? 2 : 1;
       expect(ids).toEqual([...Array(chips).fill('health-attention-chip'), 'health-attention-more', 'health-attention-only']);
       // Reading order: left to right on a line, then down.
       for (let i = 1; i < seen.length; i++) {
