@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { afterEach } from 'vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
+import { ASYNC_UTIL_TIMEOUT_MS } from './asyncTimeout';
 
 // ---------------------------------------------------------------------------
 // Web Storage shim for Node 26+ local runs.
@@ -77,3 +78,6 @@ installStorage('sessionStorage');
 afterEach(() => {
   cleanup();
 });
+
+// findBy / waitFor wait up to 3s, not 1s (#828). Why: src/test/asyncTimeout.ts.
+configure({ asyncUtilTimeout: ASYNC_UTIL_TIMEOUT_MS });

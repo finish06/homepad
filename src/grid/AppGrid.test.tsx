@@ -147,7 +147,8 @@ describe('AppGrid rendering', () => {
       expect(screen.queryByTestId('iframe-overlay-mock')).not.toBeInTheDocument();
 
       await user.click(link);
-      expect(screen.getByTestId('iframe-overlay-mock')).toBeInTheDocument();
+      // IframeOverlay is a lazy chunk: wait for it, as for any lazy dialog (#828).
+      expect(await screen.findByTestId('iframe-overlay-mock')).toBeInTheDocument();
       expect(screen.getByTestId('iframe-overlay-mock-name')).toHaveTextContent('Plex');
     });
 
@@ -156,7 +157,7 @@ describe('AppGrid rendering', () => {
       vi.mocked(api.services).mockResolvedValue([svc('s1', 'Plex', 'c1', 'iframe')]);
       await renderGrid(true);
       await user.click(screen.getAllByTestId('tool-link')[0]);
-      expect(screen.getByTestId('iframe-overlay-mock')).toBeInTheDocument();
+      expect(await screen.findByTestId('iframe-overlay-mock')).toBeInTheDocument();
       await user.click(screen.getByTestId('iframe-overlay-mock-close'));
       expect(screen.queryByTestId('iframe-overlay-mock')).not.toBeInTheDocument();
     });

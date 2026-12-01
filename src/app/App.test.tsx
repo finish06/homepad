@@ -622,7 +622,9 @@ describe('v9.3 §7.3 — admin Settings modal wiring (A17)', () => {
     await openMenu(user);
     expect(screen.queryByTestId('settings-panel-stub')).not.toBeInTheDocument();
     await user.click(screen.getByTestId('menu-admin-settings'));
-    const panel = screen.getByTestId('settings-panel-stub');
+    // SettingsPanel is a lazy chunk (stubbed, but still through React.lazy):
+    // wait for it (#828; CI run 8620 missed it with a synchronous getBy).
+    const panel = await screen.findByTestId('settings-panel-stub');
     expect(panel).toBeInTheDocument();
     expect(panel).toHaveAttribute('data-admin', 'true');
   });
@@ -643,7 +645,7 @@ describe('v9.3 §7.3 — admin Settings modal wiring (A17)', () => {
     await dropLoading();
     await openMenu(user);
     await user.click(screen.getByTestId('menu-admin-settings'));
-    await user.click(screen.getByTestId('settings-panel-close'));
+    await user.click(await screen.findByTestId('settings-panel-close'));
     expect(screen.queryByTestId('settings-panel-stub')).not.toBeInTheDocument();
   });
 });

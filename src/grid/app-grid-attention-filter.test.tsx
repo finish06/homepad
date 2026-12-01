@@ -88,7 +88,7 @@ describe('no skeleton shape while filtered (AC-013)', () => {
     await new Promise((r) => setTimeout(r, 800));
     expect(localStorage.getItem(SHAPE_KEY)).toBeNull();
     rerender({ attentionOnly: false });
-    await waitFor(() => expect(localStorage.getItem(SHAPE_KEY)).not.toBeNull(), { timeout: 3000 });
+    await waitFor(() => expect(localStorage.getItem(SHAPE_KEY)).not.toBeNull());
     // Favorites (Plex), Media, Games, Tools, Empty and Uncategorized: the full
     // grid, with the saved fold back on Tools.
     const shape = JSON.parse(localStorage.getItem(SHAPE_KEY)!);
