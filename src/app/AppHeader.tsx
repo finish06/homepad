@@ -458,13 +458,19 @@ export default function AppHeader({
           against LastUpdated + gear + bell + avatar on the right pushed the
           trigger 91px left at every width. Giving both sides `flex-1` makes
           them claim equal space regardless of content, so the middle child
-          lands on centre. min-w-0 lets them shrink rather than shove it. */}
+          lands on centre. min-w-0 lets them shrink rather than shove it.
+
+          #774 — but from 640 up, a side never shrinks below its content: at
+          768 with web search on, the right cluster outgrew its half and slid
+          under the pill. Now the pill moves off centre only when a side needs
+          the room, and shrinks (its label truncates) only when both do.
+          Phones keep min-w-0 (#405); there the pill is icon-only. */}
       <div className={`${CONTENT_WIDTH} flex items-center gap-3 py-3`}>
-        <div className="flex min-w-0 flex-1 items-center">
+        <div className="flex min-w-0 flex-1 items-center sm:min-w-fit">
           <span className="wordmark">homepad</span>
         </div>
         <LauncherTrigger />
-        <div className="flex min-w-0 flex-1 items-center justify-end gap-3">
+        <div className="flex min-w-0 flex-1 items-center justify-end gap-3 sm:min-w-fit">
           {isKid ? (
             <KidFavoritesToggle on={editMode} onClick={onToggleEdit} />
           ) : (
