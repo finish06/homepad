@@ -44,6 +44,25 @@ export function boxWidthPx(w: number, contentWidth: number): number {
   return Math.floor(((contentWidth + GAP_PX) * span) / COLUMNS - GAP_PX);
 }
 
+// #773 — boxWidthPx as CSS, over the row it sits in (100% is the .app-grid's
+// content width). The loading skeleton uses it: the JS width is read at mount,
+// before the skeleton makes the page scroll, so with a classic scrollbar it is
+// ~15px too wide and two half boxes painted stacked, then reflowed. CSS knows
+// the real width in the first frame. `round(down, …, 1px)` matches
+// boxWidthPx's Math.floor; a browser without round() gets a floor half a pixel
+// under the exact share, so a full row can't wrap on sub-pixel rounding.
+export const CSS_ROUND_OK =
+  typeof globalThis.CSS !== 'undefined' &&
+  typeof globalThis.CSS.supports === 'function' &&
+  globalThis.CSS.supports('width', 'round(down, 10px, 1px)');
+
+export function boxFloorCss(w: number, roundOk: boolean = CSS_ROUND_OK): string {
+  const span = clampWidth(w);
+  return roundOk
+    ? `round(down, calc((100% + ${GAP_PX}px) * ${span} / ${COLUMNS} - ${GAP_PX}px), 1px)`
+    : `calc((100% + ${GAP_PX}px) * ${span} / ${COLUMNS} - ${GAP_PX + 0.5}px)`;
+}
+
 // SPEC-pane-fill-reflow (Phase 1, R3) — contentMaxPx is a box's content-max GROW
 // CAP: the exact width to lay all `n` apps out in ONE row (n fixed 190px tiles +
 // (n-1) gaps + 2×16 pad). Same slot formula as boxWidthPx but DELIBERATELY

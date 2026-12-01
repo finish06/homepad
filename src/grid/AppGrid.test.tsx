@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe, toHaveNoViolations } from 'jest-axe';
-import { boxWidthPx, contentMaxPx, frameContentPx } from './appGridLayout';
+import { boxFloorCss, boxWidthPx, contentMaxPx, frameContentPx } from './appGridLayout';
 import { cancelPendingShapeWrite, SHAPE_KEY } from './gridShapeCache';
 import AppGrid from './AppGrid';
 import type { Category, Service } from '../api';
@@ -762,10 +762,11 @@ describe('loading skeleton (AC-001, AC-005, AC-008, AC-020)', () => {
     render(<AppGrid isAdmin={false} userId="u1" />);
     const boxes = screen.getByTestId('app-grid-loading').querySelectorAll<HTMLElement>('.app-grid-box');
     expect(boxes).toHaveLength(2);
-    const floor = boxWidthPx(6, frameContentPx(1920));
-    expect(boxes[0].style.getPropertyValue('--floor')).toBe(`${floor}px`);
+    // #773 — the floor is CSS over the row's real width, not a measured px.
+    const floor = boxFloorCss(6);
+    expect(boxes[0].style.getPropertyValue('--floor')).toBe(floor);
     expect(boxes[0].style.getPropertyValue('--grow')).toBe('30');
-    expect(boxes[0].style.getPropertyValue('--cap')).toBe(`${Math.max(floor, contentMaxPx(30))}px`);
+    expect(boxes[0].style.getPropertyValue('--cap')).toBe(`max(${floor}, ${contentMaxPx(30)}px)`);
     expect(boxes[0].querySelectorAll('.app-grid-tool')).toHaveLength(30);
     expect(boxes[1].style.getPropertyValue('--grow')).toBe('0');
     expect(boxes[1].querySelectorAll('.app-grid-tool')).toHaveLength(0);
