@@ -41,6 +41,7 @@ import {
 } from '../api';
 import {
   boxesFromData,
+  boxFloorCss,
   boxWidthPx,
   contentMaxPx,
   favoritesBox,
@@ -1134,13 +1135,17 @@ function emptyBoxLine(isAdmin: boolean, dashboardEmpty: boolean): string {
 //             the floor. A LONE box (alone in its row, R4) lifts this to 100%; an
 //             EMPTY box keeps grow 0 + floor cap so it never balloons.
 // The ≤640px mobile behavior (full-width box, 2-col shrink) is pure CSS (D-4).
-function boxFlexStyle(span: number, floorPx: number, count: number, lone: boolean): React.CSSProperties {
+// `floorPx` is a number for BoxCard; the skeleton passes boxFloorCss (#773),
+// the same floor in CSS, so its first frame needs no measured width.
+function boxFlexStyle(span: number, floorPx: number | string, count: number, lone: boolean): React.CSSProperties {
   const hasApps = count > 0;
+  const max = contentMaxPx(count);
   return {
     ['--w' as string]: span,
-    ['--floor' as string]: `${floorPx}px`,
+    ['--floor' as string]: typeof floorPx === 'number' ? `${floorPx}px` : floorPx,
     ['--grow' as string]: hasApps ? count : 0,
-    ['--cap' as string]: lone && hasApps ? '100%' : `${Math.max(floorPx, contentMaxPx(count))}px`,
+    ['--cap' as string]:
+      lone && hasApps ? '100%' : typeof floorPx === 'number' ? `${Math.max(floorPx, max)}px` : `max(${floorPx}, ${max}px)`,
   };
 }
 
@@ -1192,7 +1197,9 @@ function GridSkeleton({
       <div className="app-grid" data-density={density} aria-hidden="true">
         {shown.boxes.map((b, i) => {
           const hasApps = b.count > 0;
-          const style = boxFlexStyle(b.span, floors[i], b.count, rowCounts[i] === 1);
+          // #773 — the floor in CSS: `floors` (from the mount-time width) only
+          // decides which boxes are alone in their row.
+          const style = boxFlexStyle(b.span, boxFloorCss(b.span), b.count, rowCounts[i] === 1);
           return (
             <section
               key={i}

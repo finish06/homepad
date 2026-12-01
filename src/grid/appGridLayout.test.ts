@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Category, Service } from '../api';
 import {
   boxesFromData,
+  boxFloorCss,
   boxWidthPx,
   clampWidth,
   contentMaxPx,
@@ -260,5 +261,20 @@ describe('isCategoryBox / isFavoritesBox (§4.1, AC-005)', () => {
     expect(isCategoryBox(box({ id: FAVORITES_BOX_ID, kind: 'favorites' }))).toBe(false);
     expect(isCategoryBox(box({ id: 'c9', kind: 'favorites' }))).toBe(false);
     expect(isFavoritesBox(box({ kind: 'favorites' }))).toBe(true);
+  });
+});
+
+// #773 — the skeleton's floor in CSS, so the first frame sizes against the
+// row's real width (scrollbar and all), not a width read before it appeared.
+describe('boxFloorCss (#773)', () => {
+  it('is boxWidthPx as a CSS length over the row: the span share minus the gaps, floored to a pixel', () => {
+    expect(boxFloorCss(6, true)).toBe('round(down, calc((100% + 16px) * 6 / 12 - 16px), 1px)');
+    expect(boxFloorCss(4, true)).toBe('round(down, calc((100% + 16px) * 4 / 12 - 16px), 1px)');
+  });
+  it('snaps a bad stored width the way boxWidthPx does', () => {
+    expect(boxFloorCss(5, true)).toBe('round(down, calc((100% + 16px) * 4 / 12 - 16px), 1px)');
+  });
+  it("without CSS round(), half a pixel under, so a full row never wraps on rounding", () => {
+    expect(boxFloorCss(6, false)).toBe('calc((100% + 16px) * 6 / 12 - 16.5px)');
   });
 });
