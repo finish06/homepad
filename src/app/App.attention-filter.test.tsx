@@ -10,10 +10,9 @@ import * as api from '../api';
 import type { Category, Service, ServiceStatus, User } from '../api';
 import type { WidgetsInfo } from '../widgets/widgetsInfo';
 
-// App loads SettingsPanel with React.lazy. On a loaded CI runner the first
-// import of that chunk can take longer than findBy's 1s default, so these
-// tests timed out opening My settings (18.10.0 release PR #799). Load the
-// module once up front; the lazy import then resolves from the module cache.
+// A cold import of a lazy chunk is the slowest single step these tests
+// wait on (SettingsPanel, #799). Load it once up front so the first test
+// doesn't pay for it inside its findBy budget (src/test/asyncTimeout.ts).
 beforeAll(async () => {
   await import('../library/SettingsPanel');
 });
@@ -175,7 +174,7 @@ describe('"Show only these" (AC-014, AC-015, TC-012)', () => {
     screen.getByRole('button', { name: 'Show all apps' }).focus();
     const real = Date.now();
     vi.spyOn(Date, 'now').mockReturnValue(real + 16 * 60_000);
-    await waitFor(() => expect(said()).toBe('Status is out of date. Showing all apps.'), { timeout: 2500 });
+    await waitFor(() => expect(said()).toBe('Status is out of date. Showing all apps.'));
     expect(screen.getByTestId('health-headline')).toHaveTextContent('Status is 16 minutes old');
     expect(tiles()).toHaveLength(4);
     expect(screen.getByTestId('health-headline')).toHaveFocus();

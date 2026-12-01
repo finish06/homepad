@@ -3,6 +3,7 @@ import { execSync } from 'child_process';
 import { readFileSync } from 'fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { TEST_TIMEOUT_MS } from './src/test/asyncTimeout';
 
 // v15 — version badge. Both values are injected at build time so the footer can
 // answer "which build is this?" with no backend call.
@@ -79,6 +80,11 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: './src/test/setup.ts',
+    // #828 — 15s per test, not vitest's 5s default. findBy/waitFor wait up to
+    // 3s each on a loaded CI runner (src/test/asyncTimeout.ts), and a test
+    // with two or more waits could otherwise be stopped by vitest with a bare
+    // "Test timed out" before the query fails with its own message.
+    testTimeout: TEST_TIMEOUT_MS,
     // Builds the app once per run for bundle-budget and pwa-icons, so a clean
     // checkout needs no `npm run build` first (SPEC-test-infra-18.3.0).
     globalSetup: './tests/infra/built-dist.global-setup.ts',

@@ -55,10 +55,9 @@ const cat = (id: string, name: string, sortIndex: number): Category => ({ id, na
 const svc = (id: string, name: string, categoryId: string | null): Service =>
   ({ id, name, categoryId, slug: id, description: '', url: `https://${id}.test`, icon: '', status: 'UNKNOWN', favorite: false, iconLight: false, iconDark: false }) as Service;
 
-// TileEditModal is a lazy chunk. Under CI load the first import of it can
-// take longer than findBy's 1s default (CI run 8281: the first test here
-// missed "Remove app"). Load the module once up front; the lazy import then
-// resolves from the module cache, as #799 did for SettingsPanel.
+// A cold import of a lazy chunk is the slowest single step these tests
+// wait on (TileEditModal, CI run 8281). Load it once up front so the first test
+// doesn't pay for it inside its findBy budget (src/test/asyncTimeout.ts).
 beforeAll(async () => {
   await import('./TileEditModal');
 });
