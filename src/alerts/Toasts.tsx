@@ -110,7 +110,7 @@ export default function ToastContainer({ onView }: { onView?: () => void } = {})
 }
 
 const BUTTON =
-  'inline-flex min-h-6 min-w-6 items-center justify-center rounded text-neutral-600 outline-none hover:bg-neutral-100 hover:text-neutral-900 focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-neutral-300 dark:hover:bg-neutral-700 dark:hover:text-white';
+  'inline-flex min-h-6 min-w-6 items-center justify-center rounded text-neutral-600 outline-none hover:bg-neutral-100 hover:text-neutral-900 focus-visible:ring-2 focus-visible:ring-[color:var(--accent-ui)] dark:text-neutral-300 dark:hover:bg-neutral-700 dark:hover:text-white';
 
 function ToastItem({
   toast,

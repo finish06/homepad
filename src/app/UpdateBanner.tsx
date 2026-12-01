@@ -28,7 +28,7 @@ export default function UpdateBanner({ currentSha = __GIT_SHA__ }: { currentSha?
         type="button"
         data-testid="update-banner-refresh"
         onClick={() => window.location.reload()}
-        className="min-h-[44px] rounded-lg bg-indigo-600 px-3 text-sm font-semibold text-white hover:bg-indigo-700"
+        className="min-h-[44px] rounded-lg bg-[color:var(--accent-ui)] px-3 text-sm font-semibold text-[color:var(--accent-ui-ink)] hover:bg-[color:var(--accent-ui-hover)]"
       >
         Refresh
       </button>

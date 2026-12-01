@@ -63,11 +63,12 @@ describe('v21 — Tile Edit Modal touch targets (§8.6, all ≥44)', () => {
 });
 
 describe('v21 — forced dark-mode token decisions (§8.6)', () => {
-  it('decision 1 — primary CTA is indigo-600 #4f46e5 + white in BOTH themes', () => {
-    expect(computed(ruleBody('.tile-edit-btn-primary {'), 'background-color')).toBe('rgb(79, 70, 229)');
-    expect(computed(ruleBody('.tile-edit-btn-primary {'), 'color')).toBe('rgb(255, 255, 255)');
-    // Dark must NOT lighten the fill to indigo-500 (that fails white-on-fill).
-    expect(computed(ruleBody('.dark .tile-edit-btn-primary {'), 'background-color')).toBe('rgb(79, 70, 229)');
+  it('decision 1 (superseded by SPEC-accent-ui) — primary CTA is the accent fill + its ink', () => {
+    // Ink >=4.5:1 on the fill for every accent and mode is measured in
+    // tests/infra/accent-ui-contrast.test.ts; the tokens carry the dark value.
+    expect(ruleBody('.tile-edit-btn-primary {')).toMatch(/background:\s*var\(--accent-ui\)/);
+    expect(ruleBody('.tile-edit-btn-primary {')).toMatch(/color:\s*var\(--accent-ui-ink\)/);
+    expect(css).not.toMatch(/\.dark \.tile-edit-btn-primary \{/);
   });
 
   it('decision 2 — accent (ghost label) is theme-aware indigo-600 light / indigo-400 dark', () => {

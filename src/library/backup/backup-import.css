@@ -37,7 +37,7 @@
 .bi-check input {
   width: 18px;
   height: 18px;
-  accent-color: #4f46e5;
+  accent-color: var(--accent-ui);
 }
 .bi-btn {
   flex: none;
@@ -146,7 +146,7 @@
   width: 18px;
   height: 18px;
   flex: none;
-  accent-color: #4f46e5;
+  accent-color: var(--accent-ui);
 }
 .bi-file {
   display: flex;

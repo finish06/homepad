@@ -4,7 +4,9 @@
 **Version:** 0.1.0
 **Created:** 2026-11-30
 **Author:** Claude (Caleb picked Option B on #724 on 2026-11-30)
-**Status:** APPROVED 2026-11-30 — Product: Caleb chose Option B 2026-11-30. Design: Kare signed, comment 21485 on #724. Not built yet.
+**Status:** BUILT 2026-11-30, not yet released (the code PR that closes #724 and #820). Product: Caleb chose Option B 2026-11-30. Design: Kare signed, comment 21485 on #724.
+
+**As built:** the sign-in focus rings used `--accent-mid` (yellow about 1.4:1 in light), the same miss as #820, so they moved to `--accent-ui` too; `accent-ui-usage.test.ts` holds `--accent-mid` to the decorative list as well.
 **Repo:** `Code/homepad` (web app only; no API change, no migration)
 **Issues:** #724 (accent is ambient-only or accent-aware), #820 (`--accent-3` ring under 3:1 in light)
 **Target version:** next minor

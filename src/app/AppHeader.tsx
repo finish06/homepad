@@ -95,7 +95,7 @@ function LastUpdated() {
         aria-disabled={busy || undefined}
         title="Refresh status"
         onClick={() => void onRefresh()}
-        className="hidden min-h-[44px] whitespace-nowrap rounded-md px-1.5 text-xs text-neutral-500 outline-none transition hover:text-neutral-800 hover:underline focus-visible:ring-2 focus-visible:ring-indigo-500 aria-disabled:cursor-progress aria-disabled:no-underline sm:inline dark:text-neutral-400 dark:hover:text-neutral-100"
+        className="hidden min-h-[44px] whitespace-nowrap rounded-md px-1.5 text-xs text-neutral-500 outline-none transition hover:text-neutral-800 hover:underline focus-visible:ring-2 focus-visible:ring-[color:var(--accent-ui)] aria-disabled:cursor-progress aria-disabled:no-underline sm:inline dark:text-neutral-400 dark:hover:text-neutral-100"
       >
         {busy ? 'Refreshing…' : `Updated ${ago}`}
       </button>
@@ -174,9 +174,9 @@ function GearMenuTrigger({
       aria-haspopup="menu"
       aria-expanded={open}
       onClick={onClick}
-      className={`flex h-11 w-11 items-center justify-center rounded-full outline-none transition hover:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-indigo-500 dark:hover:bg-neutral-800 ${
+      className={`flex h-11 w-11 items-center justify-center rounded-full outline-none transition hover:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-[color:var(--accent-ui)] dark:hover:bg-neutral-800 ${
         anyModeActive
-          ? 'bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400'
+          ? 'bg-[color:color-mix(in_srgb,var(--accent-ui)_12%,transparent)] text-[color:var(--accent-ui)]'
           : 'text-neutral-500 hover:text-neutral-700 dark:text-neutral-400 dark:hover:text-neutral-200'
       }`}
     >
@@ -390,7 +390,7 @@ function KidFavoritesToggle({ on, onClick }: { on: boolean; onClick: () => void 
       aria-label="Pick favorites"
       title={on ? 'Done picking favorites' : 'Pick favorites'}
       onClick={onClick}
-      className={`kid-fav-toggle flex h-11 w-11 items-center justify-center rounded-full outline-none transition focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+      className={`kid-fav-toggle flex h-11 w-11 items-center justify-center rounded-full outline-none transition focus-visible:ring-2 focus-visible:ring-[color:var(--accent-ui)] ${
         on
           ? 'bg-amber-100 text-amber-700 dark:bg-amber-400/20 dark:text-amber-300'
           : 'text-neutral-500 hover:bg-neutral-100 hover:text-neutral-700 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-200'
