@@ -47,6 +47,24 @@
 .glance-credit {
   font-size: 11px;
   color: var(--v-muted);
+  /* #775 — a 44×44 tap target without changing the layout: the link keeps
+     its 16.5px line (so the card is no taller and the focus ring stays on
+     the word), and an invisible ::after takes the taps. align-self keeps the
+     link as wide as its text, not the card. */
+  position: relative;
+  align-self: flex-start;
+}
+/* The target starts at the bottom of the reading above (the 2px column gap),
+   so a tap on the temperature or icon never opens the link, and runs 44px
+   down from there, into the card's bottom padding. */
+.glance-credit::after {
+  content: '';
+  position: absolute;
+  top: -2px;
+  left: 50%;
+  width: max(100%, 44px);
+  height: 44px;
+  transform: translateX(-50%);
 }
 .glance-date-short {
   display: none;
