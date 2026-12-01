@@ -6,7 +6,7 @@ This directory holds the **current, authoritative** product specs and decisions 
 homepad. Historical specs for shipped versions v2–v10 are in
 [`specs/archive/`](./archive/).
 
-**Spec count.** "N specs" in `CLAUDE.md` and `docs/prd.md` means the feature specs indexed below: the top-level `specs/*.md` files other than `README.md`, `DECISIONS.md` and `test-plan-v1.md`. Count them with `ls specs/*.md | grep -v -e README -e DECISIONS -e test-plan-v1 | wc -l`. Subfolders (`specs/archive/`, `specs/ux/`) are not counted. On 2026-11-30 it is 66, and the section counts in the headings below add up to it (2 + 2 + 3 + 9 + 9 + 39 + 1 + 1).
+**Spec count.** "N specs" in `CLAUDE.md` and `docs/prd.md` means the feature specs indexed below: the top-level `specs/*.md` files other than `README.md`, `DECISIONS.md` and `test-plan-v1.md`. Count them with `ls specs/*.md | grep -v -e README -e DECISIONS -e test-plan-v1 | wc -l`. Subfolders (`specs/archive/`, `specs/ux/`) are not counted. On 2026-11-30 it is 67, and the section counts in the headings below add up to it (2 + 2 + 3 + 9 + 9 + 39 + 2 + 1).
 
 **Not counted:** [`DECISIONS.md`](./DECISIONS.md) is the decision record. [`test-plan-v1.md`](./test-plan-v1.md) is the AC-to-test methodology reference, not a feature spec.
 
@@ -145,13 +145,14 @@ One part of a shipped spec is also open: Phase 2 of
 Proxmox VE widgets) is not built.
 
 
-## Open — not shipped (1)
+## Open — not shipped (2)
 
 Drafts waiting on answers, and approved specs not built yet.
 
 | File | Feature | Status |
 |---|---|---|
 | [`SPEC-favorites-recents.md`](./SPEC-favorites-recents.md) | #717: a Favorites box at the top of the grid with the apps you starred (yours only, page order, also kept in their own box), with "Only you see this" while an admin arranges; the Recently opened row removed (0.3.0, Caleb 2026-11-30); #822's light ★ colour. Web only, no API change, no migration. §2 says what it builds on | APPROVED 2026-11-30 (0.3.0) — target 18.12.0; Kare's design sign-off given with changes, folded in |
+| [`SPEC-accent-ui.md`](./SPEC-accent-ui.md) | #724 Option B and #820: the accent drives the chrome through contrast-safe `--accent-ui` / `--accent-ui-ink` tokens (focus and locate rings, pressed and primary fills, the pencil, the update banner), ≥3:1 vs the box and ≥4.5:1 ink for all 8 accents in both modes, with a CI contrast test. Web only, no API change | APPROVED 2026-11-30 — Product: Caleb chose Option B; Design: Kare signed (comment 21485 on #724). Not built yet |
 
 ## Superseded — do not build (1)
 
