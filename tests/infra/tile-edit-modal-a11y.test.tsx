@@ -71,9 +71,10 @@ describe('v21 — forced dark-mode token decisions (§8.6)', () => {
     expect(css).not.toMatch(/\.dark \.tile-edit-btn-primary \{/);
   });
 
-  it('decision 2 — accent (ghost label) is theme-aware indigo-600 light / indigo-400 dark', () => {
-    expect(computed(ruleBody('.tile-edit-btn-ghost {'), 'color')).toBe('rgb(79, 70, 229)');
-    expect(computed(ruleBody('.dark .tile-edit-btn-ghost {'), 'color')).toBe('rgb(129, 140, 248)');
+  it('decision 2 (superseded by SPEC-accent-ui) — the ghost label is the mode-aware --accent-ui', () => {
+    // >=4.5:1 on the modal for every accent and mode: tests/infra/accent-ui-contrast.
+    expect(ruleBody('.tile-edit-btn-ghost {')).toMatch(/color:\s*var\(--accent-ui\)/);
+    expect(ruleBody('.dark .tile-edit-btn-ghost {')).not.toMatch(/(^|[^-])color:/);
   });
 
   it('decision 3 — control border is theme-aware #8c8c8c light / #808080 dark (never #a3a3a3)', () => {

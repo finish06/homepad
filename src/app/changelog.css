@@ -110,9 +110,10 @@
   background: rgba(15, 23, 42, 0.05);
 }
 .changelog-version-btn.is-selected {
-  background: rgba(99, 102, 241, 0.1); /* indigo accent */
-  border-color: rgba(99, 102, 241, 0.4);
-  color: #4338ca;
+  /* SPEC-accent-ui: the label is >=4.5:1 on this tint (accent-ui-contrast) */
+  background: color-mix(in srgb, var(--accent-ui) 6%, transparent);
+  border-color: color-mix(in srgb, var(--accent-ui) 40%, transparent);
+  color: var(--accent-ui);
   font-weight: 600;
 }
 .dark .changelog-version-btn {
@@ -122,9 +123,9 @@
   background: rgba(255, 255, 255, 0.06);
 }
 .dark .changelog-version-btn.is-selected {
-  background: rgba(129, 140, 248, 0.16);
-  border-color: rgba(129, 140, 248, 0.5);
-  color: #a5b4fc;
+  background: color-mix(in srgb, var(--accent-ui) 16%, transparent);
+  border-color: color-mix(in srgb, var(--accent-ui) 50%, transparent);
+  color: var(--accent-ui); /* beats .dark .changelog-version-btn */
 }
 .changelog-detail {
   flex: 1;
@@ -146,10 +147,7 @@
 .changelog-detail-version {
   font-weight: 700;
   font-size: 15px;
-  color: #4f46e5; /* indigo-600, wordmark palette */
-}
-.dark .changelog-detail-version {
-  color: #818cf8; /* indigo-400 */
+  color: var(--accent-ui); /* SPEC-accent-ui, >=4.5:1 on the dialog */
 }
 .changelog-detail-date {
   font-size: 12px;

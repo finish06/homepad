@@ -240,8 +240,8 @@
   }
 
   /* #184 — app/dashboard loading state. Replaces the bare low-contrast
-     "loading…" text with a real affordance: a rotating indigo ring (non-text
-     contrast 6.29:1 light / indigo-400 in dark) paired with an AA-contrast
+     "loading…" text with a real affordance: a rotating --accent-ui ring (non-text
+     contrast >=3:1 for every accent, SPEC-accent-ui) paired with an AA-contrast
      label. Motion respects prefers-reduced-motion (the ring still reads as a
      spinner, it just stops rotating). */
   .app-spinner {
@@ -798,7 +798,9 @@
     cursor: pointer;
     outline: none;
   }
-  .health-attention-only:focus-visible { box-shadow: 0 0 0 2px var(--accent-ui); }
+  /* The pressed fill is --accent-ui too, so the ring is an outline outside a
+     transparent 2px gap (no painted halo, and the pill's own shadow is kept). */
+  .health-attention-only:focus-visible { outline: 2px solid var(--accent-ui); outline-offset: 2px; }
   .health-attention-only[aria-pressed='true'] {
     background: var(--accent-ui);
     border-color: var(--accent-ui);
@@ -1586,7 +1588,7 @@
     color: #9aa3b8;
   }
   .dark .launcher-trigger:hover {
-    border-color: rgba(129, 140, 248, 0.45);
+    border-color: color-mix(in srgb, var(--accent-ui) 45%, transparent);
     background: color-mix(in srgb, var(--accent-3) 12%, transparent);
   }
   /* #97 — keycap on dark surfaces: faint raised key, no accent tint. */
@@ -1809,7 +1811,7 @@
 
   /* ── v9.3 App Library (§7) — the browse modal. Built from
      the same v7/v8 tokens (no new palette): launcher surfaces for the modal,
-     the indigo accent for primary actions, faint/hairline greys for chrome. */
+     --accent-ui for primary actions, faint/hairline greys for chrome. */
   .library-panel {
     max-height: min(72vh, 640px);
   }
@@ -3351,6 +3353,9 @@
     color: #cbd5e1;
     background: rgba(255, 255, 255, 0.06);
   }
+  .dark .app-grid-box-grip[aria-pressed='true'] {
+    color: var(--accent-ui); /* beats the .dark rest colour */
+  }
   /* The box being dragged lifts above its siblings + dims slightly. */
   .app-grid-box.is-grabbed {
     z-index: 1;
@@ -3871,8 +3876,8 @@
   }
   /* v21 §8.1 — per-tile pencil edit affordance. Mirrors the ★ construction (34×34
      painted glyph + a transparent centered 44×44 ::before, zero layout shift) but
-     anchored BOTTOM-right and painted in the accent (indigo, theme-aware: #4f46e5
-     light / #818cf8 dark — the same theme-aware accent the modal uses, §8.6). It
+     anchored BOTTOM-right and painted in --accent-ui (mode-aware, the same accent
+     the modal uses; SPEC-accent-ui). It
      rests at opacity 0.85 (more present than the ★'s 0.5 — in edit mode the pencil
      IS the primary per-tile action) and lifts to 1 on tile hover / focus. The ★
      (top-right) and pencil (bottom-right) share the right rail but never a row, so
@@ -4413,8 +4418,9 @@
     background: rgba(15, 23, 42, 0.05);
   }
   .density-toggle-btn:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 2px var(--accent-ui);
+    /* an outline, so the selected state's box-shadow can't replace it */
+    outline: 2px solid var(--accent-ui);
+    outline-offset: 0;
   }
   .density-toggle-btn.is-selected {
     color: #0f172a;
@@ -4524,7 +4530,9 @@
     outline: none;
   }
   .app-grid-width-btn:focus-visible::before {
-    box-shadow: 0 0 0 2px var(--accent-ui);
+    /* the selected fill is --accent-ui too: an outline with a transparent gap */
+    outline: 2px solid var(--accent-ui);
+    outline-offset: 2px;
   }
   /* + Add box: dashed full-width bar at the grid's end (§6.5). flex-basis:100%
      so it takes its own full row in the flex-wrap page (was grid-column:1/-1). */
@@ -4577,12 +4585,11 @@
      v21 — Tile Edit Modal (spec §8.2–8.6, Kare; every value measured @ iPad 768
      light+dark). Scrim + centered card, sticky header/footer with only the field
      region scrolling so Save is always reachable. Every input/button ≥44px
-     (§8.6). Three forced dark-mode token decisions are baked in:
-       1. primary CTA stays indigo-600 #4f46e5 + white in BOTH themes (dark must
-          NOT lighten to indigo-500 — that drops white-on-fill to 4.47:1, a fail).
-       2. accent (ghost label / ✕ / focus ring / edit ring / pencil) is theme-
-          aware: #4f46e5 light, #818cf8 dark (indigo-600 is only 4.47:1 on the
-          dark surface).
+     (§8.6). Three forced dark-mode token decisions were baked in; only 3 still applies:
+       1. (superseded by SPEC-accent-ui) the primary CTA is --accent-ui with
+          --accent-ui-ink; ink >=4.5:1 for every accent and mode is tested.
+       2. (superseded by SPEC-accent-ui) the accent (ghost label, tab, focus
+          ring, edit ring, pencil) is --accent-ui, which is mode-aware.
        3. control border is theme-aware #8c8c8c light / #808080 dark (never the
           2.52:1 neutral-400 #a3a3a3).
      ============================================================ */
@@ -4816,14 +4823,13 @@
   }
   .tile-icon-tab.is-active {
     background: #ffffff; /* raised thumb (elevation cue only) */
-    color: #4f46e5; /* accent label — 6.29:1, weight 600 */
+    color: var(--accent-ui); /* accent label — >=4.5:1 on #fff (accent-ui-contrast) */
     font-weight: 600;
     border-color: var(--accent-ui); /* accent indicator — SPEC-accent-ui, >=3:1 */
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
   }
   .dark .tile-icon-tab.is-active {
     background: #26262a;
-    color: #818cf8; /* accent label — 5.05:1 */
   }
   .tile-icon-tab:focus-visible {
     outline: 2px solid var(--accent-ui);
@@ -4909,13 +4915,9 @@
     font-size: 11px;
     font-weight: 600;
     line-height: 1.5;
-    color: #4f46e5; /* accent — 6.29:1 */
-    border: 1px solid #4f46e5;
+    color: var(--accent-ui); /* >=4.5:1 on the modal (accent-ui-contrast) */
+    border: 1px solid var(--accent-ui);
     border-radius: 999px;
-  }
-  .dark .tile-icon-scope-pill {
-    color: #818cf8; /* 5.70:1 */
-    border-color: #818cf8;
   }
   .tile-icon-row {
     display: flex;
@@ -5017,11 +5019,10 @@
   }
   .tile-edit-btn-ghost {
     background: transparent;
-    color: #4f46e5; /* accent light — 6.29:1 */
+    color: var(--accent-ui); /* >=4.5:1 on the modal, both modes (accent-ui-contrast) */
     border-color: #8c8c8c;
   }
   .dark .tile-edit-btn-ghost {
-    color: #818cf8; /* accent dark — 5.70:1 (decision 2) */
     border-color: #808080;
   }
   .tile-edit-btn-danger-outline {

@@ -9,7 +9,10 @@ import { describe, expect, it } from 'vitest';
 // be argued for in review rather than slip in.
 
 const root = process.cwd();
-const INDIGO = /#(4f46e5|6366f1|818cf8|4338ca|a5b4fc|c7d2fe|eef0fe)\b|rgba\(99,\s*102,\s*241/i;
+// Tailwind indigo-50…900 as hex, and the rgba() forms of 400/500/600.
+// rgb()/rgba(), comma or space separated, for indigo-400/500/600.
+const INDIGO =
+  /#(eef2ff|e0e7ff|c7d2fe|a5b4fc|818cf8|6366f1|4f46e5|4338ca|3730a3|312e81|eef0fe)\b|rgba?\(\s*(99[\s,]+102[\s,]+241|129[\s,]+140[\s,]+248|79[\s,]+70[\s,]+229)\b/i;
 
 function files(dir: string, re: RegExp): string[] {
   const out: string[] = [];
@@ -52,12 +55,9 @@ const TEXT_LABELS = new Set([
   '.dark .settings-save-flag',
   '.accounts-edit',
   '.dark .accounts-edit',
-  '.tile-icon-tab.is-active',
-  '.dark .tile-icon-tab.is-active',
-  '.tile-icon-scope-pill',
-  '.dark .tile-icon-scope-pill',
-  '.tile-edit-btn-ghost',
-  '.dark .tile-edit-btn-ghost',
+  // backup-import.css (spec §3).
+  '.bi-plan-row--update .bi-mark',
+  '.dark .bi-plan-row--update .bi-mark',
 ]);
 // Their tint backgrounds go with them, so label and ground change together.
 const TEXT_PROPS = new Set(['color', 'border', 'border-color', 'background']);
@@ -85,12 +85,13 @@ describe('SPEC-accent-ui — the chrome reads --accent-ui, not fixed indigo', ()
     expect(hits).toEqual([]);
   });
 
-  it('AC-007: indigo in index.css is only on the §3 text labels', () => {
-    const css = readFileSync(resolve(root, 'src/index.css'), 'utf8');
-    const bad = declarations(css)
-      .filter((d) => INDIGO.test(d.val))
-      .filter((d) => !(TEXT_LABELS.has(d.sel) && TEXT_PROPS.has(d.prop)))
-      .map((d) => `${d.sel} { ${d.prop}: ${d.val} }`);
+  it('AC-007: indigo in src/**/*.css is only on the §3 text labels', () => {
+    const bad = files(resolve(root, 'src'), /\.css$/).flatMap((f) =>
+      declarations(readFileSync(f, 'utf8'))
+        .filter((d) => INDIGO.test(d.val))
+        .filter((d) => !(TEXT_LABELS.has(d.sel) && TEXT_PROPS.has(d.prop)))
+        .map((d) => `${f.slice(root.length + 1)}: ${d.sel} { ${d.prop}: ${d.val} }`),
+    );
     expect(bad).toEqual([]);
   });
 
@@ -112,5 +113,30 @@ describe('SPEC-accent-ui — the chrome reads --accent-ui, not fixed indigo', ()
     expect(uses('.health-attention-only[aria-pressed=\'true\']', 'background')).toBe(true);
     expect(uses('.app-grid-tool:focus-visible', 'box-shadow')).toBe(true);
     expect(uses('.health-chip:focus-visible', 'box-shadow')).toBe(true);
+  });
+
+  // #838/#847 review: a ring on an --accent-ui fill vanishes unless a gap
+  // separates them, and a box-shadow ring is replaced by any later box-shadow
+  // (a selected state's elevation). These rings are outlines instead.
+  it('AC-007: rings on accent fills and selected states are outlines with a transparent gap', () => {
+    const decl = declarations(readFileSync(resolve(root, 'src/index.css'), 'utf8'));
+    const prop = (sel: string, p: string) => decl.filter((d) => d.sel === sel && d.prop === p).map((d) => d.val);
+    for (const sel of ['.health-attention-only:focus-visible', '.app-grid-width-btn:focus-visible::before', '.density-toggle-btn:focus-visible']) {
+      expect(prop(sel, 'outline'), sel).toContain('2px solid var(--accent-ui)');
+      expect(prop(sel, 'box-shadow'), sel).toEqual([]);
+    }
+    expect(prop('.health-attention-only:focus-visible', 'outline-offset')).toContain('2px');
+    expect(prop('.app-grid-width-btn:focus-visible::before', 'outline-offset')).toContain('2px');
+    // No rule for the density button (any state, any mode) turns the outline off.
+    const off = decl.filter((d) => /density-toggle-btn/.test(d.sel) && d.prop === 'outline' && /none|0\b/.test(d.val));
+    expect(off.map((d) => d.sel)).toEqual([]);
+  });
+
+  it('AC-007: dark rest colours do not override the pressed accent', () => {
+    const decl = declarations(readFileSync(resolve(root, 'src/index.css'), 'utf8'));
+    const has = (sel: string, p: string) =>
+      decl.some((d) => d.sel === sel && d.prop === p && /var\(--accent-ui\)/.test(d.val));
+    expect(has(".dark .app-grid-box-grip[aria-pressed='true']", 'color')).toBe(true);
+    expect(has(".dark .app-grid-tool-grip[aria-pressed='true']", 'color')).toBe(true);
   });
 });

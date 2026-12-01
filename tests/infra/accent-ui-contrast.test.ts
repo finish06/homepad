@@ -154,6 +154,57 @@ describe('SPEC-accent-ui — --accent-ui tokens are safe for every accent in bot
     }
   });
 
+  // #838/#847 review: the box is not the only surface. The grounds below are
+  // read from the stylesheets where a rule paints them; Tailwind surfaces
+  // (update banner bg-white / dark:bg-neutral-900) are listed by value.
+  const read = (file: string) => readFileSync(resolve(process.cwd(), file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const changelog = read('src/app/changelog.css');
+  function ground(src: string, selector: string): string {
+    const esc = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const m = src.match(new RegExp(`(?:^|[}\\s])${esc}\\s*\\{[^}]*?background(?:-color)?:\\s*(#[0-9a-f]{3,6})`, 'i'));
+    expect(m, `no hex background on ${selector}`).not.toBeNull();
+    return m![1];
+  }
+  const G = {
+    menu: () => ground(css, '.dark .user-menu'),
+    modal: (dark: boolean) => ground(css, dark ? '.dark .tile-edit-modal' : '.tile-edit-modal'),
+    activeTab: (dark: boolean) => ground(css, dark ? '.dark .tile-icon-tab.is-active' : '.tile-icon-tab.is-active'),
+    track: (dark: boolean) => ground(css, dark ? '.dark .tile-icon-tabs' : '.tile-icon-tabs'),
+    changelog: (dark: boolean) => ground(changelog, dark ? '.dark .changelog-dialog' : '.changelog-dialog'),
+  };
+  const ringGrounds = (mode: Mode) => {
+    const d = mode === 'dark';
+    return [d ? '#171717' : '#ffffff', G.modal(d), G.activeTab(d), G.track(d), G.changelog(d), ...(d ? [G.menu()] : [])];
+  };
+  // Labels drawn in --accent-ui: tile edit tab, ghost button and scope pill;
+  // the changelog version heading.
+  const textGrounds = (mode: Mode) => {
+    const d = mode === 'dark';
+    return [G.modal(d), G.activeTab(d), G.changelog(d)];
+  };
+
+  it.each(cases)('AC-002: %s / %s ring is >=3:1 on the other surfaces it is drawn on', (accent, mode) => {
+    const ui = value(tokens(accent, mode), '--accent-ui');
+    for (const g of ringGrounds(mode)) expect(contrast(ui, g), `${accent} ${mode} ${ui} on ${g}`).toBeGreaterThanOrEqual(3);
+  });
+
+  it.each(cases)('AC-002: %s / %s accent labels are >=4.5:1 on their surfaces', (accent, mode) => {
+    const ui = value(tokens(accent, mode), '--accent-ui');
+    for (const g of textGrounds(mode)) expect(contrast(ui, g), `${accent} ${mode} ${ui} on ${g}`).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(cases)('AC-002: %s / %s selected changelog label is >=4.5:1 on its tint', (accent, mode) => {
+    const ui = value(tokens(accent, mode), '--accent-ui');
+    const d = mode === 'dark';
+    const rule = changelog.match(new RegExp(`${d ? '\\.dark ' : '(?:^|\\n)'}\\.changelog-version-btn\\.is-selected\\s*\\{([^}]*)\\}`));
+    expect(rule).not.toBeNull();
+    const pct = Number(rule![1].match(/background:\s*color-mix\(in srgb, var\(--accent-ui\) (\d+)%, transparent\)/)![1]) / 100;
+    const a = hex(ui);
+    const b = hex(G.changelog(d));
+    const tint = toHex([0, 1, 2].map((i) => a[i] * pct + b[i] * (1 - pct)) as RGB);
+    expect(contrast(ui, tint), `${accent} ${mode} ${ui} on ${tint}`).toBeGreaterThanOrEqual(4.5);
+  });
+
   it.each(cases)('AC-008: %s / %s gear icon is >=3:1 on its 12%% tint over the box', (accent, mode) => {
     const ui = value(tokens(accent, mode), '--accent-ui');
     const a = hex(ui);
