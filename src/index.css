@@ -43,6 +43,10 @@
   --v-up-strong: #0b7a46; /* §9.6 — LED label needs ≥4.5:1 in light */
   --v-down: #d23a3d;
   --v-degraded: #b7791f; /* §3.8 amber, ≈4.6:1 on light tile */
+  /* #817 — status as small text on a glass pill. The dot and LED keep the
+     status colours above; these are for words (4.5:1 on the chip pill). */
+  --v-down-text: #b8282b; /* 6:1 on the chip pill, 5.3:1 on a down tile */
+  --v-degraded-text: #8a5a00; /* 5.76:1 */
   --v-unknown: rgba(28, 32, 42, 0.62);
   --v-idle: rgba(22, 25, 32, 0.34);
   --v-glass: rgba(255, 255, 255, 0.55);
@@ -96,6 +100,8 @@
   --v-up-strong: #43d18e;
   --v-down: #f0686b;
   --v-degraded: #f5b34a; /* §3.8 amber, ≈8:1 on dark tile */
+  --v-down-text: #ff9a9c; /* #817 — 5.19:1 on the lightest dark chip pill */
+  --v-degraded-text: #f5b34a; /* 6.3:1 */
   --v-unknown: rgba(255, 255, 255, 0.54);
   --v-idle: rgba(255, 255, 255, 0.4);
   --v-glass: rgba(255, 255, 255, 0.055);
@@ -577,6 +583,13 @@
   }
   @media (max-width: 480px) {
     .health-headline { font-size: 24px; }
+    /* #819 — on a phone the light sits on the headline's first line (its
+       centre: 24px × 1.05 / 2 − 7px = 5.6px, the 14px light's half), loading and
+       loaded, not on the middle of a headline+subline block that wraps. */
+    .health-led {
+      align-self: start;
+      margin-top: 5.6px;
+    }
   }
 
   .health-metrics {
@@ -725,23 +738,41 @@
   }
   .health-attention-chip[data-status='DEGRADED'] .health-attention-dot { background: var(--v-degraded); }
   .health-attention-name {
+    flex-shrink: 1000;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  /* #816 — a name shows whole or at least 64px (about 8 characters), never
+     less: min(64px, the whole name). Engines without calc-size() keep the
+     plain shrink; the width-based cap leaves names room there too. */
+  @supports (min-width: calc-size(max-content, size)) {
+    .health-attention-name {
+      min-width: calc-size(max-content, min(size, 64px));
+    }
+  }
+  /* #816 — the state gives way only once the name is at its floor (the
+     name's shrink factor is 1000 to its default 1), and is then cut rather than drawn
+     past the pill's edge. */
   .health-attention-state {
-    flex-shrink: 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     font-family: var(--mono, ui-monospace, monospace);
     font-size: 12px;
-    color: var(--v-down);
+    color: var(--v-down-text);
   }
-  .health-attention-chip[data-status='DEGRADED'] .health-attention-state { color: var(--v-degraded); }
+  .health-attention-chip[data-status='DEGRADED'] .health-attention-state { color: var(--v-degraded-text); }
   .health-attention-state::before { content: '· '; color: var(--v-muted); }
-  :root:not(.dark) .health-attention-pill {
+  /* #818 — "Show only these" wears the pill's fill and edge at rest, so it
+     reads as a button beside the chips; pressed, it keeps the accent fill. */
+  :root:not(.dark) .health-attention-pill,
+  :root:not(.dark) .health-attention-only:not([aria-pressed='true']) {
     background: rgba(255, 255, 255, 0.62);
     border-color: rgba(20, 23, 30, 0.12);
   }
-  .dark .health-attention-pill {
+  .dark .health-attention-pill,
+  .dark .health-attention-only:not([aria-pressed='true']) {
     background: rgba(255, 255, 255, 0.10);
     border-color: rgba(255, 255, 255, 0.14);
   }
@@ -4256,10 +4287,10 @@
     text-overflow: ellipsis;
   }
   .app-grid-tool-statusline[data-status='DOWN'] {
-    color: var(--v-down);
+    color: var(--v-down-text);
   }
   .app-grid-tool-statusline[data-status='DEGRADED'] {
-    color: var(--v-degraded);
+    color: var(--v-degraded-text);
   }
   .app-grid[data-density='list'] .app-grid-tool-statusline {
     flex: 0 0 auto;

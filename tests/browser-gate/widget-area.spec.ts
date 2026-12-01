@@ -326,6 +326,88 @@ test.describe('no layout shift on load (AC-024)', () => {
   }
 });
 
+// #819 (Kare) — the phone health card. The subline held the worst-case
+// reserve (two lines at 390), so a one-line subline sat over a blank line and
+// the gap to the counts was 39.5px, not 20. With a warm cache it holds this
+// user's last loaded subline instead. And at 480px and below the status light
+// sits on the headline's first line, loading and loaded, not on the middle of
+// the headline+subline block.
+async function heldReload(page: Page) {
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  let holding = false;
+  await page.route('**/api/services', async (route) => {
+    if (holding) await held;
+    await route.fallback();
+  });
+  return {
+    reload: async () => {
+      holding = true;
+      await page.reload();
+      await expect(page.getByTestId('health-headline')).toHaveText('Checking services…');
+    },
+    release: () => {
+      holding = false;
+      release();
+    },
+  };
+}
+
+const phoneCard = (page: Page) =>
+  page.evaluate(() => {
+    const sub = document.querySelector('[data-testid="health-subline"]')!;
+    // The text's own lines (the span is a grid item, so its box is the cell).
+    const text = document.createRange();
+    text.selectNodeContents(sub.querySelector('span')!.firstChild!);
+    const lines = new Set(Array.from(text.getClientRects()).map((r) => Math.round(r.top))).size;
+    const metrics = document.querySelector('.health-metrics')!.getBoundingClientRect();
+    const s = sub.getBoundingClientRect();
+    const oneLine = parseFloat(getComputedStyle(sub).lineHeight);
+    const led = document.querySelector('[data-testid="health-led"]')!.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(document.querySelector('[data-testid="health-headline"] > span')!.firstChild!);
+    const first = range.getClientRects()[0];
+    return {
+      lines,
+      sublineH: s.height,
+      oneLine,
+      gap: metrics.top - s.bottom,
+      ledOff: led.top + led.height / 2 - (first.top + first.height / 2),
+    };
+  });
+
+test.describe('phone health card (#819)', () => {
+  test('390: with a warm cache, a one-line subline holds one line and the counts sit 20px below, loading and loaded', async ({ page }) => {
+    await open(page, 390, { role: 'member', info: INFO_OFF });
+    await expect(page.getByTestId('health-headline')).toHaveText('All systems operational');
+    const h = await heldReload(page);
+    await h.reload();
+    const loading = await phoneCard(page);
+    h.release();
+    await expect(page.getByTestId('health-headline')).toHaveText('All systems operational');
+    const loaded = await phoneCard(page);
+    expect(loaded.lines).toBe(1);
+    for (const [when, m] of [['loading', loading], ['loaded', loaded]] as const) {
+      expect(Math.abs(m.sublineH - loaded.oneLine), `${when}: subline ${m.sublineH}px for one ${loaded.oneLine}px line`).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(m.gap - 20), `${when}: subline → counts ${m.gap}px`).toBeLessThanOrEqual(1);
+    }
+  });
+
+  for (const width of [390, 480])
+    test(`${width}: the status light is centred on the headline's first line, loading and loaded`, async ({ page }) => {
+      await open(page, width, { role: 'member', info: INFO_OFF, services: (list) => list.map((s, i) => (i === 2 ? { ...s, ...downFor(6) } : s)) });
+      await expect(page.getByTestId('health-headline')).toHaveText('1 service needs attention');
+      const h = await heldReload(page);
+      await h.reload();
+      const loading = await phoneCard(page);
+      h.release();
+      await expect(page.getByTestId('health-headline')).toHaveText('1 service needs attention');
+      const loaded = await phoneCard(page);
+      expect(Math.abs(loading.ledOff), `loading: ${loading.ledOff}px off`).toBeLessThanOrEqual(1);
+      expect(Math.abs(loaded.ledOff), `loaded: ${loaded.ledOff}px off`).toBeLessThanOrEqual(1);
+    });
+});
+
 test.describe('motion and transparency (AC-026)', () => {
   test('reduced motion: nothing in the widget area animates or transitions', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
