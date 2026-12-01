@@ -42,6 +42,9 @@ test.describe('layout (AC-023)', () => {
       expect(w!.x + w!.w).toBeLessThanOrEqual(h!.x);
       expect(Math.abs(h!.x + h!.w - (area.x + area.w))).toBeLessThanOrEqual(1);
       expect(h!.w).toBeGreaterThan(c!.w + w!.w);
+      // Kare, #772 sign-off: 236 | 316 | the rest.
+      expect(Math.round(c!.w)).toBe(236);
+      expect(Math.round(w!.w)).toBe(316);
       // One row: the cards are as tall as each other.
       expect(Math.abs(c!.h - h!.h)).toBeLessThanOrEqual(1);
       expect(await scrollWidth(page)).toBeLessThanOrEqual(width);
@@ -63,6 +66,37 @@ test.describe('layout (AC-023)', () => {
       expect(await scrollWidth(page)).toBeLessThanOrEqual(width);
     });
   }
+
+  // Kare's sign-off of #772 (comment 21475): at every width from 1024 to 1439
+  // clock and weather share row 1 and health is full width underneath, in its
+  // two columns, as tall as the one-row card at 1440 (173px on her sidecar).
+  // Under the old 1024px one-row breakpoint (before 6800818) health was too
+  // narrow at these widths, stacked inside its card (248/230/202px), and clock
+  // and weather stretched to match; that breakpoint fails this test.
+  test('1024–1439: health keeps its two columns and its one-row height', async ({ page }) => {
+    await open(page, 1440);
+    await expect(page.getByTestId('glance-time')).toBeVisible();
+    await expect(page.getByTestId('glance-weather')).toBeVisible();
+    await expect(page.getByTestId('health-meter')).toBeVisible();
+    const oneRow = (await boxOf(page, 'widget-health'))!.h;
+    for (const width of [1024, 1100, 1280, 1366, 1439]) {
+      await page.setViewportSize({ width, height: 900 });
+      const area = (await boxOf(page, 'widget-area'))!;
+      const [c, w, h] = await Promise.all(['widget-clock', 'widget-weather', 'widget-health'].map((id) => boxOf(page, id)));
+      expect(Math.abs(c!.y - w!.y), `${width}: clock and weather share row 1`).toBeLessThanOrEqual(1);
+      expect(h!.y, `${width}: health is under them`).toBeGreaterThanOrEqual(c!.y + c!.h);
+      expect(Math.abs(h!.w - area.w), `${width}: health is full width`).toBeLessThanOrEqual(1);
+      // Row 1 holds only its own content, not health's height.
+      expect(c!.h, `${width}: clock is not stretched`).toBeLessThan(h!.h);
+      expect(Math.abs(h!.h - oneRow), `${width}: health as tall as at 1440`).toBeLessThanOrEqual(1);
+      const cols = await page.evaluate(() => ({
+        verdictRight: document.querySelector('.health-verdict')!.getBoundingClientRect().right,
+        metricsLeft: document.querySelector('.health-metrics')!.getBoundingClientRect().left,
+      }));
+      expect(cols.metricsLeft, `${width}: metrics sit beside the verdict`).toBeGreaterThanOrEqual(cols.verdictRight);
+      expect(await scrollWidth(page), `${width}: no horizontal scroll`).toBeLessThanOrEqual(width);
+    }
+  });
 
   test('1440, health hidden: clock and weather share the row', async ({ page }) => {
     await open(page, 1440, { hiddenWidgets: ['health'] });

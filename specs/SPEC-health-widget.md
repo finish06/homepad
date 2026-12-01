@@ -1,10 +1,10 @@
 # Spec: Health as a widget
 
 **Spec ID:** SPEC-health-widget
-**Version:** 0.3.0
+**Version:** 0.4.0
 **Created:** 2026-11-27
 **Author:** Claude (Caleb asked 2026-11-27: "The health bar is another widget. How can we migrate the health bar to be like another widget?")
-**Status:** Shipped — 18.8.0 (2026-11-28, #782). API, migration and backups in #769 (7b61625), web in #770 (f7abfb3), Kare's first review fixes in the follow-up PR (#771, #772). Caleb approved the design and took every §12 answer on 2026-11-27. Kare's sign-off on the look (§4.5, OQ-3) is still open.
+**Status:** Shipped — 18.8.0 (2026-11-28, #782). API, migration and backups in #769 (7b61625), web in #770 (f7abfb3), Kare's first review fixes in the follow-up PR (#771, #772). Caleb approved the design and took every §12 answer on 2026-11-27. Kare signed off the look (§4.5, OQ-3) with changes on 2026-11-30 (#772, comment 21475); her two phone changes (#819: the subline reserve and the status light on the first line) shipped in PR #823 (65ef647).
 **Repo:** `Code/homepad` (web app at the root and the API in `api/`)
 **Issues:** #745 (health panel grows on load and moves the page). #720 (health panel as a triage surface) is out of scope; §11 says how this spec leaves room for it.
 **Target version:** 18.8.0 (minor: additive API, old fields kept until 19.0.0)
@@ -262,7 +262,7 @@ ALTER TABLE system_settings ADD COLUMN IF NOT EXISTS health_enabled BOOLEAN NOT 
 
 | ID | Criterion | Priority |
 |----|-----------|----------|
-| AC-023 | Clock, weather and health render in one `WidgetArea` in that order, each in a `.widget` frame with its own test id, laid out as §4.5 at 390, 800, 1440 and 1920px. With nothing visible the area renders no element. No horizontal scroll at any of those widths. | Must |
+| AC-023 | Clock, weather and health render in one `WidgetArea` in that order, each in a `.widget` frame with its own test id, laid out as §4.5 at 390, 800, 1024–1439, 1440 and 1920px. At 1024–1439px health keeps its two columns and the height it has in the one row at 1440px (#772). With nothing visible the area renders no element. No horizontal scroll at any of those widths. | Must |
 | AC-024 | (#745) With the caches matching the loaded state and a fleet that loads "operational" or "attention", the summed `layout-shift` from first paint to loaded is under 0.01 for an admin and a member, with and without `healthDetails` hidden, with clock and weather on and off, at 390, 1440 and 1920px. The window covers the services load, the info read and the clock/weather chunk. | Must |
 | AC-025 | While services load, health draws "Checking services…" inside its reserved height. No spinner or shimmer is added anywhere in the widget area. The App Grid's `loading` predicate and skeleton are unchanged. | Must |
 | AC-026 | With reduced motion, nothing in the widget area animates. With reduced transparency, the `.widget` frames (health included, which has no such rule today) go near-solid like `.app-grid-box` (`index.css:3163-3172`). jest-axe finds no violations in any §6 state. The clock is still not a live region; health keeps `role="status"`. | Must |
@@ -312,7 +312,7 @@ Each AC with code has a test that fails before its change.
 | AC-019, AC-020 | Existing `src/app/StatusBar.test.tsx`, `HealthPanel.test.tsx`, `v13-live-status.test.tsx` run against the health widget. | Unit |
 | AC-021 | `src/app/statusbar-kid.test.tsx`; `tests/browser-gate/kid-board-ipad.spec.ts`; `tests/e2e/no-widget-leak.spec.ts`. | Unit, gate, e2e |
 | AC-022 | `src/app/WidgetArea.test.tsx` (new): with health hidden and off, `ToastContainer`, the bell and the header Updated button still render, and the services poll still runs. | Unit |
-| AC-023 | `src/app/WidgetArea.test.tsx`: order, frames, test ids, nothing rendered when all off. `tests/browser-gate/widget-area.spec.ts` (new): layout at 390, 800, 1440, 1920; no horizontal scroll. | Unit, gate |
+| AC-023 | `src/app/WidgetArea.test.tsx`: order, frames, test ids, nothing rendered when all off. `tests/browser-gate/widget-area.spec.ts` (new): layout at 390, 800, 1024, 1100, 1280, 1366, 1439, 1440, 1920; health's height and two columns below 1440 and the 236/316px clock and weather at 1920 (#772); no horizontal scroll. | Unit, gate |
 | AC-024, AC-025 | `tests/browser-gate/widget-area.spec.ts`: hold `/api/services` and `/api/widgets/info`, observe `layout-shift`, release, sum under 0.01 per the AC-024 matrix. `app-grid-skeleton.spec.ts`: the adult cases move from "inside the grid section" to the page-level sum (closing SPEC-dashboard-empty-loading §8.1). | Gate |
 | AC-026 | `src/app/WidgetArea.test.tsx` jest-axe per §6 state; `widget-area.spec.ts` with `reducedMotion: 'reduce'` and reduced transparency. | Unit, gate |
 | AC-027 | `src/widgets/WidgetsSettings.test.tsx`: Health switch default on, saves `healthEnabled`, calls `onChanged`. | Unit |
@@ -378,8 +378,8 @@ All four answered: Caleb took every recommended answer on 2026-11-27 ("Yep. Go")
 | Role | Who | Status |
 |------|-----|--------|
 | Product | Caleb | Approved 2026-11-27 — took all §12 answers |
-| Design | Kare | Pending — reviewed #770 on 2026-11-27: the shared frame and the settings are right; asked for #771 (reserve) and #772 (one row from 1440), fixed in the follow-up. Sign-off still to do |
-| Implementation | Claude | Built 2026-11-27 — #769, #770 and the follow-up; not released |
+| Design | Kare | Signed with changes 2026-11-30 (#772, comment 21475, on 18.11.0): the layout is right at 1024–1920px; two phone changes (the subline reserve, the status light on the first line) filed as #819 and shipped in PR #823 (65ef647). Reviewed #770 on 2026-11-27 and asked for #771 and #772 |
+| Implementation | Claude | Built 2026-11-27 — #769, #770 and the follow-up; shipped in 18.8.0 |
 
 ## 14. Revision history
 
@@ -388,3 +388,4 @@ All four answered: Caleb took every recommended answer on 2026-11-27 ("Yep. Go")
 | 2026-11-27 | 0.1.0 | Claude | First draft from Caleb's direction of 2026-11-27. |
 | 2026-11-27 | 0.2.0 | Claude | Approved: Caleb took all four §12 answers. |
 | 2026-11-27 | 0.3.0 | Claude | Built (#769, #770). §4.5: one row from 1440px (Kare, #772); the verdict holds a loaded line's height (#771); counts on their own line with details hidden. |
+| 2026-12-01 | 0.4.0 | Claude | Kare signed off the look with changes (#772); her changes (#819) shipped in PR #823. AC-023 gate covers 1024, 1100, 1280, 1366 and 1439px, and the clock and weather widths at 1920px. |
