@@ -1,6 +1,6 @@
 # homepad — Product Requirements Document
 
-**Version:** 0.4.2
+**Version:** 0.4.5
 **Created:** 2026-09-15
 **Updated:** 2026-11-26 (M10 closed; 18.7.0 in production)
 **Author:** Caleb Dunn
@@ -216,6 +216,7 @@ status and detail.
 |---|---|---|---|
 | **Now** | [M7 — Growth: install funnel + launch](milestones/M7-growth-install-funnel.md) | Organic growth plus the launch posts. The 3× by 11-12 target was missed (accepted by Caleb 11-07) | IN_PROGRESS (funnel done; launch waits on Caleb) |
 | **Later** | [M5 — Non-admin arrange](milestones/M5-non-admin-arrange.md) | Per-user tile drag for non-admins (v29 §3.3) — needs a spec first | NOT_STARTED |
+| **Later** | [M12 — UI review, bigger features](milestones/M12-ui-review-bigger-features.md) | Tile status drill-down (#719), command palette actions (#721), edit-mode controls and icons (#723), four product bets (#726). Each needs a decision, then a spec and UX | NOT_STARTED |
 | **Done** | [M11 — 18.8.0 to 18.13.1](milestones/M11-18-8-to-18-13.md) | Recorded after the fact: health widget, demo mode, health triage, remove an app, Favorites, accent colour | COMPLETE (2026-12-01 — 18.13.0 in production, 18.13.1 on the demo) |
 | **Done** | [M2 — QA pipeline reliability](milestones/M2-qa-pipeline-reliability.md) | One reviewer per PR, a per-PR preview for QA (replaced the shared staging slot), a QA browser env that fails only for real | COMPLETE (2026-12-01 — all 8 criteria; #576 closed: staging is http-only by design) |
 | **Done** | [M10 — UI review, first batch (18.7.0)](milestones/M10-ui-review-first-batch.md) | UI quick wins (#725), dashboard empty and loading states (#722), group header count, status and folding (#718) | COMPLETE (2026-11-26 — 18.7.0 in production; Kare's screen checks carried) |
@@ -240,6 +241,8 @@ M2, M3 and M9.
 **M10 closed 2026-11-26:** 18.7.0 (#735, #736, #740, #746, #753; release #758) is in production. No milestone is active. Open: M2 (#576, Joe), M7 (launch posts, Caleb), M5 (needs a spec), #745, and the rest of the UI review (#717, #719–#721, #723, #724, #726).
 
 **M2 closed 2026-12-01** (Caleb): its last criterion was #576, closed as expected behaviour since staging is http-only. Open: M7 (launch posts, Caleb) and M5 (needs a spec). 18.8.0 to 18.13.1 shipped outside any milestone and are now recorded as M11 (Done). No milestone is active.
+
+**M12 added 2026-12-02** (Caleb): the last four open issues from the UI review (#719, #721, #723, #726) moved to M12 under Later and closed, so the issue list could reach zero. The ideas live in the milestone file.
 
 **Decisions are folded into milestones**, not held in a separate queue (Caleb,
 2026-10-11): #368 #172 #295 #449 #200 → M1; #487 → M2; #488 #477 → M4; #403 → M6.
@@ -348,3 +351,4 @@ User docs: `docs/accounts.md`, `docs/kid-accounts.md`,
 | 2026-11-26 | 0.4.2 | roadmap | M10 COMPLETE: 18.7.0 in production (`fd60fa7`). #753 reversed SPEC-group-header-collapse §3.5 on Caleb's call: a failed load no longer lets a fold overwrite the saved set. M10 Now → Done; no milestone active |
 | 2026-12-01 | 0.4.3 | roadmap | M2 COMPLETE on Caleb's call: #576 closed as expected (staging is http-only). M2 Now → Done |
 | 2026-12-01 | 0.4.4 | roadmap | M11 added as Done, recorded after the fact: 18.8.0 to 18.13.1 (#745, #783, #720, #717, #724 and follow-ups). Lists what is carried |
+| 2026-12-02 | 0.4.5 | roadmap | M12 added under Later: #719, #721, #723 and #726 moved from issues to the roadmap (Caleb) |
