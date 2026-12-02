@@ -34,3 +34,8 @@
 
 ## Rules learned this window
 L-022…L-026: one clear owner ask plus a workaround, then slow the check; reserve shared files for parallel builds; verify no Docker after agent runs; measure CI frame cost before adding waits; sync "never waits" tests on events, not time.
+
+## 2026-12-01 — M2 closed
+- M2 (QA pipeline reliability) is COMPLETE on Caleb's call. Its last criterion was #576, closed as expected because staging is http-only.
+- Open milestones: M7 (launch posts, Caleb) and M5 (needs a spec). No milestone is active.
+- 18.8.0 to 18.13.1 shipped outside any milestone. Prod runs 18.13.0 and the demo runs 18.13.1.

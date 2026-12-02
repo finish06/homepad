@@ -214,9 +214,9 @@ status and detail.
 
 | Horizon | Milestone | Goal | Status |
 |---|---|---|---|
-| **Now** | [M2 — QA pipeline reliability](milestones/M2-qa-pipeline-reliability.md) | One reviewer per PR, a per-PR preview for QA (replaced the shared staging slot), a QA browser env that fails only for real | IN_PROGRESS |
 | **Now** | [M7 — Growth: install funnel + launch](milestones/M7-growth-install-funnel.md) | Organic growth plus the launch posts. The 3× by 11-12 target was missed (accepted by Caleb 11-07) | IN_PROGRESS (funnel done; launch waits on Caleb) |
 | **Later** | [M5 — Non-admin arrange](milestones/M5-non-admin-arrange.md) | Per-user tile drag for non-admins (v29 §3.3) — needs a spec first | NOT_STARTED |
+| **Done** | [M2 — QA pipeline reliability](milestones/M2-qa-pipeline-reliability.md) | One reviewer per PR, a per-PR preview for QA (replaced the shared staging slot), a QA browser env that fails only for real | COMPLETE (2026-12-01 — all 8 criteria; #576 closed: staging is http-only by design) |
 | **Done** | [M10 — UI review, first batch (18.7.0)](milestones/M10-ui-review-first-batch.md) | UI quick wins (#725), dashboard empty and loading states (#722), group header count, status and folding (#718) | COMPLETE (2026-11-26 — 18.7.0 in production; Kare's screen checks carried) |
 | **Done** | [M9 — 18.0.1: release follow-ups](milestones/M9-18-0-1-follow-ups.md) | Fix what QA found on the 18.0.0 release, and clean up the spec and doc drift from 17.x–18.0 | COMPLETE (2026-11-25 — 31 issues closed, most in 18.0.1, the last in 18.5.0. Two production checks for Caleb carried) |
 | **Done** | [M4 — Accessibility debt](milestones/M4-accessibility-debt.md) | AA everywhere, starting with the dark-mode login (#379) | COMPLETE (2026-11-25 — 9 issues closed: 6 fixed or built in 18.3.0, 18.4.0 and 18.6.0, 3 already fixed or obsolete. #729 added a dark-mode login gate) |
@@ -237,6 +237,8 @@ M2, M3 and M9.
 **M10 added 2026-11-25** (Caleb's go): the top three of the 2026-11-24 UI review, #725, #722 and #718, plus the dead CSS from #724, as 18.7.0. The rest of #717–#726 stays open in ranked order. M10 was the active milestone until it closed on 2026-11-26.
 
 **M10 closed 2026-11-26:** 18.7.0 (#735, #736, #740, #746, #753; release #758) is in production. No milestone is active. Open: M2 (#576, Joe), M7 (launch posts, Caleb), M5 (needs a spec), #745, and the rest of the UI review (#717, #719–#721, #723, #724, #726).
+
+**M2 closed 2026-12-01** (Caleb): its last criterion was #576, closed as expected behaviour since staging is http-only. Open: M7 (launch posts, Caleb) and M5 (needs a spec). 18.8.0 to 18.13.1 shipped outside any milestone; no milestone is active.
 
 **Decisions are folded into milestones**, not held in a separate queue (Caleb,
 2026-10-11): #368 #172 #295 #449 #200 → M1; #487 → M2; #488 #477 → M4; #403 → M6.
@@ -343,3 +345,4 @@ User docs: `docs/accounts.md`, `docs/kid-accounts.md`,
 | 2026-11-25 | 0.4.0 | roadmap | M10 (UI review, first batch: #725, #722, #718 and #724's dead CSS, target 18.7.0) added to Now as the active milestone. Three draft specs: SPEC-ui-quick-wins, SPEC-dashboard-empty-loading, SPEC-group-header-collapse |
 | 2026-11-25 | 0.4.1 | Caleb Dunn | M10 specs approved: every recommended answer taken. Members no longer see "Add apps" (specs/DECISIONS.md) |
 | 2026-11-26 | 0.4.2 | roadmap | M10 COMPLETE: 18.7.0 in production (`fd60fa7`). #753 reversed SPEC-group-header-collapse §3.5 on Caleb's call: a failed load no longer lets a fold overwrite the saved set. M10 Now → Done; no milestone active |
+| 2026-12-01 | 0.4.3 | roadmap | M2 COMPLETE on Caleb's call: #576 closed as expected (staging is http-only). M2 Now → Done |
