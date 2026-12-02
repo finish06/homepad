@@ -47,6 +47,20 @@ async function setup(page: Page, width: number) {
       });
       mo.disconnect();
     }).observe(document, { childList: true, subtree: true });
+    // #842 — the same for the LOADED grid: its geometry in the first frame it
+    // is in the DOM, before the ResizeObserver's re-render can fix it.
+    const g = window as unknown as { __gridFirst: { x: number; y: number; w: number }[] | null };
+    g.__gridFirst = null;
+    new MutationObserver((_, mo) => {
+      addStyle();
+      const boxes = document.querySelectorAll('[data-testid="app-grid"] > .app-grid-box');
+      if (boxes.length === 0) return;
+      g.__gridFirst = Array.from(boxes).map((b) => {
+        const r = b.getBoundingClientRect();
+        return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width) };
+      });
+      mo.disconnect();
+    }).observe(document, { childList: true, subtree: true });
   });
   let release: (() => void) | null = null;
   let held: Promise<void> | null = null;
@@ -118,5 +132,50 @@ for (const width of [768, 1100, 1440]) {
     // No page-level layout-shift sum here: under load the header row can grow
     // 4-5px as its right-hand controls arrive, which moves the whole page and
     // is not the grid's doing. The box geometry above is the grid's claim.
+  });
+}
+
+// #842 — with no saved shape (first visit, cleared storage, another user's
+// cache) the loaded grid sized its boxes in px from the width AppGrid read at
+// mount. With classic scrollbars that read can come before the page is tall
+// enough to scroll; the scrollbar then takes ~15px, two half boxes no longer
+// fit one row, and they painted stacked until the ResizeObserver's re-render
+// put them side by side. Under load that re-render lands after the data, so
+// here the observer's reports are held back for a moment, which opens the
+// same window every time. The floors are CSS now, as in the skeleton, so the
+// loaded grid's first frame is already its settled geometry.
+for (const width of [768, 1100, 1440]) {
+  test(`${width}px, classic scrollbars, no saved shape: the loaded grid's first frame is its settled geometry`, async ({
+    page,
+  }) => {
+    await setup(page, width);
+    await page.goto('/');
+    await expect(page.getByTestId('app-grid')).toBeVisible();
+    await expect.poll(() => page.evaluate((k) => localStorage.getItem(k), SHAPE_KEY), { timeout: 3000 }).not.toBeNull();
+    const real: Rect[] = await boxRects(page, '[data-testid="app-grid"] > .app-grid-box');
+    expect(await page.evaluate(() => window.innerWidth - document.documentElement.clientWidth)).toBeGreaterThan(0);
+    expect(real).toHaveLength(2);
+    expect(real[1].y).toBe(real[0].y);
+
+    // No saved shape, and a ResizeObserver that reports late, as on a busy page.
+    await page.evaluate((k) => localStorage.removeItem(k), SHAPE_KEY);
+    await page.addInitScript(() => {
+      const Real = window.ResizeObserver;
+      window.ResizeObserver = class extends Real {
+        constructor(cb: ResizeObserverCallback) {
+          super((entries, ro) => setTimeout(() => cb(entries, ro), 1000));
+        }
+      };
+    });
+    await page.reload();
+    await expect(page.getByTestId('app-grid')).toBeVisible();
+    const first = (await page.evaluate(() => (window as unknown as { __gridFirst: Rect[] | null }).__gridFirst))!;
+    expect(first, 'the loaded grid was seen in its first frame').not.toBeNull();
+    expect(first).toHaveLength(real.length);
+    for (let i = 0; i < real.length; i++) {
+      expect(first[i].y - first[0].y, `box ${i + 1} row, first frame`).toBe(real[i].y - real[0].y);
+      expect(first[i].x, `box ${i + 1} left, first frame`).toBe(real[i].x);
+      expect(Math.abs(first[i].w - real[i].w), `box ${i + 1} width, first frame`).toBeLessThanOrEqual(1);
+    }
   });
 }

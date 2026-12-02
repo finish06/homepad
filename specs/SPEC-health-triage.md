@@ -1,7 +1,7 @@
 # Spec: Health as a triage surface
 
 **Spec ID:** SPEC-health-triage
-**Version:** 0.3.3
+**Version:** 0.3.4
 **Created:** 2026-11-28
 **Author:** Claude (Caleb asked 2026-11-28 to build #720 next; this is the spec it needs first)
 **Status:** Approved — Caleb took every recommended answer in §13 on 2026-11-29. **Shipped in 18.10.0** (2026-11-29) — web in #797; the #802 review follow-ups shipped in 18.11.0. §14a records where the build differs from this text. Kare's design sign-off (§14) is still open.
@@ -224,7 +224,7 @@ No new key goes in the hidden-widgets list. The list takes string keys, so a lat
 
 Nothing special. The web app doesn't know it is a demo.
 
-- Demo checks run every 5 minutes, and the API keeps the newest 20. So a demo outage reads in 5-minute steps, and the window is about 100 minutes. Past that the oldest check is about 100 minutes old, so the chip reads "down 1h+" and the tile "Offline · 100+ min".
+- Demo checks run every 5 minutes, and the API keeps the newest 20. So a demo outage reads in 5-minute steps, and the window is about 100 minutes. Past that the oldest check is about 100 minutes old, so the chip reads "down 1h+" and the tile "Offline · 1h+" (#821).
 - The demo board is 52 public sites, so it is usually all up and the row rarely shows there. Don't fake an outage in the seed to show the feature. The demo shows real status (SPEC-demo-mode §3).
 - The filter is browser state, so the 6-hour reset has nothing to clear.
 - No new route, so no new demo guard.
@@ -245,7 +245,7 @@ What exists:
 - No success in the window: `since` is the oldest check's timestamp and `atLeast` is true.
 - No checks, or a bad timestamp: `null`.
 
-The tile's status line ("Offline · 6 min", Compact and List) and the chip both call it. That is the "two surfaces" rule: one function, so they can't disagree. One small visible change: when the whole window failed, the tile reads "Offline · N+ min", where N is the floored minutes since the oldest check, and today it reads just "Offline" (OQ-7a). On a 1-minute interval that is about "Offline · 20+ min"; on the demo's 5 minutes, about "Offline · 100+ min".
+The tile's status line ("Offline · 6m", Compact and List) and the chip both call it. That is the "two surfaces" rule: one function, so they can't disagree. Since #821 they also share the rollup (`outageDuration`: floored minutes, then hours, then days), so they say the same words. One small visible change: when the whole window failed, the tile reads the oldest check's age plus "+", where today it reads just "Offline" (OQ-7a). On a 1-minute interval that is about "Offline · 20m+"; on the demo's 5 minutes, about "Offline · 1h+".
 
 How big is the window? 20 times the Gatus check interval. Homepad doesn't control that. At a 1-minute interval it is 20 minutes. At the demo's 5 minutes it is 100 minutes.
 
@@ -292,7 +292,7 @@ How big is the window? 20 times the Gatus check interval. Homepad doesn't contro
 | AC-002 | Order: DOWN before DEGRADED; DOWN by `since`, latest first, a failed window sorting by its oldest check like any other (a known start first on a tie), then no checks; DEGRADED by `responseTimeMs` high to low (missing counts as 0); ties by name. The order is the same on every render with the same data. | Must |
 | AC-003 | Each chip shows a dot, the name and the short state from the §4.1 table. Durations floor to minutes, hours or days. `atLeast` shows the floored time since the oldest check plus "+", with no fixed window; under 1 minute it is just "down" (chip) and "Offline" (tile), never "0m+". Latency uses `formatLatency`. | Must |
 | AC-004 | Cap: 1 named chip at 480px and below, 2 at 481–1023px, 3 from 1024px (#816). Past the cap, "+N more" opens the DOWN quick-peek popover. The popover remembers its opener apart from its bucket: Escape returns focus to whichever of "+N more" or the "N DOWN" count chip opened it, and only that one has `aria-expanded="true"`. | Must |
-| AC-005 | The chip's duration and the tile's "Offline · N min" come from one helper, `outageSince`. For the same service and clock, both give the same minutes. With the whole window failed, both say "+" after the oldest check's age (OQ-7a). | Must |
+| AC-005 | The chip's duration and the tile's "Offline · 6m" come from one helper, `outageSince`, and one rollup, `outageDuration` (#821). For the same service and clock, both give the same time in the same words ("6m", "2h", "1d"). With the whole window failed, both say "+" after the oldest check's age (OQ-7a). | Must |
 | AC-005a | A poll's `responseTimeMs` replaces the one in the list (`mergeStatuses`); a poll without it removes it. A service that goes from UP at 41 ms to DEGRADED at 2400 ms reads "slow 2.4 s", not "41 ms". | Must |
 | AC-006 | The duration on a chip moves with the panel's one-second clock and changes at most once a minute. No new timer, no new request. | Must |
 
@@ -368,7 +368,7 @@ Each test fails before its change.
 | TC-002 | AC-002 | Shuffled input gives one fixed order: DOWN newest `since` first (an `atLeast` 20 min old before a known start 60 min old), no checks, DEGRADED by latency (a missing one last), name ties. | `src/app/attention.test.ts` (new) | Unit |
 | TC-003 | AC-003 | Labels: 30 s → "down", 6 min → "down 6m", 125 min → "down 2h", 3 days → "down 3d", window failed with the oldest check 20 min old → "down 20m+", with it 100 min old → "down 1h+", 2400 ms → "slow 2.4 s". | `src/app/attention.test.ts` | Unit |
 | TC-004 | AC-004 | 5 in attention at 1280px: 3 chips + "+2 more"; at 390px: 2 + "+3 more". "+N more" opens `status-peek-popover`: it has `aria-expanded="true"`, the "N DOWN" chip `false`; Escape returns focus to "+N more". Opened from the count chip instead: Escape returns focus there. Count chip pressed while "+N more" holds it open: stays open, the count chip is now the opener. | `StatusBar.attention.test.tsx` | Unit |
-| TC-005 | AC-005 | `outageSince` cases (newest success, no success, no checks, bad timestamp). For the same service and `now`, `tileStatusLine` and the chip show the same minutes. Window failed: tile "Offline · 20+ min" with the oldest check 20 min old, "Offline · 100+ min" with it 100 min old. | `src/grid/tileStatus.test.ts` | Unit |
+| TC-005 | AC-005 | `outageSince` cases (newest success, no success, no checks, bad timestamp). For the same service and `now`, `tileStatusLine` and the chip show the same time in the same words. Window failed: tile "Offline · 20m+" with the oldest check 20 min old, "Offline · 1h+" with it 100 min old. Rollup (#821): 6 min "6m", 125 min "2h", 1560 min "1d", failed 1560 min "1d+". | `src/grid/tileStatus.test.ts` | Unit |
 | TC-005a | AC-005a | `mergeStatuses`: UP 41 ms → DEGRADED 2400 ms carries 2400; a poll without `responseTimeMs` removes it; same status, checks, widget and latency still returns the same array. | `src/services.test.tsx` | Unit |
 | TC-006 | AC-006 | Fake timers: the label moves from 6m to 7m after 60 s with no fetch. | `StatusBar.attention.test.tsx` | Unit |
 | TC-007 | AC-007, AC-010 | Chip press focuses the right `tool-link` in `app-grid` (not Recently opened), adds `.is-located`, removes it after 2 s. Missing tile: focus stays on the chip. | `src/grid/app-grid-locate.test.tsx` (new) | Unit |
@@ -426,7 +426,7 @@ Gates: `npm run lint`, `npm run build`, `npx vitest run`, `npm run test:gate`, `
 
 - **SPEC-health-widget AC-020:** "no chips" means the count chips. The attention row may show with details hidden. Note it in that spec when this ships.
 - **SPEC-health-widget AC-024:** the matrix gains an attention fleet (TC-020).
-- **SPEC-tile-density:** "Offline" with no number becomes "Offline · N+ min" when the whole window failed (OQ-7a).
+- **SPEC-tile-density:** "Offline" with no number becomes "Offline · 20m+" (the oldest check's age, rolled up like the chip since #821) when the whole window failed (OQ-7a).
 - **#726 item 2:** built here without auto-enter. The rest of #726 is untouched.
 
 ## 13. Open questions
@@ -442,7 +442,7 @@ Each has a recommended answer.
 | OQ-5 | Should "Show only these" survive a reload? | **No.** Session only, as #720 asks. After a reload you see the full grid, and the chips are one press away. |
 | OQ-6 | Turn the filter on by itself when an outage starts (#726 item 2)? | **No, not now.** Changing the grid without a press is surprising, more so on a wall display. Revisit after people have used the manual switch. |
 | OQ-7 | In STALE, hide the chips and turn off the filter? | **Yes.** The panel has just said its data is too old to trust. A chip counting "down 22m" would say the opposite. The count chips and faded meter stay as today. |
-| OQ-7a | When all 20 checks failed, show an at-least label on the chip and the tile, instead of the tile's plain "Offline" today? The label is the floored time since the oldest check, plus "+": "down 20m+" / "Offline · 20+ min" on a 1-minute interval, "down 1h+" / "Offline · 100+ min" on the demo's 5 minutes. | **Yes, both.** One helper, one answer, and "at least" is true where a missing number hides how long it has been. |
+| OQ-7a | When all 20 checks failed, show an at-least label on the chip and the tile, instead of the tile's plain "Offline" today? The label is the floored time since the oldest check, plus "+": "down 20m+" / "Offline · 20m+" on a 1-minute interval, "down 1h+" / "Offline · 1h+" on the demo's 5 minutes. (The tile said "20+ min" / "100+ min" until #821 rolled it up like the chip.) | **Yes, both.** One helper, one answer, and "at least" is true where a missing number hides how long it has been. |
 | OQ-8 | Add a real `statusSince` from the API (Gatus `events`), for exact times and slow-since? | **Not for #720.** The 20 checks are enough to ship. File it as a follow-up if "+" shows up too often in practice. It needs a demo fallback, since the demo snapshot has no events. |
 | OQ-9 | Do kids get "Show only these"? | **No.** Kids rarely see health at all. When they do, chips and locate are enough, and the kid board stays one simple view. |
 
@@ -461,7 +461,7 @@ Recorded at build time (#797). None of these changes an answer in §13.
 - **Chip names use `aria-label`, not `sr-only` pieces (AC-026).** The name is exactly "Go to {name}, {state in words}" as specified. Built from `sr-only` spans around the visible name, jsdom's name computation put a space before the comma ("Go to Sonarr , down…"), and a browser can do the same. An `aria-label` can't. It starts with the visible name, so voice control still matches. The visible short state stays `aria-hidden`.
 - **A tile that recovers while filtered keeps focus in the grid (addition to §4.4).** In the filtered grid, a poll removes a tile that recovered. If focus was on it, focus would drop to `<body>`. Now, if other tiles are left, focus goes to the first of them. If none are left (attention reached 0, so the filter turns off), focus goes back to that same tile once the full grid draws it. If focus moved somewhere real in between, nothing moves.
 - **The bar is not a live region (AC-014).** A `role="status"` region that mounts with its text already inside is often not read. So "Showing only apps that need attention." goes in `attention-filter-announce`, the region that already exists, and the bar is plain. Arranging clears the announcer, as §4.4 says it makes no announcement.
-- **Units on the tile vs the chip (AC-005).** Both come from `outageSince`, so they give the same minutes. The tile keeps SPEC-tile-density's minutes at any length ("Offline · 1560 min", and "Offline · 100+ min" as OQ-7a says). The chip rolls up to hours and days ("down 1d"). That is what the two tables in this spec say. If the tile should roll up too, that is a follow-up for Kare.
+- **Units on the tile vs the chip (AC-005).** Both come from `outageSince`, so they give the same minutes. As built in #797 the tile kept SPEC-tile-density's minutes at any length ("Offline · 1560 min") while the chip rolled up ("down 1d"). Kare recommended the rollup for the tile too (#821), and Caleb approved it: the tile now uses the chip's `outageDuration` ("Offline · 6m / 2h / 1d", "1h+" for a failed window), so the two say the same words. The tile's status line has no spoken form of its own (the link's name is the app's name and the pip says the status); if one is added, it follows the chip ("down for 1 day").
 - **Entry CSS paid for by the changelog (AC-031).** Main had 1 byte of entry-CSS headroom (20,499 of 20,500 B gzip). The row, the bar and the locate mark are paid for by moving the changelog overlay's rules from `src/index.css` to `src/app/changelog.css`, which loads with the lazy ChangelogOverlay chunk (1,211 B). Entry CSS is now 20,350 B. Entry JS is 100,035 B (+2,895). Budgets are unchanged; `bundle-budget.test.ts` records the measurement.
 - **The mark is an outline, not a ring shadow (§4.3).** `.is-located` draws a 3px accent `outline` on the tile, so it doesn't replace the tile's own shadow. It fades over 2 s; under reduced motion there is no animation (TC-009 checks `animation-name: none`).
 - **TC-023's contrast and target checks run axe-core in the gate** (`color-contrast` and `target-size`, light and dark) instead of a hand-measured ratio. The row sits on glass, and axe composites the backgrounds.
@@ -486,3 +486,4 @@ From the follow-up to #797's last review (§13 answers unchanged):
 | 2026-11-29 | 0.3.1 | Claude | #797 review follow-up: §14a adds arranging, the locate notice, focus as the filter turns on, `onVariant`'s shape and clearing `locate`. |
 | 2026-11-30 | 0.3.2 | Claude | #812: §14a adds focus on a chevron, a box title or Recently opened as the filter turns on. |
 | 2026-11-30 | 0.3.3 | Claude | #814 review: §14a gives one fallback order for focus the filter takes away, for tiles too (a box folded again, a tile's box-mates). |
+| 2026-12-02 | 0.3.4 | Claude | #821: the tile's outage time rolls up like the chip (§5, §11, §12, AC-005, TC-005, OQ-7a, §14a). |

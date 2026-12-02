@@ -49,9 +49,21 @@ export default function LauncherTrigger() {
       </svg>
       {/* Label + chord hint: hidden on phones (icon-only), shown at ≥640px (§9).
           #774 — when the header is tight the label truncates; the pill never
-          slides under its neighbours. */}
+          slides under its neighbours.
+          #844 — below 700px the long web-search label was cut ("Search apps
+          an…"), so there the pill says "Search…", as with web search off (CSS
+          picks one, index.css). The button's name is its aria-label either way. */}
       <span data-testid="launcher-trigger-hint" className="launcher-trigger-hint hidden min-w-0 sm:flex">
-        <span className="launcher-trigger-placeholder min-w-0 truncate">{web ? 'Search apps and the web' : 'Search…'}</span>
+        <span className="launcher-trigger-placeholder min-w-0 truncate">
+          {web ? (
+            <>
+              <span className="launcher-trigger-label-short">Search…</span>
+              <span className="launcher-trigger-label-long">Search apps and the web</span>
+            </>
+          ) : (
+            'Search…'
+          )}
+        </span>
         <kbd className="launcher-trigger-kbd flex-none">{isMac() ? '⌘K' : 'Ctrl K'}</kbd>
       </span>
     </button>

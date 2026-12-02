@@ -1,7 +1,7 @@
 import type { Service } from '../api';
 
 // SPEC-tile-density §status-line — the compact/list tile's second line ("Online ·
-// 41 ms", "Slow · 1.9 s", "Offline · 6 min", "Not monitored").
+// 41 ms", "Slow · 1.9 s", "Offline · 6m", "Not monitored").
 //
 // THE ONE REAL CONSTRAINT (OQ-6): GET /api/services carries no response time today
 // (Service.responseTimeMs is optional and currently absent). So the line DEGRADES
@@ -48,6 +48,23 @@ export function outageMinutes(o: OutageSince, nowMs: number): number {
   return Math.max(0, Math.floor((nowMs - o.since) / 60_000));
 }
 
+const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
+
+// The outage time in the chip's words, for the tile and the chip alike
+// (#821): outageMinutes rolled up and floored, never rounded up: minutes
+// under an hour, hours under a day, then days. `short` is what they show
+// ("6m", "2h", "1d"), `spoken` the same in words ("6 minutes", "1 day").
+// Under a minute: null, so neither ever says "0m". It lives here, not in
+// src/app/attention.ts, because attention.ts already imports this file.
+export function outageDuration(m: number): { short: string; spoken: string } | null {
+  if (m < 1) return null;
+  if (m < 60) return { short: `${m}m`, spoken: plural(m, 'minute') };
+  const h = Math.floor(m / 60);
+  if (h < 24) return { short: `${h}h`, spoken: plural(h, 'hour') };
+  const d = Math.floor(h / 24);
+  return { short: `${d}d`, spoken: plural(d, 'day') };
+}
+
 export function tileStatusLine(service: Service, nowMs: number): string {
   const ms = service.responseTimeMs;
   const latency = typeof ms === 'number' && Number.isFinite(ms) ? formatLatency(ms) : null;
@@ -59,13 +76,12 @@ export function tileStatusLine(service: Service, nowMs: number): string {
       // title keep "DEGRADED" (assistive output is unchanged).
       return latency ? `Slow · ${latency}` : 'Slow';
     case 'DOWN': {
-      // Minutes on the tile at any length ("Offline · 1560 min"), the chip
-      // rolls up to hours and days ("down 1d"): both are the same minutes
-      // from outageSince (AC-005); the units are the two specs' own
-      // (SPEC-tile-density's line, SPEC-health-triage §4.1 and OQ-7a).
+      // #821 — the chip's words: "Offline · 6m / 2h / 1d", and "20m+" when
+      // the whole window failed (OQ-7a). Same minutes (outageSince, AC-005),
+      // same rollup (outageDuration), so tile and chip can't disagree.
       const o = outageSince(service);
-      const mins = o ? outageMinutes(o, nowMs) : 0;
-      return o && mins >= 1 ? `Offline · ${mins}${o.atLeast ? '+' : ''} min` : 'Offline';
+      const d = o ? outageDuration(outageMinutes(o, nowMs)) : null;
+      return o && d ? `Offline · ${d.short}${o.atLeast ? '+' : ''}` : 'Offline';
     }
     case 'NOT_MONITORED':
       return 'Not monitored';

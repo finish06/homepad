@@ -110,6 +110,8 @@ const SPAN_LABEL: Record<(typeof SPANS)[number], { glyph: string; name: string }
 // useViewportWidth tracks window.innerWidth so the width selector can offer a
 // --w that would render off-screen as DISABLED (A1 D-3). The ≤640px mobile
 // behavior itself is pure CSS now (D-4) — no JS width cap is needed.
+// #842 — box floors are CSS now (boxFloorCss), so this width no longer sizes
+// a box. It decides only which boxes are alone in their row (R4).
 function readViewportWidth(): number {
   return document.documentElement.clientWidth || window.innerWidth || 1024;
 }
@@ -1043,22 +1045,22 @@ export default function AppGrid({
             {/* §4.2 — first, and outside the drag area: it can't be dragged
                 and no box can be dropped before it. */}
             {favBox && (
-              <BoxCard key={favBox.id} box={favBox} isAdmin={isAdmin} viewportWidth={viewportWidth} editing={editing} arranging={arranging} lone={loneById.get(favBox.id) ?? false} onWidth={changeWidth} onToggleFavorite={onToggleFavorite} onEdit={openEdit} onOpenIframe={openIframe} onRename={onRenameBox} onDelete={onDeleteBox} showUptimeDisplay={showUptimeDisplay} density={density} />
+              <BoxCard key={favBox.id} box={favBox} isAdmin={isAdmin} editing={editing} arranging={arranging} lone={loneById.get(favBox.id) ?? false} onWidth={changeWidth} onToggleFavorite={onToggleFavorite} onEdit={openEdit} onOpenIframe={openIframe} onRename={onRenameBox} onDelete={onDeleteBox} showUptimeDisplay={showUptimeDisplay} density={density} />
             )}
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
               <SortableContext items={sortableBoxes.map((b) => b.id)} strategy={rectSortingStrategy}>
                 {sortableBoxes.map((box) => (
-                  <SortableBox key={box.id} box={box} isAdmin={isAdmin} viewportWidth={viewportWidth} editing={editing} arranging={arranging} lone={loneById.get(box.id) ?? false} onWidth={changeWidth} onToggleFavorite={onToggleFavorite} onEdit={openEdit} onOpenIframe={openIframe} onRename={onRenameBox} onDelete={onDeleteBox} showUptimeDisplay={showUptimeDisplay} density={density} sensors={sensors} onTileDragEnd={onTileDragEnd} setAnnounce={setAnnounce} {...emptyProps} />
+                  <SortableBox key={box.id} box={box} isAdmin={isAdmin} editing={editing} arranging={arranging} lone={loneById.get(box.id) ?? false} onWidth={changeWidth} onToggleFavorite={onToggleFavorite} onEdit={openEdit} onOpenIframe={openIframe} onRename={onRenameBox} onDelete={onDeleteBox} showUptimeDisplay={showUptimeDisplay} density={density} sensors={sensors} onTileDragEnd={onTileDragEnd} setAnnounce={setAnnounce} {...emptyProps} />
                 ))}
               </SortableContext>
             </DndContext>
             {uncatBox && (
-              <BoxCard key="__uncat__" box={uncatBox} isAdmin={isAdmin} viewportWidth={viewportWidth} editing={editing} arranging={arranging} lone={loneById.get(uncatBox.id) ?? false} onWidth={changeWidth} onToggleFavorite={onToggleFavorite} onEdit={openEdit} onOpenIframe={openIframe} onRename={onRenameBox} onDelete={onDeleteBox} showUptimeDisplay={showUptimeDisplay} density={density} sensors={sensors} onTileDragEnd={onTileDragEnd} setAnnounce={setAnnounce} {...emptyProps} />
+              <BoxCard key="__uncat__" box={uncatBox} isAdmin={isAdmin} editing={editing} arranging={arranging} lone={loneById.get(uncatBox.id) ?? false} onWidth={changeWidth} onToggleFavorite={onToggleFavorite} onEdit={openEdit} onOpenIframe={openIframe} onRename={onRenameBox} onDelete={onDeleteBox} showUptimeDisplay={showUptimeDisplay} density={density} sensors={sensors} onTileDragEnd={onTileDragEnd} setAnnounce={setAnnounce} {...emptyProps} />
             )}
           </>
         ) : (
           viewBoxes.map((box) => (
-            <BoxCard key={box.id || '__uncat__'} box={box} isAdmin={isAdmin} viewportWidth={viewportWidth} editing={editing} arranging={arranging} lone={loneById.get(box.id) ?? false} onWidth={changeWidth} onToggleFavorite={onToggleFavorite} onEdit={openEdit} onOpenIframe={openIframe} onRename={onRenameBox} onDelete={onDeleteBox} showUptimeDisplay={showUptimeDisplay} density={density} collapsed={isCollapsed(box)} onToggleCollapse={canFold(box) ? toggleCollapsed : undefined} {...emptyProps} />
+            <BoxCard key={box.id || '__uncat__'} box={box} isAdmin={isAdmin} editing={editing} arranging={arranging} lone={loneById.get(box.id) ?? false} onWidth={changeWidth} onToggleFavorite={onToggleFavorite} onEdit={openEdit} onOpenIframe={openIframe} onRename={onRenameBox} onDelete={onDeleteBox} showUptimeDisplay={showUptimeDisplay} density={density} collapsed={isCollapsed(box)} onToggleCollapse={canFold(box) ? toggleCollapsed : undefined} {...emptyProps} />
           ))
         )}
         {addButton}
@@ -1135,17 +1137,17 @@ function emptyBoxLine(isAdmin: boolean, dashboardEmpty: boolean): string {
 //             the floor. A LONE box (alone in its row, R4) lifts this to 100%; an
 //             EMPTY box keeps grow 0 + floor cap so it never balloons.
 // The ≤640px mobile behavior (full-width box, 2-col shrink) is pure CSS (D-4).
-// `floorPx` is a number for BoxCard; the skeleton passes boxFloorCss (#773),
-// the same floor in CSS, so its first frame needs no measured width.
-function boxFlexStyle(span: number, floorPx: number | string, count: number, lone: boolean): React.CSSProperties {
+// The floor is boxFloorCss: boxWidthPx in CSS, over the row's real width. The
+// skeleton (#773) and the loaded grid (#842) both use it, so neither's first
+// frame depends on a width read at mount, before a classic scrollbar appears.
+function boxFlexStyle(span: number, count: number, lone: boolean): React.CSSProperties {
   const hasApps = count > 0;
-  const max = contentMaxPx(count);
+  const floor = boxFloorCss(span);
   return {
     ['--w' as string]: span,
-    ['--floor' as string]: typeof floorPx === 'number' ? `${floorPx}px` : floorPx,
+    ['--floor' as string]: floor,
     ['--grow' as string]: hasApps ? count : 0,
-    ['--cap' as string]:
-      lone && hasApps ? '100%' : typeof floorPx === 'number' ? `${Math.max(floorPx, max)}px` : `max(${floorPx}, ${max}px)`,
+    ['--cap' as string]: lone && hasApps ? '100%' : `max(${floor}, ${contentMaxPx(count)}px)`,
   };
 }
 
@@ -1197,9 +1199,9 @@ function GridSkeleton({
       <div className="app-grid" data-density={density} aria-hidden="true">
         {shown.boxes.map((b, i) => {
           const hasApps = b.count > 0;
-          // #773 — the floor in CSS: `floors` (from the mount-time width) only
-          // decides which boxes are alone in their row.
-          const style = boxFlexStyle(b.span, boxFloorCss(b.span), b.count, rowCounts[i] === 1);
+          // #773 — the floor is CSS (boxFlexStyle): `floors` (from the
+          // mount-time width) only decides which boxes are alone in their row.
+          const style = boxFlexStyle(b.span, b.count, rowCounts[i] === 1);
           return (
             <section
               key={i}
@@ -1266,7 +1268,6 @@ type BoxSortable = {
 function BoxCard({
   box,
   isAdmin,
-  viewportWidth,
   editing,
   arranging,
   lone,
@@ -1289,7 +1290,6 @@ function BoxCard({
 }: {
   box: Box;
   isAdmin: boolean;
-  viewportWidth: number;
   editing: boolean;
   // v29 — arrange mode (ANY user). Gates the personal ★ control.
   arranging: boolean;
@@ -1338,9 +1338,9 @@ function BoxCard({
   const [renamingBusy, setRenamingBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   // --w / --floor / --grow / --cap — see boxFlexStyle. §10.4: the floor is the
-  // span's share of the CURRENT frame, so it tracks resizes.
-  const floorPx = boxWidthPx(box.width, frameContentPx(viewportWidth));
-  const style = boxFlexStyle(box.width, floorPx, box.tools.length, lone);
+  // span's share of the row, in CSS, so it tracks resizes and the scrollbar
+  // from the first frame (#842).
+  const style = boxFlexStyle(box.width, box.tools.length, lone);
   if (sortable) {
     style.transform = CSS.Transform.toString(sortable.transform);
     style.transition = sortable.transition;
@@ -1788,7 +1788,6 @@ function SortableTile({
 function SortableBox({
   box,
   isAdmin,
-  viewportWidth,
   editing,
   arranging,
   lone,
@@ -1808,7 +1807,6 @@ function SortableBox({
 }: {
   box: Box;
   isAdmin: boolean;
-  viewportWidth: number;
   editing: boolean;
   // v29 — arrange mode (ANY user). Gates the personal ★ control.
   arranging: boolean;
@@ -1834,7 +1832,6 @@ function SortableBox({
     <BoxCard
       box={box}
       isAdmin={isAdmin}
-      viewportWidth={viewportWidth}
       editing={editing} arranging={arranging}
       lone={lone}
       onWidth={onWidth}
@@ -2154,7 +2151,7 @@ function ToolLink({
               when Service.responseTimeMs is present (graceful degradation, OQ-6).
               Rendered only in compact/list — Large is the legacy name-only tile.
               The pip (above) still carries the a11y status; this line is the
-              human-readable "Slow"/"Offline · Nm"/latency read (OQ-8). */}
+              human-readable "Slow"/"Offline · 6m"/latency read (OQ-8). */}
           {density !== 'large' && (
             <span
               className="app-grid-tool-statusline"

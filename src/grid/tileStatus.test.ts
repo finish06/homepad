@@ -49,13 +49,13 @@ describe('SPEC-tile-density — tileStatusLine', () => {
   });
 
   it('AC-DEN-012 — DOWN reads "Offline" and derives the outage duration from uptimeChecks', () => {
-    // Newest successful check was 6 minutes before NOW → "Offline · 6 min".
+    // Newest successful check was 6 minutes before NOW → "Offline · 6m" (#821).
     const sixMinAgo = new Date(NOW - 6 * 60_000).toISOString();
     const line = tileStatusLine(
       svc({ status: 'DOWN', uptimeChecks: [{ success: true, timestamp: sixMinAgo }, { success: false, timestamp: new Date(NOW).toISOString() }] }),
       NOW,
     );
-    expect(line).toBe('Offline · 6 min');
+    expect(line).toBe('Offline · 6m');
   });
 
   it('AC-DEN-012 — DOWN with no successful check to measure from reads "Offline" alone', () => {
@@ -83,7 +83,7 @@ describe('SPEC-tile-density — tileStatusLine', () => {
 });
 
 // SPEC-health-triage §5 — one helper, `outageSince`, for the tile's
-// "Offline · N min" and the health chip's "down 6m" (the two-surfaces rule).
+// "Offline · 6m" and the health chip's "down 6m" (the two-surfaces rule).
 describe('SPEC-health-triage — outageSince (TC-005)', () => {
   const at = (min: number) => new Date(NOW - min * 60_000).toISOString();
   const checks = (...c: [boolean, number][]) => c.map(([success, min]) => ({ success, timestamp: at(min) }));
@@ -107,23 +107,63 @@ describe('SPEC-health-triage — outageSince (TC-005)', () => {
 
   it('window failed: the tile says the oldest check\'s age with "+" (OQ-7a), never a fixed window', () => {
     const oneMin = svc({ status: 'DOWN', uptimeChecks: checks([false, 20], [false, 0]) });
-    expect(tileStatusLine(oneMin, NOW)).toBe('Offline · 20+ min');
+    expect(tileStatusLine(oneMin, NOW)).toBe('Offline · 20m+');
     const demo = svc({ status: 'DOWN', uptimeChecks: checks([false, 100], [false, 0]) });
-    expect(tileStatusLine(demo, NOW)).toBe('Offline · 100+ min');
+    expect(tileStatusLine(demo, NOW)).toBe('Offline · 1h+');
     const fresh = svc({ status: 'DOWN', uptimeChecks: [{ success: false, timestamp: new Date(NOW - 30_000).toISOString() }] });
     expect(tileStatusLine(fresh, NOW)).toBe('Offline');
   });
 
-  it('tile and chip give the same minutes for the same service and clock (AC-005)', () => {
+  it('tile and chip say the same time in the same words for the same service and clock (AC-005, #821)', () => {
     for (const s of [
       svc({ name: 'A', status: 'DOWN', uptimeChecks: checks([true, 6], [false, 0]) }),
       svc({ name: 'B', status: 'DOWN', uptimeChecks: checks([false, 20], [false, 0]) }),
       svc({ name: 'C', status: 'DOWN', uptimeChecks: checks([true, 45], [false, 0]) }),
+      svc({ name: 'D', status: 'DOWN', uptimeChecks: checks([true, 125], [false, 0]) }),
+      svc({ name: 'E', status: 'DOWN', uptimeChecks: checks([true, 1560], [false, 0]) }),
+      svc({ name: 'F', status: 'DOWN', uptimeChecks: checks([false, 100], [false, 0]) }),
     ]) {
-      const tileMin = tileStatusLine(s, NOW).match(/(\d+)\+? min/)![1];
-      const chip = attentionList([s], NOW)[0].short;
-      expect(chip).toBe(`down ${tileMin}m${s.name === 'B' ? '+' : ''}`);
+      const tile = tileStatusLine(s, NOW).replace(/^Offline · /, '');
+      const chip = attentionList([s], NOW)[0].short.replace(/^down /, '');
+      expect(tile).toBe(chip);
     }
+  });
+});
+
+// #821 (Kare) — the tile rolls the outage up like the chip: floored minutes,
+// then hours, then days, with "+" when the whole window failed. "Offline ·
+// 1560 min" made you do arithmetic, and next to "down 1d" read as a second
+// number.
+describe('SPEC-health-triage — the tile\'s outage rolls up like the chip (#821)', () => {
+  const at = (min: number) => new Date(NOW - min * 60_000).toISOString();
+  const down = (min: number, failed = false) =>
+    svc({
+      status: 'DOWN',
+      uptimeChecks: failed
+        ? [{ success: false, timestamp: at(min) }, { success: false, timestamp: at(0) }]
+        : [{ success: true, timestamp: at(min) }, { success: false, timestamp: at(0) }],
+    });
+
+  it('minutes under an hour: 6m', () => {
+    expect(tileStatusLine(down(6), NOW)).toBe('Offline · 6m');
+    expect(tileStatusLine(down(59), NOW)).toBe('Offline · 59m');
+  });
+  it('hours under a day, floored: 2h', () => {
+    expect(tileStatusLine(down(60), NOW)).toBe('Offline · 1h');
+    expect(tileStatusLine(down(125), NOW)).toBe('Offline · 2h');
+    expect(tileStatusLine(down(24 * 60 - 1), NOW)).toBe('Offline · 23h');
+  });
+  it('then days, floored: 1560 min is 1d', () => {
+    expect(tileStatusLine(down(1560), NOW)).toBe('Offline · 1d');
+    expect(tileStatusLine(down(3 * 24 * 60 + 600), NOW)).toBe('Offline · 3d');
+  });
+  it('a failed window: the oldest check\'s age, rolled up, plus "+"', () => {
+    expect(tileStatusLine(down(20, true), NOW)).toBe('Offline · 20m+');
+    expect(tileStatusLine(down(100, true), NOW)).toBe('Offline · 1h+');
+    expect(tileStatusLine(down(1560, true), NOW)).toBe('Offline · 1d+');
+  });
+  it('under a minute: just "Offline", never "0m"', () => {
+    expect(tileStatusLine(down(0), NOW)).toBe('Offline');
   });
 });
 

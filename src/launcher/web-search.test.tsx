@@ -160,6 +160,14 @@ describe('the header pill (UX §5)', () => {
     expect(pill(INFO)).toHaveTextContent('Search apps and the web');
   });
 
+  // #844 — CSS shows the short one below 700px (the browser gate measures it).
+  it('carries the short "Search…" too, for narrow headers; the button name stays whole', () => {
+    const hint = pill(INFO);
+    expect(hint.querySelector('.launcher-trigger-label-short')).toHaveTextContent(/^Search…$/);
+    expect(hint.querySelector('.launcher-trigger-label-long')).toHaveTextContent(/^Search apps and the web$/);
+    expect(screen.getByTestId('launcher-trigger')).toHaveAccessibleName('Open quick launcher');
+  });
+
   it('stays as today while it is off or unknown', () => {
     expect(pill({ ...INFO, search: { ...INFO.search, enabled: false } })).toHaveTextContent('Search…');
   });

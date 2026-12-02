@@ -57,3 +57,28 @@ for (const [label, info] of [
     });
   }
 }
+
+// #844 — at 640px with web search on, the pill gave way to its neighbours
+// (#774) and cut its label to "Search apps an…". Below 700px the pill says
+// "Search…", as when web search is off; from 700px it says the long label.
+// Either way it is never cut, and the button's accessible name stays whole.
+for (const width of [640, 680, 699, 700, 768, 1024]) {
+  test(`${width}px, web search on: the pill's label is never cut short (#844)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1024 });
+    await mockWidgets(page, { role: 'admin', info: INFO_ON });
+    await page.goto('/');
+    await expect(page.getByTestId('status-last-updated')).toBeVisible();
+    const pill = page.getByTestId('launcher-trigger');
+    await expect(pill).toHaveAccessibleName('Open quick launcher');
+    const label = pill.locator('.launcher-trigger-placeholder');
+    await expect(label).toHaveText(/Search/);
+    // Wait for the info read: the long label exists only while web search is on.
+    await expect(page.getByText('Search apps and the web')).toBeAttached();
+    const seen = await label.evaluate((el) => ({
+      text: (el as HTMLElement).innerText,
+      cut: el.scrollWidth > el.clientWidth,
+    }));
+    expect(seen.text).toBe(width < 700 ? 'Search…' : 'Search apps and the web');
+    expect(seen.cut, `"${seen.text}" is cut short`).toBe(false);
+  });
+}

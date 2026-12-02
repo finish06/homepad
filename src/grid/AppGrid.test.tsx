@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe, toHaveNoViolations } from 'jest-axe';
-import { boxFloorCss, boxWidthPx, contentMaxPx, frameContentPx } from './appGridLayout';
+import { boxFloorCss, contentMaxPx } from './appGridLayout';
 import { cancelPendingShapeWrite, SHAPE_KEY } from './gridShapeCache';
 import AppGrid from './AppGrid';
 import type { Category, Service } from '../api';
@@ -168,22 +168,26 @@ describe('AppGrid rendering', () => {
   // the ACTUAL fill/dead-space is browser-gate territory (app-grid-pane-fill.spec),
   // but the computed vars ARE deterministic JS (viewport + floors) and testable here.
   describe('pane fill grow model (R3/R4)', () => {
-    // §10.4 — floors are the span's share of the CURRENT frame, so the expected
-    // px are computed from the same helpers the component uses, at the viewport
-    // the test runs in, rather than hard-coded 190px multiples.
-    const floorFor = (span: number) => `${boxWidthPx(span, frameContentPx(window.innerWidth))}px`;
+    // §10.4 — the floor is the span's share of the row. #842: it is CSS over
+    // the row's real width (boxFloorCss, as the skeleton's since #773), not px
+    // from a width read at mount, so a scrollbar that appears with the grid
+    // can't make the first frame's floors too wide. The expected values come
+    // from the same helper the component uses.
+    const floorFor = (span: number) => boxFloorCss(span);
+    const capFor = (span: number, n: number) => `max(${boxFloorCss(span)}, ${contentMaxPx(n)}px)`;
 
-    // Gitea #446 — the frame is sized from clientWidth (no scrollbar), so floors
-    // must be too; innerWidth is only the jsdom fallback (clientWidth reads 0).
-    it('sizes floors from document.clientWidth, not window.innerWidth (#446)', async () => {
+    // Gitea #446 asked for floors from clientWidth (no scrollbar), not
+    // innerWidth. #842 goes further: no measured width goes into the floor at
+    // all, so the two widths disagreeing changes nothing.
+    it('takes no measured width into the floor: clientWidth and innerWidth disagreeing changes nothing (#446, #842)', async () => {
       const desc = Object.getOwnPropertyDescriptor(document.documentElement, 'clientWidth');
       Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: 1425 });
       window.innerWidth = 1440;
       try {
         await renderGrid(true);
         const media = screen.getAllByTestId('app-grid-box')[0];
-        expect(media.style.getPropertyValue('--floor')).toBe(`${boxWidthPx(4, frameContentPx(1425))}px`);
-        expect(media.style.getPropertyValue('--floor')).not.toBe(`${boxWidthPx(4, frameContentPx(1440))}px`);
+        expect(media.style.getPropertyValue('--floor')).toBe(boxFloorCss(4));
+        expect(media.style.getPropertyValue('--floor')).not.toMatch(/^\d+px$/);
       } finally {
         if (desc) Object.defineProperty(document.documentElement, 'clientWidth', desc);
         else delete (document.documentElement as unknown as Record<string, unknown>).clientWidth;
@@ -198,7 +202,7 @@ describe('AppGrid rendering', () => {
       const media = screen.getAllByTestId('app-grid-box')[0];
       expect(media.style.getPropertyValue('--floor')).toBe(floorFor(4));
       expect(media.style.getPropertyValue('--grow')).toBe('1');
-      expect(media.style.getPropertyValue('--cap')).toBe(floorFor(4));
+      expect(media.style.getPropertyValue('--cap')).toBe(capFor(4, 1));
     });
 
     it('caps a many-app box at its content-max, above the span floor (R3)', async () => {
@@ -216,7 +220,8 @@ describe('AppGrid rendering', () => {
       const media = screen.getAllByTestId('app-grid-box')[0];
       expect(media.style.getPropertyValue('--floor')).toBe(floorFor(3));
       expect(media.style.getPropertyValue('--grow')).toBe('4');
-      expect(media.style.getPropertyValue('--cap')).toBe('840px');
+      expect(media.style.getPropertyValue('--cap')).toBe(capFor(3, 4));
+      expect(contentMaxPx(4)).toBe(840);
     });
 
     it('keeps an empty box at its floor with grow 0 (AC-R3-5)', async () => {
@@ -226,7 +231,7 @@ describe('AppGrid rendering', () => {
       expect(media.style.getPropertyValue('--grow')).toBe('0');
       expect(media.style.getPropertyValue('--floor')).toBe(floorFor(4));
       // cap never drops below the floor, so max-width can't shrink it under --w.
-      expect(media.style.getPropertyValue('--cap')).toBe(floorFor(4));
+      expect(media.style.getPropertyValue('--cap')).toBe(capFor(4, 0));
     });
 
     it('lifts a lone box (alone in its row) to a 100% cap so it fills the frame (R4)', async () => {
@@ -248,7 +253,7 @@ describe('AppGrid rendering', () => {
       await renderGrid(true);
       const media = screen.getAllByTestId('app-grid-box')[0];
       expect(media.style.getPropertyValue('--grow')).toBe('0');
-      expect(media.style.getPropertyValue('--cap')).toBe(floorFor(3));
+      expect(media.style.getPropertyValue('--cap')).toBe(capFor(3, 0));
     });
   });
 

@@ -37,7 +37,7 @@
      (topbar pill, health panel, section heads, tiles). `--accent*` are the accent
      CHROME hexes (personality only); `--accent-1/2` above stay the blob triplets. */
   --v-txt: rgba(20, 23, 30, 0.92);
-  --v-muted: rgba(28, 32, 42, 0.62);
+  --v-muted: rgba(28, 32, 42, 0.68); /* #776 — was .62, 4.45–4.51:1 on the glass */
   --v-faint: rgba(28, 32, 42, 0.44);
   --v-up: #0e9e5c;
   --v-up-strong: #0b7a46; /* §9.6 — LED label needs ≥4.5:1 in light */
@@ -374,6 +374,16 @@
     min-height: 84px;
     padding: 16px 32px;
   }
+  /* #843 — from 640px the clock is a 33px time, a 2px gap and a 19.5px date
+     (glance.css: 22px and 13px at line-height 1.5), plus 32px of padding and
+     a 2px border: 88.5px. The slot holds that before the chunk draws, or the
+     row grows 4.5px on load and moves the health card and grid below it. */
+  @media (min-width: 640px) {
+    .widget--clock,
+    .widget--weather {
+      min-height: 88.5px;
+    }
+  }
   /* The frame's backdrop-filter makes it a stacking context, so the quick-peek
      popover's z-30 counts only inside it. Lifting the card keeps the popover
      over the grid below (and under the sticky header, z-20). */
@@ -652,6 +662,10 @@
     letter-spacing: 0.16em;
     text-transform: uppercase;
     color: var(--v-muted);
+  }
+  /* #776 — dark --v-muted (.54) read 4.3–4.5:1 on the chip fill. */
+  .dark .health-chip-label {
+    color: rgba(255, 255, 255, 0.6);
   }
   .health-chip[data-sev='up'] .health-chip-n { color: var(--v-up); }
   .health-chip[data-sev='down'] .health-chip-n { color: var(--v-down); }
@@ -1523,6 +1537,19 @@
   }
   .launcher-trigger-placeholder {
     color: #6e6e6e;
+  }
+  /* #844 — with web search on, the short label below 700px, the long one
+     from there (LauncherTrigger.tsx). */
+  .launcher-trigger-label-long {
+    display: none;
+  }
+  @media (min-width: 700px) {
+    .launcher-trigger-label-short {
+      display: none;
+    }
+    .launcher-trigger-label-long {
+      display: inline;
+    }
   }
   /* #97 — a keycap, not a category chip. Neutral surface + a full hairline
      border whose thicker bottom edge (and faint drop shadow) give the key its

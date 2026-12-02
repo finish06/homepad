@@ -23,7 +23,7 @@ on top and a two-line-reserved name below, name only. The v16 Tile artboard
   on a fixed right rail), 236px wide. **The new default.**
 - **List** — one full-width column: icon, name, status line, dot.
 
-The status line ("Online · 41 ms", "Slow · 1.9 s", "Offline · 6 min", "Not monitored")
+The status line ("Online · 41 ms", "Slow · 1.9 s", "Offline · 6m", "Not monitored")
 is the point of Compact: it is the only place a user learns a service is slow or down
 before they click it.
 
@@ -93,7 +93,7 @@ status shape) stays visible in the short row.
 **The status line** reads, by state: `Online` (UP), `Slow` (DEGRADED — see OQ-8),
 `Offline` (DOWN), `Not monitored` (NOT_MONITORED), `Unknown` (UNKNOWN). A latency is
 appended for UP/DEGRADED **only when present** ("Online · 41 ms"); DOWN appends a derived
-outage duration ("Offline · 6 min") when it can be computed from the check history.
+outage duration ("Offline · 6m", "2h", "1d") when it can be computed from the check history.
 
 ---
 
@@ -121,7 +121,9 @@ outage duration ("Offline · 6 min") when it can be computed from the check hist
 - **AC-DEN-011** — DEGRADED reads "Slow" on the status line; the pip's `aria-label`/`title`
   still say "DEGRADED" (OQ-8).
 - **AC-DEN-012** — NOT_MONITORED reads "Not monitored"; DOWN reads "Offline" plus a derived
-  "· N min" outage duration when the check history allows it.
+  "· 6m" outage duration when the check history allows it, rolled up like the health chip:
+  floored minutes, then hours, then days, with "+" when the whole window failed
+  ("Offline · 1d", "Offline · 20m+"; #821, SPEC-health-triage AC-005 and OQ-7a).
 - **AC-DEN-013** — Large is unchanged: the legacy vertical name-only tile with the top-left
   dot and no status line.
 
@@ -155,8 +157,11 @@ outage duration ("Offline · 6 min") when it can be computed from the check hist
    Format: `< 1000ms → "N ms"`, `≥ 1000ms → "X.X s"`.
 3. **No placeholder.** An UP service with no latency reads `"Online"` — not `"Online · --
    ms"`.
-4. The **outage duration** for DOWN is derived from `uptimeChecks` (minutes since the
-   newest successful check) — no backend field needed.
+4. The **outage duration** for DOWN is derived from `uptimeChecks` (the time since the
+   newest successful check) — no backend field needed. Since #821 it rolls up like the
+   health chip (`outageDuration` in `src/grid/tileStatus.ts`): minutes under an hour
+   ("6m"), hours under a day ("2h"), then days ("1d"), all floored; "+" when the whole
+   window failed ("1h+"). It no longer shows minutes at any length ("1560 min").
 5. **Forward-compat:** the field name the backend must emit is **`responseTimeMs`**. When
    it does, the latency appears with no other frontend change (AC-DEN-010). This is the one
    coordination point with the future homepad-api work (OQ-6).
@@ -198,3 +203,4 @@ injected, fully unit-tested.
 | Date | Version | Author | Changes |
 |------|---------|--------|---------|
 | 2026-09-12 | 1.0 | Stitch | Initial spec — density switch + compact status line built to Caleb's OQ decisions; OQ-9 shipped as per-device localStorage per Joe's dispatch (diverges from the decision record's server-side model — recorded in §2). |
+| 2026-12-02 | 1.1 | Claude | #821 — the DOWN outage duration rolls up like the health chip ("Offline · 6m / 2h / 1d", "+" for a failed window) instead of minutes at any length (§3, AC-DEN-012, §6). |
