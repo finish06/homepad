@@ -39,3 +39,8 @@ L-022…L-026: one clear owner ask plus a workaround, then slow the check; reser
 - M2 (QA pipeline reliability) is COMPLETE on Caleb's call. Its last criterion was #576, closed as expected because staging is http-only.
 - Open milestones: M7 (launch posts, Caleb) and M5 (needs a spec). No milestone is active.
 - 18.8.0 to 18.13.1 shipped outside any milestone. Prod runs 18.13.0 and the demo runs 18.13.1.
+
+## 2026-12-02 — M12 added; issues to zero
+- Caleb asked for zero open issues. UI fixes #842, #843, #844, #776 and #821 shipped in PR #853 (c6c1347). Follow-up #854 is filed and being worked.
+- #719, #721, #723 and #726 moved to M12 (Later) and closed. The ideas live in `docs/milestones/M12-ui-review-bigger-features.md`.
+- The flaky-test issues (Go DB, #795, Playwright, #845) are being worked by two agents.
