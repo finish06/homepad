@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { resolve } from 'node:path';
 import { test, expect } from './fixtures';
-import { INFO_OFF, downFor, mockWidgets, slowAt, type ServiceRow } from './widgetMocks';
+import { INFO_OFF, INFO_ON, downFor, mockWidgets, slowAt, type ServiceRow } from './widgetMocks';
 
 // SPEC-health-triage — the attention row, locate and "Show only these" in a
 // real browser, where jsdom can't see layout, scrolling, focus order or
@@ -267,7 +267,7 @@ test.describe('chip state text contrast, pixel-sampled (#817)', () => {
       });
 });
 
-// #817 — the tile's status line ("Offline · 6 min", "Slow · 2.4 s") is the
+// #817 — the tile's status line ("Offline · 6m", "Slow · 2.4 s") is the
 // same status-as-small-text on glass, so it takes the same text tokens.
 test.describe('tile status line contrast, pixel-sampled (#817)', () => {
   for (const scheme of ['light', 'dark'] as const)
@@ -437,4 +437,61 @@ test.describe('tab order matches screen order (AC-029, TC-024)', () => {
         expect(b.y > a.y + 1 || (Math.abs(b.y - a.y) <= 1 && b.x > a.x)).toBe(true);
       }
     });
+});
+
+// #776 (Kare) — muted text sat right on the AA line: light --v-muted
+// (subline, legend, clock date, weather credit) 4.45-4.51:1 on the glass, and
+// the dark health chip label 4.46-4.49:1. The glass tint follows what is
+// behind it, so a hairline pass is a pass on some backdrops only. Raised to
+// light .68 and dark chip label .60; each must now clear 4.8:1 on the pixels
+// beside it, at every width.
+test.describe('muted text clears AA with room, pixel-sampled (#776)', () => {
+  const cases = {
+    light: ['.health-chip-label', '.glance-date:not([hidden])', '.glance-credit'],
+    dark: ['.health-chip-label'],
+  } as const;
+  for (const scheme of ['light', 'dark'] as const)
+    for (const width of [390, 768, 1100, 1440])
+      test(`${scheme}, ${width}px`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+        await page.setViewportSize({ width, height: 900 });
+        await mockWidgets(page, { role: 'member', density: 'compact', info: INFO_ON });
+        await page.goto('/');
+        await expect(page.getByTestId('health-headline')).toHaveText('All systems operational');
+        await expect(page.getByTestId('glance-time')).toBeVisible();
+        if (scheme === 'dark') await page.evaluate(() => document.documentElement.classList.add('dark'));
+        await page.mouse.move(0, 0);
+        const texts = await page.evaluate((sels) => {
+          const out: { sel: string; rgba: number[]; samples: [number, number][] }[] = [];
+          for (const sel of sels) {
+            const el = Array.from(document.querySelectorAll(sel)).find((e) => (e as HTMLElement).offsetParent !== null);
+            if (!el) continue;
+            const r = el.getBoundingClientRect();
+            const m = getComputedStyle(el).color.match(/[\d.]+/g)!.map(Number);
+            out.push({
+              sel,
+              rgba: [m[0], m[1], m[2], m.length > 3 ? m[3] : 1],
+              // The glass just past the text's end, and just below its start.
+              samples: [
+                [r.right + 3, r.top + r.height / 2],
+                [r.left + 2, r.bottom + 1],
+              ],
+            });
+          }
+          return out;
+        }, [...cases[scheme]]);
+        // Every case that shows at this width was measured.
+        expect(texts.length).toBeGreaterThan(0);
+        for (const t of texts) {
+          const bgs = await Promise.all(t.samples.map(([x, y]) => pixel(page, x, y)));
+          const worst = Math.min(
+            ...bgs.map((bg) => {
+              const a = t.rgba[3];
+              const fg = [0, 1, 2].map((i) => t.rgba[i] * a + bg[i] * (1 - a)) as RGB;
+              return ratio(fg, bg);
+            }),
+          );
+          expect(worst, `${t.sel} rgba(${t.rgba}) on ${JSON.stringify(bgs)}`).toBeGreaterThanOrEqual(4.8);
+        }
+      });
 });
