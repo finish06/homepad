@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { reuseServer } from './playwright.config';
 import { decideGateCdp, GATE_CDP_ENV } from './tests/browser-gate/sidecar';
 
 // #524: decide ONCE, here in the main process, whether the gate attaches to a
@@ -50,17 +51,21 @@ export default defineConfig({
   // The second server serves the same dist/ WITH the image's security headers
   // (nginx-security-headers.conf), for csp.spec.ts only (SPEC-cleanup-18.6.0
   // AC-003). vite preview sends no CSP, so it can't show a policy violation.
+  //
+  // #845: neither reuses a server already on its port unless PW_REUSE_SERVER
+  // is 1, true or yes (reuseServer, playwright.config.ts). Reusing whenever CI was unset let a local run test
+  // another worktree's dist/; now a busy port stops the run with an error.
   webServer: [
     {
       command: 'npm run preview',
       url: BASE_URL,
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: reuseServer(),
       timeout: 60_000,
     },
     {
       command: 'node tests/browser-gate/csp-server.js',
       url: CSP_BASE_URL,
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: reuseServer(),
       timeout: 30_000,
     },
   ],

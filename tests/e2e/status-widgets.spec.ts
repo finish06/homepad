@@ -108,9 +108,12 @@ test('TC-011 — a member hides the tile numbers and the clock, for this user on
   await expect(line).toHaveText('Online · 41 ms');
   await expect(page.getByTestId('widget-clock')).toHaveCount(0);
   await expect(page.getByTestId('widget-weather')).toBeVisible();
-  const patches = mock.responses.filter((r) => r.method === 'PATCH' && r.path === '/api/me');
-  expect(patches, 'each choice is saved on the account').toHaveLength(2);
-  expect(JSON.parse(patches[1].body).hiddenWidgets).toEqual(['clock', 'tiles']);
+  // #805 — each switch changes the page first and saves after
+  // (hiddenWidgetsPref.ts), so the second PATCH can still be on its way when
+  // the page has changed. Wait for it rather than reading the list once.
+  const patches = () => mock.responses.filter((r) => r.method === 'PATCH' && r.path === '/api/me');
+  await expect.poll(() => patches().length, { message: 'each choice is saved on the account' }).toBe(2);
+  expect(JSON.parse(patches()[1].body).hiddenWidgets).toEqual(['clock', 'tiles']);
 });
 
 // SPEC-health-widget §9 — the household switch and a person's own choice are

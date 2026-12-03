@@ -47,6 +47,7 @@ widgets=$(commit_on widgets src/widgets/StatusWidget.tsx)
 specs_=$(commit_on specs tests/browser-gate/header-zindex.spec.ts)
 mock=$(commit_on mock tests/browser-gate/mockApi.ts)
 gatecfg=$(commit_on gatecfg playwright.gate.config.ts)
+e2ecfg=$(commit_on e2ecfg playwright.config.ts)
 gatewf=$(commit_on gatewf .gitea/workflows/browser-gate.yml)
 gatescript=$(commit_on gatescript scripts/ci/gate-surfaces.sh)
 pkg=$(commit_on pkg package.json)
@@ -64,6 +65,7 @@ check "widgets run the gate (status-widgets.spec.ts pins them)" is "$base" "$wid
 check "the gate's specs run the gate" is "$base" "$specs_" "run=true"
 check "the gate's API mocks run the gate" is "$base" "$mock" "run=true"
 check "the gate's Playwright config runs the gate" is "$base" "$gatecfg" "run=true"
+check "playwright.config.ts runs the gate (the gate config imports it)" is "$base" "$e2ecfg" "run=true"
 check "the gate's own workflow runs the gate" is "$base" "$gatewf" "run=true"
 check "the gate's own detection script runs the gate" is "$base" "$gatescript" "run=true"
 check "a package.json change runs the gate" is "$base" "$pkg" "run=true"

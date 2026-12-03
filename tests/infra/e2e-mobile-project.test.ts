@@ -20,7 +20,7 @@ import { join } from 'node:path';
 import ts from 'typescript';
 import { describe, it, expect } from 'vitest';
 import { devices } from '@playwright/test';
-import config, { cgroupCpus, cgroupDirs, workersFor } from '../../playwright.config';
+import config, { cgroupCpus, cgroupDirs, MAX_E2E_WORKERS, workersFor } from '../../playwright.config';
 
 const mobile = config.projects?.find((p) => p.name === 'mobile');
 const iPhone13 = devices['iPhone 13'];
@@ -197,5 +197,33 @@ describe('e2e worker count follows the CPU limit (#739)', () => {
       .filter(ts.isImportDeclaration)
       .map((d) => (d.moduleSpecifier as ts.StringLiteral).text);
     expect(from.filter((m) => m.startsWith('.'))).toEqual([]);
+  });
+});
+
+// #805 #800 #796 #744 #743 #762 — the mobile WebKit specs still timed out on
+// the QA runner after #739, when the e2e suite shared the 2-CPU qa-gate job
+// with vitest and the other gates. The runner does not set CI, so none of this
+// may depend on it: the mobile project runs one test at a time, the whole
+// suite at most two, and a mobile failure is retried once with a trace.
+describe('e2e workers and retries on a busy runner (#805)', () => {
+  it('caps the suite at 2 workers, whatever the CPU count says', () => {
+    expect(MAX_E2E_WORKERS).toBe(2);
+    expect(config.workers).toBeLessThanOrEqual(2);
+    expect(config.workers).toBeGreaterThanOrEqual(1);
+  });
+
+  it('runs the mobile WebKit project one test at a time', () => {
+    expect(mobile?.workers).toBe(1);
+  });
+
+  it('retries a mobile failure at least once, with a trace of the retry, without CI', () => {
+    expect(mobile?.retries).toBeGreaterThanOrEqual(1);
+    expect(mobile?.use?.trace ?? config.use?.trace).toBe('on-first-retry');
+  });
+
+  it('keeps the desktop project on the suite settings', () => {
+    const desktop = config.projects?.find((p) => p.name === 'desktop');
+    expect(desktop?.workers).toBeUndefined();
+    expect(desktop?.retries).toBeUndefined();
   });
 });

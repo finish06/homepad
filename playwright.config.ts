@@ -77,9 +77,23 @@ function read(path: string): string | null {
   }
 }
 
+// #805: never more than 2, whatever the CPU count says. The QA runner's
+// qa-gate job (2 CPUs, 6Gi) runs this suite next to vitest and the other
+// gates, and the mobile WebKit specs still ran out of time there after #739.
+// The runner does not set CI, so nothing here may depend on it.
+export const MAX_E2E_WORKERS = 2;
+
 function e2eWorkers(): number {
   const dirs = cgroupDirs(read('/proc/self/cgroup'));
-  return workersFor(availableParallelism(), dirs.map((d) => read(`${d}/cpu.max`)));
+  return Math.min(MAX_E2E_WORKERS, workersFor(availableParallelism(), dirs.map((d) => read(`${d}/cpu.max`))));
+}
+
+const RETRIES = process.env.CI ? 2 : 0;
+
+// #845: reuse a server already on the port only when asked: PW_REUSE_SERVER
+// set to 1, true or yes (any case). playwright.gate.config.ts uses this too.
+export function reuseServer(value: string | undefined = process.env.PW_REUSE_SERVER): boolean {
+  return /^(1|true|yes)$/i.test((value ?? '').trim());
 }
 
 // These worker helpers live here, not under tests/, because the web image's
@@ -90,7 +104,7 @@ export default defineConfig({
   timeout: 30_000,
   expect: { timeout: 5_000 },
   reporter: process.env.CI ? 'github' : 'list',
-  retries: process.env.CI ? 2 : 0,
+  retries: RETRIES,
   workers: e2eWorkers(),
   use: {
     baseURL: BASE_URL,
@@ -120,18 +134,31 @@ export default defineConfig({
       // #739: 1x was not enough under full-suite load, so tests/e2e/fixtures.ts
       // also turns backdrop-filter off in WebKit. The reasons and numbers are
       // in that file.
+      //
+      // #805 (#800 #796 #744 #743 #762): one mobile test at a time, so two
+      // WebKit pages never paint in software at once on the runner's 2 CPUs;
+      // the desktop project may still use the other worker. A failure is
+      // retried at least once (twice under CI, as the suite), even where CI is
+      // unset (the QA runner), with the suite's trace of the first retry.
+      // Pinned by tests/infra/e2e-mobile-project.test.ts.
       name: 'mobile',
+      workers: 1,
+      retries: Math.max(1, RETRIES),
       use: { ...devices['iPhone 13'], deviceScaleFactor: 1 },
     },
   ],
   // Port 4174, NOT the 4173 that `npm run preview` and playwright.gate.config.ts
-  // share: two configs on one port cannot run concurrently, and locally
-  // `reuseExistingServer` would silently attach this suite to whatever build the
-  // gate left running — the wrong-artifact bug this change exists to fix.
+  // share: two configs on one port cannot run concurrently.
+  //
+  // #845: never reuse a server already on the port unless PW_REUSE_SERVER is set
+  // (reuseServer above).
+  // It used to reuse whenever CI was unset, so a preview left running by
+  // another worktree or agent was tested instead of this build. Now a busy
+  // port stops the run with an error instead.
   webServer: {
     command: 'npm run preview:e2e',
     url: BASE_URL,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: reuseServer(),
     timeout: 60_000,
   },
 });

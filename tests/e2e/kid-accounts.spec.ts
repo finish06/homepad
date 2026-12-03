@@ -5,7 +5,15 @@ import { mockAdminAccounts, mockKidSession } from '../browser-gate/kidMocks';
 // homepad-api contract mocked (tests/browser-gate/kidMocks.ts). Runs on both
 // projects in playwright.config.ts: desktop 1440 and iPhone 13.
 
-test('TC-001 — an admin creates a kid, picks four apps, and hands this device over', async ({ page }) => {
+test('TC-001 — an admin creates a kid, picks four apps, and hands this device over', async ({ page, browserName }) => {
+  // #762 — the longest flow in the suite: about 20 actions across four dialogs,
+  // and each waits for animation frames that WebKit paints in software on the
+  // runner. In the Playwright Linux image on 2 CPUs with vitest running
+  // beside it, the mobile run took 15 to 28 s when it passed, and 5 of 10 runs
+  // used up the 30 s at a different step each time (no step hung; every
+  // action took 0.5 to 1.5 s, the first click after load up to 8 s). Give
+  // WebKit three times the budget instead of failing at whatever step is next.
+  test.slow(browserName === 'webkit', 'long flow; WebKit paints in software on the runner');
   const mock = await mockAdminAccounts(page);
   await page.goto('/');
 

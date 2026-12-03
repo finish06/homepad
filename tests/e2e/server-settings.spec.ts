@@ -3,6 +3,10 @@ import { test, expect } from './fixtures';
 import { mockApi, makeStatusTiles } from '../browser-gate/mockApi';
 import { mockServerSettings, AUTHORIZE_URL, type ServerSettingsOpts } from '../browser-gate/serverSettingsMocks';
 
+// How far TC-008 moves the page's clock per check. SigninSettings.tsx polls
+// every POLL_MS (2 s); any step works, since the checks repeat until it passes.
+const CLOCK_STEP_MS = 2000;
+
 // SPEC-admin-server-settings TC-001, TC-005, TC-007, TC-008 — end to end
 // against the BUILT app (vite preview), with the server-settings contract
 // mocked (tests/browser-gate/serverSettingsMocks.ts). Runs on both projects in
@@ -97,6 +101,12 @@ test('TC-007 — set the member group and save the Sign-in group', async ({ page
 });
 
 test('TC-008 — an SSO-only admin changes the client ID: blocked, tested, saved', async ({ page, context }) => {
+  // #800 — the page polls the test every POLL_MS (2 s, SigninSettings.tsx) and
+  // the mock passes it on the second poll, so on a real clock the pass needs 4 s
+  // of a fixed 10 s wait, plus two round trips. On a loaded runner that ran
+  // out. A test clock lets the spec move time on instead of waiting for it.
+  // install() keeps time flowing on its own; runFor() below only skips ahead.
+  await page.clock.install();
   const mock = await openSystem(page, { noAdminPassword: true });
   const row = page.getByTestId('setting-row-OIDC_CLIENT_ID');
   await row.getByRole('button', { name: 'Edit Client ID' }).click();
@@ -114,7 +124,18 @@ test('TC-008 — an SSO-only admin changes the client ID: blocked, tested, saved
   await expect.poll(() => tab.url()).toBe(AUTHORIZE_URL);
   await tab.close();
   const foot = page.getByTestId('signin-footer');
-  await expect(foot).toContainText('Test passed ✓', { timeout: 10_000 });
+  // Move the clock on by a step per check until the pass shows. Real time
+  // still runs too, so this never waits longer than the old real-time wait,
+  // and it does not matter whether the page has started its interval yet.
+  await expect
+    .poll(
+      async () => {
+        await page.clock.runFor(CLOCK_STEP_MS);
+        return foot.textContent();
+      },
+      { timeout: 10_000 },
+    )
+    .toContain('Test passed ✓');
   expect(mock.tests).toEqual([{ OIDC_CLIENT_ID: 'homepad-2' }]);
 
   await page.getByRole('button', { name: 'Review and save' }).click();
