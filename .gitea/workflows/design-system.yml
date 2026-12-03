@@ -76,3 +76,16 @@ jobs:
             exit 0
           fi
           node scripts/registry-add.mjs
+      # SPEC-design-system-v2-migration R11 (DS AC-R6): spacing stays on the 4px
+      # grid. Blocking for the registry components and homepad's own local
+      # components; advisory (reported, never red) for the rest of src/ while
+      # legacy views remain.
+      - name: "lint-spacing tests"
+        if: steps.changes.outputs.web == 'true'
+        run: node --test scripts/lint-spacing.test.mjs
+      - name: "AC-R6 spacing (registry + local components, blocking)"
+        if: steps.changes.outputs.web == 'true'
+        run: node scripts/lint-spacing.mjs src/components/ui src/components/local
+      - name: "AC-R6 spacing (all of src, advisory)"
+        if: steps.changes.outputs.web == 'true'
+        run: node scripts/lint-spacing.mjs --advisory src

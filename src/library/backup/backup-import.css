@@ -140,7 +140,7 @@
     width: 18px;
     height: 18px;
     flex: none;
-    accent-color: var(--accent-ui);
+    accent-color: var(--primary);
   }
   .bi-file {
     display: flex;

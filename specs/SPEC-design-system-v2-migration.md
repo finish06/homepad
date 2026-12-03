@@ -1,10 +1,10 @@
 # Spec: homepad on the homelab design system v2
 
 **Spec ID:** SPEC-design-system-v2-migration
-**Version:** 0.2.4
+**Version:** 0.3.0
 **Created:** 2026-12-03
 **Author:** Claude (build agent). Caleb set the goal on 2026-12-03 and made the three open design calls himself (design-system #22, comment 23003).
-**Status:** APPROVED UX (Kare's mock + Caleb's decisions, §3). Rounds R0–R11 not started.
+**Status:** IMPLEMENTED in 18.15.0 (pending release). Rounds R0–R11 built; what stays on legacy code is listed in §11.1. APPROVED UX: Kare's mock + Caleb's decisions (§3).
 **Repo:** `Code/homepad`, web app only. No API change, no migration. The Go API in `api/` is out of scope.
 **Target version:** 18.15.0 (the orchestrating session cuts the release; no round bumps the version or edits `CHANGELOG.md` / `src/changelog.json`).
 **Plan:** [`docs/plans/design-system-v2-migration-plan.md`](../docs/plans/design-system-v2-migration-plan.md)
@@ -325,10 +325,12 @@ Each v15 token → the v2 token it reads. The dark value is today's `.dark`, the
 | `--hp-accent` (was `--accent`), `--accent-mid`, `--accent-3` | `--primary` (fills, rings), `--link` (text) | split by use, listed in the R2 PR |
 | `--on-accent`, `--accent-ui-ink` | `--primary-foreground` | |
 | `--accent-ui` | `--primary` | transitional, R11 removes |
-| `--accent-ui-hover` | `color-mix(in oklch, var(--primary) 85%, var(--foreground))` | transitional |
+| `--accent-ui-hover` | `color-mix(in oklch, var(--primary) 85%, var(--foreground))` (light), `… var(--background)` (dark) | transitional; R11 writes the two per-mode rules where it was read |
 | `--accent-1`, `--accent-2`, `--amb`, `--bg-1`, `--bg-2` | **drop** | the blobs and the gradient go (decision 1, 2) |
 | `--r-panel`, `--r-tile`, `--r-ico`, `--r-chip`, `--r-pill` | `--radius-2xl`, `--radius-xl`, `--radius-lg`, `--radius-lg`, `9999px` | 24 / 18 / 12 / 12; chip 14 → 12 |
 | `--sans`, `--mono` | `--font-sans`, `--font-mono` | |
+
+R11 rewrote every reader onto the v2 token in the right-hand column and deleted `src/styles/hp-aliases.css`; `color-scheme` moved to `src/styles/hp-compat.css`. The table stays as the record of the mapping.
 
 ## 11. Out of scope
 
@@ -337,6 +339,25 @@ Each v15 token → the v2 token it reads. The dark value is today's `.dark`, the
 - The getHomepad marketing site and its screenshots (a follow-up after release).
 - Editing `Code/design-system`. Gaps are filed or commented there (§5).
 - Releasing, version bumps, staging and production.
+
+### 11.1 Not migrated in 18.15.0
+
+These stay on homepad's own code, on v2 tokens where they paint, each for the reason given. The AC-R7 check (`tests/infra/colour-literals.test.ts`) lists the files that still carry literals, with a count that may only go down.
+
+- **The Settings / Admin Panel shell** is still homepad's `Modal`, and has no tabs. The registry dialog's focus trap would block the nested dialogs it opens, which aren't Base UI. Tabs would change how Accounts opens, scrolled into view, and how each section's Escape works.
+- **The Accounts dialogs** (kid editor, Add an adult, reset link, the confirms) use the same `Modal` shell, styled like the registry dialog. They move when the panel does.
+- **The widget editor fields** (`WidgetSection`) are restyled on v2 tokens but are not registry components.
+- **The chunk-error card** is hand-drawn. It lives in the entry chunk, and Base UI's dialog would add about 20 kB gzip there.
+- **`IframeOverlay`** is unchanged.
+- **Native `<select>`** stays: the registry `select` injects a `<style>`, which the CSP blocks (design-system #58).
+- **Toasts** are homepad's own, restyled on v2 tokens. The registry `toast` has no "oldest N visible" queue (design-system #62).
+- **The tile ★, pencil and grips** are local glyph buttons with 44px `::before` hit areas. Registry icon buttons would change their size and position.
+- **The top bar's menus** use a local `HeaderMenuContent`, a verbatim copy of the registry popup classes with a fixed positioner, until the registry passes `positionMethod` through (design-system #65).
+- **Smaller leftovers:**
+  - `hp-legacy-floor.css` stays, for the legacy controls above.
+  - The legacy rules in `index.css`, `backup-import.css` and `library-dup.css` remain.
+  - A few `neutral-*` palette classes remain: the Library filter chips, the import plan toggle, the loading line and the version footer.
+  - The monogram icon's SVG ink is a literal.
 
 ## 12. Release notes draft
 
@@ -363,3 +384,4 @@ Plain words, what users will notice in 18.15.0:
 | 0.2.2 | 2026-12-03 | §4.2.1 browser baseline (Tailwind 4: Safari 16.4, Chrome 111, Firefox 128) and its release note, found in #867 review. |
 | 0.2.3 | 2026-12-03 | AC-R1-7 lists Tailwind 4's hover-capable-only `hover:` (no sticky hover after a tap), found in #867 review. |
 | 0.2.4 | 2026-12-03 | §4.2.1: Caleb decided the browser baseline (iPadOS/Safari 16.4+, Chrome/Edge 111+, Firefox 128+); the §12 release note stays. |
+| 0.3.0 | 2026-12-03 | R11: status IMPLEMENTED (pending the 18.15.0 release). The alias layer is deleted (§10). The AC-R6 spacing lint runs in CI: blocking for the registry components, advisory for the rest of `src/`. The AC-R7 colour check is a ratchet test. §11.1 lists what was not migrated. |

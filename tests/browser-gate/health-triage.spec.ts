@@ -330,8 +330,9 @@ test.describe('tile status line contrast, pixel-sampled (#817)', () => {
 
 // #818 (Kare) — at rest, "Show only these" had a transparent fill and a 1.05:1
 // border, so it read as a label beside the pills. It wears the pill's fill and
-// border; pressed, it keeps the accent fill (--accent-ui since SPEC-accent-ui;
-// in dark that is --accent, not --accent-3).
+// border; pressed, it keeps the accent fill (--accent-ui since SPEC-accent-ui,
+// the design system's --primary since R2, read by that name since R11, and
+// the same indigo in both modes).
 test.describe('"Show only these" has the chip pill\'s edge at rest (#818)', () => {
   for (const scheme of ['light', 'dark'] as const)
     test(scheme, async ({ page }) => {
@@ -348,7 +349,7 @@ test.describe('"Show only these" has the chip pill\'s edge at rest (#818)', () =
             pill: [pill.backgroundColor, pill.borderTopColor],
             sw: [sw.backgroundColor, sw.borderTopColor],
             swHeight: document.querySelector('[data-testid="health-attention-only"]')!.getBoundingClientRect().height,
-            accent: getComputedStyle(document.documentElement).getPropertyValue('--accent-ui').trim(),
+            accent: getComputedStyle(document.documentElement).getPropertyValue('--primary').trim(),
           };
         });
       const rest = await look();
@@ -469,7 +470,7 @@ test.describe('tab order matches screen order (AC-029, TC-024)', () => {
     });
 });
 
-// #776 (Kare) — muted text sat right on the AA line: light --v-muted
+// #776 (Kare) — muted text sat right on the AA line: light --v-muted (since R11 --muted-foreground)
 // (subline, legend, clock date, weather credit) 4.45-4.51:1 on the glass, and
 // the dark health chip label 4.46-4.49:1. The glass tint follows what is
 // behind it, so a hairline pass is a pass on some backdrops only. Raised to

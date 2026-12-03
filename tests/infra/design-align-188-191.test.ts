@@ -39,7 +39,7 @@ describe('#189 — quick-launcher placeholder contrast + bar height', () => {
     const rule = css.match(/\.launcher-trigger-placeholder\s*\{([^}]*)\}/);
     expect(rule, '.launcher-trigger-placeholder rule not found').not.toBeNull();
     expect(rule![1]).not.toMatch(/#9aa3b8/);
-    expect(rule![1]).toMatch(/color:\s*var\(--v-muted\)/);
+    expect(rule![1]).toMatch(/color:\s*var\(--muted-foreground\)/); // R11: was the --v-muted alias
   });
 
   // SPEC-design-system-v2-migration R3: a registry outline button, 44px tall.

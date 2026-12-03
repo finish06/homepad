@@ -7,8 +7,8 @@ import { describe, expect, it } from 'vitest';
 // `.dark .health-chip-label` rule, so a later change to --v-muted would have
 // passed it by. It is a token now, set next to --v-muted. The contrast itself
 // is pixel-checked in tests/browser-gate/health-triage.spec.ts.
-// SPEC-design-system-v2-migration: the v15 names live in src/styles/hp-aliases.css
-// (R2); the rules stay in index.css.
+// SPEC-design-system-v2-migration R11: the v15 names (R2's alias layer) are
+// gone; the rules in index.css read the design system's tokens.
 const root = postcss.parse(
   readTokenCss(),
 );
@@ -28,14 +28,14 @@ describe('the health chip label colour is a token (#854)', () => {
   });
 
   // SPEC-design-system-v2-migration R2 — v15 needed a lighter dark chip label
-  // than --v-muted. Both now read the design system's one --muted-foreground,
-  // which the registry lint holds to 4.5:1 on every surface it is painted on.
-  it('the chip label token and --v-muted both read --muted-foreground', () => {
-    const where: Record<string, string[]> = {};
+  // than --v-muted. Both read the design system's one --muted-foreground,
+  // which the registry lint holds to 4.5:1 on every surface; R11 removed the
+  // two v15 names, so nothing declares them any more.
+  it('neither v15 muted name is declared any more (R11)', () => {
+    const declared: string[] = [];
     root.walkDecls(/^--v-muted(-chip)?$/, (d) => {
-      (where[d.prop] ??= []).push(`${(d.parent as postcss.Rule).selector} ${d.value}`);
+      declared.push(d.prop);
     });
-    expect(where['--v-muted-chip']).toEqual([':root var(--muted-foreground)']);
-    expect(where['--v-muted']).toEqual([':root var(--muted-foreground)']);
+    expect(declared).toEqual([]);
   });
 });

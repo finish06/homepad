@@ -1,6 +1,6 @@
 # homepad — Spec Index
 
-**Current as of:** 2026-12-03 (design-system-v2-migration added, approved UX, not built; favorites-recents approved at 0.3.0; health-triage shipped in 18.10.0 and remove-tile in 18.11.0; earlier rows as of 2026-11-29)  **Maintainer:** Walt (product lead)
+**Current as of:** 2026-12-03 (design-system-v2-migration implemented, pending 18.15.0; favorites-recents approved at 0.3.0; health-triage shipped in 18.10.0 and remove-tile in 18.11.0; earlier rows as of 2026-11-29)  **Maintainer:** Walt (product lead)
 
 This directory holds the **current, authoritative** product specs and decisions for
 homepad. Historical specs for shipped versions v2–v10 are in
@@ -153,7 +153,7 @@ Drafts waiting on answers, and approved specs not built yet.
 |---|---|---|
 | [`SPEC-favorites-recents.md`](./SPEC-favorites-recents.md) | #717: a Favorites box at the top of the grid with the apps you starred (yours only, page order, also kept in their own box), with "Only you see this" while an admin arranges; the Recently opened row removed (0.3.0, Caleb 2026-11-30); #822's light ★ colour. Web only, no API change, no migration. §2 says what it builds on | APPROVED 2026-11-30 (0.3.0) — target 18.12.0; Kare's design sign-off given with changes, folded in |
 | [`SPEC-accent-ui.md`](./SPEC-accent-ui.md) | #724 Option B and #820: the accent drives the chrome through contrast-safe `--accent-ui` / `--accent-ui-ink` tokens (focus and locate rings, pressed and primary fills, the pencil, the update banner), ≥3:1 vs the box and ≥4.5:1 ink for all 8 accents in both modes, with a CI contrast test. Web only, no API change | BUILT 2026-11-30, not yet released — Product: Caleb chose Option B; Design: Kare signed (comment 21485 on #724) |
-| [`SPEC-design-system-v2-migration.md`](./SPEC-design-system-v2-migration.md) | homepad onto the homelab design system v2: React 19, Tailwind 4, the `@homelab` registry pinned at v2.1.0, utility theme + `indigo`, view by view in rounds R0–R11. Status as a badge with a symbol and a word, groups as headings over tile cards, Add app as a sheet/dialog. Caleb's decisions (design-system #22): glass only on the top bar, gray dark ground, the accent picker removed. Plan: [`design-system-v2-migration-plan.md`](../docs/plans/design-system-v2-migration-plan.md). Web only, no API change | APPROVED UX 2026-12-03 (Kare's mock + Caleb's decisions) — target 18.15.0; not built |
+| [`SPEC-design-system-v2-migration.md`](./SPEC-design-system-v2-migration.md) | homepad onto the homelab design system v2: React 19, Tailwind 4, the `@homelab` registry pinned at v2.1.0, utility theme + `indigo`, view by view in rounds R0–R11. Status as a badge with a symbol and a word, groups as headings over tile cards, Add app as a sheet/dialog. Caleb's decisions (design-system #22): glass only on the top bar, gray dark ground, the accent picker removed. Plan: [`design-system-v2-migration-plan.md`](../docs/plans/design-system-v2-migration-plan.md). Web only, no API change | IMPLEMENTED 2026-12-03, pending the 18.15.0 release (rounds R0–R11; §11.1 lists what stays on legacy code) |
 
 ## Superseded — do not build (1)
 

@@ -9,7 +9,6 @@
 @source "./**/*.{ts,tsx}";
 @source "../index.html";
 @import "./styles/homelab-base.css";
-@import "./styles/hp-aliases.css";
 @import "./styles/hp-identity.css";
 @import "./styles/hp-legacy-floor.css";
 @import "./styles/hp-compat.css";
@@ -33,7 +32,7 @@
   }
 
   /* #184 — app/dashboard loading state. Replaces the bare low-contrast
-     "loading…" text with a real affordance: a rotating --accent-ui ring (non-text
+     "loading…" text with a real affordance: a rotating --primary ring (non-text
      contrast >=3:1 for every accent, SPEC-accent-ui) paired with an AA-contrast
      label. Motion respects prefers-reduced-motion (the ring still reads as a
      spinner, it just stops rotating). */
@@ -41,8 +40,8 @@
     width: 32px;
     height: 32px;
     border-radius: 9999px;
-    border: 3px solid color-mix(in srgb, var(--accent-ui) 20%, transparent);
-    border-top-color: var(--accent-ui); /* SPEC-accent-ui — >=3:1 on the box */
+    border: 3px solid color-mix(in srgb, var(--primary) 20%, transparent);
+    border-top-color: var(--primary); /* SPEC-accent-ui — >=3:1 on the box */
     animation: app-spin 0.7s linear infinite;
   }
   @keyframes app-spin {
@@ -77,7 +76,7 @@
     color: var(--card-foreground);
     background: var(--card);
     border: 1px solid var(--border);
-    border-radius: var(--r-panel);
+    border-radius: var(--radius-2xl);
     box-shadow: var(--elevation-sm);
   }
   /* #777 — the same left edge as the health card (32px; 20px at ≤720, set in
@@ -298,9 +297,9 @@
   }
   /* The counts are words, so they read the -text colours (≥4.5:1 on the card
      in both modes); the solid fills are for marks (DS §2.8.2). */
-  .health-chip[data-sev='up'] .health-chip-n { color: var(--v-up-strong); }
-  .health-chip[data-sev='down'] .health-chip-n { color: var(--v-down-text); }
-  .health-chip[data-sev='degraded'] .health-chip-n { color: var(--v-degraded-text); }
+  .health-chip[data-sev='up'] .health-chip-n { color: var(--success-text); }
+  .health-chip[data-sev='down'] .health-chip-n { color: var(--danger-text); }
+  .health-chip[data-sev='degraded'] .health-chip-n { color: var(--warning-text); }
   @media (max-width: 480px) {
     .health-chip-n { font-size: 24px; line-height: 32px; }
   }
@@ -376,9 +375,9 @@
   .health-attention-glyph {
     flex-shrink: 0;
     font-size: 12px;
-    color: var(--v-down-text);
+    color: var(--danger-text);
   }
-  .health-attention-chip[data-status='DEGRADED'] .health-attention-glyph { color: var(--v-degraded-text); }
+  .health-attention-chip[data-status='DEGRADED'] .health-attention-glyph { color: var(--warning-text); }
   .health-attention-name {
     flex-shrink: 1000;
     min-width: 0;
@@ -400,12 +399,12 @@
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
-    font-family: var(--mono, ui-monospace, monospace);
+    font-family: var(--font-mono);
     font-size: 12px;
-    color: var(--v-down-text);
+    color: var(--danger-text);
   }
-  .health-attention-chip[data-status='DEGRADED'] .health-attention-state { color: var(--v-degraded-text); }
-  .health-attention-state::before { content: '· '; color: var(--v-muted); }
+  .health-attention-chip[data-status='DEGRADED'] .health-attention-state { color: var(--warning-text); }
+  .health-attention-state::before { content: '· '; color: var(--muted-foreground); }
   /* #818 — "Show only these" is a pill button beside the chips. Pressed, the
      whole pill takes the primary fill, rim and ink (spec §3.1, AC-D02); the
      box is the same pressed or not (AC-D03). */
@@ -472,32 +471,28 @@
     margin-left: 0;
   }
   /* Words, so the -text colours. */
-  .health-updated[data-stale='amber'] { color: var(--v-degraded-text); }
-  .health-updated[data-stale='red'] { color: var(--v-down-text); }
+  .health-updated[data-stale='amber'] { color: var(--warning-text); }
+  .health-updated[data-stale='red'] { color: var(--danger-text); }
 
   /* AC-026 — nothing in the widget area moves. */
   @media (prefers-reduced-motion: reduce) {
     .health-chip { transition: none; }
   }
 
-  /* §6.1 Wordmark — accent gradient text via background-clip (re-hues on accent
-     change, §4.1). Light mode uses the mid→deep accent stops; dark mode uses the
-     lighter light→mid stops so the text keeps its high contrast on the dark field
-     (the deep stop reads too dark on the dark canvas). */
+  /* §6.1 Wordmark — the indigo accent as text in light mode; dark mode keeps a
+     --link → --primary gradient (background-clip), lighter at the start so it
+     holds its contrast on the dark ground. */
   .wordmark {
     font-size: 1.25rem;
     font-weight: 700;
     letter-spacing: -0.02em;
-    background: linear-gradient(135deg, var(--accent-mid), var(--accent-3));
+    color: var(--primary);
+  }
+  .dark .wordmark {
+    background: linear-gradient(135deg, var(--link), var(--primary));
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
-    transition: background 0.4s ease;
-  }
-  .dark .wordmark {
-    background: linear-gradient(135deg, var(--hp-accent), var(--accent-mid));
-    -webkit-background-clip: text;
-    background-clip: text;
   }
 
   /* §6.2 Avatar trigger — 34×34 gradient circle, white initials, auth ring. */
@@ -538,54 +533,7 @@
 
   /* §6.3.1 Identity — email + role pill. */
 
-  /* §6.3.2 Separator. */
-  .menu-sep {
-    height: 1px;
-    background: rgba(15, 23, 42, 0.07);
-    margin: 6px 4px;
-  }
-  .dark .menu-sep {
-    background: rgba(255, 255, 255, 0.08);
-  }
-
   /* §6.3.3 Appearance group label. */
-
-  /* §6.3 Menu item — base row + danger (logout) variant + leading icon. */
-  .menu-item {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    width: 100%;
-    /* #185 — interactive menu rows must clear the 44px touch minimum (Log out
-       measured 38px). Shared by the UserMenu and the v18 Gear menu, so both
-       inherit the compliant row height. */
-    min-height: 44px;
-    text-align: left;
-    padding: 9px 12px;
-    border-radius: 9px;
-    font-size: 13px;
-    font-weight: 550;
-    color: #334155;
-    transition: background-color 0.12s ease;
-  }
-  .menu-item:hover {
-    background: #f4f5fb;
-  }
-  .dark .menu-item {
-    color: #cbd5e1;
-  }
-  .dark .menu-item:hover {
-    background: rgba(255, 255, 255, 0.05);
-  }
-  .menu-item-danger {
-    color: #e11d48;
-  }
-  .menu-item-danger:hover {
-    background: #fef2f3;
-  }
-  .dark .menu-item-danger:hover {
-    background: rgba(225, 29, 72, 0.12);
-  }
 
   /* v12 §4.1 D2 — My Dashboard section label. Personal section, all users —
      same muted/uppercase style as .menu-label; amber stays reserved for the
@@ -670,7 +618,7 @@
     color: var(--popover-foreground);
     background: var(--popover);
     border: 1px solid var(--border);
-    border-radius: var(--r-panel);
+    border-radius: var(--radius-2xl);
     box-shadow: var(--elevation-lg);
     overflow: hidden;
     animation: launcher-panel-in 0.14s ease;
@@ -700,12 +648,12 @@
     outline: none;
     background: transparent;
     font-size: 15px;
-    color: var(--v-txt);
-    caret-color: var(--accent-ui);
+    color: var(--foreground);
+    caret-color: var(--primary);
   }
-  /* §9 correction #2 — placeholder was --faint (≈2.7–3.3:1); --v-muted is AA. */
+  /* §9 correction #2 — placeholder was --faint (≈2.7–3.3:1); --muted-foreground is AA. */
   .launcher-input::placeholder {
-    color: var(--v-muted);
+    color: var(--muted-foreground);
   }
   .launcher-clear {
     flex: none;
@@ -745,7 +693,7 @@
     width: 56px;
     height: 56px;
     margin: 0 auto 10px;
-    color: var(--link); /* R2: text and glyphs read --link (>=4.5:1 on every ground, DS §2.1.2); --accent-ui is for rings and fills */
+    color: var(--link); /* R2: text and glyphs read --link (>=4.5:1 on every ground, DS §2.1.2); --primary is for rings and fills */
   }
   .launcher-no-results-title {
     color: #475069;
@@ -768,7 +716,7 @@
   }
   .launcher-trigger-placeholder {
     /* R2 — the one muted text, linted on --muted (DS pair, 5.2:1 / 7.7:1) */
-    color: var(--v-muted);
+    color: var(--muted-foreground);
   }
   /* #844 — with web search on, the short label below 700px, the long one
      from there (LauncherTrigger.tsx).
@@ -816,7 +764,7 @@
 
   /* ── v9.3 App Library (§7) — the browse modal. Built from
      the same v7/v8 tokens (no new palette): launcher surfaces for the modal,
-     --accent-ui for primary actions, faint/hairline greys for chrome. */
+     --primary for primary actions, faint/hairline greys for chrome. */
   .library-panel {
     max-height: min(72vh, 640px);
   }
@@ -919,11 +867,14 @@
     font-weight: 600;
   }
   .library-add {
-    color: var(--accent-ui-ink);
-    background: var(--accent-ui);
+    color: var(--primary-foreground);
+    background: var(--primary);
   }
-  .library-add:hover {
-    background: var(--accent-ui-hover);
+  /* Hover darkens the indigo fill in both modes (--hp-primary-hover,
+     hp-compat.css), so the white ink keeps >=4.5:1. The danger variant
+     (.settings-danger-btn: Discard, Replace) keeps its own red on hover. */
+  .library-add:not(.settings-danger-btn):hover {
+    background: var(--hp-primary-hover);
   }
   .library-added {
     color: #047857;
@@ -1060,7 +1011,7 @@
   }
   .settings-unit {
     font-size: 12px;
-    color: var(--v-muted, #64748b);
+    color: var(--muted-foreground);
   }
 
   .settings-kv-label {
@@ -1278,7 +1229,7 @@
   }
   .settings-input:focus {
     outline: none;
-    border-color: var(--accent-ui);
+    border-color: var(--primary);
   }
   .settings-ghost-btn {
     min-height: 30px;
@@ -1291,9 +1242,6 @@
   }
   .settings-ghost-btn:hover {
     background: #f4f5fb;
-  }
-  .settings-danger {
-    color: #be123c;
   }
   .settings-danger-btn {
     background: linear-gradient(135deg, #e11d48, #f43f5e);
@@ -1348,10 +1296,6 @@
     min-height: 44px;
     font-size: 15px;
   }
-  .kid-btn {
-    min-height: 44px;
-    padding: 6px 14px;
-  }
   .kid-editor-foot {
     display: flex;
     flex-wrap: wrap;
@@ -1382,7 +1326,7 @@
   .dark .kid-confirm-body {
     color: #aab2c5;
   }
-  /* SPEC-accent-ui — the dark fill is the pastel --accent-ui, so the mark is ink. */
+  /* SPEC-accent-ui — the dark fill is the pastel --primary, so the mark is ink. */
   .dark .kid-editor-foot {
     border-top-color: rgba(255, 255, 255, 0.07);
   }
@@ -1560,7 +1504,7 @@
     color: #475569;
   }
   .dark .app-grid-box-only-you {
-    color: var(--v-muted);
+    color: var(--muted-foreground);
   }
   [data-density='large'] .app-grid-box-fav-star {
     width: 44px;
@@ -1778,12 +1722,12 @@
      so a mouse user (no :focus-visible) sees where it is. Under reduced
      motion the ring just appears and goes. */
   .app-grid-tool-wrap.is-located > .app-grid-tool {
-    outline: 3px solid var(--accent-ui);
+    outline: 3px solid var(--primary);
     outline-offset: 2px;
     animation: tile-located 2s ease-out both;
   }
   @keyframes tile-located {
-    0%, 70% { outline-color: var(--accent-ui); }
+    0%, 70% { outline-color: var(--primary); }
     100% { outline-color: transparent; }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -1806,9 +1750,9 @@
     min-height: 120px;
     box-sizing: border-box;
     padding: 16px;
-    border-radius: var(--r-tile);
-    background: var(--v-tile);
-    border: 1px solid var(--v-tilebrd);
+    border-radius: var(--radius-xl);
+    background: var(--background);
+    border: 1px solid var(--border);
     box-shadow: var(--elevation-sm);
     text-decoration: none;
     text-align: center;
@@ -1850,7 +1794,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: var(--r-ico);
+    border-radius: var(--radius-lg);
     overflow: hidden;
     background: var(--muted);
   }
@@ -2015,7 +1959,7 @@
   }
   /* v21 §8.1 — per-tile pencil edit affordance. Mirrors the ★ construction (34×34
      painted glyph + a transparent centered 44×44 ::before, zero layout shift) but
-     anchored BOTTOM-right and painted in --accent-ui (mode-aware, the same accent
+     anchored BOTTOM-right and painted in --primary (mode-aware, the same accent
      the modal uses; SPEC-accent-ui). It
      rests at opacity 0.85 (more present than the ★'s 0.5 — in edit mode the pencil
      IS the primary per-tile action) and lifts to 1 on tile hover / focus. The ★
@@ -2033,7 +1977,7 @@
     border: none;
     border-radius: 999px;
     background: transparent;
-    color: var(--link); /* R2: text and glyphs read --link (>=4.5:1 on every ground, DS §2.1.2); --accent-ui is for rings and fills */
+    color: var(--link); /* R2: text and glyphs read --link (>=4.5:1 on every ground, DS §2.1.2); --primary is for rings and fills */
     font-size: 16px;
     line-height: 1;
     cursor: pointer;
@@ -2058,7 +2002,7 @@
      tile — enough to read "tap to edit" without a dim/scrim that would fight the
      icon or label (Walt's constraint). Only while the wrap is in edit mode. */
   .app-grid-tool-wrap.is-editing .app-grid-tool {
-    outline: 2px solid var(--accent-ui);
+    outline: 2px solid var(--primary);
     outline-offset: -2px;
   }
   /* v28 §8.2 — the tile drag grip: a 34×34 painted braille glyph with an invisible
@@ -2506,19 +2450,19 @@
     background: transparent;
   }
   .app-grid-width-btn.is-selected {
-    color: var(--accent-ui-ink);
+    color: var(--primary-foreground);
     font-weight: 700;
   }
   .app-grid-width-btn.is-selected::before {
-    background: var(--accent-ui);
-    border-color: var(--accent-ui);
+    background: var(--primary);
+    border-color: var(--primary);
   }
   .app-grid-width-btn:focus-visible {
     outline: none;
   }
   .app-grid-width-btn:focus-visible::before {
-    /* the selected fill is --accent-ui too: an outline with a transparent gap */
-    outline: 2px solid var(--accent-ui);
+    /* the selected fill is --primary too: an outline with a transparent gap */
+    outline: 2px solid var(--primary);
     outline-offset: 2px;
   }
   /* + Add box: dashed full-width bar at the grid's end (§6.5). flex-basis:100%
@@ -2541,11 +2485,11 @@
     color: #aab2c5;
   }
   .app-grid-add:hover {
-    background: color-mix(in srgb, var(--accent-ui) 3%, transparent);
+    background: color-mix(in srgb, var(--primary) 3%, transparent);
     color: #0f172a;
   }
   .dark .app-grid-add:hover {
-    background: color-mix(in srgb, var(--accent-ui) 6%, transparent);
+    background: color-mix(in srgb, var(--primary) 6%, transparent);
     color: #e6e9f2;
   }
   .app-grid-add-error {
@@ -2803,7 +2747,7 @@
     touch-action: manipulation;
   }
   .tile-edit-btn-text:hover {
-    background: var(--v-hover); /* v2 --accent, the neutral hover fill */
+    background: var(--accent); /* v2 --accent, the neutral hover fill */
   }
   .tile-edit-btn-text.is-danger {
     color: var(--danger-text);
@@ -2975,7 +2919,7 @@
     background: rgba(255, 255, 255, 0.08);
   }
   .iframe-overlay-close:focus-visible {
-    outline: 2px solid var(--accent-ui);
+    outline: 2px solid var(--primary);
     outline-offset: 2px;
   }
   .iframe-overlay-body {
@@ -3006,11 +2950,11 @@
     height: 34px;
     border-radius: 50%;
     border: 3px solid rgba(16, 24, 40, 0.15);
-    border-top-color: var(--accent-ui);
+    border-top-color: var(--primary);
   }
   .dark .iframe-overlay-spinner-ring {
     border-color: rgba(255, 255, 255, 0.15);
-    border-top-color: var(--accent-ui);
+    border-top-color: var(--primary);
   }
   @media (prefers-reduced-motion: no-preference) {
     .iframe-overlay-spinner-ring {
@@ -3050,16 +2994,18 @@
     min-height: 44px;
     padding: 0 20px;
     border-radius: 10px;
-    background: var(--accent-ui);
-    color: var(--accent-ui-ink);
+    background: var(--primary);
+    color: var(--primary-foreground);
     font-weight: 600;
     text-decoration: none;
   }
+  /* Hover darkens the indigo fill in both modes (--hp-primary-hover,
+     hp-compat.css), so the white ink keeps >=4.5:1. */
   .iframe-overlay-fallback-open:hover {
-    background: var(--accent-ui-hover);
+    background: var(--hp-primary-hover);
   }
   .iframe-overlay-fallback-open:focus-visible {
-    outline: 2px solid var(--accent-ui);
+    outline: 2px solid var(--primary);
     outline-offset: 2px;
   }
   @media (max-width: 640px) {
@@ -3091,23 +3037,6 @@
     transition: background-color 9999s ease-out;
   }
 
-  /* The busy ring ResetLinkDialog (accounts) still draws inside its button;
-     it inherits the button's text colour. That dialog moves to the registry
-     spinner in R8. */
-  .auth-spin {
-    width: 16px;
-    height: 16px;
-    border-radius: 9999px;
-    border: 2px solid color-mix(in srgb, currentColor 30%, transparent);
-    border-top-color: currentColor;
-    animation: app-spin 0.7s linear infinite;
-    flex: none;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .auth-spin {
-      animation: none;
-    }
-  }
   /* R3 — the floating top bar is theme-base's .glass. For people who ask for
      less transparency it goes solid: --card, no blur or saturate, an opaque
      --border rim (R2 did the same for the bar with utilities). */

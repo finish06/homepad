@@ -33,8 +33,10 @@ for (const mode of ['light', 'dark'] as const) {
     expect(await tokenOf(page, '--background')).toEqual(
       oklch(mode === 'dark' ? 'oklch(0.178 0 0)' : 'oklch(0.982 0 0)'),
     );
-    // homepad's own accent still resolves under its R1 name (R2 aliases it).
-    expect(await page.evaluate(prop('--hp-accent'))).not.toBe('');
+    // R1 kept homepad's accent as --hp-accent, R2 aliased it to --link, and R11
+    // deleted the alias with its last reader: nothing declares it any more.
+    expect(await page.evaluate(prop('--hp-accent'))).toBe('');
+    expect(await page.evaluate(prop('--accent-ui'))).toBe('');
   });
 }
 
