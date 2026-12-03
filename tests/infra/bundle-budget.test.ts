@@ -194,7 +194,15 @@ import { describe, expect, inject, it } from 'vitest';
 //              rest is the badge, the status meter and the card's new markup.
 //              These are paid once: later rounds reuse them.
 // JS budget 128,500 → 142,500, about the 3,000 B of headroom it had.
-const ENTRY_JS_GZIP_BUDGET = 142_500;
+// SPEC-design-system-v2-migration R9 (the signed-out screens on registry
+// components), re-measured 2026-12-03 on feat/dsv2-r9-auth over R6, same method:
+//   entry JS   140,063 → 144,733 B gzip (+4,670): Base UI's Input, the
+//              registry card, label, alert and spinner, the lucide icons they
+//              use, and the shared auth card (src/app/authCard.tsx). The
+//              design system's runtime (tailwind-merge, Base UI Button, cva)
+//              was already paid by R3/R4.
+// JS budget 142,500 → 147,500, keeping about the 3,000 B of headroom.
+const ENTRY_JS_GZIP_BUDGET = 147_500;
 // SPEC-design-system-v2-migration R1 (Tailwind 4, the @homelab theme), re-measured
 // 2026-12-03 on feat/dsv2-r1-foundation, same method:
 //   entry JS   125,245 → 125,243 B gzip (−2): no runtime code; lib/utils.ts is

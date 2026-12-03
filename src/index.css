@@ -4356,163 +4356,26 @@
     }
   }
 
-  /* ===== v27 login / sign-in glass restyle (DESIGN-login-glass-2026-07-17) =====
-     The sign-in card is "the first glass tile you touch": same .app-surface
-     atmosphere, same --v-* glass tokens, same --accent as the dashboard. Every
-     color reads from a token (one new: --v-field), so it is mode-aware and
-     accent-aware. Retires the pre-v15 flat-white slabs + off-token neutrals. */
-  .auth-main {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    min-height: 100vh;
-    min-height: 100dvh;
-    padding: 24px;
-  }
-
-  /* R2 — the sign-in card is a solid card on the flat ground (Caleb's
-     decisions 1 and 2): no bloom behind it, no glass. */
-  .auth-card {
-    position: relative;
-    z-index: 1;
-    width: 100%;
-    max-width: 400px;
-    padding: 24px;
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: var(--r-panel);
-    box-shadow: var(--elevation-sm);
-    color: var(--card-foreground);
-  }
-
-  .auth-logo {
-    /* the gradient house-logo kept as the brand hook, seated in a glass chip. */
-    padding: 8px;
-    border-radius: var(--r-chip);
-    background: var(--v-glass);
-    border: 1px solid var(--v-brd);
-    box-shadow: none;
-  }
-
-  .auth-title {
-    color: var(--v-txt);
-  }
-  .auth-subtitle {
-    color: var(--v-muted);
-  }
-  .auth-label {
-    color: var(--v-txt);
-  }
-
-  .auth-field {
-    width: 100%;
-    min-height: 44px;
-    padding: 0 14px;
-    /* 16px kills iOS focus-zoom on the field (see fleet-feed iPhone fix). */
-    font-size: 16px;
-    color: var(--v-txt);
-    background: var(--v-field);
-    border: 1px solid var(--v-kbdbrd);
-    border-radius: var(--r-tile);
-    box-shadow: inset 0 1px 0 var(--v-hi2);
-    outline: none;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
-  }
-  .auth-field::placeholder {
-    color: var(--v-muted);
-  }
-  /* Focus carries the 1.4.11 >=3:1 indicator: --accent-ui (SPEC-accent-ui, #820). */
-  .auth-field:focus {
-    border-color: var(--hp-accent);
-    box-shadow: inset 0 1px 0 var(--v-hi2), 0 0 0 2px var(--accent-ui);
-  }
-  /* #5 autofill — Chrome/Safari/Bitwarden paint background-color !important over
-     the field; the inset box-shadow trick (opaque --v-field-fill) hides it and
-     -webkit-text-fill-color keeps the text on the glass. Without this the field
-     flashes UA-white/yellow, re-introducing the slab we removed. */
+  /* SPEC-design-system-v2-migration R9 — the signed-out screens (sign-in,
+     join, reset, the chunk-error page) are registry components now
+     (src/app/authCard.tsx); their v27 glass rules are gone. Two remain:
+     #5 autofill — Chrome/Safari/Bitwarden paint background-color !important
+     over a field; an inset shadow of the field's own --card fill hides it and
+     -webkit-text-fill-color keeps the text in --foreground. Without this the
+     field flashes UA yellow/blue. */
   .auth-field:-webkit-autofill,
   .auth-field:-webkit-autofill:hover,
   .auth-field:-webkit-autofill:focus {
-    -webkit-box-shadow: inset 0 0 0 1000px var(--v-field-fill), inset 0 1px 0 var(--v-hi2);
-    -webkit-text-fill-color: var(--v-txt);
-    caret-color: var(--v-txt);
+    -webkit-box-shadow: inset 0 0 0 1000px var(--card);
+    -webkit-text-fill-color: var(--foreground);
+    caret-color: var(--foreground);
     /* delay the UA background swap effectively forever */
     transition: background-color 9999s ease-out;
   }
-  .auth-field:-webkit-autofill:focus {
-    -webkit-box-shadow: inset 0 0 0 1000px var(--v-field-fill), 0 0 0 2px var(--accent-ui);
-  }
 
-  .auth-cta {
-    /* #3 a solid fill (the brand gradient fails AA at its purple end);
-       SPEC-accent-ui — ink >=4.5:1 on it for every accent, both modes. */
-    background: var(--accent-ui);
-    color: var(--accent-ui-ink);
-    border: none;
-    border-radius: var(--r-tile);
-    font-weight: 600;
-  }
-  .auth-cta:hover:not(:disabled) {
-    background: var(--accent-ui-hover);
-  }
-  .auth-cta:disabled {
-    filter: saturate(0.85) brightness(0.9);
-    cursor: default;
-  }
-  .auth-cta:focus-visible {
-    outline: 2px solid var(--accent-ui);
-    outline-offset: 2px;
-  }
-
-  .auth-secondary {
-    color: var(--v-muted);
-    background: transparent;
-    border: none;
-  }
-  .auth-secondary:hover {
-    color: var(--v-txt);
-  }
-  .auth-secondary:focus-visible {
-    outline: 2px solid var(--accent-ui);
-    outline-offset: 2px;
-    border-radius: var(--r-chip);
-  }
-
-  .auth-divider {
-    color: var(--v-muted);
-  }
-  .auth-divider-rule {
-    background: var(--v-rule);
-  }
-
-  .auth-oidc {
-    background: var(--v-glass);
-    border: 1px solid var(--v-brd);
-    color: var(--v-txt);
-    border-radius: var(--r-tile);
-    font-weight: 500;
-  }
-  .auth-oidc:hover:not(:disabled) {
-    background: var(--v-hover);
-  }
-  .auth-oidc:disabled {
-    color: var(--v-muted);
-    cursor: default;
-  }
-  .auth-oidc:focus-visible {
-    outline: 2px solid var(--accent-ui);
-    outline-offset: 2px;
-  }
-
-  .auth-error {
-    color: var(--v-down);
-  }
-
-  /* Busy affordance inside the CTA / PocketID button — inherits the button's
-     text color so one class works on both (white on --accent-3, --v-txt on
-     glass). Pairs with the "Signing in…" label, not a bare "…". */
+  /* The busy ring ResetLinkDialog (accounts) still draws inside its button;
+     it inherits the button's text colour. That dialog moves to the registry
+     spinner in R8. */
   .auth-spin {
     width: 16px;
     height: 16px;
@@ -4527,33 +4390,6 @@
       animation: none;
     }
   }
-
-  .auth-footer {
-    position: absolute;
-    bottom: 16px;
-    left: 0;
-    right: 0;
-    text-align: center;
-    font-size: 12px;
-    color: var(--v-faint);
-  }
-
-  /* Motion restraint (§5.4): the card fades in; no transform that could trap a
-     child. Honored off entirely under reduced-motion. */
-  @media (prefers-reduced-motion: no-preference) {
-    .auth-card {
-      animation: auth-fade-in 0.28s ease both;
-    }
-  }
-  @keyframes auth-fade-in {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
-    }
-  }
-
   /* R3 — the floating top bar is theme-base's .glass. For people who ask for
      less transparency it goes solid: --card, no blur or saturate, an opaque
      --border rim (R2 did the same for the bar with utilities). */
