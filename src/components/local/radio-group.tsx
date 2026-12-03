@@ -70,11 +70,11 @@ export function RadioGroup<V extends string>({
               'data-disabled:cursor-not-allowed data-disabled:text-muted-foreground',
             )}
           >
-            <span
-              aria-hidden="true"
-              className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border border-input bg-card group-data-[checked]/radio:border-primary-foreground group-data-[checked]/radio:bg-primary-foreground"
-            >
-              <RadioPrimitive.Indicator className="size-2 rounded-full bg-primary" />
+            {/* The dot centres in the title's 20px line box (no off-grid nudge, AC-R6). */}
+            <span aria-hidden="true" className="flex h-5 shrink-0 items-center">
+              <span className="flex size-4 items-center justify-center rounded-full border border-input bg-card group-data-[checked]/radio:border-primary-foreground group-data-[checked]/radio:bg-primary-foreground">
+                <RadioPrimitive.Indicator className="size-2 rounded-full bg-primary" />
+              </span>
             </span>
             <span className="flex min-w-0 flex-col gap-1">
               <span id={titleId} className="text-sm leading-5 font-semibold text-foreground group-data-[checked]/radio:text-primary-foreground">

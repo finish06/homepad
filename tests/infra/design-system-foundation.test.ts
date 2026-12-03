@@ -95,9 +95,10 @@ describe('R1 — the registry, pinned (AC-R1-2, AC-R1-3)', () => {
 
 describe('R1 — the entry and the token line (AC-R1-4)', () => {
   const css = read('src/index.css');
-  it('index.css opens with the Tailwind import, theme-base, then homepad\'s aliases (R2), before any rule', () => {
+  // R11: R2's alias layer is gone; homepad's identity colours come next.
+  it('index.css opens with the Tailwind import, theme-base, then homepad\'s identity colours, before any rule', () => {
     const imports = [...css.matchAll(/^@import "([^"]+)"/gm)].map((m) => m[1]);
-    expect(imports.slice(0, 3)).toEqual(['tailwindcss', './styles/homelab-base.css', './styles/hp-aliases.css']);
+    expect(imports.slice(0, 3)).toEqual(['tailwindcss', './styles/homelab-base.css', './styles/hp-identity.css']);
     const firstRule = css.search(/^[^@\s/*][^\n]*\{/m);
     const lastImport = css.lastIndexOf('@import ');
     expect(lastImport).toBeLessThan(firstRule);
@@ -111,16 +112,19 @@ describe('R1 — the entry and the token line (AC-R1-4)', () => {
   it('the CLI-written :root and .dark blocks declare only v2 names, none of homepad\'s', () => {
     const blocks = cliBlocks(css);
     expect(blocks.map((b) => b.selector)).toEqual([':root', '.dark']);
-    const hp = new Set(declared(read('src/styles/hp-aliases.css')));
+    const hp = new Set(declared(read('src/styles/hp-identity.css')));
     for (const b of blocks) {
       const names = declared(b.body);
       expect(names.length).toBeGreaterThan(40);
       expect(names.filter((n) => hp.has(n))).toEqual([]);
     }
   });
-  it('hp-aliases.css declares no v2 name: --accent is --hp-accent there', () => {
-    const names = declared(read('src/styles/hp-aliases.css'));
-    expect(names).toContain('--hp-accent');
+  // R11: hp-aliases.css (R2) is deleted; homepad's one token file left is
+  // the identity palette, and it redefines no v2 name either.
+  it('hp-aliases.css is gone and hp-identity.css declares no v2 name', () => {
+    expect(existsSync(resolve(root, 'src/styles/hp-aliases.css'))).toBe(false);
+    const names = declared(read('src/styles/hp-identity.css'));
+    expect(names).toContain('--identity-blue');
     expect(names.filter((n) => V2_NAMES.has(n))).toEqual([]);
   });
   it('no stylesheet or component reads var(--accent) as homepad\'s old accent', () => {
@@ -135,20 +139,16 @@ describe('R1 — the entry and the token line (AC-R1-4)', () => {
       readdirSync(resolve(root, dir), { withFileTypes: true }).flatMap((d) =>
         d.isDirectory() ? files(`${dir}/${d.name}`) : /\.(css|tsx?)$/.test(d.name) ? [`${dir}/${d.name}`] : [],
       );
-    // hp-aliases.css (R2) maps v15 hover names onto v2's --accent on purpose:
-    // there --accent IS the v2 hover fill.
-    const all = files('src').filter(
-      (f) => f !== 'src/styles/homelab-base.css' && f !== 'src/styles/hp-aliases.css' && !f.startsWith('src/components/ui/'),
-    );
+    const all = files('src').filter((f) => f !== 'src/styles/homelab-base.css' && !f.startsWith('src/components/ui/'));
     expect(all.length).toBeGreaterThan(50);
     for (const f of all) {
       const legacy = read(f).replace(/\/\*[\s\S]*?\*\//g, '').split(/^@theme inline/m)[0];
       const props = [...legacy.matchAll(/([\w-]+)\s*:\s*[^;{}]*var\(\s*--accent\s*[,)]/g)].map((x) => x[1]);
       expect(props.filter((p) => p !== 'background' && p !== 'background-color'), f).toEqual([]);
     }
-    // R2: the aliases read v2's --accent only where v15 meant a hover fill.
-    const reads = [...read('src/styles/hp-aliases.css').matchAll(/(--[\w-]+): var\(--accent\);/g)].map((m) => m[1]);
-    expect(reads).toEqual(['--v-hover']);
+    // R2's alias read v2's --accent only where v15 meant a hover fill
+    // (--v-hover); R11 wrote that reader onto --accent itself, as a
+    // `background`, which the check above holds.
   });
   it('legacy controls keep their own touch sizing until their view is swapped; registry parts keep the floor', () => {
     const floor = read('src/styles/hp-legacy-floor.css').replace(/\/\*[\s\S]*?\*\//g, '');

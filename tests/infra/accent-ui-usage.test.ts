@@ -93,11 +93,12 @@ describe('SPEC-accent-ui — the chrome reads --accent-ui, not fixed indigo', ()
     expect(bad).toEqual([]);
   });
 
-  it('AC-007: the rings and fills #820 names read --accent-ui', () => {
+  // R11: --accent-ui was R2's alias of --primary; the rules read --primary.
+  it('AC-007: the rings and fills #820 names read --primary (was the --accent-ui alias)', () => {
     const css = readFileSync(resolve(root, 'src/index.css'), 'utf8');
     const decl = declarations(css);
     const uses = (sel: string, prop: string) =>
-      decl.some((d) => d.sel === sel && d.prop === prop && /var\(--accent-ui\)/.test(d.val));
+      decl.some((d) => d.sel === sel && d.prop === prop && /var\(--primary\)/.test(d.val));
     expect(uses('.app-grid-tool-wrap.is-located > .app-grid-tool', 'outline')).toBe(true);
     // R5: the tile's focus ring is theme-base's --ring outline (the same indigo).
     const v2tile = decl.some((d) => d.sel === '.app-grid-tool:focus-visible' && d.prop === 'outline' && d.val === '2px solid var(--ring)');
@@ -121,7 +122,7 @@ describe('SPEC-accent-ui — the chrome reads --accent-ui, not fixed indigo', ()
     // left this list with the legacy density buttons; the density control is
     // the local Segment, checked below.
     for (const sel of ['.app-grid-width-btn:focus-visible::before']) {
-      expect(prop(sel, 'outline'), sel).toContain('2px solid var(--accent-ui)');
+      expect(prop(sel, 'outline'), sel).toContain('2px solid var(--primary)'); // R11: was --accent-ui
       expect(prop(sel, 'box-shadow'), sel).toEqual([]);
     }
     // R4 — the same outline ring in the design system's name (--ring).

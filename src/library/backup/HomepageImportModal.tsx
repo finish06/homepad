@@ -407,7 +407,7 @@ function FileInput({
                   onClick={() => onSource(s)}
                   className={`inline-flex min-h-[44px] flex-1 min-[375px]:min-w-0 items-center justify-center whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition ${
                     active
-                      ? 'bg-(--accent-ui) text-(--accent-ui-ink)'
+                      ? 'bg-primary text-primary-foreground'
                       : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800'
                   }`}
                 >

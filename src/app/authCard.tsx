@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 // flat --background (R2). The `auth-*` class names stay on the elements only
 // as stable hooks for tests and the browser gate's measurements; no
 // stylesheet rule styles them any more, except the autofill override for
-// .auth-field and the shared .auth-spin (index.css).
+// .auth-field (index.css).
 
 // The page: the card centred on the ground, the build id at the foot.
 export function AuthMain({ children, footer = true }: { children: ReactNode; footer?: boolean }) {

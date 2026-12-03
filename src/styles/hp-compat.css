@@ -16,4 +16,24 @@
     opacity: 1;
     color: var(--muted-foreground);
   }
+  /* Native chrome (scrollbars, form controls) follows the theme
+     (SPEC-ui-quick-wins AC-002). Moved here from the alias layer when R11
+     deleted it. */
+  :root {
+    color-scheme: light;
+  }
+  .dark {
+    color-scheme: dark;
+  }
+}
+
+/* The hover fill for homepad's legacy indigo buttons (.library-add, the
+   iframe fallback link): one definition, darker than --primary in both modes
+   so the white ink keeps >=4.5:1 (light mixes toward --foreground, dark toward
+   --background; tests/infra/accent-ui-contrast.test.ts AC-003). */
+:root {
+  --hp-primary-hover: color-mix(in oklch, var(--primary) 85%, var(--foreground));
+}
+.dark {
+  --hp-primary-hover: color-mix(in oklch, var(--primary) 85%, var(--background));
 }

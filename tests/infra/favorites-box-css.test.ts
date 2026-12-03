@@ -79,13 +79,13 @@ describe('the title ★ is not a control (Kare 1.4, AC-015)', () => {
 });
 
 describe('"Only you see this" (Kare 2.3, 2.4, AC-017)', () => {
-  it('14px/20px, regular, #475569 in light (≥7:1 on white), --v-muted in dark', () => {
+  it('14px/20px, regular, #475569 in light (≥7:1 on white), --muted-foreground in dark', () => {
     expect(decl('.app-grid-box-only-you', 'font-size')).toBe('14px');
     expect(decl('.app-grid-box-only-you', 'line-height')).toBe('20px');
     expect(decl('.app-grid-box-only-you', 'font-weight')).toBe('400');
     expect(decl('.app-grid-box-only-you', 'color')).toBe('#475569');
     expect(contrast('#475569', '#ffffff')).toBeGreaterThanOrEqual(7);
-    expect(decl('.dark .app-grid-box-only-you', 'color')).toBe('var(--v-muted)');
+    expect(decl('.dark .app-grid-box-only-you', 'color')).toBe('var(--muted-foreground)'); // R11: was the --v-muted alias
   });
 
   it('4px under the title row: the box gap (12px) less 8px', () => {

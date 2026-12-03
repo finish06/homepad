@@ -38,10 +38,12 @@ describe('R9 — the signed-out screens on registry components', () => {
     }
   });
 
-  it('only the autofill override and the shared spinner are left of the auth CSS', () => {
+  // R11: the shared .auth-spin went too (every busy state is the registry
+  // Spinner); only the autofill override is left.
+  it('only the autofill override is left of the auth CSS', () => {
     const css = read('src/index.css').split(/^@theme inline/m)[0];
     const selectors = [...css.matchAll(/^\s*(\.auth-[\w-]+)/gm)].map((m) => m[1]);
-    expect([...new Set(selectors)].sort()).toEqual(['.auth-field:-webkit-autofill', '.auth-spin'].map((s) => s.split(':')[0]).sort());
+    expect([...new Set(selectors)]).toEqual(['.auth-field']);
     expect(css).not.toMatch(/@keyframes auth-fade-in/);
   });
 });

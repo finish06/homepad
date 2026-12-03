@@ -61,6 +61,15 @@ const RETIRED = [
   'app-grid-box-down',
   'app-grid-box-bar',
   'app-grid-box-bar-seg',
+  // R11 — the hand-built menus' rows and separator (the registry
+  // dropdown-menu since R3/R8), the v27 auth spinner (the registry Spinner,
+  // R9), the old danger text and the kid editor's button size (R8).
+  'menu-sep',
+  'menu-item',
+  'menu-item-danger',
+  'settings-danger',
+  'kid-btn',
+  'auth-spin',
 ];
 
 // `.name` as a whole class token in a selector: not followed by more of a

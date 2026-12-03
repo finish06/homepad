@@ -1,10 +1,10 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { oklchToRgb, toHex, v2Token } from './v2-tokens';
 
 // SPEC-design-system-v2-migration R2 — the colour round's source contract:
-// the alias layer (§10), the flat ground and one glass bar (Caleb's decisions
+// the alias layer (§10, deleted in R11), the flat ground and one glass bar (Caleb's decisions
 // 1 and 2, §4.6), and the browser colour pinned to the theme (DS AC-R7's one
 // per-app literal). The rendered colours are checked in the browser gate and
 // the capture's axe run.
@@ -12,53 +12,52 @@ import { oklchToRgb, toHex, v2Token } from './v2-tokens';
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), 'utf8');
 const strip = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
 
-describe('the alias layer (§10)', () => {
-  const aliases = strip(read('src/styles/hp-aliases.css'));
-  // The :root block's declarations (the .dark block restates one, below).
-  const rootBlock = aliases.split(/^\.dark \{/m)[0];
-  const decls = [...rootBlock.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map((m) => ({ name: m[1], value: m[2].trim() }));
+// SPEC-design-system-v2-migration R11 — R2's alias layer (src/styles/hp-aliases.css,
+// §10) is gone: every rule that read a v15 name reads the design system token
+// it aliased, so nothing can declare or read the old names again.
+const V15 = [
+  '--sans', '--mono', '--r-panel', '--r-tile', '--r-ico', '--r-chip', '--r-pill',
+  '--v-txt', '--v-muted', '--v-muted-chip', '--v-faint',
+  '--v-up', '--v-up-strong', '--v-down', '--v-down-text', '--v-degraded', '--v-degraded-text', '--v-unknown', '--v-idle',
+  '--v-glass', '--v-glass2', '--v-tile', '--v-chip', '--v-field', '--v-field-fill', '--v-sep',
+  '--v-brd', '--v-tilebrd', '--v-chipbrd', '--v-rule', '--v-kbdbrd', '--v-tick-idle', '--v-legend-idle',
+  '--v-hover', '--v-btnhover', '--v-focus-fill', '--v-hi', '--v-hi2', '--v-tilehi', '--v-ico-hi',
+  '--accent-ui', '--accent-ui-ink', '--accent-ui-hover', '--accent-mid', '--accent-3', '--hp-accent', '--on-accent',
+];
 
-  it('replaces hp-tokens.css and the R1 font pin', () => {
-    expect(existsSync(resolve(process.cwd(), 'src/styles/hp-tokens.css'))).toBe(false);
-    expect(existsSync(resolve(process.cwd(), 'src/styles/hp-r1-pins.css'))).toBe(false);
-    const css = read('src/index.css');
-    expect(css).toContain('@import "./styles/hp-aliases.css";');
-    expect(css).not.toMatch(/hp-tokens\.css|hp-r1-pins\.css/);
+function sources(dir: string): string[] {
+  return readdirSync(dir).flatMap((n) => {
+    const p = join(dir, n);
+    return statSync(p).isDirectory() ? sources(p) : /\.(css|tsx?)$/.test(n) && !/\.(test|spec)\./.test(n) ? [p] : [];
+  });
+}
+
+describe('the alias layer is gone (§10, R11)', () => {
+  it('hp-tokens.css, the R1 font pin and hp-aliases.css are all deleted, and nothing imports them', () => {
+    for (const f of ['hp-tokens.css', 'hp-r1-pins.css', 'hp-aliases.css']) {
+      expect(existsSync(resolve(process.cwd(), `src/styles/${f}`)), f).toBe(false);
+    }
+    expect(read('src/index.css')).not.toMatch(/hp-tokens\.css|hp-r1-pins\.css|hp-aliases\.css/);
   });
 
-  it('every alias reads a design system token: no hex, rgb() or oklch() literal', () => {
-    // 40 aliases: the v15 names something still reads (#868 review dropped
-    // seven nobody read; R11 deletes the rest with their readers).
-    expect(decls.length).toBeGreaterThanOrEqual(40);
-    for (const d of decls) {
-      expect(d.value, d.name).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|oklch\(|hsla?\(/i);
-      // var() of a v2 token, a color-mix of them, the four glass highlights
-      // (a solid card has none) or the pill radius.
-      expect(d.value, d.name).toMatch(/^(var\(--[\w-]+\)|color-mix\(in oklch, var\(--[\w-]+\) \d+%, var\(--[\w-]+\)\)|transparent|9999px)$/);
+  it('no source declares or reads a v15 alias name', () => {
+    const name = new RegExp(`(${V15.join('|')})(?![\\w-])`);
+    for (const f of sources(resolve(process.cwd(), 'src'))) {
+      const code = strip(read(f)).replace(/^\s*\/\/.*$/gm, '');
+      expect(code.match(name)?.[0], f.slice(process.cwd().length + 1)).toBeUndefined();
     }
   });
 
-  // Under .dark: color-scheme, and the hover fill's mix target (#868 review:
-  // the dark hover mixes toward the dark ground so it darkens, keeping the
-  // white ink >=4.5:1; accent-ui-contrast AC-003 measures it).
-  it('declares each name once, in one :root block; only color-scheme and the hover mix flip under .dark', () => {
-    const names = decls.map((d) => d.name);
-    expect(new Set(names).size).toBe(names.length);
-    expect(
-      aliases.match(/^\.dark \{\s*color-scheme: dark;\s*--accent-ui-hover: color-mix\(in oklch, var\(--primary\) 85%, var\(--background\)\);\s*\}/m),
-    ).not.toBeNull();
+  it('color-scheme still flips with .dark (SPEC-ui-quick-wins AC-002), now in hp-compat.css', () => {
+    const compat = strip(read('src/styles/hp-compat.css'));
+    expect(compat).toMatch(/:root \{\s*color-scheme: light;\s*\}/);
+    expect(compat).toMatch(/\.dark \{\s*color-scheme: dark;\s*\}/);
   });
 
-  it('maps the status family by use: solid marks to the fill, words to -text', () => {
-    const v = Object.fromEntries(decls.map((d) => [d.name, d.value]));
-    expect(v['--v-up']).toBe('var(--success)');
-    expect(v['--v-up-strong']).toBe('var(--success-text)');
-    expect(v['--v-down']).toBe('var(--danger)');
-    expect(v['--v-down-text']).toBe('var(--danger-text)');
-    expect(v['--v-degraded']).toBe('var(--warning)');
-    expect(v['--v-degraded-text']).toBe('var(--warning-text)');
-    expect(v['--accent-ui']).toBe('var(--primary)');
-    expect(v['--v-faint']).toBe('var(--muted-foreground)');
+  it('status words read the -text tier, as the aliases mapped them', () => {
+    const css = strip(read('src/index.css'));
+    expect(css).toMatch(/\.health-chip\[data-sev='down'\] \.health-chip-n \{ color: var\(--danger-text\); \}/);
+    expect(css).toMatch(/\.health-chip\[data-sev='degraded'\] \.health-chip-n \{ color: var\(--warning-text\); \}/);
   });
 });
 

@@ -12,7 +12,18 @@
    Any legacy rule that sizes a control still wins (this one has zero
    specificity and comes first in the layer), and so does any Tailwind utility.
    Each view round deletes legacy rules and moves its controls onto registry
-   components, which keep the floor; R11 deletes this file. */
+   components, which keep the floor.
+
+   R11 keeps it: legacy (non-data-slot) controls that size themselves are
+   still on the page, and the floor would resize or re-display them:
+   - the tile link itself (a block <a href>; the floor's inline-flex would
+     re-lay its contents), the launcher result rows and plain text links;
+   - the tile ★, pencil and grips (small glyphs, 44px ::before hit areas);
+   - the Open-Meteo credit and the version/changelog footer link;
+   - native <select>s (registry select is blocked by the CSP, design-system #58);
+   - the widget editor fields, backup/import buttons (.bi-btn, .library-add,
+     .settings-ghost-btn) and the Admin Panel / Accounts Modal shells' own
+     buttons, not yet registry components (see the spec's "Not migrated"). */
 @layer components {
   @media (pointer: coarse) {
     :where(a[href], button, input:not([type="hidden"]), select, textarea, summary, [role="button"], [role="tab"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"], [role="switch"], [role="checkbox"], [role="radio"]):where(:not([data-slot])) {

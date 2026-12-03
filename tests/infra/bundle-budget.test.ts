@@ -232,7 +232,17 @@ const ENTRY_JS_GZIP_BUDGET = 147_500;
 //              round from R3 uses (+3,525)
 // CSS budget 24,500 → 26,000. Each view round deletes its legacy rules and
 // R11 sets the budget from what is left.
-const ENTRY_CSS_GZIP_BUDGET = 26_000;
+// SPEC-design-system-v2-migration R11 (clean-up), re-measured 2026-12-03 on
+// feat/dsv2-r11-cleanup-v2 (main + R9, R7, R8, R5, R10), same method:
+//   entry JS   145,283 → 145,286 B gzip (+3): no runtime change. The JS budget
+//              stays 147,500: 2,214 B of headroom, under the ~3,000 the
+//              earlier rounds kept, so lowering it would leave too little.
+//   entry CSS   21,420 → 20,895 B gzip (−525): the view rounds R3–R10 took
+//              the entry from 25,399 to 21,420; R11 deletes the last dead
+//              rules (the hand-built menus, the auth spinner) and the alias
+//              layer (hp-aliases.css: every reader names its v2 token).
+// CSS budget 26,000 → 21,500, about the headroom R1 kept.
+const ENTRY_CSS_GZIP_BUDGET = 21_500;
 
 // Every overlay that must stay OUT of the entry chunk. Same list as
 // code-splitting.test.ts, asserted against the build instead of the source.

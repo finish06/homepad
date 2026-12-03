@@ -42,7 +42,7 @@ describe('#384 / R4 — one shape per control (spec §3.1)', () => {
   it('colors the UP number with the text-grade token, not the fill-grade one, in both modes', () => {
     const r = rule(".health-chip[data-sev='up'] .health-chip-n");
     expect(r).not.toBeNull();
-    expect(r!).toMatch(/color:\s*var\(--v-up-strong\)/);
+    expect(r!).toMatch(/color:\s*var\(--success-text\)/); // R11: was the --v-up-strong alias
   });
 });
 

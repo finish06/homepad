@@ -21,7 +21,7 @@
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--v-muted);
+    color: var(--muted-foreground);
   }
   .widget-labelrow,
   .widget-keyrow,
@@ -38,21 +38,23 @@
   .widget-suggested,
   .widget-key-saved {
     font-size: 12px;
-    color: var(--v-muted);
+    color: var(--muted-foreground);
   }
   .widget-key-saved {
     font-weight: 600;
-    color: var(--v-up-strong);
+    color: var(--success-text);
   }
+  /* Words, so the -text tokens (>=4.5:1 on the card, DS §2.8.2), never the
+     solid fills (#881 review). */
   .widget-warn {
     margin: 0;
     font-size: 12px;
-    color: var(--v-degraded);
+    color: var(--warning-text);
   }
   .widget-last-error {
     margin: 0;
     font-size: 13px;
-    color: var(--v-down);
+    color: var(--danger-text);
   }
   .widget-show {
     border: 0;
@@ -76,11 +78,11 @@
   }
   .widget-chip {
     padding: 0 14px;
-    border: 1px solid var(--v-rule);
+    border: 1px solid var(--border);
     border-radius: 999px;
   }
   .widget-chip.is-on {
-    border-color: var(--accent-3);
+    border-color: var(--primary);
   }
   .widget-chip.is-off {
     opacity: 0.55;
@@ -89,13 +91,13 @@
   .widget-result-ok {
     margin: 0;
     font-size: 13px;
-    color: var(--v-up-strong);
+    color: var(--success-text);
   }
   .widget-result-values {
     display: block;
     font-family: 'SF Mono', ui-monospace, Menlo, monospace;
     font-size: 12px;
-    color: var(--v-txt);
+    color: var(--foreground);
   }
   .widget-remove {
     align-self: flex-start;
