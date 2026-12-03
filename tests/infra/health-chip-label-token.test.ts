@@ -1,6 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import postcss from 'postcss';
+import { readTokenCss } from '../../src/test/tokenCss';
 import { describe, expect, it } from 'vitest';
 
 // #776 / #854 — the dark health chip label needs a little more than dark
@@ -8,7 +7,9 @@ import { describe, expect, it } from 'vitest';
 // `.dark .health-chip-label` rule, so a later change to --v-muted would have
 // passed it by. It is a token now, set next to --v-muted. The contrast itself
 // is pixel-checked in tests/browser-gate/health-triage.spec.ts.
-const root = postcss.parse(readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8'));
+// SPEC-design-system-v2-migration R1: the v15 token blocks moved to
+// src/styles/hp-tokens.css; the rules stay in index.css.
+const root = postcss.parse(readTokenCss());
 
 describe('the health chip label colour is a token (#854)', () => {
   it('every rule for .health-chip-label sets its colour from a custom property', () => {

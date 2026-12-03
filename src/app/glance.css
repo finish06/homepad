@@ -5,94 +5,99 @@
    .widget--weather) and their reserved sizes are in index.css, because those
    paint before this chunk arrives. Plain CSS (no Tailwind layer), like
    widget-admin.css. */
-.glance-clock,
-.glance-weather {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 2px;
-  min-width: 0;
-}
-.glance-weather-read {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-.glance-place {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.glance-time {
-  font-size: 22px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.glance-temp {
-  font-size: 18px;
-  font-weight: 600;
-}
-.glance-date,
-.glance-meta {
-  font-size: 13px;
-  color: var(--v-muted);
-  white-space: nowrap;
-}
-.glance-icon {
-  width: 22px;
-  height: 22px;
-  flex: none;
-}
-.glance-credit {
-  font-size: 11px;
-  color: var(--v-muted);
-  /* #775 — a 44×44 tap target without changing the layout: the link keeps
-     its 16.5px line (so the card is no taller and the focus ring stays on
-     the word), and an invisible ::after takes the taps. align-self keeps the
-     link as wide as its text, not the card. */
-  position: relative;
-  align-self: flex-start;
-}
-/* The target starts at the bottom of the reading above (the 2px column gap),
-   so a tap on the temperature or icon never opens the link, and runs 44px
-   down from there, into the card's bottom padding. */
-.glance-credit::after {
-  content: '';
-  position: absolute;
-  top: -2px;
-  left: 50%;
-  width: max(100%, 44px);
-  height: 44px;
-  transform: translateX(-50%);
-}
-.glance-date-short {
-  display: none;
-}
-/* #777 — at ≤720 the clock and weather cards share the health card's 20px
-   left edge. Only the side padding changes, so the slot's reserved height in
-   index.css holds; it lives here to keep the entry stylesheet in budget. */
-@media (max-width: 720px) {
-  .widget--clock,
-  .widget--weather {
-    padding: 16px 20px;
+/* SPEC-design-system-v2-migration R1 — in `@layer components`, beside the
+   legacy rules in index.css: unlayered, this lazy sheet would beat every
+   layered rule whatever its specificity (#867 review). */
+@layer components {
+  .glance-clock,
+  .glance-weather {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-width: 0;
   }
-}
-@media (max-width: 1023px) {
-  .glance-date-long,
+  .glance-weather-read {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
   .glance-place {
-    display: none;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .glance-time {
+    font-size: 22px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .glance-temp {
+    font-size: 18px;
+    font-weight: 600;
+  }
+  .glance-date,
+  .glance-meta {
+    font-size: 13px;
+    color: var(--v-muted);
+    white-space: nowrap;
+  }
+  .glance-icon {
+    width: 22px;
+    height: 22px;
+    flex: none;
+  }
+  .glance-credit {
+    font-size: 11px;
+    color: var(--v-muted);
+    /* #775 — a 44×44 tap target without changing the layout: the link keeps
+       its 16.5px line (so the card is no taller and the focus ring stays on
+       the word), and an invisible ::after takes the taps. align-self keeps the
+       link as wide as its text, not the card. */
+    position: relative;
+    align-self: flex-start;
+  }
+  /* The target starts at the bottom of the reading above (the 2px column gap),
+     so a tap on the temperature or icon never opens the link, and runs 44px
+     down from there, into the card's bottom padding. */
+  .glance-credit::after {
+    content: '';
+    position: absolute;
+    top: -2px;
+    left: 50%;
+    width: max(100%, 44px);
+    height: 44px;
+    transform: translateX(-50%);
   }
   .glance-date-short {
-    display: inline;
-  }
-}
-@media (max-width: 639px) {
-  .glance-time {
-    font-size: 18px;
-  }
-  .glance-date-short,
-  .glance-range {
     display: none;
+  }
+  /* #777 — at ≤720 the clock and weather cards share the health card's 20px
+     left edge. Only the side padding changes, so the slot's reserved height in
+     index.css holds; it lives here to keep the entry stylesheet in budget. */
+  @media (max-width: 720px) {
+    .widget--clock,
+    .widget--weather {
+      padding: 16px 20px;
+    }
+  }
+  @media (max-width: 1023px) {
+    .glance-date-long,
+    .glance-place {
+      display: none;
+    }
+    .glance-date-short {
+      display: inline;
+    }
+  }
+  @media (max-width: 639px) {
+    .glance-time {
+      font-size: 18px;
+    }
+    .glance-date-short,
+    .glance-range {
+      display: none;
+    }
   }
 }

@@ -1,0 +1,31 @@
+/* SPEC-design-system-v2-migration R1 §4.4 — transitional pins, all deleted in
+   R2 with this file. R1 must look the same as R0, so these keep homepad's
+   Tailwind 3 look where theme-base or Tailwind 4 would change it; the colour
+   round (R2) adopts the design system's values.
+
+   The type stacks: theme-utility asks for Inter Variable (and R1 installs
+   it), but the sans stack stays homepad's Tailwind 3 one until R2 switches
+   the font; the mono stack is Tailwind 3's (the theme's has no Consolas or
+   Liberation Mono for Windows and Linux). `html:root` outranks the
+   CLI-written `:root` block at the end of index.css. */
+html:root {
+  --theme-font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --theme-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+}
+
+/* In the base layer, after theme-base and Preflight, so any component rule or
+   utility still wins (#867 review):
+   - theme-base's body sets -webkit-font-smoothing: antialiased (grayscale on
+     macOS); homepad never set it.
+   - Tailwind 4's Preflight draws a placeholder at 50% of the text colour;
+     Tailwind 3's was gray-400 at full opacity. */
+@layer base {
+  body {
+    -webkit-font-smoothing: auto;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    opacity: 1;
+    color: #9ca3af;
+  }
+}

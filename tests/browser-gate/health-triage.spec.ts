@@ -34,6 +34,20 @@ async function open(page: Page, width: number, opts: Parameters<typeof mockWidge
 
 const scrollWidth = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth);
 
+// Switch to dark and let the colours settle. Under reduced motion the design
+// system's base layer shortens every transition to 0.01ms (DS spec AC-R4) where
+// homepad's own rule had removed them, so a colour read in the same frame as
+// the switch can still be the light one (SPEC-design-system-v2-migration R1).
+async function toDark(page: Page) {
+  await page.evaluate(() => document.documentElement.classList.add('dark'));
+  await page.evaluate(async () => {
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    // Colour transitions only: a looping animation (a pulse) never finishes.
+    const fades = document.getAnimations().filter((a) => a instanceof CSSTransition);
+    await Promise.all(fades.map((a) => a.finished.catch(() => undefined)));
+  });
+}
+
 test.describe('locate (TC-009)', () => {
   for (const width of [1440, 390]) {
     test(`${width}: a chip press brings the tile into view, below the sticky header, focused and marked`, async ({ page }) => {
@@ -237,7 +251,7 @@ test.describe('chip state text contrast, pixel-sampled (#817)', () => {
           role: 'member',
           services: (list) => list.map((s, i) => (i === 0 ? { ...s, ...downFor(6) } : i === 1 ? { ...s, ...slowAt(2400) } : s)),
         });
-        if (scheme === 'dark') await page.evaluate(() => document.documentElement.classList.add('dark'));
+        if (scheme === 'dark') await toDark(page);
         await expect(page.getByTestId('health-attention')).toBeVisible();
         await page.mouse.move(0, 0);
         const chips = await page.evaluate(() =>
@@ -284,7 +298,7 @@ test.describe('tile status line contrast, pixel-sampled (#817)', () => {
         });
         await page.goto('/');
         await expect(page.getByTestId('health-attention')).toBeVisible();
-        if (scheme === 'dark') await page.evaluate(() => document.documentElement.classList.add('dark'));
+        if (scheme === 'dark') await toDark(page);
         await page.mouse.move(0, 0);
         const lines = await page.evaluate(() =>
           Array.from(document.querySelectorAll('.app-grid-tool-statusline[data-status="DOWN"], .app-grid-tool-statusline[data-status="DEGRADED"]')).map((e) => {
@@ -319,7 +333,7 @@ test.describe('"Show only these" has the chip pill\'s edge at rest (#818)', () =
     test(scheme, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });
       await open(page, 1440, { role: 'member', services: fleet(3) });
-      if (scheme === 'dark') await page.evaluate(() => document.documentElement.classList.add('dark'));
+      if (scheme === 'dark') await toDark(page);
       await page.mouse.move(0, 0);
       const look = () =>
         page.evaluate(() => {
@@ -390,7 +404,7 @@ test.describe('contrast (AC-028, TC-023)', () => {
     test(`${scheme}: the row and the bar pass axe colour-contrast`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });
       await open(page, 1440, { role: 'member', services: fleet(3) });
-      if (scheme === 'dark') await page.evaluate(() => document.documentElement.classList.add('dark'));
+      if (scheme === 'dark') await toDark(page);
       await page.getByTestId('health-attention-only').click();
       await page.addScriptTag({ path: resolve(process.cwd(), 'node_modules/axe-core/axe.min.js') });
       const res = await page.evaluate(async () => {
@@ -470,7 +484,7 @@ test.describe('muted text clears AA with room, pixel-sampled (#776)', () => {
         await page.goto('/');
         await expect(page.getByTestId('health-headline')).toHaveText('All systems operational');
         await expect(page.getByTestId('glance-time')).toBeVisible();
-        if (scheme === 'dark') await page.evaluate(() => document.documentElement.classList.add('dark'));
+        if (scheme === 'dark') await toDark(page);
         await page.mouse.move(0, 0);
         const texts = await page.evaluate((sels) => {
           const out: { sel: string; rgba: number[]; samples: [number, number][] }[] = [];

@@ -105,7 +105,12 @@ test('§8.1.4 — the active segment is white on indigo (≥4.5:1), in light and
   await openTileEditor(page, 768, 1024);
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
-    const [fg, bg] = await page.getByTestId(SEGMENTS[0]).evaluate((el) => {
+    // Read once the theme has switched and the segment's colour transition has
+    // finished; a read mid-fade measured grey on indigo under load (#867).
+    await expect(page.locator('html')).toHaveClass(scheme === 'dark' ? /\bdark\b/ : /^(?!.*\bdark\b)/);
+    const [fg, bg] = await page.getByTestId(SEGMENTS[0]).evaluate(async (el) => {
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      await Promise.all(el.getAnimations().map((a) => a.finished.catch(() => undefined)));
       const s = getComputedStyle(el); return [s.color, s.backgroundColor];
     });
     const lum = (c: string) => {

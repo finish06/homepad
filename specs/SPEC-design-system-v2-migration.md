@@ -1,7 +1,7 @@
 # Spec: homepad on the homelab design system v2
 
 **Spec ID:** SPEC-design-system-v2-migration
-**Version:** 0.2.0
+**Version:** 0.2.3
 **Created:** 2026-12-03
 **Author:** Claude (build agent). Caleb set the goal on 2026-12-03 and made the three open design calls himself (design-system #22, comment 23003).
 **Status:** APPROVED UX (Kare's mock + Caleb's decisions, §3). Rounds R0–R11 not started.
@@ -117,6 +117,18 @@ The DS spec's "Preflight off, legacy unlayered" recipe (§2.5.2) is for CSS-only
 
 The Tailwind upgrade tool (`npx @tailwindcss/upgrade`) is used for the class renames in TSX only. It would turn every rule in `@layer components` into an `@utility`, which can't express descendant selectors, so the CSS entry is migrated by hand.
 
+### 4.2.1 Browser baseline (from R1)
+
+Tailwind 4 needs **Safari 16.4+ (iOS/iPadOS 16.4+), Chrome/Edge 111+ and Firefox 128+**. Its output relies on native cascade layers (`@layer`), `@property` and `color-mix()`. Tailwind 3 compiled the first two away, and homepad didn't use the third.
+
+On older browsers homepad 18.15.0 renders wrongly:
+- Before iOS 15.4, every layered rule is ignored, so the page is unstyled.
+- From iOS 15.4 to 16.3, opacity modifiers fall back to solid colours.
+
+This is the design system's own baseline (Tailwind 4), so the migration takes it as is. The release notes say so (§12).
+
+A colour mix in a component goes in a stylesheet, not a Tailwind arbitrary value: `bg-[color-mix(…)]` compiles with a solid fallback where color-mix is missing. `tests/infra/tailwind4-output.test.ts` holds that line.
+
 ### 4.3 How CI reaches the registry without an internal host in the repo
 
 pillo and fleet-feed set `DS_REGISTRY_ORIGIN` to the in-cluster Gitea address in their workflows. homepad's GitHub mirror is public, so homepad doesn't write a host at all: the workflow sets `DS_REGISTRY_ORIGIN: ${{ github.server_url }}`, which Gitea Actions fills with its own URL. The token is the Code org secret `DS_REGISTRY_TOKEN` (read-only on `Code/design-system`), as in pillo and fleet-feed. `tests/infra/no-internal-cluster-address.test.ts` stays green.
@@ -225,7 +237,7 @@ Each round is one PR against `main`. Rounds run in order; two may overlap only w
 | AC-R1-4 | homepad's token blocks (index.css lines 12–209) move byte for byte into `src/styles/hp-tokens.css`. The one colliding name, `--accent`, is renamed `--hp-accent` everywhere it's read. After R1, every `:root` / `.dark` rule left in `index.css` is CLI-written and declares only v2 names; `hp-tokens.css` declares no v2 name (tests). |
 | AC-R1-5 | A `Design system` workflow on every PR: ds-lock `--check` (a ui.shadcn.com outage retried once, then a warning, as fleet-feed's `ds-check.mjs`), and `shadcn add` of the locked items against Gitea reproduces the committed files with nothing changed and nothing new. `DS_REGISTRY_ORIGIN` = `${{ github.server_url }}` (§4.3). |
 | AC-R1-6 | The built CSS contains theme-base's coarse-pointer floor and `:focus-visible` rule; computed `--primary` on `:root` = `oklch(0.544 0.191 267)` in light and dark, and `--link` = `oklch(0.509 0.172 267.2)` light / `oklch(0.776 0.114 273)` dark. |
-| AC-R1-7 | **Pixel-near-identical**: the capture (AC-G3) on head vs base. Allowed differences, each listed: theme-base's `* { border-color }` where a border has no colour of its own, the coarse 44px floor, the focus ring, and v2's radius/shadow ramps on the few Tailwind `rounded-*` / `shadow-*` utilities in TSX. Anything else is fixed before merge. |
+| AC-R1-7 | **Pixel-near-identical**: the capture (AC-G3) on head vs base. Allowed differences, each listed: theme-base's `* { border-color }` where a border has no colour of its own, the coarse 44px floor, the focus ring, v2's radius/shadow ramps on the few Tailwind `rounded-*` / `shadow-*` utilities in TSX, and reduced motion: theme-base ends every animation and transition at 0.01ms under `prefers-reduced-motion: reduce` (`!important` in the base layer), so homepad's own reduced-motion opacity fades (the account menu, the avatar ring) become instant. That is the design system's motion rule, adopted as is; a browser test still checks homepad's own reduced-motion rules with that one rule taken out. And Tailwind 4's `hover:` applies only under `@media (hover: hover)`, so a tap on a touch screen no longer leaves a control in its hover colour (Tailwind 3 did); the registry components are built for this. Anything else is fixed before merge. |
 
 ### R2: Colour, ground and the accent (the alias round)
 
@@ -339,6 +351,7 @@ Plain words, what users will notice in 18.15.0:
 - **Adding an app** opens a panel from the bottom on a phone and a centred window on an iPad or computer, with the Add button always in reach.
 - **The accent colour picker is gone.** homepad's colour is indigo for everyone. If you had picked another colour, homepad ignores it; nothing else changes.
 - **Kids' board**: still big tiles and nothing to edit; a badge appears only when an app isn't working.
+- **Needs a recent browser.** homepad now needs Safari or iPadOS 16.4 or newer, Chrome or Edge 111 or newer, or Firefox 128 or newer. An older tablet will show the page without its styling.
 
 ## 13. Revision history
 
@@ -346,3 +359,6 @@ Plain words, what users will notice in 18.15.0:
 |---|---|---|
 | 0.1.0 | 2026-12-03 | First version: rounds R0–R11, the alias table, the local components for the v2.1 gaps, Caleb's three decisions written in. |
 | 0.2.0 | 2026-12-03 | §3.1 Caleb's control rule (one shape per control, selected recolours the whole control, no movement), AC-G9, and how it changes the mock's tile status and group headers. |
+| 0.2.1 | 2026-12-03 | AC-R1-7 lists the reduced-motion difference (theme-base's 0.01ms rule makes homepad's reduced-motion fades instant), found in #867 review. |
+| 0.2.2 | 2026-12-03 | §4.2.1 browser baseline (Tailwind 4: Safari 16.4, Chrome 111, Firefox 128) and its release note, found in #867 review. |
+| 0.2.3 | 2026-12-03 | AC-R1-7 lists Tailwind 4's hover-capable-only `hover:` (no sticky hover after a tap), found in #867 review. |

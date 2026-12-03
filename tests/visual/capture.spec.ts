@@ -1,0 +1,98 @@
+import { mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { test, expect, type Page } from '@playwright/test';
+import { FIXED_NOW, mockHousehold, type Who } from './fixture';
+
+// SPEC-design-system-v2-migration AC-G3 — the before / after capture each round
+// is reviewed with. Not a gate on its own: it writes PNGs, and
+// scripts/visual-diff.mjs compares two capture folders (a round's base and its
+// head). Run it against a build of each commit:
+//
+//   npm run build && CAPTURE_DIR=/tmp/cap-head npx playwright test -c playwright.visual.config.ts
+//
+// Screens: the dashboard, the account menu, Add app, My settings, the kid
+// board and sign-in, at 390 / 768 (touch) and 1440, light and dark.
+
+const OUT = resolve(process.env.CAPTURE_DIR ?? 'test-results/capture');
+mkdirSync(OUT, { recursive: true });
+
+const WIDTHS = [
+  { w: 390, h: 844, touch: true },
+  { w: 768, h: 1024, touch: true },
+  { w: 1440, h: 900, touch: false },
+] as const;
+const MODES = ['light', 'dark'] as const;
+
+type Screen = { name: string; who: Who; open?: (page: Page) => Promise<void>; fullPage: boolean };
+
+const SCREENS: Screen[] = [
+  { name: 'dashboard', who: 'admin', fullPage: true },
+  {
+    name: 'account-menu',
+    who: 'admin',
+    fullPage: false,
+    open: async (page) => {
+      await page.getByTestId('user-menu-trigger').click();
+      await expect(page.getByTestId('user-menu')).toBeVisible();
+    },
+  },
+  {
+    name: 'add-app',
+    who: 'admin',
+    fullPage: false,
+    open: async (page) => {
+      await page.getByTestId('settings-gear').click();
+      await page.getByTestId('gear-add-custom-app').click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+    },
+  },
+  {
+    name: 'settings',
+    who: 'admin',
+    fullPage: false,
+    open: async (page) => {
+      await page.getByTestId('user-menu-trigger').click();
+      await page.getByTestId('menu-my-settings').click();
+      await expect(page.getByTestId('settings-panel')).toBeVisible();
+    },
+  },
+  { name: 'kid-board', who: 'kid', fullPage: true },
+  { name: 'sign-in', who: 'signed-out', fullPage: false },
+];
+
+for (const { w, h, touch } of WIDTHS) {
+  test.describe(`${w}px`, () => {
+    test.use({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, deviceScaleFactor: 1 });
+    for (const mode of MODES) {
+      for (const s of SCREENS) {
+        test(`${s.name} ${mode}`, async ({ page }) => {
+          await page.emulateMedia({ colorScheme: mode, reducedMotion: 'reduce' });
+          await page.clock.setFixedTime(FIXED_NOW);
+          // The boot theme script reads this cache before /api/me answers.
+          await page.addInitScript((m) => localStorage.setItem('homepad.theme', m), mode);
+          await mockHousehold(page, s.who, mode);
+          await page.goto('/');
+          if (s.who === 'signed-out') await expect(page.getByRole('button', { name: /sign in/i }).first()).toBeVisible();
+          else await expect(page.locator('[data-box-id]').first()).toBeVisible();
+          // Every lazy chunk (the clock and weather strip, icons) has landed.
+          await page.waitForLoadState('networkidle');
+          if (s.who === 'admin') await expect(page.getByText('Rotterdam').first()).toBeVisible();
+          await page.evaluate(() => document.fonts.ready);
+          // Analysis only: extra CSS to switch one cause off while diffing.
+          if (process.env.CAPTURE_CSS) await page.addStyleTag({ content: process.env.CAPTURE_CSS });
+          if (s.open) await s.open(page);
+          // Let menus and dialogs finish opening (reduced motion makes this short).
+          await page.waitForTimeout(300);
+          await page.screenshot({
+            path: `${OUT}/${s.name}-${w}-${mode}.png`,
+            fullPage: s.fullPage,
+            animations: 'disabled',
+            caret: 'hide',
+            // The build id differs between the two commits of a pair by design.
+            mask: [page.getByTestId('changelog-open')],
+          });
+        });
+      }
+    }
+  });
+}

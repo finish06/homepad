@@ -175,7 +175,25 @@ import { describe, expect, inject, it } from 'vitest';
 //   entry CSS   20,334 →  20,334 B gzip (+0)
 // JS budget 105,000 → 128,500, keeping the 3,083 B of headroom it had before.
 const ENTRY_JS_GZIP_BUDGET = 128_500;
-const ENTRY_CSS_GZIP_BUDGET = 20_500;
+// SPEC-design-system-v2-migration R1 (Tailwind 4, the @homelab theme), re-measured
+// 2026-12-03 on feat/dsv2-r1-foundation, same method:
+//   entry JS   125,245 → 125,243 B gzip (−2): no runtime code; lib/utils.ts is
+//              not imported until a registry component is
+//   entry CSS   20,334 →  23,806 B gzip (+3,472). Marginal gzip of each new
+//              block in the built file: theme-base's @layer base (Preflight 4,
+//              the coarse 44px floor, focus ring, reduced motion) 1,325; the
+//              CLI-written utility + indigo :root / .dark blocks 1,415 and 941
+//              alone (they compress against each other); Tailwind 4's @layer
+//              theme 432 and @layer properties / @property 325+; Inter's
+//              @font-face rules 738 (14 faces; the files load only when used).
+//              The Inter import is the theme item's own (`shadcn add
+//              @homelab/theme-utility` writes it and the dependency back), so
+//              it lands with the theme, before R2 uses the font.
+//              Tailwind 4 also keeps every rule in `@layer components`, which
+//              Tailwind 3 dropped when no source named the class.
+// CSS budget 20,500 → 24,500. R2 deletes the eight accent blocks and the
+// backdrop, and R11 deletes the dead legacy rules; each lowers this again.
+const ENTRY_CSS_GZIP_BUDGET = 24_500;
 
 // Every overlay that must stay OUT of the entry chunk. Same list as
 // code-splitting.test.ts, asserted against the build instead of the source.

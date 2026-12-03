@@ -6,175 +6,180 @@
    new widget-* names: a chunk that loads later wins specificity ties, so it
    must never restyle a shared class. Inputs, buttons, help and error text
    reuse the editor's own .tile-edit-* and .settings-* classes. */
-.widget-config {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.widget-heading {
-  margin: 8px 0 0;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--v-muted);
-}
-.widget-labelrow,
-.widget-keyrow,
-.widget-confirm,
-.widget-test {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.widget-keyrow .tile-edit-input {
-  flex: 1 1 200px;
-}
-.widget-suggested,
-.widget-key-saved {
-  font-size: 12px;
-  color: var(--v-muted);
-}
-.widget-key-saved {
-  font-weight: 600;
-  color: var(--v-up-strong);
-}
-.widget-warn {
-  margin: 0;
-  font-size: 12px;
-  color: var(--v-degraded);
-}
-.widget-last-error {
-  margin: 0;
-  font-size: 13px;
-  color: var(--v-down);
-}
-.widget-show {
-  border: 0;
-  padding: 0;
-  margin: 0;
-  min-width: 0;
-}
-.widget-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.widget-chip,
-.widget-check,
-.widget-radio {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  font-size: 13px;
-  cursor: pointer;
-}
-.widget-chip {
-  padding: 0 14px;
-  border: 1px solid var(--v-rule);
-  border-radius: 999px;
-}
-.widget-chip.is-on {
-  border-color: var(--accent-3);
-}
-.widget-chip.is-off {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-.widget-result-ok {
-  margin: 0;
-  font-size: 13px;
-  color: var(--v-up-strong);
-}
-.widget-result-values {
-  display: block;
-  font-family: 'SF Mono', ui-monospace, Menlo, monospace;
-  font-size: 12px;
-  color: var(--v-txt);
-}
-.widget-remove {
-  align-self: flex-start;
-}
-.widget-radios {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  border: 0;
-  margin: 0;
-  padding: 0;
-}
-.widget-places {
-  list-style: none;
-  margin: 4px 0 0;
-  padding: 0;
-  border: 1px solid var(--v-rule);
-  border-radius: 10px;
-  overflow: hidden;
-}
-.widget-place {
-  display: block;
-  width: 100%;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 0;
-  background: transparent;
-  color: var(--v-txt);
-  font-size: 13px;
-  text-align: left;
-  cursor: pointer;
-}
-.widget-place:hover,
-.widget-place:focus-visible {
-  background: var(--v-hover);
-}
-.widget-picked {
-  font-size: 13px;
-  color: var(--v-up-strong);
-}
-.widget-controls {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 0 0 8px;
-}
-.widget-place-input {
-  flex: 1 1 180px;
-  min-width: 0;
-}
+/* SPEC-design-system-v2-migration R1 — in `@layer components`, beside the
+   legacy rules in index.css: unlayered, this lazy sheet would beat every
+   layered rule whatever its specificity (#867 review). */
+@layer components {
+  .widget-config {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .widget-heading {
+    margin: 8px 0 0;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--v-muted);
+  }
+  .widget-labelrow,
+  .widget-keyrow,
+  .widget-confirm,
+  .widget-test {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .widget-keyrow .tile-edit-input {
+    flex: 1 1 200px;
+  }
+  .widget-suggested,
+  .widget-key-saved {
+    font-size: 12px;
+    color: var(--v-muted);
+  }
+  .widget-key-saved {
+    font-weight: 600;
+    color: var(--v-up-strong);
+  }
+  .widget-warn {
+    margin: 0;
+    font-size: 12px;
+    color: var(--v-degraded);
+  }
+  .widget-last-error {
+    margin: 0;
+    font-size: 13px;
+    color: var(--v-down);
+  }
+  .widget-show {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+  }
+  .widget-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .widget-chip,
+  .widget-check,
+  .widget-radio {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .widget-chip {
+    padding: 0 14px;
+    border: 1px solid var(--v-rule);
+    border-radius: 999px;
+  }
+  .widget-chip.is-on {
+    border-color: var(--accent-3);
+  }
+  .widget-chip.is-off {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  .widget-result-ok {
+    margin: 0;
+    font-size: 13px;
+    color: var(--v-up-strong);
+  }
+  .widget-result-values {
+    display: block;
+    font-family: 'SF Mono', ui-monospace, Menlo, monospace;
+    font-size: 12px;
+    color: var(--v-txt);
+  }
+  .widget-remove {
+    align-self: flex-start;
+  }
+  .widget-radios {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    border: 0;
+    margin: 0;
+    padding: 0;
+  }
+  .widget-places {
+    list-style: none;
+    margin: 4px 0 0;
+    padding: 0;
+    border: 1px solid var(--v-rule);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .widget-place {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 0;
+    background: transparent;
+    color: var(--v-txt);
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .widget-place:hover,
+  .widget-place:focus-visible {
+    background: var(--v-hover);
+  }
+  .widget-picked {
+    font-size: 13px;
+    color: var(--v-up-strong);
+  }
+  .widget-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 0 0 8px;
+  }
+  .widget-place-input {
+    flex: 1 1 180px;
+    min-width: 0;
+  }
 
-/* SPEC-health-widget AC-028 — My settings → Widgets lives in the same lazy
-   settings chunk. A widget the household has off (and Counts and meter while
-   Health is off): the switch keeps the person's choice but can't be changed.
-   Scoped to the two widget sections, so switches elsewhere look the same
-   whether or not this chunk has loaded. */
-.widget-prefs .settings-switch:disabled,
-.widget-config .settings-switch:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-/* #777 — such a row is drawn in the off position, since nothing shows; a
-   filled 45% "on" switch read as on, and in dark mode the dim thumb was hard
-   to tell either way. aria-checked keeps the person's choice. Same colors as
-   the off switch in index.css. */
-.widget-prefs .settings-switch[data-drawn='off']::before {
-  background: #e4e7ee;
-  border-color: #767676;
-}
-.widget-prefs .settings-switch[data-drawn='off'] .settings-switch-thumb {
-  left: 2px;
-}
-.dark .widget-prefs .settings-switch[data-drawn='off']::before {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.45);
-}
-/* The "Couldn't save" line sits under the note, not right-aligned. */
-.widget-prefs .settings-save-flag {
-  display: block;
-  text-align: left;
-}
-/* "Counts and meter" sits under Health. */
-.widget-prefs .settings-kv-row--sub dt {
-  padding-left: 16px;
+  /* SPEC-health-widget AC-028 — My settings → Widgets lives in the same lazy
+     settings chunk. A widget the household has off (and Counts and meter while
+     Health is off): the switch keeps the person's choice but can't be changed.
+     Scoped to the two widget sections, so switches elsewhere look the same
+     whether or not this chunk has loaded. */
+  .widget-prefs .settings-switch:disabled,
+  .widget-config .settings-switch:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  /* #777 — such a row is drawn in the off position, since nothing shows; a
+     filled 45% "on" switch read as on, and in dark mode the dim thumb was hard
+     to tell either way. aria-checked keeps the person's choice. Same colors as
+     the off switch in index.css. */
+  .widget-prefs .settings-switch[data-drawn='off']::before {
+    background: #e4e7ee;
+    border-color: #767676;
+  }
+  .widget-prefs .settings-switch[data-drawn='off'] .settings-switch-thumb {
+    left: 2px;
+  }
+  .dark .widget-prefs .settings-switch[data-drawn='off']::before {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.45);
+  }
+  /* The "Couldn't save" line sits under the note, not right-aligned. */
+  .widget-prefs .settings-save-flag {
+    display: block;
+    text-align: left;
+  }
+  /* "Counts and meter" sits under Health. */
+  .widget-prefs .settings-kv-row--sub dt {
+    padding-left: 16px;
+  }
 }

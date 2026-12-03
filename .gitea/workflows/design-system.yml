@@ -1,0 +1,78 @@
+# SPEC-design-system-v2-migration AC-R1-5 / AC-G7: homepad consumes the @homelab
+# registry (Code/design-system) pinned by tag in components.json. On every PR:
+#   1. ds-lock --check: every locked registry file still matches the pinned tag
+#      (an edit in place fails; eject it in design-system.lock.json with a reason).
+#   2. the real `shadcn add` of the theme and the locked items reproduces the
+#      committed files, with nothing changed and nothing new.
+# A ui.shadcn.com outage is retried once, then warns (someone else's outage, not
+# drift). DS_REGISTRY_TOKEN is the Code org Actions secret (read-only on
+# Code/design-system), as for pillo and fleet-feed. The origin is this Gitea's
+# own URL, so no host is written in this public-mirrored repo (spec §4.3).
+# Steps skip, green, on a PR that changes no web files (like ci.yml).
+name: Design system
+
+on:
+  pull_request:
+
+jobs:
+  registry:
+    name: Design system (ds-lock + registry)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - name: Detect changes
+        id: changes
+        run: bash scripts/ci/changed-sides.sh "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}" >> "$GITHUB_OUTPUT"
+      - name: Skip
+        if: steps.changes.outputs.web != 'true'
+        run: |
+          echo "skipped: no web changes"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: steps.changes.outputs.web == 'true'
+        with:
+          node-version: "22"
+          cache: "npm"
+      - if: steps.changes.outputs.web == 'true'
+        run: npm ci
+      # Before anything below can rewrite the registry files.
+      # The token is set on the two steps that fetch from the registry, never at
+      # job level, so `npm ci`'s third-party install scripts can't read it, and
+      # registry-add runs `shadcn add` with install scripts off. These two steps
+      # do run the PR's own scripts and lockfile with it, as any PR check that
+      # uses a secret does: the token is read-only on Code/design-system (the
+      # same one pillo and fleet-feed use), and Gitea gives secrets to same-repo
+      # PRs only, whose authors can already read that repo.
+      - name: "ds-lock --check (drift)"
+        if: steps.changes.outputs.web == 'true'
+        env:
+          DS_REGISTRY_TOKEN: ${{ secrets.DS_REGISTRY_TOKEN }}
+          DS_REGISTRY_ORIGIN: ${{ github.server_url }}
+        run: |
+          # A PR Gitea gives no secrets to (from a fork) can't reach the
+          # registry: say so and skip, rather than fail with no drift.
+          if [ -z "$DS_REGISTRY_TOKEN" ]; then
+            echo "::warning::DS_REGISTRY_TOKEN is not available to this PR: the registry check did not run"
+            exit 0
+          fi
+          node scripts/ds-check.mjs
+      - name: "registry-add tests (outage retry, untracked files)"
+        if: steps.changes.outputs.web == 'true'
+        run: node --test scripts/registry-add.test.mjs
+      - name: Trust the checkout for git status
+        if: steps.changes.outputs.web == 'true'
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: "shadcn add of the theme and locked items reproduces the committed files"
+        if: steps.changes.outputs.web == 'true'
+        env:
+          DS_REGISTRY_TOKEN: ${{ secrets.DS_REGISTRY_TOKEN }}
+          DS_REGISTRY_ORIGIN: ${{ github.server_url }}
+        run: |
+          # A PR Gitea gives no secrets to (from a fork) can't reach the
+          # registry: say so and skip, rather than fail with no drift.
+          if [ -z "$DS_REGISTRY_TOKEN" ]; then
+            echo "::warning::DS_REGISTRY_TOKEN is not available to this PR: the registry check did not run"
+            exit 0
+          fi
+          node scripts/registry-add.mjs

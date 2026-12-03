@@ -316,7 +316,7 @@ describe('#428 TileEditModal â€” click action is a three-segment control (Kare Â
       for (const c of ['flex-1', 'min-h-[44px]', 'rounded-md', 'px-2.5', 'py-1', 'text-xs', 'font-medium', 'whitespace-nowrap'])
         expect(b).toHaveClass(c);
     }
-    expect(segment('New tab')).toHaveClass('bg-[color:var(--accent-ui)]', 'text-[color:var(--accent-ui-ink)]'); // SPEC-accent-ui
+    expect(segment('New tab')).toHaveClass('bg-(--accent-ui)', 'text-(--accent-ui-ink)'); // SPEC-accent-ui
     for (const c of ['text-neutral-600', 'hover:bg-neutral-100', 'dark:text-neutral-300', 'dark:hover:bg-neutral-800'])
       expect(segment('Same tab')).toHaveClass(c);
   });
