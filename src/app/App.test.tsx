@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitForElementToBeRemoved } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, waitForElementToBeRemoved } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from './App';
 import { authConfig, login, logout, me, register, servicesWithStatus, setThemePref, type User } from '../api';
@@ -151,7 +151,7 @@ describe('auth gate', () => {
 
     // Copy: the secondary link now reads "Create account" (was "Need an
     // account? Register") — clicking it flips the card into register mode.
-    await user.click(screen.getByRole('button', { name: /create account/i }));
+    await user.click(await screen.findByRole('button', { name: /create account/i }));
     await user.type(screen.getByLabelText(/email/i), USER.email);
     await user.type(screen.getByLabelText(/password/i), 'stitch626');
     // In register mode the submit button is the only "Create account" control.
@@ -168,7 +168,7 @@ describe('auth gate', () => {
     render(<App />);
     await dropLoading();
 
-    await user.click(screen.getByRole('button', { name: /create account/i }));
+    await user.click(await screen.findByRole('button', { name: /create account/i }));
     await user.type(screen.getByLabelText(/email/i), USER.email);
     await user.type(screen.getByLabelText(/password/i), 'stitch626');
     await user.click(screen.getByRole('button', { name: /create account/i }));
@@ -211,7 +211,7 @@ describe('login a11y — design system', () => {
     expect(screen.getByLabelText(/password/i)).toHaveClass('min-h-[44px]');
     // The secondary link is now "Create account" (glass restyle copy #10).
     expect(
-      screen.getByRole('button', { name: /create account/i }),
+      await screen.findByRole('button', { name: /create account/i }),
     ).toHaveClass('min-h-[44px]');
     expect(await screen.findByRole('button', { name: /pocketid/i })).toHaveClass(
       'min-h-[44px]',
@@ -255,7 +255,7 @@ describe('v27 — login glass restyle', () => {
   it('offers "Create account" as the secondary action (not "Register")', async () => {
     render(<App />);
     await dropLoading();
-    expect(screen.getByRole('button', { name: /create account/i })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /create account/i })).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: /need an account\? register/i }),
     ).not.toBeInTheDocument();
@@ -496,7 +496,9 @@ describe('v7 §6 — top bar declutter + user menu', () => {
     try {
       render(<App />);
       expect(await screen.findByRole('button', { name: /sign in/i })).toBeInTheDocument();
-      expect(localStorage.getItem(SHAPE_KEY)).toBeNull();
+      // The clear is a passive effect on the user change; React 19 can run it a
+      // tick after the sign-in screen paints.
+      await waitFor(() => expect(localStorage.getItem(SHAPE_KEY)).toBeNull());
     } finally {
       vi.mocked(servicesWithStatus).mockResolvedValue({ status: 200, services: [] });
     }

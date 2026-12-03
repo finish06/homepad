@@ -904,6 +904,9 @@ describe('AC-023 — Test sign-in (TC-008)', () => {
     renderSystem();
     const r = await stageClientId(user);
     await user.click(screen.getByRole('button', { name: 'Test sign-in' }));
+    // React 19 runs this update's effects (the poll's setInterval) a scheduler
+    // tick after the click; flush them so the clock below starts with the poll.
+    await act(async () => {});
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2000);
     });
@@ -916,6 +919,9 @@ describe('AC-023 — Test sign-in (TC-008)', () => {
 
     // Pass again, then edit: the pass is gone.
     await user.click(screen.getByRole('button', { name: 'Test sign-in' }));
+    // React 19 runs this update's effects (the poll's setInterval) a scheduler
+    // tick after the click; flush them so the clock below starts with the poll.
+    await act(async () => {});
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2000);
     });
@@ -935,6 +941,9 @@ describe('AC-023 — Test sign-in (TC-008)', () => {
     renderSystem();
     await stageClientId(user);
     await user.click(screen.getByRole('button', { name: 'Test sign-in' }));
+    // React 19 runs this update's effects (the poll's setInterval) a scheduler
+    // tick after the click; flush them so the clock below starts with the poll.
+    await act(async () => {});
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2000);
     });
@@ -950,11 +959,17 @@ describe('AC-023 — Test sign-in (TC-008)', () => {
     renderSystem();
     await stageClientId(user);
     await user.click(screen.getByRole('button', { name: 'Test sign-in' }));
+    // React 19 runs this update's effects (the poll's setInterval) a scheduler
+    // tick after the click; flush them so the clock below starts with the poll.
+    await act(async () => {});
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2000);
     });
     expect(screen.getByTestId('signin-footer')).toHaveTextContent('The test sign-in failed. Check the values and try again.');
     await user.click(screen.getByRole('button', { name: 'Test sign-in' }));
+    // React 19 runs this update's effects (the poll's setInterval) a scheduler
+    // tick after the click; flush them so the clock below starts with the poll.
+    await act(async () => {});
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2000 * 150);
     });

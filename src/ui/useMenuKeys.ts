@@ -22,7 +22,7 @@ export function focusFirstMenuItem(menu: HTMLElement | null): void {
   menuItems(menu)[0]?.focus();
 }
 
-export function useMenuKeys(menuRef: RefObject<HTMLElement>) {
+export function useMenuKeys(menuRef: RefObject<HTMLElement | null>) {
   return useCallback(
     (e: KeyboardEvent) => {
       const { key } = e;

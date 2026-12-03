@@ -823,7 +823,7 @@ function StatusPeekPopover({
   popoverRef,
 }: {
   services: Service[];
-  popoverRef: React.RefObject<HTMLDivElement>;
+  popoverRef: React.RefObject<HTMLDivElement | null>;
 }) {
   return (
     <div

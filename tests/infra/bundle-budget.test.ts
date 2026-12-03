@@ -166,7 +166,15 @@ import { describe, expect, inject, it } from 'vitest';
 //              the locate mark, paid for by moving the changelog overlay's
 //              rules to its lazy chunk (src/app/changelog.css, 1,211 B)
 // Budgets unchanged.
-const ENTRY_JS_GZIP_BUDGET = 105_000;
+// SPEC-design-system-v2-migration R0 (React 19), re-measured 2026-12-03 against
+// gitea/main 3a35659, same method:
+//   entry JS   101,917 → 125,245 B gzip (+23,328): react-dom 19's client is
+//              that much bigger than 18's. No app code changed. The design
+//              system v2 requires React 19 (its components take `ref` as a
+//              prop; DS spec §2.5.1), so the bytes are intended.
+//   entry CSS   20,334 →  20,334 B gzip (+0)
+// JS budget 105,000 → 128,500, keeping the 3,083 B of headroom it had before.
+const ENTRY_JS_GZIP_BUDGET = 128_500;
 const ENTRY_CSS_GZIP_BUDGET = 20_500;
 
 // Every overlay that must stay OUT of the entry chunk. Same list as

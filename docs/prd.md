@@ -107,7 +107,7 @@ On a fresh install, the first account becomes the admin.
 |-------|-----------|---------|-------|
 | Language (frontend) | TypeScript | 5.6 | strict |
 | Language (backend) | Go | 1.25.0 | `api/` in this repo |
-| Frontend Framework | React | 18.3 | Vite 5 bundler |
+| Frontend Framework | React | 19.3 | Vite 5 bundler |
 | Styling | Tailwind CSS | 3.4 | plus `src/index.css` v15 design tokens |
 | Drag & drop | dnd-kit | 6.3 | v28 tile reorder |
 | Database | PostgreSQL | via `jackc/pgx` v5.10.0 | migrations in `api/migrations/` |

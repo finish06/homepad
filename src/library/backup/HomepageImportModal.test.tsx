@@ -406,7 +406,9 @@ describe('Homepage — Copy without the Clipboard API (#584, #587)', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Copy snippet' }));
     });
-    const box = screen.getByRole('textbox', { name: 'Gatus endpoints' }) as HTMLTextAreaElement;
+    // The snippet box appears once the copy has failed; React 19 can commit
+    // that update after act() returns.
+    const box = (await screen.findByRole('textbox', { name: 'Gatus endpoints' })) as HTMLTextAreaElement;
     expect(box.value).toBe(importPlan().gatusSnippet);
     expect(box).toHaveFocus();
     expect([box.selectionStart, box.selectionEnd]).toEqual([0, box.value.length]);
