@@ -55,3 +55,14 @@ DATABASE_URL='postgres://homepad:homepad@localhost:5432/homepad_test?sslmode=dis
   (`npm run test:e2e:install`). On a QA pod the gate attaches to the CDP
   sidecar instead, and every test gets a fresh browser context, so the
   sidecar's cache from an earlier task can't leak in (#254).
+- **Each run starts its own preview server.** The gate serves `dist/` on
+  :4173 (and :4175 for the CSP spec), the e2e suite on :4174. If something
+  already listens there, the run stops with an error rather than testing
+  that server's build, which may be another worktree's (#845). The preview
+  scripts pass `--strictPort`, so two runs started at once can't land on
+  each other's ports either. Set
+  `PW_REUSE_SERVER=1` (or `true`, `yes`) to reuse a server you started
+  yourself.
+- **The e2e suite runs at most 2 workers, and its mobile WebKit project 1**
+  (#805). Mobile failures are retried once without `CI` and twice with it,
+  with a trace of the first retry.

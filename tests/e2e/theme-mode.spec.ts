@@ -94,7 +94,10 @@ test.describe('v3 — theme control', () => {
     await page.getByTestId('theme-light').click();
     await expect.poll(() => htmlIsDark(page)).toBe(false);
 
-    expect(patched).toEqual([{ themePref: 'dark' }, { themePref: 'light' }]);
+    // #744 — the class flips as soon as the segment is clicked, before the
+    // PATCH reaches the route, so wait for the request instead of reading the
+    // list once.
+    await expect.poll(() => patched).toEqual([{ themePref: 'dark' }, { themePref: 'light' }]);
   });
 
   test('System follows the OS preference live (A4)', async ({ page }) => {

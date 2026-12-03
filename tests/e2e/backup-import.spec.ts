@@ -11,7 +11,10 @@ async function openBackupSection(page: import('@playwright/test').Page) {
   await page.getByTestId('user-menu-trigger').click();
   await page.getByTestId('menu-admin-settings').click();
   const section = page.getByTestId('settings-backup');
-  await section.scrollIntoViewIfNeeded();
+  // #796 — no scrollIntoViewIfNeeded() here: it waited for the whole panel to
+  // be still while it opened, one more set of WebKit frames on a busy runner,
+  // and each click below scrolls its own button into view anyway.
+  await expect(section).toBeVisible();
   return section;
 }
 
