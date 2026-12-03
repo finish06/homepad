@@ -95,9 +95,9 @@ describe('R1 — the registry, pinned (AC-R1-2, AC-R1-3)', () => {
 
 describe('R1 — the entry and the token line (AC-R1-4)', () => {
   const css = read('src/index.css');
-  it('index.css opens with the Tailwind import, theme-base, then homepad tokens, before any rule', () => {
+  it('index.css opens with the Tailwind import, theme-base, then homepad\'s aliases (R2), before any rule', () => {
     const imports = [...css.matchAll(/^@import "([^"]+)"/gm)].map((m) => m[1]);
-    expect(imports.slice(0, 3)).toEqual(['tailwindcss', './styles/homelab-base.css', './styles/hp-tokens.css']);
+    expect(imports.slice(0, 3)).toEqual(['tailwindcss', './styles/homelab-base.css', './styles/hp-aliases.css']);
     const firstRule = css.search(/^[^@\s/*][^\n]*\{/m);
     const lastImport = css.lastIndexOf('@import ');
     expect(lastImport).toBeLessThan(firstRule);
@@ -111,15 +111,15 @@ describe('R1 — the entry and the token line (AC-R1-4)', () => {
   it('the CLI-written :root and .dark blocks declare only v2 names, none of homepad\'s', () => {
     const blocks = cliBlocks(css);
     expect(blocks.map((b) => b.selector)).toEqual([':root', '.dark']);
-    const hp = new Set(declared(read('src/styles/hp-tokens.css')));
+    const hp = new Set(declared(read('src/styles/hp-aliases.css')));
     for (const b of blocks) {
       const names = declared(b.body);
       expect(names.length).toBeGreaterThan(40);
       expect(names.filter((n) => hp.has(n))).toEqual([]);
     }
   });
-  it('hp-tokens.css declares no v2 name: --accent is --hp-accent there', () => {
-    const names = declared(read('src/styles/hp-tokens.css'));
+  it('hp-aliases.css declares no v2 name: --accent is --hp-accent there', () => {
+    const names = declared(read('src/styles/hp-aliases.css'));
     expect(names).toContain('--hp-accent');
     expect(names.filter((n) => V2_NAMES.has(n))).toEqual([]);
   });
@@ -132,12 +132,19 @@ describe('R1 — the entry and the token line (AC-R1-4)', () => {
       readdirSync(resolve(root, dir), { withFileTypes: true }).flatMap((d) =>
         d.isDirectory() ? files(`${dir}/${d.name}`) : /\.(css|tsx?)$/.test(d.name) ? [`${dir}/${d.name}`] : [],
       );
-    const all = files('src').filter((f) => f !== 'src/styles/homelab-base.css' && !f.startsWith('src/components/ui/'));
+    // hp-aliases.css (R2) maps v15 hover names onto v2's --accent on purpose:
+    // there --accent IS the v2 hover fill.
+    const all = files('src').filter(
+      (f) => f !== 'src/styles/homelab-base.css' && f !== 'src/styles/hp-aliases.css' && !f.startsWith('src/components/ui/'),
+    );
     expect(all.length).toBeGreaterThan(50);
     for (const f of all) {
       const legacy = read(f).replace(/\/\*[\s\S]*?\*\//g, '').split(/^@theme inline/m)[0];
       expect(legacy, f).not.toMatch(/var\(\s*--accent\s*[,)]/);
     }
+    // R2: the aliases read v2's --accent only where v15 meant a hover fill.
+    const reads = [...read('src/styles/hp-aliases.css').matchAll(/(--[\w-]+): var\(--accent\);/g)].map((m) => m[1]);
+    expect(reads).toEqual(['--v-hover']);
   });
   it('legacy controls keep their own touch sizing until their view is swapped; registry parts keep the floor', () => {
     const floor = read('src/styles/hp-legacy-floor.css').replace(/\/\*[\s\S]*?\*\//g, '');
@@ -148,13 +155,13 @@ describe('R1 — the entry and the token line (AC-R1-4)', () => {
     expect(floor).toContain(':where(:not([data-slot]))');
     expect(floor).toMatch(/min-height: revert;\s*min-width: revert;/);
   });
-  it('the R1 font pin is the only other stylesheet, and R2 deletes it', () => {
-    const pins = read('src/styles/hp-r1-pins.css');
-    // One html:root block holds both type stacks (#867 review: two blocks with
-    // the same selector were easy to half-delete).
-    expect(pins.match(/^html:root \{/gm)).toHaveLength(1);
-    expect(pins).toMatch(/html:root \{\n\s+--theme-font-sans: Inter, -apple-system[^}]*--theme-font-mono: ui-monospace, SFMono-Regular/);
-    // Tailwind 3's placeholder and homepad's font smoothing, in the base layer.
-    expect(pins).toMatch(/@layer base \{[\s\S]*-webkit-font-smoothing: auto;[\s\S]*::placeholder[\s\S]*color: #9ca3af;/);
+  it('R2 deleted the R1 font pin: the sans stack is the theme\'s Inter Variable', () => {
+    expect(existsSync(resolve(root, 'src/styles/hp-r1-pins.css'))).toBe(false);
+    expect(css).not.toMatch(/--theme-font-sans:\s*Inter, -apple-system/);
+    expect(css).toContain('@import "@fontsource-variable/inter";');
+    // The R1 pins for Tailwind 3's placeholder and homepad's font smoothing go
+    // with it: R2 takes theme-base's antialiased body and draws placeholders
+    // in the one muted text token (hp-compat.css).
+    expect(read('src/styles/hp-compat.css')).toMatch(/::placeholder[\s\S]*color: var\(--muted-foreground\);/);
   });
 });

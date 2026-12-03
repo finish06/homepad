@@ -59,9 +59,9 @@ describe('v21 — pencil edit affordance touch target (§8.1)', () => {
   });
 
   it('paints the accent glyph, theme-aware, resting opacity ~0.85', () => {
-    // SPEC-accent-ui: one mode-aware token (light per accent, dark = --accent),
-    // contrast-checked in tests/infra/accent-ui-contrast; no .dark override.
-    expect(ruleBody('.app-grid-tool-edit {')).toMatch(/color:\s*var\(--accent-ui\)/);
+    // SPEC-design-system-v2-migration R2: the glyph reads the design system's
+    // --link, which flips with .dark and is >=4.5:1 on every ground; no .dark override.
+    expect(ruleBody('.app-grid-tool-edit {')).toMatch(/color:\s*var\(--link\)/);
     expect(css).not.toMatch(/\.dark \.app-grid-tool-edit \{/);
     expect(parseFloat(computed(ruleBody('.app-grid-tool-edit {'), 'opacity'))).toBeCloseTo(0.85, 2);
   });

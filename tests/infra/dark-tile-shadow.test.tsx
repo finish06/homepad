@@ -1,67 +1,33 @@
-import { readTokenCss } from '../../src/test/tokenCss';
-import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
 
-// Issue #93 (Walt's 2026-06-19 live UI review): dark-mode tiles read FLAT
-// against the background, because the dark tile inherited a shadow tuned for
-// light backgrounds that the dark canvas swallows whole.
-//
-// The guard first pinned the v7 `.tile` rules. That tile was retired with the
-// v14 layout and its dead rules removed in #724 (SPEC-dashboard-empty-loading
-// AC-016), so the guard now watches the tile people see: `.app-grid-tool`. Its
-// shadow is drawn from `--v-shadow-tile`, so the #93 promise is two facts:
-// `.dark .app-grid-tool` sets its own box-shadow, and the token it reads is
-// re-tuned under `.dark` (a deeper drop than light mode's).
-//
-// jsdom can't compute the full index.css cascade, but it DOES resolve a single
-// extracted rule's box-shadow (same trick as not-monitored.test.tsx).
-// SPEC-design-system-v2-migration R1: the v15 token blocks moved to
-// src/styles/hp-tokens.css; the rules stay in index.css.
-const css = readTokenCss();
+// Issue #93 (dark tiles read flat) carried forward by
+// SPEC-design-system-v2-migration R2. v15 drew a deeper dark-mode drop shadow
+// with its own --v-shadow-tile. The design system has three elevation steps
+// with one geometry in both modes, and in dark mode a surface is set off by its
+// --border edge and its step, not by shadow (DS spec §2.1.4). So a tile is
+// never flat in either mode: it has a border and the elevation token, and no
+// per-mode shadow of its own.
 
-function ruleBody(selectorRegex: RegExp): string {
-  const match = css.match(selectorRegex);
-  expect(match, `expected a CSS rule matching ${selectorRegex}`).toBeTruthy();
-  return match![1];
-}
+const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const rule = (selector: RegExp) => css.match(selector)?.[1] ?? '';
 
-function boxShadowOf(body: string): string {
-  const style = document.createElement('style');
-  style.textContent = `.dark-tile-probe { ${body} }`;
-  document.head.appendChild(style);
-  const el = document.createElement('div');
-  el.className = 'dark-tile-probe';
-  document.body.appendChild(el);
-  const shadow = getComputedStyle(el).boxShadow;
-  style.remove();
-  el.remove();
-  return shadow;
-}
+describe('issue #93 — tiles read as surfaces in both modes', () => {
+  const tile = rule(/\n {2}\.app-grid-tool \{([^}]*)\}/);
 
-function tokenIn(blockRegex: RegExp, name: string): string {
-  const body = ruleBody(blockRegex);
-  const m = body.match(new RegExp(`${name}\\s*:\\s*([^;]+);`));
-  expect(m, `expected ${name} in ${blockRegex}`).toBeTruthy();
-  return m![1].trim();
-}
-
-const alpha = (rgba: string) => Number(/rgba\([^)]*,\s*([\d.]+)\s*\)/.exec(rgba)?.[1]);
-
-describe('issue #93 — dark tiles read flat (missing dark-mode box-shadow)', () => {
-  const DARK_TILE = /\.dark\s+\.app-grid-tool\s*\{([^}]*)\}/;
-  const ROOT = /(?:^|\n):root\s*\{([^}]*)\}/;
-  const DARK = /(?:^|\n)\.dark\s*\{([^}]*)\}/;
-
-  it('.dark .app-grid-tool sets its own box-shadow', () => {
-    const shadow = boxShadowOf(ruleBody(DARK_TILE));
-    expect(shadow).not.toBe('none');
-    expect(shadow.trim()).not.toBe('');
-    expect(ruleBody(DARK_TILE)).toMatch(/box-shadow\s*:[^;]*var\(--v-shadow-tile\)/);
+  it('the tile has a 1px edge and the small elevation step', () => {
+    expect(tile).toMatch(/border: 1px solid var\(--v-tilebrd\);/);
+    expect(tile).toMatch(/box-shadow: var\(--elevation-sm\);/);
   });
 
-  it('--v-shadow-tile is re-tuned under .dark: a different, deeper drop than light mode', () => {
-    const light = tokenIn(ROOT, '--v-shadow-tile');
-    const dark = tokenIn(DARK, '--v-shadow-tile');
-    expect(dark).not.toBe(light);
-    expect(alpha(dark)).toBeGreaterThan(alpha(light));
+  it('the edge is the design system border, which flips with .dark', () => {
+    const aliases = readFileSync(resolve(process.cwd(), 'src/styles/hp-aliases.css'), 'utf8');
+    expect(aliases).toMatch(/--v-tilebrd: var\(--border\);/);
+  });
+
+  it('there is no dark-only tile shadow and no v15 shadow token left', () => {
+    expect(css).not.toMatch(/\.dark \.app-grid-tool \{/);
+    expect(css).not.toMatch(/--v-shadow(-tile)?\b/);
   });
 });

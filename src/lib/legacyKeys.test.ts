@@ -18,7 +18,18 @@ describe('removeLegacyKeys (AC-020)', () => {
     expect(localStorage.getItem('homepad.recentlyOpened')).toBeNull();
     expect(localStorage.getItem('homepad.openLog')).toBeNull();
     expect(localStorage.getItem('homepad.gridShape')).toBe('keep');
-    expect(LEGACY_KEYS).toEqual(['homepad.recentlyOpened', 'homepad.openLog']);
+    expect(LEGACY_KEYS).toEqual(['homepad.recentlyOpened', 'homepad.openLog', 'homepad.accent']);
+  });
+
+  // SPEC-design-system-v2-migration §4.5 — the accent picker's stored choice
+  // goes too, whatever it held; nothing reads it any more.
+  it('removes a stored accent choice (homepad.accent), valid or not', () => {
+    for (const v of ['purple', 'indigo', 'junk', '']) {
+      localStorage.setItem('homepad.accent', v);
+      removeLegacyKeys();
+      expect(localStorage.getItem('homepad.accent')).toBeNull();
+    }
+    expect(document.documentElement.hasAttribute('data-theme')).toBe(false);
   });
 
   it('is harmless when the keys are already gone', () => {
@@ -35,7 +46,7 @@ describe('removeLegacyKeys (AC-020)', () => {
       },
     };
     expect(() => removeLegacyKeys(storage)).not.toThrow();
-    expect(removed).toEqual(['homepad.openLog']);
+    expect(removed).toEqual(['homepad.openLog', 'homepad.accent']);
   });
 
   it('no storage at all: nothing happens', () => {

@@ -108,10 +108,20 @@ test('§8.1.4 — the active segment is white on indigo (≥4.5:1), in light and
     // Read once the theme has switched and the segment's colour transition has
     // finished; a read mid-fade measured grey on indigo under load (#867).
     await expect(page.locator('html')).toHaveClass(scheme === 'dark' ? /\bdark\b/ : /^(?!.*\bdark\b)/);
+    // Design system colours compute as oklch(); read both through a 1px canvas
+    // as rgb() (SPEC-design-system-v2-migration R2).
     const [fg, bg] = await page.getByTestId(SEGMENTS[0]).evaluate(async (el) => {
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       await Promise.all(el.getAnimations().map((a) => a.finished.catch(() => undefined)));
-      const s = getComputedStyle(el); return [s.color, s.backgroundColor];
+      const s = getComputedStyle(el);
+      const rgb = (c: string) => {
+        const x = document.createElement('canvas').getContext('2d')!;
+        x.fillStyle = c;
+        x.fillRect(0, 0, 1, 1);
+        const d = x.getImageData(0, 0, 1, 1).data;
+        return `rgb(${d[0]}, ${d[1]}, ${d[2]})`;
+      };
+      return [rgb(s.color), rgb(s.backgroundColor)];
     });
     const lum = (c: string) => {
       const [r, g, b] = c.match(/\d+(\.\d+)?/g)!.slice(0, 3).map(Number).map((v) => {

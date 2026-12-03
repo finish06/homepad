@@ -20,11 +20,8 @@
     justify-content: center;
     align-items: center;
     padding: 24px 16px;
-    background: rgba(15, 23, 42, 0.45);
-    /* Lazy sheets skip Lightning CSS (Tailwind 4 runs it only on files with
-       its directives) and autoprefixer is gone: Safari 16.4-17 needs this. */
-    -webkit-backdrop-filter: blur(2px);
-    backdrop-filter: blur(2px);
+    /* R2 — the v2 veil, no blur (glass is the top bar only). */
+    background: color-mix(in oklch, var(--background) 80%, transparent);
     animation: launcher-scrim-in 0.14s ease;
   }
   .changelog-dialog {
@@ -120,7 +117,7 @@
     /* SPEC-accent-ui: the label is >=4.5:1 on this tint (accent-ui-contrast) */
     background: color-mix(in srgb, var(--accent-ui) 6%, transparent);
     border-color: color-mix(in srgb, var(--accent-ui) 40%, transparent);
-    color: var(--accent-ui);
+    color: var(--link); /* R2: text and glyphs read --link (>=4.5:1 on every ground, DS §2.1.2); --accent-ui is for rings and fills */
     font-weight: 600;
   }
   .dark .changelog-version-btn {
@@ -132,7 +129,7 @@
   .dark .changelog-version-btn.is-selected {
     background: color-mix(in srgb, var(--accent-ui) 16%, transparent);
     border-color: color-mix(in srgb, var(--accent-ui) 50%, transparent);
-    color: var(--accent-ui); /* beats .dark .changelog-version-btn */
+    color: var(--link); /* R2: text and glyphs read --link (>=4.5:1 on every ground, DS §2.1.2); --accent-ui is for rings and fills */
   }
   .changelog-detail {
     flex: 1;
@@ -154,7 +151,7 @@
   .changelog-detail-version {
     font-weight: 700;
     font-size: 15px;
-    color: var(--accent-ui); /* SPEC-accent-ui, >=4.5:1 on the dialog */
+    color: var(--link); /* R2: text and glyphs read --link (>=4.5:1 on every ground, DS §2.1.2); --accent-ui is for rings and fills */
   }
   .changelog-detail-date {
     font-size: 12px;

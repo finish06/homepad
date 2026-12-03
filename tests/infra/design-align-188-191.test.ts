@@ -32,11 +32,14 @@ function classesFor(src: string, testid: string): string {
 
 describe('#189 — quick-launcher placeholder contrast + bar height', () => {
   // Measured: placeholder rgb(154,163,184) #9aa3b8 = 2.53:1; bar 36px tall.
-  it('A189 — launcher placeholder drops the failing #9aa3b8 for #6e6e6e (5:1)', () => {
+  // SPEC-design-system-v2-migration R2: #6e6e6e measured 4.47:1 on the v2
+  // --muted pill; the placeholder reads the one muted text token (5.2:1 / 7.7:1,
+  // DS pair), and the browser gate measures it (a11y-touch-v19 AC-007).
+  it('A189 — launcher placeholder drops the failing #9aa3b8 for the muted text token', () => {
     const rule = css.match(/\.launcher-trigger-placeholder\s*\{([^}]*)\}/);
     expect(rule, '.launcher-trigger-placeholder rule not found').not.toBeNull();
     expect(rule![1]).not.toMatch(/#9aa3b8/);
-    expect(rule![1]).toMatch(/#6e6e6e/);
+    expect(rule![1]).toMatch(/color:\s*var\(--v-muted\)/);
   });
 
   it('A189 — launcher trigger bar is >=44px tall', () => {

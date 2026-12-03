@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
 import { FIXED_NOW, mockHousehold, type Who } from './fixture';
@@ -83,6 +83,30 @@ for (const { w, h, touch } of WIDTHS) {
           if (s.open) await s.open(page);
           // Let menus and dialogs finish opening (reduced motion makes this short).
           await page.waitForTimeout(300);
+          // AC-G4 / AC-G5 — with CAPTURE_GATES=1, axe (WCAG 2.2 AA, colour
+          // contrast included) and the 44px touch floor run on the same frame,
+          // and the findings land next to the PNG as <frame>.gates.json.
+          if (process.env.CAPTURE_GATES) {
+            await page.addScriptTag({ path: resolve('node_modules/axe-core/axe.min.js') });
+            const axe = await page.evaluate(async () => {
+              const w = window as unknown as { axe: { run: (c: unknown, o: unknown) => Promise<{ violations: { id: string; impact: string; nodes: { target: string[] }[] }[] }> } };
+              const r = await w.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] } });
+              return r.violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.map((n) => n.target.join(' ')) }));
+            });
+            // The design system's tappable set (tokens/touch-targets.json), minus
+            // marked inline links; unrendered and aria-hidden nodes are skipped.
+            const small = touch
+              ? await page.evaluate(() => {
+                  const sel = 'a[href], button, input:not([type="hidden"]), select, textarea, summary, [role="button"], [role="tab"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"], [role="switch"], [role="checkbox"], [role="radio"]';
+                  return Array.from(document.querySelectorAll<HTMLElement>(sel))
+                    .filter((e) => !e.matches('a[data-inline]') && !e.closest('[aria-hidden="true"]') && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden')
+                    .map((e) => ({ e, r: e.getBoundingClientRect() }))
+                    .filter(({ r }) => r.width > 0 && r.height > 0 && (r.width < 44 || r.height < 44))
+                    .map(({ e, r }) => `${e.tagName.toLowerCase()}${e.dataset.testid ? `[data-testid=${e.dataset.testid}]` : ''}.${(e.className || '').toString().split(' ')[0]} ${Math.round(r.width)}×${Math.round(r.height)}`);
+                })
+              : [];
+            writeFileSync(`${OUT}/${s.name}-${w}-${mode}.gates.json`, JSON.stringify({ axe, touchUnder44: small }, null, 2));
+          }
           await page.screenshot({
             path: `${OUT}/${s.name}-${w}-${mode}.png`,
             fullPage: s.fullPage,

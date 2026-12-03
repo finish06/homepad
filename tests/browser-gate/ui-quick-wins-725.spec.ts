@@ -10,8 +10,10 @@ import { mockApi, makeStatusTiles } from './mockApi';
 // Gear arrow keys, the pip shapes at every density, the Library groups and
 // filter, and the sign-in show/hide toggle.
 
-const LIGHT_BG = '#eef3fb'; // :root:not(.dark)[data-theme="blue"] --bg-1
-const DARK_BG = '#0d1526'; // .dark[data-theme="blue"] --bg-1
+// SPEC-design-system-v2-migration R2 — the page ground is the design system's
+// --background (utility): #f9f9f9 light, #111111 dark in sRGB.
+const LIGHT_BG = '#f9f9f9';
+const DARK_BG = '#111111';
 
 const themeColor = (page: Page) =>
   page.locator('meta[name="theme-color"]').getAttribute('content');
@@ -28,10 +30,14 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(page.getByTestId('app-grid')).toBeVisible();
     const expected = scheme === 'dark' ? DARK_BG : LIGHT_BG;
     await expect.poll(() => themeColor(page)).toBe(expected);
-    // It is the token the page actually paints with, not a second copy of it.
-    const bg = await page.evaluate(() =>
-      getComputedStyle(document.documentElement).getPropertyValue('--bg-1').trim(),
-    );
+    // It is the colour the page actually paints with, not a second copy of it.
+    const bg = await page.evaluate(() => {
+      const x = document.createElement('canvas').getContext('2d')!;
+      x.fillStyle = getComputedStyle(document.querySelector('main')!).backgroundColor;
+      x.fillRect(0, 0, 1, 1);
+      const d = x.getImageData(0, 0, 1, 1).data;
+      return `#${[d[0], d[1], d[2]].map((n) => n.toString(16).padStart(2, '0')).join('')}`;
+    });
     expect(bg).toBe(expected);
   });
 
@@ -52,7 +58,9 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
-test('AC-001: theme-color follows an accent change and a theme change in the menu', async ({ page }) => {
+// SPEC-design-system-v2-migration §4.5 — there is no accent to change any more;
+// a theme change in the menu still moves the browser colour.
+test('AC-001: theme-color follows a theme change in the menu', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await mockApi(page);
   await page.route('**/api/me', (route) =>
@@ -61,10 +69,9 @@ test('AC-001: theme-color follows an accent change and a theme change in the men
   await page.goto('/');
   await expect.poll(() => themeColor(page)).toBe(LIGHT_BG);
   await page.getByTestId('user-menu-trigger').click();
-  await page.getByRole('button', { name: 'Teal accent' }).click();
-  await expect.poll(() => themeColor(page)).toBe('#e9f6f6');
+  await expect(page.getByRole('button', { name: /accent/i })).toHaveCount(0);
   await page.getByTestId('theme-dark').click();
-  await expect.poll(() => themeColor(page)).toBe('#08201f');
+  await expect.poll(() => themeColor(page)).toBe(DARK_BG);
 });
 
 // ── Items 2 + 3: the freshness button, and the toasts it can surface ────────

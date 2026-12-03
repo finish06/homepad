@@ -85,12 +85,10 @@
     transition: background-color 150ms ease-out, color 150ms ease-out;
   }
   .settings-src-badge[data-source='ui'] {
-    color: color-mix(in srgb, var(--accent-3) 58%, #000);
-    background: rgb(var(--accent-1) / 0.16);
-  }
-  .dark .settings-src-badge[data-source='ui'] {
-    color: var(--hp-accent);
-    background: rgb(var(--accent-1) / 0.18);
+    /* SPEC-design-system-v2-migration R2 — v2's info tint: one accent, and the
+       pair (info-subtle-foreground on info-subtle) is in the registry's lint. */
+    color: var(--info-subtle-foreground);
+    background: var(--info-subtle);
   }
   .settings-setting-actions {
     display: inline-flex;

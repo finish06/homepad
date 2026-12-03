@@ -48,8 +48,10 @@ describe('#384 — health-chip contrast (real edge + text-grade green in light)'
     expect(r!).toMatch(/background:\s*rgba\(255,\s*255,\s*255,\s*0\.10\)/);
   });
 
-  it('colors the light UP number with the text-grade token, not the fill-grade one', () => {
-    const r = rule(":root:not(.dark) .health-chip[data-sev='up'] .health-chip-n");
+  // R2 — the counts read the -text tokens in both modes (one unconditional rule;
+  // the light-only #384 override was a duplicate of it, #868 review).
+  it('colors the UP number with the text-grade token, not the fill-grade one', () => {
+    const r = rule(".health-chip[data-sev='up'] .health-chip-n");
     expect(r).not.toBeNull();
     expect(r!).toMatch(/color:\s*var\(--v-up-strong\)/);
   });

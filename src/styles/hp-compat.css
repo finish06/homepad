@@ -8,4 +8,12 @@
   [role="button"]:not(:disabled) {
     cursor: pointer;
   }
+  /* R2 — placeholders in the one muted text token, the colour the registry
+     input uses (`placeholder:text-muted-foreground`), on homepad's own inputs
+     too; Tailwind 4's default is 50% of the text colour. */
+  input::placeholder,
+  textarea::placeholder {
+    opacity: 1;
+    color: var(--muted-foreground);
+  }
 }

@@ -17,7 +17,11 @@
 
     <!-- PWA web manifest (name/icons/theme) for installable home-screen use. -->
     <link rel="manifest" href="/manifest.webmanifest" />
-    <meta name="theme-color" content="#6366F1" />
+    <!-- SPEC-design-system-v2-migration §4.6 — the page ground in sRGB: utility's
+         light --background. syncThemeColor() (src/theme/browserChrome.ts)
+         writes the resolved value, dark included, once the bundle runs. -->
+    <meta name="theme-color" content="#f9f9f9" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
 
     <!-- Social preview (Open Graph + Twitter card). -->
     <meta property="og:type" content="website" />
@@ -47,7 +51,7 @@
       })();
     </script>
   </head>
-  <body class="bg-white text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
+  <body class="bg-background text-foreground">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

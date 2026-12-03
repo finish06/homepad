@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { User } from '../api';
 import ThemeControl from '../theme/ThemeControl';
-import AccentControl from '../theme/AccentControl';
 import { userInitials } from '../lib/initials';
 import { avatarColorId, avatarSwatch } from '../lib/avatarColor';
 import { focusFirstMenuItem, useMenuKeys } from '../ui/useMenuKeys';
@@ -138,9 +137,6 @@ export default function UserMenu({
               <div className="px-2 pb-1">
                 <ThemeControl />
               </div>
-              <div className="px-2 pb-1">
-                <AccentControl />
-              </div>
               <div className="menu-sep" />
               {/* K-2 — visible, not hidden behind a long-press: it is how an
                   admin gets this device back (UX §4), and leaving the dashboard
@@ -175,11 +171,8 @@ export default function UserMenu({
               <div className="px-2 pb-1">
                 <ThemeControl />
               </div>
-              {/* Glass v2 — the ROYGBIV accent picker re-hues the backdrop blobs.
-                  Client-only (localStorage), applies instantly; see accent.ts. */}
-              <div className="px-2 pb-1">
-                <AccentControl />
-              </div>
+              {/* SPEC-design-system-v2-migration §4.5 — no accent picker: homepad
+                  is indigo for everyone (Caleb's decision 3). */}
 
               <div className="menu-sep" />
 

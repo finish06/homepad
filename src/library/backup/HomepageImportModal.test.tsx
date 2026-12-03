@@ -382,8 +382,9 @@ describe('Homepage — Copy without the Clipboard API (#584, #587)', () => {
     });
     const box = screen.getByRole('textbox', { name: 'Gatus endpoints' }) as HTMLTextAreaElement;
     // The failed copy is async; React 19 can commit the focus move after act()
-    // returns (seen in CI on #867).
-    await waitFor(() => expect(box).toHaveFocus());
+    // returns (seen in CI on #867). A full parallel run starves waitFor's 1s
+    // default too (seen locally on #868), so allow 5s.
+    await waitFor(() => expect(box).toHaveFocus(), { timeout: 5000 });
     expect([box.selectionStart, box.selectionEnd]).toEqual([0, box.value.length]);
     expect(screen.getByTestId('copy-status')).toHaveTextContent('Press Ctrl+C to copy.');
   });
@@ -414,8 +415,9 @@ describe('Homepage — Copy without the Clipboard API (#584, #587)', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Copy snippet' }));
     });
     // The snippet box appears once the copy has failed; React 19 can commit
-    // that update after act() returns.
-    const box = (await screen.findByRole('textbox', { name: 'Gatus endpoints' })) as HTMLTextAreaElement;
+    // that update after act() returns. A full parallel run starves the event
+    // loop past findBy's 1s default (seen once locally), so wait up to 5s.
+    const box = (await screen.findByRole('textbox', { name: 'Gatus endpoints' }, { timeout: 5000 })) as HTMLTextAreaElement;
     expect(box.value).toBe(importPlan().gatusSnippet);
     expect(box).toHaveFocus();
     expect([box.selectionStart, box.selectionEnd]).toEqual([0, box.value.length]);

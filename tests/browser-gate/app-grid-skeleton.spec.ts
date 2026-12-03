@@ -1,6 +1,10 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
+import { installRgba } from './colour';
 import { makeBoxes, mockApi } from './mockApi';
+
+// Design system colours compute as oklch(): read them with window.__rgba (colour.ts).
+test.beforeEach(async ({ page }) => installRgba(page));
 
 // SPEC-dashboard-empty-loading — the loading skeleton in a real browser.
 // AC-002 (ghost tiles measure as real ones), AC-003 (no layout shift with a
@@ -580,7 +584,7 @@ test.describe('dashboard skeleton — motion, transparency, contrast (AC-007, AC
       await expect(page.getByTestId('app-grid-loading')).toBeVisible();
       const ratio = await page.evaluate(() => {
         const parse = (c: string) => {
-          const m = c.match(/[\d.]+/g)!.map(Number);
+          const m = (window as unknown as { __rgba: (c: string) => number[] }).__rgba(c);
           return { r: m[0], g: m[1], b: m[2], a: m.length > 3 ? m[3] : 1 };
         };
         const over = (top: string, under: string) => {
@@ -596,24 +600,23 @@ test.describe('dashboard skeleton — motion, transparency, contrast (AC-007, AC
           return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
         };
         const contrast = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-        const root = getComputedStyle(document.documentElement);
         const box = getComputedStyle(document.querySelector('[data-testid="app-grid-loading"] .app-grid-box')!).backgroundColor;
         const ghost = getComputedStyle(document.querySelector('[data-testid="app-grid-loading"] .app-grid-skel')!).backgroundColor;
         const bar = getComputedStyle(
           document.querySelector('[data-testid="app-grid-loading"] .app-grid-skel-bar')!,
           '::before',
         ).backgroundColor;
-        // The box is translucent glass: composite it over both ends of the page
-        // gradient and keep the worse ratio.
+        // SPEC-design-system-v2-migration R2: the box sits on the flat page
+        // ground (was translucent glass over the --bg-1 → --bg-2 gradient).
+        // Composite it over the colour the page paints, read from <main>; the
+        // gradient tokens are gone, and reading them as hex measured NaN.
+        const groundRgb = parse(getComputedStyle(document.querySelector('main')!).backgroundColor);
+        const pageRgb = `rgb(${groundRgb.r}, ${groundRgb.g}, ${groundRgb.b})`;
         const ratios: number[] = [];
-        for (const v of ['--bg-1', '--bg-2']) {
-          const page = root.getPropertyValue(v).trim();
-          const hex = page.replace('#', '');
-          const pageRgb = `rgb(${parseInt(hex.slice(0, 2), 16)}, ${parseInt(hex.slice(2, 4), 16)}, ${parseInt(hex.slice(4, 6), 16)})`;
-          const boxRgb = over(box, pageRgb);
-          const boxCss = `rgb(${boxRgb.r}, ${boxRgb.g}, ${boxRgb.b})`;
-          for (const g of [ghost, bar]) ratios.push(contrast(lum(over(g, boxCss)), lum(boxRgb)));
-        }
+        const boxRgb = over(box, pageRgb);
+        const boxCss = `rgb(${boxRgb.r}, ${boxRgb.g}, ${boxRgb.b})`;
+        for (const g of [ghost, bar]) ratios.push(contrast(lum(over(g, boxCss)), lum(boxRgb)));
+        for (const r of ratios) if (!Number.isFinite(r)) throw new Error(`skeleton contrast: not a number (${ghost} / ${bar} on ${box})`);
         return Math.min(...ratios);
       });
       expect(ratio).toBeGreaterThanOrEqual(3);

@@ -26,10 +26,13 @@ test('WebKit pages paint without backdrop-filter or box-shadow from the first fr
   const tile = page.getByTestId('tool-link').first();
   await expect(tile).toBeVisible();
 
-  const { filter, shadow } = await tile.evaluate((el) => {
+  // SPEC-design-system-v2-migration R2: the top bar is the only glass (Caleb's
+  // decision 1), so the blur is read on the header; the shadow on a tile.
+  const filter = await page.locator('header').first().evaluate((el) => {
     const s = getComputedStyle(el);
-    return { filter: s.backdropFilter || s.getPropertyValue('-webkit-backdrop-filter'), shadow: s.boxShadow };
+    return s.backdropFilter || s.getPropertyValue('-webkit-backdrop-filter');
   });
+  const shadow = await tile.evaluate((el) => getComputedStyle(el).boxShadow);
   const atFirstFrame = await page.evaluate(() => (window as unknown as { __styleAtFirstFrame?: boolean }).__styleAtFirstFrame);
 
   if (browserName === 'webkit') {
