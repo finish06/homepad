@@ -22,7 +22,9 @@ describe('the health chip label colour is a token (#854)', () => {
         colours.push(d.value);
       });
     });
-    expect(colours).toEqual(['var(--v-muted-chip, var(--v-muted))']);
+    // R4 (#872 review): the design system's one muted text token, as the meter
+    // legend and the stamp beside it.
+    expect(colours).toEqual(['var(--muted-foreground)']);
   });
 
   // SPEC-design-system-v2-migration R2 — v15 needed a lighter dark chip label

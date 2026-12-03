@@ -18,7 +18,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 import { safeHref } from '../lib/safeUrl';
 import { useServicesContext } from '../services';
 import type { Service, ServiceStatus } from '../api';
-import { BAND_CLASS, bandOf, isDown } from '../lib/statusBands';
+import { isDown } from '../lib/statusBands';
+import { Badge } from '@/components/ui/badge';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { StatusMeter, type MeterCounts } from '@/components/local/status-meter';
 import { attentionLabel, attentionOrder, type AttentionItem } from './attention';
 import { forgetOnRealBlur, useOnUnmountWithFocus } from '../lib/focusKeep';
 import { readRowShown, readSubline, writeRowShown, writeSubline } from './healthAttentionCache';
@@ -65,34 +68,58 @@ function readCap() {
   return phone?.matches ? 1 : tablet?.matches ? 2 : 3;
 }
 
-// Status-dot color coding in the popover, matching the tiles (Catalog.tsx):
-// UP green, DOWN/DEGRADED red, NOT_MONITORED dashed neutral ring.
+// Status-dot color coding in the popover, the same as the meter beside it
+// (SPEC-design-system-v2-migration R4, #872 review): online green, slow amber,
+// down red, no status a dashed rim with no fill.
 const peekDot: Record<ServiceStatus, string> = {
-  UP: 'bg-emerald-500',
-  DOWN: 'bg-red-500',
-  DEGRADED: 'bg-red-500',
-  UNKNOWN: 'bg-neutral-300',
-  NOT_MONITORED: 'bg-transparent border-2 border-dashed border-neutral-400 dark:border-neutral-500',
+  UP: 'bg-success',
+  DOWN: 'bg-danger',
+  DEGRADED: 'bg-warning',
+  UNKNOWN: 'bg-transparent border-2 border-dashed border-muted-foreground',
+  NOT_MONITORED: 'bg-transparent border-2 border-dashed border-muted-foreground',
 };
 
-const PEEK_META: Record<PeekStatus, { testId: string; label: string; match: (s: Service) => boolean }> = {
-  UP: { testId: 'status-bar-up', label: 'UP', match: (s) => s.status === 'UP' },
+const PEEK_META: Record<PeekStatus, { testId: string; match: (s: Service) => boolean }> = {
+  UP: { testId: 'status-bar-up', match: (s) => s.status === 'UP' },
   DOWN_DEGRADED: {
     testId: 'status-bar-down',
-    label: 'DOWN',
     match: (s) => isDown(s.status),
   },
+  // R4 (#872 review): the meter's "No status": not monitored, no result yet
+  // (UNKNOWN), or a status this app doesn't know. One set, one count, one name.
   NOT_MONITORED: {
     testId: 'status-bar-not-monitored',
-    label: 'not monitored',
-    match: (s) => s.status === 'NOT_MONITORED',
+    match: (s) => s.status !== 'UP' && !isDown(s.status),
   },
 };
 
-// Meter banding (SPEC-v24 §3.2): BAND_CLASS[bandOf(status)] colours a tick and bandOf orders
-// ticks into the green / gray / red bands, healthy-first; within a band, layout
-// order is preserved (§3.4). Shared with the App Grid box header's status bar
-// (SPEC-group-header-collapse AC-003), so the two never band a status apart.
+// SPEC-design-system-v2-migration R4 — the verdict as a badge (glyph, word and
+// fill tier: DS AC-C04), replacing v15's LED. It keeps the LED's test id and its
+// data-variant / data-severity, which the rest of the app reads. STALE and
+// loading make no claim, so they are the plain outline badge with no glyph.
+function verdictBadge(variant: HealthVariant, severity: 'down' | 'degraded' | 'none') {
+  switch (variant) {
+    case 'operational':
+      return { variant: 'ok' as const, word: 'Healthy' };
+    case 'attention':
+      return severity === 'down' ? { variant: 'down' as const, word: 'Down' } : { variant: 'warn' as const, word: 'Slow' };
+    case 'not-monitored':
+      return { variant: 'unknown' as const, word: 'Not monitored' };
+    case 'stale':
+      return { variant: 'outline' as const, word: 'Out of date' };
+    default:
+      return { variant: 'outline' as const, word: 'Checking' };
+  }
+}
+
+// The large count words beside the verdict (the mock's "26 up"). The
+// attention chip counts down and slow together, so its word says which it
+// holds: the meter's "Down" / "Slow", never "down" for slow apps (#872 review).
+function chipWord(peekId: PeekStatus, down: number, degraded: number): string {
+  if (peekId === 'UP') return 'up';
+  if (peekId === 'NOT_MONITORED') return 'no status';
+  return down > 0 && degraded > 0 ? 'down or slow' : degraded > 0 ? 'slow' : 'down';
+}
 
 // SPEC-v24 §12.2, AC-V24-NM3b — where "Connect a status source" sends people.
 // OQ-4 resolved the CTA's target to documentation rather than an in-app setup
@@ -233,7 +260,9 @@ export default function StatusBar({
   const up = loading || empty ? 0 : items.filter(PEEK_META.UP.match).length;
   const down = loading || empty ? 0 : items.filter((s) => s.status === 'DOWN').length;
   const degraded = loading || empty ? 0 : items.filter((s) => s.status === 'DEGRADED').length;
-  const notMonitored = loading || empty ? 0 : items.filter(PEEK_META.NOT_MONITORED.match).length;
+  // Everything without a status: not monitored, no result yet, or a status
+  // this app doesn't know (the meter's last part, the third chip).
+  const noStatus = loading || empty ? 0 : items.filter(PEEK_META.NOT_MONITORED.match).length;
   const total = loading || empty ? 0 : items.length;
   const monitored = loading || empty ? 0 : items.filter((s) => s.status !== 'NOT_MONITORED').length;
   const groups = loading || empty ? 0 : new Set((items ?? []).map((s) => s.categoryName ?? '·uncategorized')).size;
@@ -375,17 +404,10 @@ export default function StatusBar({
 
   // Quick-peek chips (v14). Down chip carries down+degraded; its number takes the
   // severity color when >0 (AC-V15-017). Rendered only when their count > 0.
-  const chips: { peekId: PeekStatus; count: number; label: string; sev: 'up' | 'down' | 'degraded' | 'idle' }[] = [];
-  if (up > 0) chips.push({ peekId: 'UP', count: up, label: `${up} UP`, sev: 'up' });
-  if (attention > 0)
-    chips.push({
-      peekId: 'DOWN_DEGRADED',
-      count: attention,
-      label: `${attention} DOWN`,
-      sev: down > 0 ? 'down' : 'degraded',
-    });
-  if (notMonitored > 0)
-    chips.push({ peekId: 'NOT_MONITORED', count: notMonitored, label: `${notMonitored} not monitored`, sev: 'idle' });
+  const chips: { peekId: PeekStatus; count: number; sev: 'up' | 'down' | 'degraded' | 'idle' }[] = [];
+  if (up > 0) chips.push({ peekId: 'UP', count: up, sev: 'up' });
+  if (attention > 0) chips.push({ peekId: 'DOWN_DEGRADED', count: attention, sev: down > 0 ? 'down' : 'degraded' });
+  if (noStatus > 0) chips.push({ peekId: 'NOT_MONITORED', count: noStatus, sev: 'idle' });
 
   // AC-016 — with the distribution hidden, fold the counts it would have carried
   // into the subline so the breakdown is not lost outright. Gated on the same
@@ -399,8 +421,9 @@ export default function StatusBar({
   let counts: string | null = null;
   if (!showDetails && !loading && !empty) {
     const parts = [`${up} online`];
-    if (attention > 0) parts.push(`${attention} down`);
-    if (notMonitored > 0) parts.push(`${notMonitored} not monitored`);
+    // The same words as the chips (#872 review): slow apps are never "down".
+    if (attention > 0) parts.push(`${attention} ${chipWord('DOWN_DEGRADED', down, degraded)}`);
+    if (noStatus > 0) parts.push(`${noStatus} ${chipWord('NOT_MONITORED', down, degraded)}`);
     counts = parts.join(' · ');
   }
 
@@ -417,6 +440,15 @@ export default function StatusBar({
     ? (items ?? []).filter(PEEK_META[peek!].match).slice().sort((a, b) => a.name.localeCompare(b.name))
     : [];
 
+  const verdict = verdictBadge(variant, severity);
+  const meterCounts: MeterCounts = { down, slow: degraded, ok: up, unknown: noStatus };
+  const updatedStamp =
+    ageMs != null ? (
+      <span data-testid="health-updated" className="health-updated" data-stale={staleness(ageMs)}>
+        {formatAgo(ageMs)}
+      </span>
+    ) : null;
+
   return (
     <div data-testid="status-bar" role="status" aria-label="Service status summary" className="relative">
       {/* SPEC-health-widget — the widget area holds the shared width now, so
@@ -425,13 +457,57 @@ export default function StatusBar({
       <div data-testid="status-bar-content">
         <div className="health" data-variant={variant} data-severity={severity}>
           <div className="health-verdict">
-            <span
+            <Badge
+              variant={verdict.variant}
               data-testid="health-led"
-              className="health-led"
+              className="health-badge"
+              // After the badge's own data-variant: the verdict, as the LED had it.
               data-variant={variant}
               data-severity={severity}
-              aria-hidden="true"
-            />
+            >
+              {verdict.word}
+            </Badge>
+            {/* R4 — the large counts sit on the badge's row, at the right (the
+                mock's "26 up"); the headline and subline run full width below. */}
+            {loading && showDetails && (
+              <div className="health-chips health-reserve" aria-hidden="true">
+                <span className="health-chip">
+                  <span className="health-chip-n">0</span>
+                  <span className="health-chip-label">up</span>
+                </span>
+              </div>
+            )}
+            {showMetrics && (
+              <div className="health-chips">
+                {chips.map((seg) => (
+                  <button
+                    key={seg.peekId}
+                    type="button"
+                    data-testid={PEEK_META[seg.peekId].testId}
+                    ref={(el) => {
+                      triggerRefs.current[seg.peekId] = el;
+                    }}
+                    aria-haspopup="dialog"
+                    aria-expanded={!!openSegment && peek === seg.peekId && peekOpener === 'count'}
+                    // Label in name (WCAG 2.5.3): the visible count and word.
+                    aria-label={`Show ${seg.count} ${chipWord(seg.peekId, down, degraded)}`}
+                    onClick={() => {
+                      if (openSegment && peek === seg.peekId && peekOpener === 'count') setPeek(null);
+                      else {
+                        setPeek(seg.peekId);
+                        setPeekOpener('count');
+                      }
+                    }}
+                    className="health-chip"
+                    data-sev={seg.sev}
+                  >
+                    <span className="health-chip-n">{seg.count}</span>
+                    <span className="health-chip-label">{chipWord(seg.peekId, down, degraded)}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+
             {/* SPEC-health-widget §4.5 (#745, #771) — the headline and the
                 subline each hold the height of a typical loaded line
                 (data-reserve, drawn hidden by CSS in the same grid cell), so
@@ -489,15 +565,14 @@ export default function StatusBar({
               <div className="health-notice-actions">
                 {/* AC-V24-ST4 — prods the backend poller via the context; the
                     words for a non-fresh outcome live in retryNote (ST5). */}
-                <button
-                  type="button"
+                <Button
                   data-testid="health-retry"
-                  className="health-notice-cta health-notice-cta--button"
+                  className="min-h-11"
                   disabled={retrying}
                   onClick={() => void retryNow()}
                 >
                   {retrying ? 'Retrying…' : 'Retry now'}
-                </button>
+                </Button>
                 {retryNote && (
                   <span data-testid="health-retry-note" className="health-retry-note" role="status">
                     {retryNote}
@@ -514,21 +589,23 @@ export default function StatusBar({
                     now" collapses this whole row. */}
                 <a
                   data-testid="health-connect-cta"
-                  className="health-notice-cta"
+                  // A link that looks like the primary button (registry
+                  // buttonVariants), so it still navigates like a link.
+                  className={buttonVariants({ className: 'min-h-11 no-underline' })}
                   href={MONITORING_DOCS_URL}
                   target="_blank"
                   rel="noreferrer noopener"
                 >
                   Connect a status source
                 </a>
-                <button
-                  type="button"
+                <Button
+                  variant="outline"
                   data-testid="health-dismiss"
-                  className="health-notice-dismiss"
+                  className="min-h-11"
                   onClick={() => setMonitoringNoticeDismissed(true)}
                 >
                   Not now
-                </button>
+                </Button>
               </div>
             )}
           </div>
@@ -539,115 +616,37 @@ export default function StatusBar({
               No spinner, no shimmer (AC-025). */}
           {loading && showDetails && (
             <div className="health-metrics health-reserve" data-testid="health-reserve" aria-hidden="true">
-              <div className="health-chips">
-                <span className="health-chip">
-                  <span className="health-chip-n">0</span>
-                  <span className="health-chip-label">UP</span>
-                </span>
-              </div>
-              <div className="health-meter" />
-              <div className="health-legend">
-                <span className="health-legend-item">
-                  <span className="health-legend-sw" /> Online
-                </span>
-                <span className="health-legend-item">
-                  <span className="health-legend-sw" /> Offline
-                </span>
-                <span className="health-legend-item">
-                  <span className="health-legend-sw" /> Not monitored
-                </span>
-                <span className="health-updated">just now</span>
-              </div>
+              <StatusMeter
+                variant="summary"
+                label="Services"
+                counts={{ down: 0, slow: 0, ok: 0, unknown: 0 }}
+                legendEnd={<span className="health-updated">just now</span>}
+              />
             </div>
           )}
 
           {showMetrics && (
             <div className="health-metrics">
-              <div className="health-chips">
-                {chips.map((seg) => (
-                  <button
-                    key={seg.peekId}
-                    type="button"
-                    data-testid={PEEK_META[seg.peekId].testId}
-                    ref={(el) => {
-                      triggerRefs.current[seg.peekId] = el;
-                    }}
-                    aria-haspopup="dialog"
-                    aria-expanded={!!openSegment && peek === seg.peekId && peekOpener === 'count'}
-                    aria-label={`Show ${seg.count} service${seg.count === 1 ? '' : 's'} that are ${PEEK_META[seg.peekId].label}`}
-                    onClick={() => {
-                      if (openSegment && peek === seg.peekId && peekOpener === 'count') setPeek(null);
-                      else {
-                        setPeek(seg.peekId);
-                        setPeekOpener('count');
-                      }
-                    }}
-                    className="health-chip"
-                    data-sev={seg.sev}
-                  >
-                    <span className="health-chip-n">{seg.count}</span>
-                    <span className="health-chip-label">{PEEK_META[seg.peekId].label}</span>
-                  </button>
-                ))}
-              </div>
-
-              {/* One tick per service, grouped into three status bands
-                  (GREEN → GRAY → RED, healthy-first; SPEC-v24). Ticks keep their
-                  layout order within a band — sort by band, then layout index.
-                  Decorative — the chips carry the accessible numbers, so the
-                  meter is aria-hidden. */}
-              {/* AC-V24-NM2 — every tick would be gray in the not-monitored
-                  state, so the meter is omitted rather than drawn empty. The
-                  chips stay; only the meter goes. */}
-              {!fleetUnmonitored && (
-                <div
+              {/* SPEC-design-system-v2-migration R4 — the summary status meter
+                  (DS AC-SM01–SM06): one part per state, worst first, ∝ count,
+                  with a legend of symbol, word and count. AC-V24-NM2 — in the
+                  not-monitored state it would explain nothing, so it is left
+                  out; the freshness stamp stays. */}
+              {!fleetUnmonitored ? (
+                <StatusMeter
+                  variant="summary"
+                  label="Services"
+                  counts={meterCounts}
+                  // The chips say these counts already; the bar is a picture
+                  // of them, the legend says them in words (#872 review).
+                  barHidden
                   data-testid="health-meter"
-                  className="health-meter"
                   data-stale={stale ? 'true' : undefined}
-                  aria-hidden="true"
-                >
-                  {(items ?? [])
-                    .map((s, i) => ({ s, i }))
-                    .sort((a, b) => bandOf(a.s.status) - bandOf(b.s.status) || a.i - b.i)
-                    .map(({ s }) => (
-                      <span
-                        key={s.id}
-                        data-tick
-                        data-status={s.status}
-                        className={`health-tick ${BAND_CLASS[bandOf(s.status)]}`}
-                      />
-                    ))}
-                </div>
+                  legendEnd={updatedStamp}
+                />
+              ) : (
+                updatedStamp
               )}
-
-              <div className="health-legend">
-                {/* The swatches are a key for the meter. With the meter gone in
-                    the not-monitored state they would be explaining something
-                    that is not on screen, so they go with it. The freshness
-                    label stays — when the status was last read still matters. */}
-                {!fleetUnmonitored && (
-                  <>
-                    <span className="health-legend-item">
-                      <span className="health-legend-sw health-tick-up" /> Online
-                    </span>
-                    <span className="health-legend-item">
-                      <span className="health-legend-sw health-tick-down" /> Offline
-                    </span>
-                    <span className="health-legend-item">
-                      <span className="health-legend-sw health-tick-idle" /> Not monitored
-                    </span>
-                  </>
-                )}
-                {ageMs != null && (
-                  <span
-                    data-testid="health-updated"
-                    className="health-updated"
-                    data-stale={staleness(ageMs)}
-                  >
-                    {formatAgo(ageMs)}
-                  </span>
-                )}
-              </div>
             </div>
           )}
 
@@ -775,7 +774,11 @@ function AttentionRow({
               onClick={() => onLocate?.(a.service.id)}
             >
               <span className="health-attention-pill">
-                <span className="health-attention-dot" aria-hidden="true" />
+                {/* R4 — one shape per control (spec §3.1): the state is a
+                    symbol in the text, not a dot inside the pill. */}
+                <span className="health-attention-glyph" aria-hidden="true">
+                  {a.service.status === 'DEGRADED' ? '▲\uFE0E' : '✕\uFE0E'}
+                </span>
                 <span className="health-attention-name">{a.service.name}</span>
                 <span className="health-attention-state" aria-hidden="true">
                   {a.short}
@@ -833,8 +836,7 @@ function StatusPeekPopover({
       aria-label="Services in this status"
       className="absolute left-1/2 top-full z-30 mt-1 -translate-x-1/2 w-72 max-w-[calc(100vw-1rem)]
                  overflow-y-auto max-h-[clamp(180px,40vh,320px)]
-                 rounded-xl border border-neutral-200 bg-white text-left shadow-lg
-                 dark:border-neutral-700 dark:bg-neutral-900"
+                 rounded-xl border border-border bg-popover text-left text-popover-foreground shadow-lg"
     >
       {services.map((s) => (
         <a
@@ -842,7 +844,7 @@ function StatusPeekPopover({
           href={safeHref(s.url)}
           target="_blank"
           rel="noreferrer noopener"
-          className="flex items-center gap-2 px-3 py-2 text-sm text-neutral-800 hover:bg-neutral-50 dark:text-neutral-200 dark:hover:bg-neutral-800"
+          className="flex items-center gap-2 px-3 py-2 text-sm text-popover-foreground hover:bg-accent hover:text-accent-foreground"
         >
           <span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${peekDot[s.status] ?? peekDot.UNKNOWN}`} />
           <span className="truncate">{s.name}</span>
@@ -854,7 +856,7 @@ function StatusPeekPopover({
             strokeWidth="2"
             strokeLinecap="round"
             strokeLinejoin="round"
-            className="ml-auto h-3 w-3 shrink-0 text-neutral-400"
+            className="ml-auto h-3 w-3 shrink-0 text-muted-foreground"
           >
             <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
             <polyline points="15 3 21 3 21 9" />

@@ -203,33 +203,22 @@
   /* AC-026 — reduced transparency: near-solid frames, with .app-grid-box
      (its @media block, below). */
 
-  /* ===== v15 health summary panel (design spec §4.2) =====
-     The health widget's body: a two-column grid (verdict | metrics) that
-     collapses to one column when its card is narrow. All chrome reads from the
-     v15 --v-* glass/status tokens so it is mode-aware and accent-independent
-     (status color is never re-hued). */
+  /* ===== Health widget body (SPEC-health-widget; SPEC-design-system-v2-migration R4) =====
+     Kare's v2 mock (U-7): the verdict (a status badge with the large counts at
+     the right of its row, then the headline and the service line), then the
+     summary status meter with its legend and the freshness stamp, then the
+     attention row. Every colour is a design system token. A column of blocks,
+     so a part that isn't drawn (the details hidden, the row not shown) leaves
+     no gap behind. */
   .health {
-    display: grid;
-    grid-template-columns: minmax(0, auto) minmax(0, 1fr);
-    align-items: center;
-    gap: 20px 40px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
     padding: 24px 32px;
   }
   @media (max-width: 720px) {
     .health {
-      grid-template-columns: 1fr;
-      gap: 20px;
       padding: 20px;
-    }
-  }
-  /* Should the card ever be narrower than its two columns need, it stacks. */
-  @container (max-width: 640px) {
-    .health {
-      grid-template-columns: 1fr;
-      gap: 20px;
-    }
-    .health-metrics {
-      justify-self: stretch;
     }
   }
   /* #745 — the loading state's held details area: the loaded boxes' size, not
@@ -238,135 +227,71 @@
     visibility: hidden;
   }
 
+  /* Row 1: the badge at the left, the counts at the right; everything else in
+     the verdict runs full width under them. */
   .health-verdict {
     display: grid;
-    grid-template-columns: auto 1fr;
-    grid-template-rows: auto auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    column-gap: 14px;
+    column-gap: 16px;
     row-gap: 4px;
+    min-width: 0;
   }
-  /* The LED occupies the left rail across both text rows. */
-  .health-led {
-    grid-row: 1 / span 2;
-    width: 14px;
-    height: 14px;
-    border-radius: 999px;
-    background: var(--v-unknown);
+  .health-verdict > * {
+    grid-column: 1 / -1;
   }
-  .health-led[data-variant='operational'] {
-    background: var(--v-up);
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--v-up) 20%, transparent), 0 0 12px color-mix(in srgb, var(--v-up) 55%, transparent);
+  /* The verdict badge (registry badge, DS AC-C04). */
+  .health-verdict > .health-badge {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: start;
   }
-  .health-led[data-variant='attention'][data-severity='down'] {
-    background: var(--v-down);
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--v-down) 20%, transparent), 0 0 12px color-mix(in srgb, var(--v-down) 55%, transparent);
-    animation: health-led-pulse 1.4s ease-in-out infinite;
+  .health-verdict > .health-chips {
+    grid-column: 2;
+    grid-row: 1;
   }
-  .health-led[data-variant='attention'][data-severity='degraded'] {
-    background: var(--v-degraded);
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--v-degraded) 20%, transparent), 0 0 12px color-mix(in srgb, var(--v-degraded) 55%, transparent);
-  }
-  .health-led[data-variant='loading'] {
-    background: var(--v-muted);
-    animation: health-led-pulse 1.4s ease-in-out infinite;
-  }
-  /* SPEC-v24 §12.2 — NOT MONITORED. An honest neutral light: no colour claim and
-     no glow, because the panel has no evidence to make one. This inherits the
-     base .health-led background already, but is stated explicitly so a future
-     change to the base cannot silently give this state a verdict colour. */
-  .health-led[data-variant='not-monitored'] {
-    background: var(--v-unknown);
-    box-shadow: none;
-    animation: none;
-  }
-  /* SPEC-v24 §12.3 — STALE. The verdict has stood down, so the light makes no
-     claim: neutral, no glow, no pulse — same honesty rule as not-monitored. */
-  .health-led[data-variant='stale'] {
-    background: var(--v-unknown);
-    box-shadow: none;
-    animation: none;
-  }
-  @keyframes health-led-pulse {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.35; }
+  /* A phone has no room beside the badge: the counts take their own row
+     under the service line (`order` moves them in the grid's placement). */
+  @media (max-width: 480px) {
+    .health-verdict > .health-chips {
+      grid-column: 1 / -1;
+      grid-row: auto;
+      order: 1;
+      margin-top: 4px;
+    }
+    /* …and right under it: the stale and not-monitored actions come after
+       the counts, not before them (#872 review). */
+    .health-verdict > .health-notice-actions {
+      order: 2;
+    }
   }
 
-  /* SPEC-v24 §12.2 — action row under the NOT MONITORED sub-line. Sits in the
-     verdict column, so it indents with the text rather than the LED rail. */
+  /* SPEC-v24 §12.2 / §12.3 — the actions under the not-monitored and stale
+     sub-lines. */
   .health-notice-actions {
-    grid-column: 2;
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
     margin-top: 8px;
   }
-  .health-notice-dismiss {
-    min-height: 44px;
-    padding: 0 14px;
-    border-radius: 10px;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    color: var(--v-muted);
-    background: transparent;
-    border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
-    cursor: pointer;
-  }
-  /* AC-V24-NM3b — the primary action. Same 44px hit target as the dismiss; the
-     accent fill is what makes it read as "the thing to do", the dismiss beside
-     it stays quiet. */
-  .health-notice-cta {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    padding: 0 14px;
-    border-radius: 10px;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    /* Dark ink, not white: measured white-on-green is 3.6:1 in light mode and
-       1.9:1 on the brighter dark-mode green — both under AA. Near-black clears
-       4.5:1 on both greens (≈5.3:1 light, ≈9:1 dark). */
-    color: #0b1220;
-    background: var(--v-up);
-    text-decoration: none;
-  }
-  .health-notice-cta:hover {
-    filter: brightness(1.08);
-  }
-  .health-notice-cta--button {
-    border: 0;
-    cursor: pointer;
-    font: inherit;
-    font-size: 0.8125rem;
-    font-weight: 600;
-  }
-  .health-notice-cta--button:disabled {
-    opacity: 0.6;
-    cursor: progress;
-  }
   /* AC-V24-ST5 — the retry's honest outcome, inline with the button. */
   .health-retry-note {
     align-self: center;
-    font-size: 0.8125rem;
-    color: var(--v-muted);
-  }
-  .health-notice-dismiss:hover {
-    color: inherit;
-    border-color: color-mix(in srgb, currentColor 45%, transparent);
+    font-size: 0.875rem;
+    color: var(--muted-foreground);
   }
 
   .health-headline {
-    grid-column: 2;
     font-size: 30px;
     font-weight: 600;
-    line-height: 1.05;
-    letter-spacing: -0.03em;
-    color: var(--v-txt);
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    color: var(--foreground);
   }
   .health-subline {
-    grid-column: 2;
-    font-size: 13px;
-    color: var(--v-muted);
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--muted-foreground);
   }
   /* SPEC-health-widget §4.5 (#771) — the headline and subline hold the
      height of their data-reserve text, drawn hidden in the same grid cell. */
@@ -393,97 +318,77 @@
   }
   @media (max-width: 480px) {
     .health-headline { font-size: 24px; }
-    /* #819 — on a phone the light sits on the headline's first line (its
-       centre: 24px × 1.05 / 2 − 7px = 5.6px, the 14px light's half), loading and
-       loaded, not on the middle of a headline+subline block that wraps. */
-    .health-led {
-      align-self: start;
-      margin-top: 5.6px;
-    }
   }
 
   .health-metrics {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    justify-self: end;
-    align-items: stretch;
     min-width: 0;
   }
-  @media (max-width: 720px) {
-    .health-metrics { justify-self: stretch; }
-  }
 
-  /* #384 — equal-column grid so the two stat boxes are equal-width and their
-     outer edges sit flush with the .health-meter uptime bar (one unit). */
+  /* The large counts (the mock's "26 up"), each a quick-peek button (v14).
+     One shape per control (spec §3.1): no box at rest; hover, focus and the
+     open state recolour the whole button, and nothing moves or resizes. */
   .health-chips {
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
-    gap: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px;
   }
-  /* Quick-peek chip (v14 interactive → ≥44px). Big mono number + uppercase
-     label. Severity color on the number when >0 (§9 correction #3). */
+  @media (max-width: 480px) {
+    .health-chips { justify-content: flex-start; }
+  }
   .health-chip {
     display: inline-flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
+    align-items: baseline;
+    gap: 4px;
     min-height: 44px;
-    min-width: 64px;
-    padding: 8px 16px;
-    border-radius: var(--r-chip);
-    background: var(--v-chip);
-    border: 1px solid var(--v-chipbrd);
-    color: var(--v-muted);
+    padding: 0 8px;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--muted-foreground);
+    font: inherit;
     cursor: pointer;
-    outline: none;
-    transition: transform 0.15s ease, border-color 0.18s ease;
+    transition: background-color var(--duration-fast) var(--ease-standard);
   }
-  .health-chip:hover { transform: translateY(-1px); }
-  .health-chip:focus-visible { box-shadow: 0 0 0 2px var(--accent-ui); }
+  .health-chip:hover,
+  .health-chip[aria-expanded='true'] {
+    background: var(--accent);
+  }
+  .health-chip:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
   .health-chip-n {
-    font-family: var(--mono, ui-monospace, monospace);
-    font-size: 22px;
+    font-size: 32px;
+    line-height: 40px;
     font-weight: 600;
-    line-height: 1;
-    color: var(--v-txt);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+    color: var(--foreground);
   }
   .health-chip-label {
-    font-family: var(--mono, ui-monospace, monospace);
-    font-size: 11px;
-    font-weight: 500;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    /* #776 — dark sets --v-muted-chip (its --v-muted is too faint here). */
-    color: var(--v-muted-chip, var(--v-muted));
+    font-size: 14px;
+    line-height: 20px;
+    /* #776 — one muted text token, AA on every surface (the meter legend and
+       the stamp beside it use the same). */
+    color: var(--muted-foreground);
   }
-  /* R2 — the counts are words, so they read the -text colours (>=4.5:1 on
-     the card in both modes); the solid fills are for marks (DS §2.8.2). */
+  /* The counts are words, so they read the -text colours (≥4.5:1 on the card
+     in both modes); the solid fills are for marks (DS §2.8.2). */
   .health-chip[data-sev='up'] .health-chip-n { color: var(--v-up-strong); }
   .health-chip[data-sev='down'] .health-chip-n { color: var(--v-down-text); }
   .health-chip[data-sev='degraded'] .health-chip-n { color: var(--v-degraded-text); }
-  /* #384 — the light chip fill was byte-identical to the panel (1.03:1); an
-     ink hairline + soft lift give the box a real edge. Dark fill lifted so it
-     separates from the panel too. */
-  :root:not(.dark) .health-chip {
-    background: rgba(255, 255, 255, 0.62);
-    border-color: rgba(20, 23, 30, 0.12);
-    box-shadow: 0 1px 2px rgba(30, 42, 72, 0.06);
-  }
-  .dark .health-chip {
-    background: rgba(255, 255, 255, 0.10);
-    border-color: rgba(255, 255, 255, 0.14);
+  @media (max-width: 480px) {
+    .health-chip-n { font-size: 24px; line-height: 32px; }
   }
 
   /* SPEC-health-triage §4.1, §4.2 — the attention row: the last row of the
      card, across both columns. One line (44px) above 720px; at 720px and below
      "Show only these" takes a second line (96px in all), so the height never
      depends on how many chips there are or how long their names are. Chips
-     never wrap: each shrinks by cutting its name. The 30px pill is drawn
-     inside a 44px button (v19 targets). */
+     never wrap: each shrinks by cutting its name. The 32px pill is drawn
+     inside a 44px button (v19 targets); it is the button's one shape. */
   .health-attention {
-    grid-column: 1 / -1;
     display: flex;
     align-items: center;
     gap: 8px 12px;
@@ -517,7 +422,7 @@
     padding: 0;
     border: 0;
     background: none;
-    color: var(--v-txt);
+    color: var(--foreground);
     font: inherit;
     cursor: pointer;
     outline: none;
@@ -528,25 +433,29 @@
     gap: 6px;
     min-width: 0;
     max-width: 100%;
-    height: 30px;
+    height: 32px;
     padding: 0 12px;
-    border-radius: 999px;
-    background: var(--v-chip);
-    border: 1px solid var(--v-chipbrd);
-    font-size: 13px;
+    border-radius: 9999px;
+    background: var(--background);
+    border: 1px solid var(--border);
+    font-size: 14px;
     font-weight: 500;
     white-space: nowrap;
   }
-  .health-attention-chip:hover .health-attention-pill { border-color: color-mix(in srgb, var(--v-txt) 30%, transparent); }
-  .health-attention-chip:focus-visible .health-attention-pill { box-shadow: 0 0 0 2px var(--accent-ui); }
-  .health-attention-dot {
-    flex-shrink: 0;
-    width: 8px;
-    height: 8px;
-    border-radius: 999px;
-    background: var(--v-down);
+  .health-attention-chip:hover .health-attention-pill {
+    background: var(--accent);
   }
-  .health-attention-chip[data-status='DEGRADED'] .health-attention-dot { background: var(--v-degraded); }
+  .health-attention-chip:focus-visible .health-attention-pill {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  /* The state's symbol, as text in the state's text colour (no dot shape). */
+  .health-attention-glyph {
+    flex-shrink: 0;
+    font-size: 12px;
+    color: var(--v-down-text);
+  }
+  .health-attention-chip[data-status='DEGRADED'] .health-attention-glyph { color: var(--v-degraded-text); }
   .health-attention-name {
     flex-shrink: 1000;
     min-width: 0;
@@ -574,41 +483,33 @@
   }
   .health-attention-chip[data-status='DEGRADED'] .health-attention-state { color: var(--v-degraded-text); }
   .health-attention-state::before { content: '· '; color: var(--v-muted); }
-  /* #818 — "Show only these" wears the pill's fill and edge at rest, so it
-     reads as a button beside the chips; pressed, it keeps the accent fill. */
-  :root:not(.dark) .health-attention-pill,
-  :root:not(.dark) .health-attention-only:not([aria-pressed='true']) {
-    background: rgba(255, 255, 255, 0.62);
-    border-color: rgba(20, 23, 30, 0.12);
-  }
-  .dark .health-attention-pill,
-  .dark .health-attention-only:not([aria-pressed='true']) {
-    background: rgba(255, 255, 255, 0.10);
-    border-color: rgba(255, 255, 255, 0.14);
-  }
+  /* #818 — "Show only these" is a pill button beside the chips. Pressed, the
+     whole pill takes the primary fill, rim and ink (spec §3.1, AC-D02); the
+     box is the same pressed or not (AC-D03). */
   .health-attention-only {
     flex-shrink: 0;
     margin-left: auto;
     min-height: 44px;
     padding: 0 16px;
-    border-radius: 999px;
-    border: 1px solid var(--v-chipbrd);
-    background: transparent;
-    color: var(--v-txt);
+    border-radius: 9999px;
+    border: 1px solid var(--border);
+    background: var(--background);
+    color: var(--foreground);
     font: inherit;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     white-space: nowrap;
     cursor: pointer;
     outline: none;
   }
-  /* The pressed fill is --accent-ui too, so the ring is an outline outside a
-     transparent 2px gap (no painted halo, and the pill's own shadow is kept). */
-  .health-attention-only:focus-visible { outline: 2px solid var(--accent-ui); outline-offset: 2px; }
+  .health-attention-only:hover:not([aria-pressed='true']) {
+    background: var(--accent);
+  }
+  .health-attention-only:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
   .health-attention-only[aria-pressed='true'] {
-    background: var(--accent-ui);
-    border-color: var(--accent-ui);
-    color: var(--accent-ui-ink);
+    background: var(--primary);
+    border-color: var(--primary);
+    color: var(--primary-foreground);
   }
   /* The reserve's stand-in for the switch is a span; give it the same box. */
   span.health-attention-only {
@@ -629,72 +530,36 @@
     }
   }
 
-  /* Meter — one tick per service, colored by status. Decorative (aria-hidden). */
-  .health-meter {
-    display: flex;
-    gap: 3px;
-    height: 26px;
-    align-items: stretch;
-  }
-  .health-tick {
-    flex: 1 1 2px;
-    min-width: 2px;
-    border-radius: 999px;
-  }
-  /* AC-V24-ST3 — last-known, not current: the strip stays so the distribution
-     is still readable, but faded and desaturated so it cannot pass for live. */
-  .health-meter[data-stale='true'] {
+  /* AC-V24-ST3 — last-known, not current: the meter stays so the
+     distribution is still readable, but faded so it cannot pass for live. The
+     legend's words stay at full contrast (only the bar fades). */
+  .health-metrics [data-stale='true'] [data-slot='status-meter-bar'] {
     opacity: 0.45;
-    filter: saturate(0.35);
   }
+  /* The band colours of the group header's status bar (SPEC-group-header-
+     collapse AC-003, lib/statusBands.ts); R5 replaces that bar. */
   .health-tick-up { background: var(--v-up); }
   .health-tick-down { background: var(--v-down); }
   .health-tick-idle { background: var(--v-tick-idle); }
 
-  .health-legend {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 12px;
-    font-family: var(--mono, ui-monospace, monospace);
-    font-size: 11px;
-    letter-spacing: 0.06em;
-    color: var(--v-muted);
-  }
-  .health-legend-item {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-  }
-  .health-legend-sw {
-    width: 8px;
-    height: 8px;
-    border-radius: 999px;
-  }
+  /* The freshness stamp: the end of the meter's legend row. */
   .health-updated {
     margin-left: auto;
-    color: var(--v-muted);
+    font-size: 14px;
+    color: var(--muted-foreground);
   }
   /* SPEC-health-bar-visibility-toggle AC-003 — when the distribution block is
-     hidden the stamp re-homes onto the verdict column. It is a grid child there,
-     not a flex one, so the legend's `margin-left: auto` does not apply. */
+     hidden the stamp re-homes onto the verdict column. */
   .health-updated--verdict {
-    grid-column: 2;
     margin-left: 0;
-    font-family: var(--mono, ui-monospace, monospace);
-    font-size: 11px;
-    letter-spacing: 0.06em;
   }
-  .health-updated[data-stale='amber'] { color: var(--v-degraded); }
-  .health-updated[data-stale='red'] { color: var(--v-down); }
+  /* Words, so the -text colours. */
+  .health-updated[data-stale='amber'] { color: var(--v-degraded-text); }
+  .health-updated[data-stale='red'] { color: var(--v-down-text); }
 
-  /* Reduced-motion / no-blur fallback — keep the panel legible without the
-     backdrop-filter (v14 glass-v2 contract) and freeze the LED pulse. AC-026:
-     nothing in the widget area moves, the chips' hover lift included. */
+  /* AC-026 — nothing in the widget area moves. */
   @media (prefers-reduced-motion: reduce) {
-    .health-led { animation: none; }
     .health-chip { transition: none; }
-    .health-chip:hover { transform: none; }
   }
 
   /* §6.1 Wordmark — accent gradient text via background-clip (re-hues on accent
@@ -894,28 +759,15 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 0 4px 0 12px;
+    padding: 0 4px 0 16px;
     margin-bottom: 12px;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
-    color: var(--v-txt);
-    background: var(--v-chip);
-    border: 1px solid var(--v-chipbrd);
-    border-radius: 12px;
+    color: var(--card-foreground);
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
   }
-  .attention-filter-banner-all {
-    flex-shrink: 0;
-    min-height: 44px;
-    padding: 0 14px;
-    border: 0;
-    background: none;
-    color: var(--link); /* R2: text and glyphs read --link (>=4.5:1 on every ground, DS §2.1.2); --accent-ui is for rings and fills */
-    font: inherit;
-    cursor: pointer;
-    border-radius: 10px;
-    outline: none;
-  }
-  .attention-filter-banner-all:focus-visible { box-shadow: 0 0 0 2px var(--accent-ui); }
 
   /* §2 Motion — disable transforms under prefers-reduced-motion, keep opacity. */
   @media (prefers-reduced-motion: reduce) {

@@ -184,7 +184,17 @@ import { describe, expect, inject, it } from 'vitest';
 //              47 kB gzip) are lazy chunks, fetched as the header mounts
 //              (AppHeader.tsx), so they stay out of the entry.
 // JS budget 128,500 → 139,500, keeping about the headroom it had.
-const ENTRY_JS_GZIP_BUDGET = 139_500;
+// SPEC-design-system-v2-migration R4 (the widget row), re-measured 2026-12-03
+// on feat/dsv2-r4-widgets, same method:
+//   entry JS   124,923 → 139,595 B gzip (+14,672): the first registry
+//              components in the entry chunk (the health card is in it). Each
+//              dependency measured alone with esbuild (minified, gzip):
+//              tailwind-merge 8,888 (the registry's cn(), which every registry
+//              component calls), Base UI's Button 3,149, cva + clsx 558; the
+//              rest is the badge, the status meter and the card's new markup.
+//              These are paid once: later rounds reuse them.
+// JS budget 128,500 → 142,500, about the 3,000 B of headroom it had.
+const ENTRY_JS_GZIP_BUDGET = 142_500;
 // SPEC-design-system-v2-migration R1 (Tailwind 4, the @homelab theme), re-measured
 // 2026-12-03 on feat/dsv2-r1-foundation, same method:
 //   entry JS   125,245 → 125,243 B gzip (−2): no runtime code; lib/utils.ts is

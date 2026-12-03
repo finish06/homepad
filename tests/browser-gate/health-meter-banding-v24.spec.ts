@@ -1,36 +1,20 @@
 import { test, expect } from './fixtures';
 import { mockApi, makeStatusTiles } from './mockApi';
 
-// SPEC-v24 — health-meter status banding, real-browser GATE.
-//
-// The whole point of the feature is a PAINT read: the ticks group into three
-// contiguous colour bands (GREEN → GRAY → RED, healthy-first) so the fleet
-// distribution reads at a glance. jsdom has no layout or paint, so it can assert
-// DOM order but not that the flex strip actually renders those ticks left→right
-// in banded order, nor that the strip paints exactly three colours (DEGRADED
-// folded into RED — no amber survives). Only a real Chromium proves that.
-// Named for the observed symptom (banded strip), not a cause (retro lesson).
+// SPEC-v24 health-meter banding, carried forward by SPEC-design-system-v2-
+// migration R4: the meter is now the design system's summary status meter (DS
+// spec §2.7.2, AC-SM02–SM05). v24 painted one tick per service in three bands,
+// healthy-first; the summary paints one part per state, worst first (Down, Slow,
+// Online, No status), each as wide as its count, never under 8px, and
+// "no status" has no fill and a dashed rim so it can't read as online.
+// DEGRADED is "Slow", its own amber part (v24 folded it into red). A paint read,
+// so it runs in a real Chromium: jsdom has no layout.
 
-// Layout order deliberately interleaves all three bands so a pass proves grouping.
+// Layout order deliberately interleaves every state, so a pass proves ordering.
 const STATES = ['UP', 'DOWN', 'NOT_MONITORED', 'UP', 'DEGRADED', 'UNKNOWN', 'DOWN', 'UP'];
 
-// Which band a wire status belongs to (SPEC-v24 §3.2).
-const BAND: Record<string, 'green' | 'gray' | 'red'> = {
-  UP: 'green',
-  NOT_MONITORED: 'gray',
-  UNKNOWN: 'gray',
-  DOWN: 'red',
-  DEGRADED: 'red',
-};
-
-test.describe('SPEC-v24 health-meter status banding', () => {
-  // Gate — reading the strip LEFT → RIGHT by real x-geometry, the ticks appear
-  // in three contiguous bands (all green, then all gray, then all red) and the
-  // strip paints exactly three colours: DEGRADED shares the DOWN (red) fill, so
-  // no fourth amber colour appears (the 3-band decision, §8.B).
-  test('renders ticks in contiguous GREEN → GRAY → RED bands painting exactly three colours', async ({
-    page,
-  }) => {
+test.describe('health meter: the summary status meter (DS AC-SM02–SM05)', () => {
+  test('paints Down, Slow, Online, No status left to right, widths in proportion, unknown dashed', async ({ page }) => {
     const { services, categories } = makeStatusTiles(STATES);
     await page.setViewportSize({ width: 1440, height: 900 });
     await mockApi(page, services, categories, 'member');
@@ -38,36 +22,62 @@ test.describe('SPEC-v24 health-meter status banding', () => {
 
     const meter = page.getByTestId('health-meter');
     await expect(meter).toBeVisible();
-    const ticks = meter.locator('[data-tick]');
-    await expect(ticks).toHaveCount(STATES.length);
+    // #872 review: the chips say the counts, so the bar is a picture hidden
+    // from screen readers; the legend below says them in words.
+    await expect(meter.locator('[data-slot="status-meter-bar"]')).toHaveAttribute('aria-hidden', 'true');
 
-    // Read each tick's real geometry + painted fill from the browser.
-    const painted = await ticks.evaluateAll((els) =>
-      els.map((el) => ({
-        status: el.getAttribute('data-status'),
-        x: el.getBoundingClientRect().x,
-        bg: getComputedStyle(el).backgroundColor,
-      })),
+    const parts = await meter.locator('[data-slot="status-meter-part"]').evaluateAll((els) =>
+      els.map((el) => {
+        const r = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        return {
+          state: el.getAttribute('data-state'),
+          count: Number(el.getAttribute('data-count')),
+          x: r.x,
+          w: r.width,
+          h: r.height,
+          bg: cs.backgroundColor,
+          border: cs.borderTopStyle,
+        };
+      }),
     );
+    // Worst first, by painted position.
+    expect([...parts].sort((a, b) => a.x - b.x).map((p) => p.state)).toEqual(['down', 'slow', 'ok', 'unknown']);
 
-    // Sort by painted x-position (left → right) — the true visual order, not DOM.
-    const byX = [...painted].sort((a, b) => a.x - b.x);
-    const bands = byX.map((t) => BAND[t.status ?? '']);
+    // AC-SM04 — 8px tall.
+    for (const p of parts) expect(Math.abs(p.h - 8), p.state!).toBeLessThanOrEqual(0.5);
 
-    // Three contiguous bands, healthy-first, matching the interleaved fixture's
-    // banded expectation: green×3, gray×2, red×3.
-    expect(bands).toEqual(['green', 'green', 'green', 'gray', 'gray', 'red', 'red', 'red']);
+    // AC-SM02/SM03 — each part ∝ its count within 1px, after the 8px floor
+    // (none of these is under the floor at 1440).
+    const perUnit = parts.reduce((s, p) => s + p.w, 0) / parts.reduce((s, p) => s + p.count, 0);
+    for (const p of parts) {
+      expect(p.w, `${p.state} ≥ 8px`).toBeGreaterThanOrEqual(8);
+      expect(Math.abs(p.w - p.count * perUnit), `${p.state} ∝ ${p.count}`).toBeLessThanOrEqual(1);
+    }
 
-    // Exactly three painted colours — DEGRADED did NOT introduce a fourth (amber)
-    // fill; it paints the same red as DOWN.
-    const distinct = new Set(painted.map((t) => t.bg));
-    expect(distinct.size).toBe(3);
-    const red = painted.find((t) => t.status === 'DOWN')!.bg;
-    const degradedBg = painted.find((t) => t.status === 'DEGRADED')!.bg;
-    expect(degradedBg).toBe(red);
-    // The three bands are mutually distinct fills (green ≠ gray ≠ red).
-    const green = painted.find((t) => t.status === 'UP')!.bg;
-    const gray = painted.find((t) => t.status === 'NOT_MONITORED')!.bg;
-    expect(new Set([green, gray, red]).size).toBe(3);
+    // AC-SM05 — three distinct status fills; unknown is unfilled with a dashed rim.
+    const fill = (s: string) => parts.find((p) => p.state === s)!;
+    expect(new Set([fill('down').bg, fill('slow').bg, fill('ok').bg]).size).toBe(3);
+    expect(fill('unknown').bg).toBe('rgba(0, 0, 0, 0)');
+    expect(fill('unknown').border).toBe('dashed');
+
+    // AC-SM06 — a four-item legend with symbol, word and count.
+    await expect(meter.locator('[data-slot="status-meter-legend-item"]')).toHaveText([
+      '\u2715\uFE0EDown2',
+      '\u25B2\uFE0ESlow1',
+      '\u2713\uFE0EOnline3',
+      '?\uFE0ENo status2',
+    ]);
+  });
+
+  test('one down among many still shows: the 8px floor (AC-SM03)', async ({ page }) => {
+    const { services, categories } = makeStatusTiles(['DOWN', ...Array.from({ length: 69 }, () => 'UP')]);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockApi(page, services, categories, 'member');
+    await page.goto('/');
+    const down = page.getByTestId('health-meter').locator('[data-slot="status-meter-part"][data-state="down"]');
+    await expect(down).toBeVisible();
+    const w = await down.evaluate((el) => el.getBoundingClientRect().width);
+    expect(w).toBeGreaterThanOrEqual(8);
   });
 });

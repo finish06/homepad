@@ -87,8 +87,9 @@ describe('StatusBar chips (health panel)', () => {
     }
   });
 
-  // AC-002/AC-003/AC-004/AC-005: mixed list → correct chip counts, UNKNOWN excluded.
-  it('shows correct counts for a mixed list and excludes UNKNOWN', () => {
+  // AC-002–AC-005, R4 (#872 review): UNKNOWN now counts in the third chip,
+  // "no status" (with not monitored), the same set as the meter's last part.
+  it('shows correct counts for a mixed list; UNKNOWN counts in "no status"', () => {
     setItems([
       svc('UP', 'u1'),
       svc('UP', 'u2'),
@@ -106,14 +107,28 @@ describe('StatusBar chips (health panel)', () => {
     expect(screen.getByTestId('status-bar')).toHaveAttribute('aria-label', 'Service status summary');
     const upChip = screen.getByTestId('status-bar-up');
     expect(upChip).toHaveTextContent('3');
-    expect(upChip).toHaveTextContent('UP');
-    // 2 DOWN + 1 DEGRADED = 3
+    // R4: the count words are lower case, as in the mock ("26 up").
+    expect(upChip).toHaveTextContent('up');
+    // 2 DOWN + 1 DEGRADED = 3, and the word says it holds both (#872 review)
     const downChip = screen.getByTestId('status-bar-down');
     expect(downChip).toHaveTextContent('3');
-    expect(downChip).toHaveTextContent('DOWN');
+    expect(downChip).toHaveTextContent('down or slow');
     const nmChip = screen.getByTestId('status-bar-not-monitored');
-    expect(nmChip).toHaveTextContent('2');
-    expect(nmChip).toHaveTextContent('not monitored');
+    // 2 NOT_MONITORED + 1 UNKNOWN
+    expect(nmChip).toHaveTextContent('3');
+    expect(nmChip).toHaveTextContent('no status');
+  });
+
+  // #872 review: the attention chip names what it holds, as the meter does:
+  // only slow apps read "slow", never "down".
+  it('the attention chip says slow, down, or down or slow', () => {
+    setItems([svc('UP', 'u1'), svc('DEGRADED', 'g1'), svc('DEGRADED', 'g2')]);
+    const { unmount } = render(<StatusBar />);
+    expect(screen.getByTestId('status-bar-down')).toHaveTextContent(/^2\s*slow$/);
+    unmount();
+    setItems([svc('UP', 'u1'), svc('DOWN', 'd1')]);
+    render(<StatusBar />);
+    expect(screen.getByTestId('status-bar-down')).toHaveTextContent(/^1\s*down$/);
   });
 
   // AC-002: all UP → only the UP chip, no zero-count placeholders.
@@ -127,13 +142,15 @@ describe('StatusBar chips (health panel)', () => {
   });
 
   // v15/AC-V15-018: UNKNOWN-only → operational panel with no chips (was: nothing).
-  it('shows an operational panel with no chips when only UNKNOWN', () => {
+  // R4 (#872 review): UNKNOWN services are no longer invisible in the chips;
+  // they show as "no status" and can be opened in a peek.
+  it('shows an operational panel whose only chip is "no status" when only UNKNOWN', () => {
     setItems([svc('UNKNOWN', 'k1'), svc('UNKNOWN', 'k2')]);
     render(<StatusBar />);
     expect(screen.getByTestId('health-led')).toHaveAttribute('data-variant', 'operational');
     expect(screen.queryByTestId('status-bar-up')).toBeNull();
     expect(screen.queryByTestId('status-bar-down')).toBeNull();
-    expect(screen.queryByTestId('status-bar-not-monitored')).toBeNull();
+    expect(screen.getByTestId('status-bar-not-monitored')).toHaveTextContent(/^2\s*no status$/);
   });
 
   // v15/AC-V15-015: zero services → the empty panel (was: nothing).
@@ -203,7 +220,9 @@ describe('StatusBar quick-peek popover', () => {
   });
 
   // AC-011: DOWN and DEGRADED both render a red dot in the popover (not amber).
-  it('renders the DEGRADED service dot red like DOWN (A16-9)', async () => {
+  // R4 (#872 review): the peek's dots match the meter beside it: DOWN red,
+  // DEGRADED (slow) amber.
+  it('renders the DOWN dot red and the DEGRADED (slow) dot amber, as the meter does (A16-9)', async () => {
     const user = userEvent.setup();
     setItems([
       named('DOWN', 'd1', 'Jellyfin', 'https://jelly.test'),
@@ -216,12 +235,10 @@ describe('StatusBar quick-peek popover', () => {
     const links = within(pop).getAllByRole('link');
     const dotOf = (a: HTMLElement) => a.querySelector('span[aria-hidden]') as HTMLElement;
 
-    // Jellyfin (DOWN) and Zulu (DEGRADED) must both be red.
-    for (const link of links) {
-      const dot = dotOf(link);
-      expect(dot.className).toContain('bg-red-500');
-      expect(dot.className).not.toContain('bg-amber-400');
-    }
+    const byName = (n: string) => dotOf(links.find((a) => a.textContent?.includes(n))!);
+    expect(byName('Jellyfin').className).toContain('bg-danger');
+    expect(byName('Zulu').className).toContain('bg-warning');
+    expect(byName('Zulu').className).not.toContain('bg-danger');
   });
 
   // AC-002: clicking the same open chip again closes the popover.
@@ -290,7 +307,8 @@ describe('StatusBar quick-peek popover', () => {
     render(<StatusBar />);
     expect(screen.getByTestId('status-bar-down')).toHaveAttribute(
       'aria-label',
-      'Show 2 services that are DOWN',
+      // R4 (#872 review): label in name, the visible count and word.
+      'Show 2 down',
     );
   });
 });
@@ -342,7 +360,7 @@ describe('SPEC-health-bar-visibility-toggle — bar visibility', () => {
     const subline = screen.getByTestId('health-subline').textContent ?? '';
     expect(subline).toMatch(/2 online/);
     expect(subline).toMatch(/1 down/);
-    expect(subline).toMatch(/1 not monitored/);
+    expect(subline).toMatch(/1 no status/);
   });
 
   it('AC-016 — the subline is NOT rewritten while the bar is visible', () => {
