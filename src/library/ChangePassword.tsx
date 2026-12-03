@@ -123,7 +123,7 @@ function PasswordForm({
     label: string,
     value: string,
     set: (v: string) => void,
-    ref: React.RefObject<HTMLInputElement>,
+    ref: React.RefObject<HTMLInputElement | null>,
     autoComplete: string,
     error: string | undefined,
     key: string,

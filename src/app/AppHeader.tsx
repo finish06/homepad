@@ -209,7 +209,7 @@ function GearMenu({
 }: {
   isAdmin: boolean;
   editMode: boolean;
-  triggerRef: React.RefObject<HTMLButtonElement>;
+  triggerRef: React.RefObject<HTMLButtonElement | null>;
   onAddApps: () => void;
   onAddCustomApp: () => void;
   onToggleEdit: () => void;

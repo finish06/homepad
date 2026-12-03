@@ -87,7 +87,7 @@ export function focusFallback(grid: HTMLElement | null, spot: FocusSpot): HTMLEl
 // Calls `onLost` if, as the component unmounts, focus is inside `ref`'s
 // element. React runs a function component's layout-effect cleanup before it
 // removes that component's DOM, so the check still sees the focused node.
-export function useOnUnmountWithFocus(ref: RefObject<HTMLElement>, onLost: () => void): void {
+export function useOnUnmountWithFocus(ref: RefObject<HTMLElement | null>, onLost: () => void): void {
   const cb = useRef(onLost);
   cb.current = onLost;
   useLayoutEffect(() => {
