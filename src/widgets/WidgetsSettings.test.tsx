@@ -267,3 +267,14 @@ describe('Web search', () => {
     expect(mSave).toHaveBeenCalledWith({ kidWebSearch: true });
   });
 });
+
+// #876 review: only an explicit false is 24-hour; a missing hour12 follows the
+// device rather than pre-selecting 24-hour.
+describe('Time format with no hour12 from the API', () => {
+  it('selects Device\u2019s choice when hour12 is missing', async () => {
+    const info = { ...INFO, clock: { ...INFO.clock, enabled: true, hour12: undefined } } as unknown as WidgetsInfo;
+    const { section } = await setup(info);
+    expect(within(section).getByRole('radio', { name: 'Device\u2019s choice' })).toBeChecked();
+    expect(within(section).getByRole('radio', { name: '24-hour' })).not.toBeChecked();
+  });
+});

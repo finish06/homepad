@@ -23,13 +23,16 @@ async function openMySettings(page: Page) {
   await expect(page.getByTestId('settings-widget-prefs')).toBeVisible();
 }
 
-// What the switch draws: its track color and where the thumb sits.
+// What the switch draws: its track color and where the thumb sits (from the
+// switch's left edge). SPEC-design-system-v2-migration R7: the registry switch
+// draws its track and thumb as [data-slot] spans, not ::before + a thumb span.
 const drawn = (page: Page, testId: string) =>
   page.getByTestId(testId).evaluate((el) => {
-    const thumb = el.querySelector('.settings-switch-thumb')!;
+    const track = el.querySelector('[data-slot="switch-track"]')!;
+    const thumb = el.querySelector('[data-slot="switch-thumb"]')!;
     return {
-      track: getComputedStyle(el, '::before').backgroundColor,
-      thumbLeft: getComputedStyle(thumb).left,
+      track: getComputedStyle(track).backgroundColor,
+      thumbLeft: Math.round(thumb.getBoundingClientRect().left - el.getBoundingClientRect().left),
     };
   });
 
@@ -55,8 +58,25 @@ test.describe('My settings → Widgets (#777)', () => {
       const off = await drawn(page, 'setting-widget-health');
       const on = await drawn(page, 'setting-widget-clock');
       expect(on.thumbLeft).not.toBe(off.thumbLeft);
+      // R7 — the thumb sits where the off switch's does. The track is the
+      // registry's disabled one (--muted, AC-C03), not the usable off track:
+      // was `toEqual(off)` when the legacy disabled switch was the off switch
+      // at 45% opacity. Either way it is never the on (--primary) track.
+      // #876 review: pinned to the exact disabled track, so a tinted track
+      // that could read as "on" (#777's bug) fails here.
+      const muted = await page.evaluate(() => {
+        const probe = document.createElement('span');
+        probe.style.backgroundColor = 'var(--muted)';
+        document.body.append(probe);
+        const c = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return c;
+      });
       for (const id of ['setting-widget-weather', 'setting-health-bar']) {
-        expect(await drawn(page, id)).toEqual(off);
+        const d = await drawn(page, id);
+        expect(d.thumbLeft).toBe(off.thumbLeft);
+        expect(d.track).toBe(muted);
+        expect(d.track).not.toBe(on.track);
       }
 
       await page.getByTestId('settings-widget-prefs').screenshot({

@@ -57,7 +57,7 @@ function renderSystem(body: ServerSettings = settingsBody(), props: Partial<Reac
 }
 
 const row = (key: string) => screen.findByTestId(`setting-row-${key}`);
-const badge = (r: HTMLElement) => r.querySelector('.settings-src-badge') as HTMLElement | null;
+const badge = (r: HTMLElement) => r.querySelector('[data-testid="setting-source"]') as HTMLElement | null;
 
 beforeEach(() => {
   vi.mocked(listLibrary).mockResolvedValue([]);

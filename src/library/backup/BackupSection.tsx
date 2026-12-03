@@ -1,4 +1,8 @@
 import { lazy, Suspense, useId, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
+import { Reserve } from '@/components/local/reserve';
 import ChunkErrorBoundary from '../../ui/ChunkErrorBoundary';
 import { downloadBackup } from './transferApi';
 import { saveBlob } from './planParts';
@@ -43,23 +47,18 @@ export default function BackupSection({ onApplied }: { onApplied?: () => void })
         <div className="bi-row-text">
           <p className="bi-row-title">Back up</p>
           <p className="settings-section-note">One file with your sections, apps, icons, App Library and settings.</p>
-          <label className="bi-check">
-            <input
-              type="checkbox"
-              checked={people}
-              aria-describedby={hintId}
-              onChange={(e) => setPeople(e.target.checked)}
-            />
+          <Label className="bi-check">
+            <Checkbox checked={people} aria-describedby={hintId} onCheckedChange={(v) => setPeople(v)} />
             Include people (emails, favorites, kids' apps)
-          </label>
+          </Label>
           <p id={hintId} className="settings-section-note">
             {people ? 'The file will include email addresses. Keep it private.' : 'No emails or personal settings.'}
           </p>
           {error && <p className="settings-error">Couldn't make the backup. Try again.</p>}
         </div>
-        <button type="button" className="library-add bi-btn" disabled={busy} onClick={() => void download()}>
-          {busy ? 'Preparing…' : 'Download backup'}
-        </button>
+        <Button type="button" className="bi-btn" disabled={busy} onClick={() => void download()}>
+          <Reserve labels={{ idle: 'Download backup', busy: 'Preparing…' }} state={busy ? 'busy' : 'idle'} />
+        </Button>
       </div>
 
       <div className="bi-row">
@@ -67,9 +66,9 @@ export default function BackupSection({ onApplied }: { onApplied?: () => void })
           <p className="bi-row-title">Restore</p>
           <p className="settings-section-note">Load a Homepad backup file. You'll see the changes first.</p>
         </div>
-        <button type="button" className="settings-ghost-btn bi-btn" onClick={() => setFlow('restore')}>
+        <Button type="button" variant="outline" className="bi-btn" onClick={() => setFlow('restore')}>
           Restore from file…
-        </button>
+        </Button>
       </div>
 
       <div className="bi-row">
@@ -77,9 +76,9 @@ export default function BackupSection({ onApplied }: { onApplied?: () => void })
           <p className="bi-row-title">Import from Homepage</p>
           <p className="settings-section-note">Bring in your services.yaml. You'll see the changes first.</p>
         </div>
-        <button type="button" className="settings-ghost-btn bi-btn" onClick={() => setFlow('import')}>
+        <Button type="button" variant="outline" className="bi-btn" onClick={() => setFlow('import')}>
           Import…
-        </button>
+        </Button>
       </div>
 
       {flow && (

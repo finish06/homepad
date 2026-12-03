@@ -70,6 +70,20 @@ const SCREENS: Screen[] = [
       await expect(page.getByTestId('settings-panel')).toBeVisible();
     },
   },
+  {
+    // R7 — Admin Panel → Widgets, the section Kare's settings-widgets mock
+    // draws (the switches, the Time radio group, the Units segment).
+    name: 'admin-widgets',
+    who: 'admin',
+    fullPage: false,
+    open: async (page) => {
+      await page.getByTestId('user-menu-trigger').click();
+      await page.getByTestId('menu-admin-settings').click();
+      const widgets = page.getByTestId('settings-widgets');
+      await expect(widgets).toBeVisible();
+      await widgets.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    },
+  },
   { name: 'kid-board', who: 'kid', fullPage: true },
   { name: 'sign-in', who: 'signed-out', fullPage: false },
 ];

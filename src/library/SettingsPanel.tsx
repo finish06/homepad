@@ -1,3 +1,7 @@
+import { ArrowDownIcon, ArrowUpIcon, PlusIcon, XIcon } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import Modal from '../ui/Modal';
 import { useEffect, useRef, useState } from 'react';
 import TileDensityToggle from '../grid/TileDensityToggle';
@@ -155,7 +159,7 @@ export default function SettingsPanel({
         role="dialog"
         aria-modal="true"
         aria-label={personal ? 'My settings' : 'Admin Panel'}
-        className="launcher-panel library-panel"
+        className="launcher-panel library-panel bg-background"
       >
         <div className="library-head">
           {/* v11 §4.2 D3 — "Admin Panel" (not "Settings") + a global-scope
@@ -168,16 +172,18 @@ export default function SettingsPanel({
                 : 'Changes here are global — they affect all users on this homepad.'}
             </p>
           </div>
-          <button
+          <Button
             ref={closeRef}
             type="button"
+            variant="ghost"
+            size="icon"
             data-testid="settings-close"
-            aria-label="Close admin panel"
+            // Names the dialog it closes (#876 review).
+            aria-label={personal ? 'Close my settings' : 'Close admin panel'}
             onClick={requestClose}
-            className="launcher-clear library-close"
           >
-            ✕
-          </button>
+            <XIcon aria-hidden="true" />
+          </Button>
         </div>
 
         <div className="launcher-results settings-body">
@@ -257,10 +263,10 @@ export default function SettingsPanel({
   );
 }
 
-// SPEC-health-bar-visibility-toggle §4 — the per-user section. Reuses the cap6
-// switch markup and styling verbatim (role="switch" + aria-labelledby +
-// .settings-switch, already a 44x44 target per v19), so each row behaves and
-// measures exactly like the System toggles an admin already knows.
+// SPEC-health-bar-visibility-toggle §4 — the per-user section. Uses the same
+// switch as the System toggles (the registry `switch` since
+// SPEC-design-system-v2-migration R7: role="switch" + aria-labelledby, 44x44
+// on a coarse pointer), so each row behaves like the ones an admin knows.
 //
 // No save flag here: persistence is owned by the caller's hooks, which are
 // optimistic and roll back on failure (AC-010). These controls report the
@@ -302,18 +308,13 @@ function PersonalSettings({
             </span>
           </dt>
           <dd>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={showUptimeDisplay}
-              aria-labelledby="uptime-display-toggle-label"
-              aria-describedby="uptime-display-toggle-help"
-              className="settings-switch"
-              data-testid="setting-uptime-display"
+            <Switch
+              labelId="uptime-display-toggle-label"
+              describedBy="uptime-display-toggle-help"
+              testId="setting-uptime-display"
+              on={showUptimeDisplay}
               onClick={() => onSetUptimeDisplay(!showUptimeDisplay)}
-            >
-              <span className="settings-switch-thumb" aria-hidden="true" />
-            </button>
+            />
           </dd>
         </div>
         {/* SPEC-density-to-my-settings AC-001/AC-005 — density moves here from
@@ -533,14 +534,10 @@ function LibraryManager() {
         </p>
       )}
 
-      <button
-        type="button"
-        data-testid="library-add-open"
-        onClick={openAdd}
-        className="library-add settings-add-offer-trigger"
-      >
-        + Add offer
-      </button>
+      <Button type="button" data-testid="library-add-open" onClick={openAdd} className="mt-3 self-start">
+        <PlusIcon aria-hidden="true" />
+        Add offer
+      </Button>
 
       {adding && (
         <AddOfferModal
@@ -552,117 +549,95 @@ function LibraryManager() {
         />
       )}
 
-      <ul className="settings-list" aria-label="Library offers">
+      <ul className="mt-3 flex flex-col gap-2" aria-label="Library offers">
         {offers.map((o, i) => (
-          <li key={o.id} data-testid="library-manage-row" data-library-id={o.id} className="settings-row">
+          <li key={o.id} data-testid="library-manage-row" data-library-id={o.id} className="flex flex-wrap items-center gap-2.5 rounded-lg border border-border bg-card px-3 py-2">
             {editId === o.id ? (
-              <div className="library-edit">
-                <input
+              <div className="flex basis-full flex-wrap items-center gap-2">
+                <Input
                   data-testid={`library-edit-name-${o.id}`}
                   value={editDraft.name}
                   onChange={(e) => setEditDraft({ ...editDraft, name: e.target.value })}
                   aria-label="Offer name"
-                  className="settings-input"
                 />
-                <input
+                <Input
                   data-testid={`library-edit-url-${o.id}`}
                   value={editDraft.url}
                   onChange={(e) => setEditDraft({ ...editDraft, url: e.target.value })}
                   aria-label="Offer URL"
-                  className="settings-input"
                 />
-                <input
+                <Input
                   data-testid={`library-edit-category-${o.id}`}
                   value={editDraft.suggestedCategory}
                   onChange={(e) => setEditDraft({ ...editDraft, suggestedCategory: e.target.value })}
                   aria-label="Offer suggested category"
-                  className="settings-input"
                 />
-                <button
-                  type="button"
-                  data-testid={`library-edit-save-${o.id}`}
-                  onClick={() => saveEdit(o.id)}
-                  className="library-add"
-                >
-                  Save
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setEditId(null)}
-                  className="settings-ghost-btn"
-                >
-                  Cancel
-                </button>
+                <span className="flex gap-2">
+                  <Button type="button" data-testid={`library-edit-save-${o.id}`} onClick={() => saveEdit(o.id)}>
+                    Save
+                  </Button>
+                  <Button type="button" variant="outline" onClick={() => setEditId(null)}>
+                    Cancel
+                  </Button>
+                </span>
               </div>
             ) : (
               <>
-                <span className="settings-row-name">{o.name}</span>
-                {o.suggestedCategory && <span className="library-chip">{o.suggestedCategory}</span>}
-                <span className="settings-row-actions">
-                  <button
+                <span className="min-w-0 flex-1 font-semibold text-foreground">{o.name}</span>
+                {o.suggestedCategory && <Badge variant="secondary">{o.suggestedCategory}</Badge>}
+                <span className="flex items-center gap-1.5">
+                  <Button
                     type="button"
                     data-testid={`library-move-up-${o.id}`}
                     aria-label={`Move ${o.name} up`}
                     disabled={i === 0}
                     onClick={() => move(o.id, -1)}
-                    className="settings-icon-btn"
+                    variant="outline"
+                    size="icon"
                   >
-                    ↑
-                  </button>
-                  <button
+                    <ArrowUpIcon aria-hidden="true" />
+                  </Button>
+                  <Button
                     type="button"
                     data-testid={`library-move-down-${o.id}`}
                     aria-label={`Move ${o.name} down`}
                     disabled={i === offers.length - 1}
                     onClick={() => move(o.id, 1)}
-                    className="settings-icon-btn"
+                    variant="outline"
+                    size="icon"
                   >
-                    ↓
-                  </button>
-                  <button
-                    type="button"
-                    data-testid={`library-edit-${o.id}`}
-                    aria-label={`Edit ${o.name}`}
-                    onClick={() => startEdit(o)}
-                    className="settings-ghost-btn"
-                  >
+                    <ArrowDownIcon aria-hidden="true" />
+                  </Button>
+                  <Button type="button" variant="outline" data-testid={`library-edit-${o.id}`} aria-label={`Edit ${o.name}`} onClick={() => startEdit(o)}>
                     Edit
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
+                    variant="outline"
                     data-testid={`library-delete-${o.id}`}
                     aria-label={`Delete ${o.name}`}
                     onClick={() => setConfirmId(o.id)}
-                    className="settings-ghost-btn settings-danger"
+                    className="text-destructive hover:text-destructive"
                   >
                     Delete
-                  </button>
+                  </Button>
                 </span>
               </>
             )}
 
             {confirmId === o.id && (
-              <div data-testid="library-delete-confirm" role="alertdialog" aria-label={`Delete ${o.name}`} className="settings-confirm">
+              <div data-testid="library-delete-confirm" role="alertdialog" aria-label={`Delete ${o.name}`} className="mt-2 basis-full rounded-lg border border-danger-border bg-danger-subtle px-3 py-2.5 text-sm text-danger-subtle-foreground">
                 <p>
                   Delete <strong>{o.name}</strong> from the library? Existing users
                   keep their copies — only the offer is removed.
                 </p>
-                <div className="settings-confirm-actions">
-                  <button
-                    type="button"
-                    data-testid="library-delete-confirm-yes"
-                    onClick={() => remove(o.id)}
-                    className="library-add settings-danger-btn"
-                  >
+                <div className="mt-2 flex gap-2">
+                  <Button type="button" variant="destructive" data-testid="library-delete-confirm-yes" onClick={() => remove(o.id)}>
                     Delete offer
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmId(null)}
-                    className="settings-ghost-btn"
-                  >
+                  </Button>
+                  <Button type="button" variant="outline" onClick={() => setConfirmId(null)}>
                     Cancel
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}
@@ -725,24 +700,22 @@ function AddOfferModal({
 
         <label className="add-offer-field">
           <span className="add-offer-label">Name</span>
-          <input
+          <Input
             ref={firstRef}
             data-testid="library-new-name"
             value={draft.name}
             onChange={(e) => setDraft({ ...draft, name: e.target.value })}
             placeholder="Plex"
-            className="settings-input"
           />
         </label>
 
         <label className="add-offer-field">
           <span className="add-offer-label">URL</span>
-          <input
+          <Input
             data-testid="library-new-url"
             value={draft.url}
             onChange={(e) => setDraft({ ...draft, url: e.target.value })}
             placeholder="https://plex.example.com"
-            className="settings-input"
           />
         </label>
 
@@ -750,12 +723,11 @@ function AddOfferModal({
           <span className="add-offer-label">
             Suggested category <span className="add-offer-optional">(optional)</span>
           </span>
-          <input
+          <Input
             data-testid="library-new-category"
             value={draft.suggestedCategory}
             onChange={(e) => setDraft({ ...draft, suggestedCategory: e.target.value })}
             placeholder="Media"
-            className="settings-input"
           />
         </label>
 
@@ -766,17 +738,12 @@ function AddOfferModal({
         )}
 
         <div className="add-offer-actions">
-          <button type="submit" data-testid="library-new-submit" className="library-add">
+          <Button type="submit" data-testid="library-new-submit">
             Add offer
-          </button>
-          <button
-            type="button"
-            data-testid="library-new-cancel"
-            onClick={onClose}
-            className="settings-ghost-btn"
-          >
+          </Button>
+          <Button type="button" variant="outline" data-testid="library-new-cancel" onClick={onClose}>
             Cancel
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

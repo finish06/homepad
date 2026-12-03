@@ -80,7 +80,7 @@ test('a confirm dialog traps a real Tab, and Escape closes only the dialog', asy
 for (const scheme of ['light', 'dark'] as const) {
   test(`the UI badge text clears 4.5:1 (${scheme})`, async ({ page }) => {
     await openSystem(page, 1440, 900, scheme);
-    const badge = page.getByTestId('setting-row-GATUS_BASE_URL').locator('.settings-src-badge');
+    const badge = page.getByTestId('setting-row-GATUS_BASE_URL').locator('[data-testid="setting-source"]');
     await expect(badge).toHaveAttribute('data-source', 'ui');
     const ratio = await badge.evaluate((el) => {
       const ctx = document.createElement('canvas').getContext('2d')!;
