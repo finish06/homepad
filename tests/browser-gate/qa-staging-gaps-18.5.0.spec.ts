@@ -4,6 +4,7 @@ import { defaultAccounts, mockAdminAccounts, type MockAccount } from './kidMocks
 import { mockPasswords } from './passwordMocks';
 import { mockApi, makeStatusTiles } from './mockApi';
 import { mockServerSettings } from './serverSettingsMocks';
+import { chooseFromAccountMenu, openManage } from './menus';
 
 // SPEC-qa-cleanup-18.5.0 AC-007…AC-011 — paths QA could not reach on staging,
 // because staging is plain http (no clipboard), every account there has a
@@ -13,8 +14,7 @@ import { mockServerSettings } from './serverSettingsMocks';
 
 async function openMySettings(page: Page) {
   await page.goto('/');
-  await page.getByTestId('user-menu-trigger').click();
-  await page.getByTestId('menu-my-settings').click();
+  await chooseFromAccountMenu(page, 'menu-my-settings');
   const panel = page.getByRole('dialog', { name: 'My settings' });
   await expect(panel).toBeVisible();
   return panel;
@@ -36,9 +36,8 @@ test.describe('#606 — an SSO-only adult', () => {
     const pat: MockAccount = { id: 'u-pat', name: 'Pat', role: 'member', lastSeenAt: null, email: 'pat@example.com', avatarColor: '', hasPassword: false };
     await mockAdminAccounts(page, { accounts: [{ ...caleb, hasPassword: true }, pat, maya] });
     await page.goto('/');
-    await page.getByTestId('user-menu-trigger').click();
-    await page.getByTestId('menu-accounts').click();
-    await page.getByRole('button', { name: 'Manage Pat' }).click();
+    await chooseFromAccountMenu(page, 'menu-accounts');
+    await openManage(page, 'Pat');
     const menu = page.getByRole('menu', { name: 'Manage Pat' });
     await expect(menu.getByRole('menuitem')).toHaveText(['Make admin', 'Remove Pat…']);
     await expect(menu.getByRole('menuitem', { name: 'Make a reset link' })).toHaveCount(0);
@@ -76,9 +75,8 @@ test('#607 — reset link on a secure page: Copy link → Copied → Copy link, 
   );
   await page.goto('/');
   expect(await page.evaluate(() => window.isSecureContext), 'localhost is a secure page').toBe(true);
-  await page.getByTestId('user-menu-trigger').click();
-  await page.getByTestId('menu-accounts').click();
-  await page.getByRole('button', { name: 'Manage Jo' }).click();
+  await chooseFromAccountMenu(page, 'menu-accounts');
+  await openManage(page, 'Jo');
   await page.getByRole('menuitem', { name: 'Make a reset link' }).click();
 
   const dialog = page.getByRole('dialog', { name: 'Reset link for Jo' });
@@ -105,8 +103,7 @@ test.describe('#610 — trusted proxies help line', () => {
       over: { HOMEPAD_TRUSTED_PROXIES: { value: trusted, envValue: trusted, source: trusted ? 'env' : 'default' } },
     });
     await page.goto('/');
-    await page.getByTestId('user-menu-trigger').click();
-    await page.getByTestId('menu-admin-settings').click();
+    await chooseFromAccountMenu(page, 'menu-admin-settings');
     const row = page.getByTestId('setting-row-HOMEPAD_TRUSTED_PROXIES');
     await expect(row).toBeVisible();
     return row;

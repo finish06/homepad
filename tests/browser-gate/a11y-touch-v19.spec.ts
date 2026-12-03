@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures';
 import { mockApi } from './mockApi';
 import type { Page } from '@playwright/test';
+import { chooseFromGearMenu } from './menus';
 
 // v19 — A11y & Touch-Target Hardening Pass, live-DOM verification gate.
 //
@@ -219,8 +220,7 @@ test.describe('v19 dashboard @768 — touch targets & contrast', () => {
   });
 
   test('AC-012 admin edit-mode banner reads the exact shared-catalog copy', async ({ page }) => {
-    await page.getByTestId('settings-gear').click();
-    await page.getByTestId('gear-edit-dashboard').click();
+    await chooseFromGearMenu(page, 'gear-edit-dashboard');
     const banner = page.getByTestId('edit-mode-banner');
     await expect(banner).toBeVisible();
     await expect(banner).toContainText('Editing the shared catalog — changes affect all users');
@@ -250,8 +250,7 @@ test.describe('v19 dark @768 — #163 admin edit-mode chrome contrast', () => {
   });
 
   test('AC-014/#163 edit-mode chrome contrast in DARK mode', async ({ page }) => {
-    await page.getByTestId('settings-gear').click();
-    await page.getByTestId('gear-edit-dashboard').click();
+    await chooseFromGearMenu(page, 'gear-edit-dashboard');
     await expect(page.getByTestId('edit-mode-banner')).toBeVisible();
     // Banner label (indigo) on dark ground — must clear AA for its 11px bold text.
     const bannerRatio = await page.getByTestId('edit-mode-banner').evaluate((el) => {

@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures';
 import type { Locator, Page } from '@playwright/test';
 import { mockAdminAccounts } from './kidMocks';
+import { chooseFromAccountMenu } from './menus';
 
 // SPEC-kid-accounts TASK-406 — the admin side in a real browser: the Accounts
 // section (UX §2), the kid editor (§3) and the sign-in-here confirm (§4), at the
@@ -21,8 +22,7 @@ async function openAccounts(page: Page, w: number, h: number) {
   await page.setViewportSize({ width: w, height: h });
   const mock = await mockAdminAccounts(page);
   await page.goto('/');
-  await page.getByTestId('user-menu-trigger').click();
-  await page.getByTestId('menu-accounts').click();
+  await chooseFromAccountMenu(page, 'menu-accounts');
   const panel = page.getByRole('dialog', { name: 'Admin Panel' });
   await expect(panel).toBeVisible();
   await expect(page.getByTestId('account-row')).toHaveCount(4);
@@ -63,7 +63,7 @@ for (const [label, w, h] of [
       await expect(editor).toBeVisible();
       await expect(page.getByTestId('kid-app-count')).toHaveText('5 of 12');
       await fitsViewport(editor, w, h, 'kid editor');
-      const chip = editor.locator('.kid-chip').first();
+      const chip = editor.getByTestId('kid-chip').first();
       await hitTestable(chip, 'first chip');
       expect((await chip.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       const tri = editor.getByRole('checkbox', { name: 'Select all in Photos' });
@@ -90,6 +90,62 @@ for (const [label, w, h] of [
   });
 }
 
+// SPEC-design-system-v2-migration R8, spec §3.1 — one shape per control,
+// the chosen one recolours as a whole, and nothing moves:
+//   AC-D03 choosing a colour changes only the ring's colour: every swatch keeps
+//   its box; ticking an app recolours its chip in its own box;
+//   AC-D02 the chosen swatch's ring and a ticked chip's fill change colour;
+//   AC-D01 no badge or pill sits inside a button, a row or a chip.
+test('the colour picker and the app chips change colour in place (AC-D01–D03)', async ({ page }) => {
+  await openAccounts(page, 820, 1180);
+  // Each avatar and swatch is painted in its identity colour (hp-identity.css
+  // is in the shipped CSS): no transparent fill, and six different swatches.
+  const fills = await page.getByTestId('account-dot').evaluateAll((els) => els.map((e) => getComputedStyle(e).backgroundColor));
+  for (const f of fills) expect(f).not.toBe('rgba(0, 0, 0, 0)');
+  await page.getByTestId('account-row').nth(2).getByRole('button').click();
+  const editor = page.getByRole('dialog', { name: 'Maya' });
+  await expect(page.getByTestId('kid-app-count')).toHaveText('5 of 12');
+  const swatchFills = await editor
+    .getByTestId('kid-swatches')
+    .locator('span[aria-hidden]')
+    .evaluateAll((els) => els.map((e) => getComputedStyle(e).backgroundColor));
+  expect(new Set(swatchFills).size).toBe(swatchFills.length);
+  expect(swatchFills).not.toContain('rgba(0, 0, 0, 0)');
+  const boxes = () =>
+    editor.getByTestId('kid-swatches').evaluate((g) =>
+      [...g.children].map((c) => {
+        const r = c.getBoundingClientRect();
+        return [r.x, r.y, r.width, r.height].map(Math.round);
+      }),
+    );
+  const ring = (id: string) =>
+    editor.getByTestId(`kid-swatch-${id}`).locator('span[aria-hidden]').evaluate((el) => getComputedStyle(el).boxShadow);
+  const before = await boxes();
+  const offBefore = await ring('pink');
+  for (const b of before) expect(Math.min(b[2], b[3]), 'a swatch is a 44px target').toBeGreaterThanOrEqual(44);
+  await editor.getByTestId('kid-swatch-pink').click();
+  await expect(editor.getByRole('radio', { name: 'Pink' })).toBeChecked();
+  await page.waitForTimeout(300);
+  expect(await boxes()).toEqual(before);
+  expect(await ring('pink'), 'the chosen ring changes colour').not.toEqual(offBefore);
+
+  const chip = editor.getByTestId('kid-chip').first();
+  const chipBox = await chip.boundingBox();
+  const fill = await chip.evaluate((el) => getComputedStyle(el).backgroundColor);
+  await chip.click();
+  await page.waitForTimeout(300);
+  expect(await chip.boundingBox()).toEqual(chipBox);
+  expect(await chip.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toEqual(fill);
+
+  const nested = await page.evaluate(
+    () =>
+      document.querySelectorAll(
+        '[data-testid=settings-accounts] button [data-slot=badge], [data-testid=kid-editor] button [data-slot=badge], [data-testid=kid-chip] [data-slot=badge], [data-testid=account-row] [data-slot=badge]',
+      ).length,
+  );
+  expect(nested).toBe(0);
+});
+
 test('a duplicate kid name is caught inline (409)', async ({ page }) => {
   await openAccounts(page, 820, 1180);
   await page.getByTestId('accounts-add-kid').click();
@@ -104,8 +160,7 @@ test('the accounts error state offers Retry and the rest of the panel still work
   await page.setViewportSize({ width: 820, height: 1180 });
   await mockAdminAccounts(page, {}, { accountsStatus: 500 });
   await page.goto('/');
-  await page.getByTestId('user-menu-trigger').click();
-  await page.getByTestId('menu-accounts').click();
+  await chooseFromAccountMenu(page, 'menu-accounts');
   await expect(page.getByText("Couldn't load accounts.")).toBeVisible();
   await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible();
   await expect(page.getByTestId('setting-row-GATUS_DEGRADED_MS')).toBeVisible();

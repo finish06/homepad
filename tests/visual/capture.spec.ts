@@ -10,8 +10,8 @@ import { FIXED_NOW, mockHousehold, type Who } from './fixture';
 //
 //   npm run build && CAPTURE_DIR=/tmp/cap-head npx playwright test -c playwright.visual.config.ts
 //
-// Screens: the dashboard, the account menu, Add app, My settings, the kid
-// board and sign-in, at 390 / 768 (touch) and 1440, light and dark.
+// Screens: the dashboard, the account menu, Add app, My settings, Accounts,
+// the kid editor, the kid board and sign-in, at 390 / 768 (touch) and 1440, light and dark.
 
 const OUT = resolve(process.env.CAPTURE_DIR ?? 'test-results/capture');
 mkdirSync(OUT, { recursive: true });
@@ -82,6 +82,29 @@ const SCREENS: Screen[] = [
       const widgets = page.getByTestId('settings-widgets');
       await expect(widgets).toBeVisible();
       await widgets.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    },
+  },
+  {
+    // R8 — Admin Panel → Accounts: the rows, the Manage menus, the invites.
+    name: 'accounts',
+    who: 'admin',
+    fullPage: false,
+    open: async (page) => {
+      await page.getByTestId('user-menu-trigger').click();
+      await page.getByTestId('menu-accounts').click();
+      await expect(page.getByTestId('account-row')).toHaveCount(4);
+    },
+  },
+  {
+    // R8 — Maya's editor: colour, the app checklist, her device.
+    name: 'kid-editor',
+    who: 'admin',
+    fullPage: false,
+    open: async (page) => {
+      await page.getByTestId('user-menu-trigger').click();
+      await page.getByTestId('menu-accounts').click();
+      await page.getByRole('button', { name: /^Edit Maya/ }).click();
+      await expect(page.getByTestId('kid-checklist')).toBeVisible();
     },
   },
   { name: 'kid-board', who: 'kid', fullPage: true },

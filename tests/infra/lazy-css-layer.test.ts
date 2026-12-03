@@ -24,9 +24,11 @@ describe('component stylesheets', () => {
     expect(lazy.length).toBeGreaterThan(5);
   });
   for (const f of lazy) {
-    it(`${f} is all inside @layer components`, () => {
+    it(`${f} is all inside one layer block (components)`, () => {
       const body = readFileSync(resolve(root, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').trim();
-      expect(body.startsWith('@layer components {'), f).toBe(true);
+      // components, beside index.css's legacy rules; utilities only for a rule
+      // that must beat a registry utility (household.css: the menu's z-50).
+      expect(body.startsWith('@layer components {') || (f === 'src/accounts/household.css' && body.startsWith('@layer utilities {')), f).toBe(true);
       expect(body.endsWith('}'), f).toBe(true);
       // One top-level block: its closing brace is the last character.
       let depth = 0;

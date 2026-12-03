@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { IDENTITY_DOT, IDENTITY_LABEL } from '../../src/components/local/avatar';
 import { ACCENTS } from '../../src/theme/accent';
-import { avatarSwatch } from '../../src/lib/avatarColor';
 import { contrast, oklchToRgb, v2Token, type Mode } from './v2-tokens';
 
 // SPEC-design-system-v2-migration §5 (R3) — a person's colour comes from
@@ -24,8 +24,12 @@ describe('identity colours', () => {
   // #869 review: one person, one colour. Accounts and the kid editor paint the
   // identity colour the header does, and the picker names the hue it shows.
   it('every surface paints the identity colour, and names the hue it shows', () => {
-    for (const { id } of ACCENTS) expect(avatarSwatch(id)).toBe(`var(--identity-${id})`);
-    expect(avatarSwatch(undefined)).toBe('var(--identity-blue)');
+    // R8: Accounts and the kid editor draw the Avatar / IdentityDot classes,
+    // the same ones as the header (no separate swatch helper any more).
+    for (const { id } of ACCENTS) {
+      expect(IDENTITY_DOT[id]).toBe(`bg-(--identity-${id})`);
+      expect(IDENTITY_LABEL[id]).toBe(ACCENTS.find((a) => a.id === id)!.label);
+    }
     const hue = Object.fromEntries(ACCENTS.map((a) => [a.id, a.label]));
     expect(hue).toEqual({ blue: 'Blue', teal: 'Cyan', green: 'Teal', yellow: 'Lime', orange: 'Brown', red: 'Plum', pink: 'Pink', purple: 'Violet' });
     for (const { id, label } of ACCENTS) expect(css).toMatch(new RegExp(`--identity-${id}:[^;]*;\\s*/\\* ${label.toLowerCase()}`));
@@ -33,6 +37,15 @@ describe('identity colours', () => {
 
   it('the entry stylesheet imports hp-identity.css', () => {
     expect(read('src/index.css')).toMatch(/^@import "\.\/styles\/hp-identity\.css";$/m);
+  });
+
+  it('every stored colour id has a fill, its initials colour and a name (R8)', () => {
+    for (const { id } of ACCENTS) {
+      expect(css, id).toMatch(new RegExp(`--identity-${id}:`));
+      expect(css, id).toMatch(new RegExp(`--identity-${id}-fg:`));
+      expect(IDENTITY_DOT[id]).toBe(`bg-(--identity-${id})`);
+      expect(IDENTITY_LABEL[id]).toMatch(/^[A-Z][a-z]+$/);
+    }
   });
 
   for (const { id } of ACCENTS) {

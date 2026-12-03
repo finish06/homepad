@@ -340,15 +340,21 @@ describe('bundle budget — the built artifact stays within its byte budget', ()
     expect(readFileSync(resolve(assets, entry!), 'utf8')).not.toContain('.widget-config');
   });
 
-  // SPEC-household-manage-adults UX §1 — the adult row menu's styles live in
+  // SPEC-household-manage-adults UX §1 — the adult row menu's own CSS lives in
   // household.css, which rides in the lazy admin chunk. index.css gets nothing.
+  // SPEC-design-system-v2-migration R8: the menu is the registry dropdown-menu
+  // now, and its one rule left is the layer lift over the Admin Panel
+  // (data-layer=admin-panel).
   it('the adult row menu styles stay out of the entry stylesheet', () => {
     const entry = readdirSync(assets).find((f) => /^index-[A-Za-z0-9_-]+\.css$/.test(f))!;
-    expect(readFileSync(resolve(assets, entry), 'utf8')).not.toMatch(/\.adult-menu/);
+    expect(readFileSync(resolve(assets, entry), 'utf8')).not.toMatch(/admin-panel/);
     const lazy = readdirSync(assets)
       .filter((f) => f.endsWith('.css') && f !== entry)
       .map((f) => readFileSync(resolve(assets, f), 'utf8'));
-    expect(lazy.some((css) => /\.adult-menu\b/.test(css)), 'no lazy stylesheet carries the .adult-menu rules').toBe(true);
+    expect(
+      lazy.some((css) => /\[data-layer=["']?admin-panel["']?\]/.test(css)),
+      'no lazy stylesheet carries the menu layer rule',
+    ).toBe(true);
   });
 
   it('the adult row menu and its confirms are not in the entry chunk', () => {

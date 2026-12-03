@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures';
 import { mockApi, makeCategorized } from './mockApi';
+import { chooseFromGearMenu } from './menus';
 
 // SPEC-design-system-v2-migration R3 — the top bar and its menus on registry
 // parts, checked against Caleb's control rule (spec §3.1):
@@ -51,8 +52,7 @@ test('AC-D03: choosing a theme moves nothing in the segment', async ({ page }) =
 
 test('AC-D03: the gear keeps its box when arranging turns on and off', async ({ page }) => {
   const off = await box(page, 'settings-gear');
-  await page.getByTestId('settings-gear').click();
-  await page.getByTestId('gear-edit-dashboard').click();
+  await chooseFromGearMenu(page, 'gear-edit-dashboard');
   await expect(page.getByTestId('settings-gear')).toHaveAttribute('data-active', 'true');
   expect(await box(page, 'settings-gear')).toEqual(off);
 });

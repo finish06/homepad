@@ -5,6 +5,7 @@ import { test, expect } from './fixtures';
 import { mockApi } from './mockApi';
 import { mockServerSettings } from './serverSettingsMocks';
 import { mockKidSession } from './kidMocks';
+import { chooseFromAccountMenu, chooseFromGearMenu } from './menus';
 
 // SPEC-cleanup-18.6.0 AC-003 / AC-005 (#529) — the built app runs clean under
 // the Content-Security-Policy it ships with.
@@ -205,8 +206,7 @@ test('dashboard: tiles with https, http, data: and uploaded icons, the sparkline
   await expectImagesLoaded(page);
   await page.keyboard.press('Escape');
 
-  await page.getByTestId('settings-gear').click();
-  await page.getByTestId('gear-edit-dashboard').click();
+  await chooseFromGearMenu(page, 'gear-edit-dashboard');
   await page.getByTestId('tile-edit').first().click();
   await expect(page.getByTestId('tile-edit-modal')).toBeVisible();
   await expectImagesLoaded(page);
@@ -235,12 +235,10 @@ test('My settings and the Admin Panel', async ({ page }) => {
   await bootAdmin(page);
   await mockServerSettings(page);
   await page.goto('/');
-  await page.getByTestId('user-menu-trigger').click();
-  await page.getByTestId('menu-my-settings').click();
+  await chooseFromAccountMenu(page, 'menu-my-settings');
   await expect(page.getByTestId('settings-panel')).toBeVisible();
   await page.getByTestId('settings-close').click();
-  await page.getByTestId('user-menu-trigger').click();
-  await page.getByTestId('menu-admin-settings').click();
+  await chooseFromAccountMenu(page, 'menu-admin-settings');
   await expect(page.getByTestId('setting-row-GATUS_BASE_URL')).toBeVisible();
   // Walk the whole panel so every lazy section renders.
   await page.getByTestId('settings-panel').evaluate(async (el) => {

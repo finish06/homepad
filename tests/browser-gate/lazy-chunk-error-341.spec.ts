@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures';
 import { mockApi } from './mockApi';
+import { chooseFromAccountMenu } from './menus';
 
 // SPEC-ui-cleanup-18.3.0 AC-004 (#341) — the issue's own repro, in a real browser
 // against the built app: block the Settings chunk, open My settings. Before the
@@ -14,8 +15,7 @@ test('a Settings chunk that fails to load shows a dialog, and the dashboard surv
   await page.goto('/');
   await expect(page.getByTestId('tool-link').first()).toBeVisible();
 
-  await page.getByTestId('user-menu-trigger').click();
-  await page.getByTestId('menu-my-settings').click();
+  await chooseFromAccountMenu(page, 'menu-my-settings');
 
   const dialog = page.getByRole('alertdialog');
   await expect(dialog).toBeVisible();

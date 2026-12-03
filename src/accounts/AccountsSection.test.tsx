@@ -76,13 +76,13 @@ describe('Accounts list (UX §2)', () => {
 
     // The signed-in admin reads "you" rather than their own email.
     expect(rows[0]).toHaveTextContent('Caleb');
-    expect(within(rows[0]).getByText('admin')).toHaveClass('role-pill');
+    expect(within(rows[0]).getByText('admin')).toHaveAttribute('data-testid', 'account-role');
     expect(rows[0]).toHaveTextContent('you');
     expect(rows[0]).not.toHaveTextContent('caleb@ohana.test');
 
     expect(rows[1]).toHaveTextContent('Alex');
     expect(rows[1]).toHaveTextContent('alex@example.com');
-    expect(within(rows[1]).getByText('member')).toHaveClass('role-pill');
+    expect(within(rows[1]).getByText('member')).toHaveAttribute('data-testid', 'account-role');
 
     expect(rows[2]).toHaveTextContent('12 apps · 1 device');
     expect(rows[3]).toHaveTextContent('6 apps · no devices');
@@ -107,6 +107,21 @@ describe('Accounts list (UX §2)', () => {
     const dots = await screen.findAllByTestId('account-dot');
     expect(dots[0]).toHaveAttribute('data-color', 'blue');
     expect(dots[1]).toHaveAttribute('data-color', 'teal');
+    // SPEC-design-system-v2-migration R8 — the dot is now the person's avatar:
+    // initials on their identity colour, decorative beside the name.
+    expect(dots[0]).toHaveAttribute('data-slot', 'avatar');
+    expect(dots[0]).toHaveAttribute('aria-hidden', 'true');
+    expect(dots[0]).toHaveTextContent('AL');
+  });
+
+  // Spec §3.1 — one shape per control: the role is a word, never a pill, so
+  // no badge sits inside a kid row's button (or any row).
+  it('shows each role as a word, with no badge in any row', async () => {
+    vi.mocked(listAccounts).mockResolvedValue([ADMIN, ADULT, MAYA]);
+    const { container } = render(<AccountsSection currentUserId="u-admin" />);
+    await screen.findAllByTestId('account-row');
+    expect(container.querySelectorAll('[data-slot=badge]')).toHaveLength(0);
+    expect(screen.getAllByTestId('account-role').map((el) => el.textContent)).toEqual(['admin', 'member', 'kid']);
   });
 
   it('no longer carries the old "adults are listed only" footnote (SPEC-household-basics UX §3.1)', async () => {

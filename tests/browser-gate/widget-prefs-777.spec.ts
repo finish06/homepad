@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { INFO_ON, mockWidgets } from './widgetMocks';
+import { chooseFromAccountMenu } from './menus';
 
 // #777 (Kare, design review of #770) — My settings → Widgets in a real
 // browser, where jsdom can't see what a switch draws:
@@ -18,8 +19,7 @@ async function openMySettings(page: Page) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   await expect(page.getByTestId('tool-link').first()).toBeVisible();
-  await page.getByTestId('user-menu-trigger').click();
-  await page.getByTestId('menu-my-settings').click();
+  await chooseFromAccountMenu(page, 'menu-my-settings');
   await expect(page.getByTestId('settings-widget-prefs')).toBeVisible();
 }
 

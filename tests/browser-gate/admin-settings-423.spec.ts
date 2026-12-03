@@ -2,6 +2,7 @@ import { test, expect } from './fixtures';
 import type { Page, Locator } from '@playwright/test';
 import { mockApi, makeStatusTiles } from './mockApi';
 import { mockServerSettings, type ServerSettingsMock } from './serverSettingsMocks';
+import { chooseFromAccountMenu } from './menus';
 
 // #423: the Admin Panel (SettingsPanel, scope="admin") had no real-browser gate.
 // QA couldn't reach it on staging either: a fresh staging DB has no admin user, so
@@ -27,8 +28,7 @@ async function openAdminPanel(page: Page, width: number, height: number) {
   );
   mock = await mockServerSettings(page, { over: { GATUS_DEGRADED_MS: { value: SAVED_MS, envValue: SAVED_MS, source: 'env' } } });
   await page.goto('/');
-  await page.getByTestId('user-menu-trigger').click();
-  await page.getByTestId('menu-admin-settings').click();
+  await chooseFromAccountMenu(page, 'menu-admin-settings');
   const panel = page.getByRole('dialog', { name: 'Admin Panel' });
   await expect(panel).toBeVisible();
   // The settings load async. Wait for them, so the layout being measured is final.

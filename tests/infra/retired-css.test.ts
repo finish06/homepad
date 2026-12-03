@@ -41,6 +41,20 @@ const RETIRED = [
   // button is a registry button holding the local Avatar now.
   'user-avatar',
   'user-avatar-disc',
+  // SPEC-design-system-v2-migration R8 — the Accounts rows, the role pill and
+  // the kid editor's own parts, now registry components and v2 utilities.
+  'role-pill',
+  'account-dot',
+  'accounts-row',
+  'accounts-name',
+  'accounts-summary',
+  'accounts-edit',
+  'kid-swatch',
+  'kid-chip',
+  'kid-tristate',
+  'kid-section-toggle',
+  'add-adult-panel',
+  'adult-menu',
 ];
 
 // `.name` as a whole class token in a selector: not followed by more of a

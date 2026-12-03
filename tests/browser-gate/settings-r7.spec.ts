@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { INFO_ON, mockWidgets } from './widgetMocks';
+import { chooseFromAccountMenu } from './menus';
 
 // SPEC-design-system-v2-migration R7 — My settings on registry and local v2
 // parts, checked against Caleb's control rule (spec §3.1):
@@ -30,8 +31,7 @@ async function openMySettings(page: Page, width = 1024) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   await expect(page.getByTestId('tool-link').first()).toBeVisible();
-  await page.getByTestId('user-menu-trigger').click();
-  await page.getByTestId('menu-my-settings').click();
+  await chooseFromAccountMenu(page, 'menu-my-settings');
   await expect(page.getByTestId('settings-personal')).toBeVisible();
 }
 

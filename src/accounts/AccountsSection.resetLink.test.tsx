@@ -95,7 +95,7 @@ describe('the menu item (UX §2.1)', () => {
     // The divider comes after the reset item, before Remove.
     const kids = Array.from(menu.children);
     expect(kids.indexOf(within(menu).getByRole('separator'))).toBe(kids.indexOf(items[1]) + 1);
-    expect(items[1]).not.toHaveClass('menu-item-danger');
+    expect(items[1]).toHaveAttribute('data-variant', 'default');
   });
 
   it('shows on an admin with a password too', async () => {

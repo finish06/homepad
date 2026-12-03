@@ -21,7 +21,7 @@ export type AccentId =
 
 // The eight ids in their spec order. Since SPEC-design-system-v2-migration R3
 // a person's colour is the identity hue each id maps to (src/styles/
-// hp-identity.css, painted through avatarSwatch / the Avatar), so the label
+// hp-identity.css, painted by the Avatar and IdentityDot), so the label
 // names that hue. The ids stay: they are what accounts store.
 export const ACCENTS: { id: AccentId; label: string }[] = [
   { id: 'blue', label: 'Blue' },

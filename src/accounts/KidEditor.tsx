@@ -18,13 +18,20 @@ import {
 } from '../api';
 import { iconSrc } from '../lib/icons';
 import { useResolvedTheme } from '../theme/theme';
-import { ACCENTS, type AccentId } from '../theme/accent';
-import { avatarColorId, avatarSwatch } from '../lib/avatarColor';
+import type { AccentId } from '../theme/accent';
+import { avatarColorId } from '../lib/avatarColor';
 import Modal from '../ui/Modal';
 import { accountLimitMessage, isAccountLimit } from '../lib/accountLimit';
 import { trapTab } from '../ui/trapTab';
 import { describeDevice, formatAgo, formatDay, possessive } from './device';
 import SignInHereConfirm from './SignInHereConfirm';
+import { CheckIcon, ChevronRightIcon, MinusIcon, XIcon } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { IDENTITY_DOT, IDENTITY_LABEL } from '@/components/local/avatar';
+import { Reserve } from '@/components/local/reserve';
+import { cn } from '@/lib/utils';
+import { BODY, ERROR, FOOT, HEAD, LABEL, NOTE, OVERLAY, PANEL, TITLE, WARN } from './layers';
 
 // SPEC-kid-accounts UX §3 (TASK-403) — the kid editor, for both "Add a kid" and
 // "Edit". Name and color; the app checklist grouped by the catalog's sections,
@@ -361,53 +368,42 @@ export default function KidEditor({
   const signInHintId = `${uid}-signin-hint`;
 
   return createPortal(
-    <Modal
-      onDismiss={attemptClose}
-      overlayClassName="launcher-overlay add-offer-overlay kid-editor-overlay"
-      overlayTestId="kid-editor-overlay"
-      escapeDismisses={false}
-    >
+    <Modal onDismiss={attemptClose} overlayClassName={OVERLAY} overlayTestId="kid-editor-overlay" escapeDismisses={false}>
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={`${uid}-title`}
         data-testid="kid-editor"
-        className="kid-editor-panel"
+        className={cn(PANEL, 'max-w-3xl')}
         onKeyDown={onKeyDown}
       >
         <form
-          className="kid-editor-form"
+          className="flex min-h-0 flex-1 flex-col"
           onSubmit={(e) => {
             e.preventDefault();
             void save();
           }}
         >
-          <div className="library-head">
-            <h2 id={`${uid}-title`} className="library-title">
+          <div className={HEAD}>
+            <h2 id={`${uid}-title`} className={TITLE}>
               {title}
             </h2>
-            <button
-              type="button"
-              aria-label={`Close ${title}`}
-              onClick={attemptClose}
-              className="launcher-clear library-close"
-            >
-              ✕
-            </button>
+            <Button type="button" variant="ghost" size="icon" aria-label={`Close ${title}`} onClick={attemptClose}>
+              <XIcon aria-hidden="true" />
+            </Button>
           </div>
 
-          <div className="kid-editor-body">
-            <div className="kid-identity">
-              <div className="kid-field">
-                <label htmlFor={`${uid}-name`} className="add-offer-label">
+          <div className={cn(BODY, 'gap-6')}>
+            <div className="flex flex-wrap items-start gap-4">
+              <div className="flex min-w-55 flex-1 flex-col gap-2">
+                <label htmlFor={`${uid}-name`} className={LABEL}>
                   Name
                 </label>
-                <input
+                <Input
                   ref={nameRef}
                   id={`${uid}-name`}
                   data-testid="kid-name"
-                  className="settings-input"
                   value={name}
                   autoComplete="off"
                   aria-invalid={nameError ? true : undefined}
@@ -418,74 +414,86 @@ export default function KidEditor({
                   }}
                 />
                 {nameError && (
-                  <p id={nameErrId} className="settings-error kid-name-error">
+                  <p id={nameErrId} className={ERROR}>
                     {nameError}
                   </p>
                 )}
               </div>
-              <div className="kid-field">
-                <span id={`${uid}-color`} className="add-offer-label">
+              <div className="flex flex-col gap-2">
+                <span id={`${uid}-color`} className={LABEL}>
                   Color
                 </span>
-                <div role="radiogroup" aria-labelledby={`${uid}-color`} className="kid-swatches">
-                  {colorChoices.map((id) => {
-                    const a = ACCENTS.find((x) => x.id === id)!;
-                    return (
-                      <label key={id} className="kid-swatch" title={a.label}>
-                        <input
-                          type="radio"
-                          name={`${uid}-color`}
-                          value={id}
-                          checked={color === id}
-                          onChange={() => setColor(id)}
-                          className="sr-only"
-                        />
-                        <span className="kid-swatch-dot" style={{ backgroundColor: avatarSwatch(id) }} aria-hidden="true" />
-                        <span className="sr-only">{a.label}</span>
-                      </label>
-                    );
-                  })}
+                {/* One radio per swatch, each a 44px target. The ring is always
+                    there and only changes colour when chosen, so nothing moves
+                    (spec §3.1). */}
+                <div role="radiogroup" aria-labelledby={`${uid}-color`} data-testid="kid-swatches" className="flex flex-wrap gap-1">
+                  {colorChoices.map((id) => (
+                    <label
+                      key={id}
+                      data-testid={`kid-swatch-${id}`}
+                      className="group/swatch relative flex size-11 cursor-pointer items-center justify-center rounded-full"
+                      title={IDENTITY_LABEL[id]}
+                    >
+                      <input
+                        type="radio"
+                        name={`${uid}-color`}
+                        value={id}
+                        checked={color === id}
+                        onChange={() => setColor(id)}
+                        className="peer absolute inset-0 size-full cursor-pointer appearance-none rounded-full opacity-0"
+                      />
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          'size-8 rounded-full ring-2 ring-transparent ring-offset-2 ring-offset-popover transition-[box-shadow] duration-(--duration-fast)',
+                          'peer-checked:ring-foreground peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-ring',
+                          IDENTITY_DOT[id],
+                        )}
+                      />
+                      <span className="sr-only">{IDENTITY_LABEL[id]}</span>
+                    </label>
+                  ))}
                 </div>
               </div>
             </div>
 
-            <div className="kid-apps">
-              <div className="kid-apps-head">
-                <h3 className="settings-section-title">Apps {who} can see</h3>
-                <span data-testid="kid-app-count" className="kid-count" aria-live="polite">
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <h3 className="settings-section-title flex-1">Apps {who} can see</h3>
+                <span data-testid="kid-app-count" className="text-sm text-muted-foreground tabular-nums" aria-live="polite">
                   {tickedInCatalog.length} of {total}
                 </span>
-                <input
+                <Input
                   type="search"
                   aria-label="Search apps"
                   placeholder="Search apps"
-                  className="settings-input kid-search"
+                  className="w-full sm:w-56"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                 />
               </div>
               {loaded && tickedInCatalog.length === 0 && (
-                <p data-testid="kid-zero-warning" className="kid-warning">
+                <p data-testid="kid-zero-warning" className={WARN}>
                   {who === 'this kid' ? 'This kid' : who} will see an empty dashboard.
                 </p>
               )}
 
               {allowState === 'loading' && (
-                <p className="kid-hint" role="status">
+                <p className={NOTE} role="status">
                   Loading apps…
                 </p>
               )}
               {allowState === 'error' && (
-                <p className="settings-error">
+                <p className={ERROR}>
                   {saved
                     ? `Couldn't load ${possessive(baseName)} apps. Close this and try again.`
                     : "Couldn't load the apps. Close this and try again."}
                 </p>
               )}
               {loaded && (
-                <div data-testid="kid-checklist" className="kid-checklist">
-                  {total === 0 && <p className="kid-hint">The catalog has no apps yet.</p>}
-                  {total > 0 && visible.length === 0 && <p className="kid-hint">No apps match “{query.trim()}”.</p>}
+                <div data-testid="kid-checklist" className="flex flex-col gap-2">
+                  {total === 0 && <p className={NOTE}>The catalog has no apps yet.</p>}
+                  {total > 0 && visible.length === 0 && <p className={NOTE}>No apps match “{query.trim()}”.</p>}
                   {visible.map(({ section, apps }) => (
                     <ChecklistSection
                       key={section.key}
@@ -501,53 +509,57 @@ export default function KidEditor({
                   ))}
                 </div>
               )}
-              <p className="settings-section-note">New apps you add later stay hidden until you tick them.</p>
+              <p className={NOTE}>New apps you add later stay hidden until you tick them.</p>
             </div>
 
             {saved && (
-              <section data-testid="kid-devices" aria-labelledby={`${uid}-devices`} className="kid-devices">
+              <section data-testid="kid-devices" aria-labelledby={`${uid}-devices`} className="flex flex-col gap-2">
                 <h3 id={`${uid}-devices`} className="settings-section-title">
                   Devices
                 </h3>
-                {devState === 'loading' && <p className="kid-hint">Loading devices…</p>}
-                {devState === 'error' && <p className="settings-error">Couldn't load devices.</p>}
-                {devState === 'ready' && devices.length === 0 && <p className="kid-hint">No devices yet</p>}
+                {devState === 'loading' && <p className={NOTE}>Loading devices…</p>}
+                {devState === 'error' && <p className={ERROR}>Couldn't load devices.</p>}
+                {devState === 'ready' && devices.length === 0 && <p className={NOTE}>No devices yet</p>}
                 {devState === 'ready' && devices.length > 0 && (
-                  <ul className="kid-device-list">
+                  <ul className="flex flex-col gap-2">
                     {devices.map((d) => {
                       const label = describeDevice(d.userAgent);
                       return (
-                        <li key={d.id} data-testid="kid-device-row" className="kid-device-row">
+                        <li
+                          key={d.id}
+                          data-testid="kid-device-row"
+                          className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground"
+                        >
                           <span>
                             {label} · signed in {formatDay(d.createdAt)} · last used {formatAgo(d.lastSeenAt)}
                           </span>
-                          <button
+                          <Button
                             type="button"
-                            className="settings-ghost-btn kid-btn"
+                            variant="outline"
                             aria-label={`Sign out ${label}`}
                             onClick={() => void signOutDevice(d)}
                           >
                             Sign out
-                          </button>
+                          </Button>
                         </li>
                       );
                     })}
                   </ul>
                 )}
-                {deviceError && <p className="settings-error">{deviceError}</p>}
-                <div className="kid-signin">
-                  <button
+                {deviceError && <p className={ERROR}>{deviceError}</p>}
+                <div className="mt-1 flex flex-wrap items-center gap-3">
+                  <Button
                     type="button"
+                    variant="outline"
                     data-testid="kid-signin-here"
-                    className="settings-ghost-btn kid-btn"
                     disabled={dirty || busy}
                     aria-describedby={dirty ? signInHintId : undefined}
                     onClick={() => setSignInOpen(true)}
                   >
                     Sign in this device as {baseName}
-                  </button>
+                  </Button>
                   {dirty && (
-                    <span id={signInHintId} className="kid-hint">
+                    <span id={signInHintId} className={NOTE}>
                       Save first
                     </span>
                   )}
@@ -556,58 +568,59 @@ export default function KidEditor({
             )}
 
             {formError && (
-              <p role="alert" className="settings-error">
+              <p role="alert" className={ERROR}>
                 {formError}
               </p>
             )}
           </div>
 
           {strip === 'discard' ? (
-            <div className="kid-editor-foot kid-strip" role="group" aria-label="Unsaved changes" data-testid="kid-discard-confirm">
-              <span className="kid-strip-text">
+            <div className={FOOT} role="group" aria-label="Unsaved changes" data-testid="kid-discard-confirm">
+              <span className="flex-[1_1_240px] font-semibold text-foreground">
                 {saved ? `Discard changes to ${baseName}?` : 'Discard this new kid?'}
               </span>
-              <button ref={keepRef} type="button" className="settings-ghost-btn kid-btn" onClick={() => setStrip(null)}>
+              <Button ref={keepRef} type="button" variant="outline" onClick={() => setStrip(null)}>
                 Keep editing
-              </button>
-              <button type="button" className="library-add settings-danger-btn kid-btn" onClick={onClose}>
+              </Button>
+              <Button type="button" variant="destructive" onClick={onClose}>
                 Discard
-              </button>
+              </Button>
             </div>
           ) : strip === 'delete' ? (
-            <div className="kid-editor-foot kid-strip" role="group" aria-label={`Delete ${baseName}`} data-testid="kid-delete-confirm">
-              <span className="kid-strip-text">
+            <div className={FOOT} role="group" aria-label={`Delete ${baseName}`} data-testid="kid-delete-confirm">
+              <span className="flex-[1_1_240px] font-semibold text-foreground">
                 Delete {baseName}? Their devices are signed out and their favorites are removed.
               </span>
-              <button type="button" className="settings-ghost-btn kid-btn" onClick={() => setStrip(null)}>
+              <Button type="button" variant="outline" onClick={() => setStrip(null)}>
                 Cancel
-              </button>
-              <button type="button" className="library-add settings-danger-btn kid-btn" onClick={() => void remove()}>
+              </Button>
+              <Button type="button" variant="destructive" onClick={() => void remove()}>
                 Delete {baseName}
-              </button>
+              </Button>
             </div>
           ) : (
-            <div className="kid-editor-foot">
+            <div className={FOOT}>
               {saved && (
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
                   data-testid="kid-delete"
-                  className="settings-ghost-btn settings-danger kid-btn kid-delete"
+                  className="text-danger-text hover:bg-danger-subtle hover:text-danger-subtle-foreground"
                   onClick={() => setStrip('delete')}
                 >
                   Delete {baseName}
-                </button>
+                </Button>
               )}
-              <span className="kid-foot-spacer" />
-              <button type="button" className="settings-ghost-btn kid-btn" onClick={attemptClose}>
+              <span className="flex-1" />
+              <Button type="button" variant="outline" onClick={attemptClose}>
                 Cancel
-              </button>
-              <button type="submit" data-testid="kid-save" className="library-add kid-btn" disabled={!canSave}>
-                {busy ? 'Saving…' : 'Save'}
-              </button>
+              </Button>
+              {/* "Saving…" takes Save's place at Save's width (spec §3.1). */}
+              <Button type="submit" data-testid="kid-save" disabled={!canSave}>
+                <Reserve labels={{ idle: 'Save', busy: 'Saving…' }} state={busy ? 'busy' : 'idle'} />
+              </Button>
             </div>
           )}
-
         </form>
         {signInOpen && saved && (
           <SignInHereConfirm kidId={saved.id} kidName={baseName} onCancel={() => setSignInOpen(false)} />
@@ -643,38 +656,69 @@ function ChecklistSection({
   const state = ticked === 0 ? 'false' : ticked === n ? 'true' : 'mixed';
   const summary = state === 'true' ? `all (${n})` : state === 'false' ? `none (${n})` : `some (${ticked} of ${n})`;
   return (
-    <div data-testid={`kid-section-${section.name}`} className="kid-section">
-      <div className="kid-section-head">
+    <div data-testid={`kid-section-${section.name}`} className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <button
           type="button"
-          className="kid-section-toggle"
+          className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-2 text-sm font-semibold text-foreground hover:bg-accent"
           aria-expanded={open}
           aria-controls={chipsId}
           onClick={onToggleOpen}
         >
-          <span aria-hidden="true" className="kid-caret">
-            {open ? '▾' : '▸'}
-          </span>
+          <ChevronRightIcon
+            aria-hidden="true"
+            className={cn('size-4 transition-transform duration-(--duration-fast)', open && 'rotate-90')}
+          />
           {section.name}
         </button>
+        {/* The section's tri-state: a checkbox drawn like the registry
+            checkbox (--input rim; --primary fill with the mark when all or
+            some are ticked), beside its words. */}
         <button
           type="button"
           role="checkbox"
           aria-checked={state}
           aria-label={`Select all in ${section.name}`}
-          className="kid-tristate"
+          data-testid="kid-tristate"
           data-state={state}
+          className="group/tri flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground"
           onClick={onToggleSection}
         >
-          <span aria-hidden="true" className="kid-tristate-box" />
+          <span
+            aria-hidden="true"
+            className="flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-input bg-card text-primary-foreground group-data-[state=true]/tri:border-primary group-data-[state=true]/tri:bg-primary group-data-[state=mixed]/tri:border-primary group-data-[state=mixed]/tri:bg-primary"
+          >
+            {state === 'true' && <CheckIcon className="size-3.5" strokeWidth={3} />}
+            {state === 'mixed' && <MinusIcon className="size-3.5" strokeWidth={3} />}
+          </span>
           <span aria-hidden="true">{summary}</span>
         </button>
       </div>
-      <div id={chipsId} className="kid-chips" hidden={!open}>
+      {/* One shape per chip (spec §3.1): a ticked app recolours the whole chip
+          (fill, rim, text); its check sits in a slot that is always there, so
+          ticking moves nothing. The native checkbox is the control. */}
+      <div id={chipsId} className="flex flex-wrap gap-2 pl-2" hidden={!open}>
         {apps.map((a) => (
-          <label key={a.id} className="kid-chip">
-            <input type="checkbox" checked={ids.has(a.id)} onChange={() => onToggleApp(a.id)} />
-            <img src={iconSrc(a, theme, 0)} alt="" className="kid-chip-icon" />
+          <label
+            key={a.id}
+            data-testid="kid-chip"
+            className={cn(
+              'relative flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-border bg-card py-1 pr-3 pl-2 text-sm text-foreground',
+              'transition-colors duration-(--duration-fast) hover:bg-accent',
+              'has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground',
+              'has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring',
+            )}
+          >
+            {/* The real checkbox, invisible, over the whole chip, rim included
+                (44px): the chip is the target, and the chip draws the check. */}
+            <input
+              type="checkbox"
+              className="peer absolute -inset-px cursor-pointer appearance-none rounded-full opacity-0"
+              checked={ids.has(a.id)}
+              onChange={() => onToggleApp(a.id)}
+            />
+            <CheckIcon aria-hidden="true" className="invisible size-4 shrink-0 peer-checked:visible" />
+            <img src={iconSrc(a, theme, 0)} alt="" className="size-6 shrink-0 rounded-sm object-contain" />
             <span>{a.name}</span>
           </label>
         ))}

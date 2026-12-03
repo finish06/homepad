@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures';
 import type { Locator, Page } from '@playwright/test';
 import { mockAdminAccounts, type MockInvite } from './kidMocks';
+import { chooseFromAccountMenu } from './menus';
 
 // SPEC-household-basics UX §3 (plan TASK-210) — Add an adult in a real browser:
 // the Accounts head, the open-sign-up warning, the dialog (form, link-once,
@@ -20,8 +21,7 @@ async function openAccounts(page: Page, w: number, h: number, opts: Parameters<t
   await page.setViewportSize({ width: w, height: h });
   const mock = await mockAdminAccounts(page, {}, opts);
   await page.goto('/');
-  await page.getByTestId('user-menu-trigger').click();
-  await page.getByTestId('menu-accounts').click();
+  await chooseFromAccountMenu(page, 'menu-accounts');
   await expect(page.getByTestId('account-row')).toHaveCount(4);
   return mock;
 }
@@ -53,7 +53,7 @@ for (const [label, w, h] of [
       const note = page.getByRole('note');
       await expect(note).toContainText('Anyone who can open Homepad can create an account.');
       await expect(note).toContainText('A kid who signs out could make an adult account.');
-      await expect(page.getByTestId('account-row').nth(1).locator('.role-pill')).toHaveText('member');
+      await expect(page.getByTestId('account-row').nth(1).getByTestId('account-role')).toHaveText('member');
       const row = page.getByTestId('invite-row');
       await expect(row).toHaveCount(1);
       await expect(row).toContainText('Jordan');
