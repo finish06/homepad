@@ -7,6 +7,17 @@ is the canonical app version and the one the footer version badge renders. The
 "v7…v16" names are milestone/feature **codenames**, not version numbers; where a
 codename maps to a release it is noted in the heading.
 
+## [18.14.0] — 2026-12-03 — Steadier first load
+
+**Upgrading.** No database or config changes. 18.14.0 includes 18.13.1.
+
+- **Outage times read like the health chip.** A tile now says "Offline · 1d" instead of "Offline · 1560 min", using the same 6m / 2h / 1d steps as the chip (#821).
+- **The dashboard no longer stacks its boxes on a first visit.** With no saved layout, boxes used to paint stacked, then jump into columns once the scrollbar appeared. They now size from the row's real width from the first frame (#842, #854).
+- **The page no longer shifts down as the clock loads.** The clock and weather area keeps its final height from the start (#843).
+- **The search box says "Search…" on narrow screens** with web search on, instead of a cut-off "Search apps an…" (#844).
+- **Muted text is easier to read.** Light-mode secondary text and the dark health chip labels now clear the contrast rules with room to spare (#776).
+- **For developers:** browser tests run on fewer workers and retry once on mobile, so they no longer fail at random on busy runners. Reusing a preview server already on the port is now opt-in. The login timing test can't be tripped by load; the strict check is opt-in (#743, #744, #762, #795, #796, #800, #805, #845).
+
 ## [18.13.1] — 2026-12-01 — Demo mode, closed out
 
 **Upgrading.** No app, database or config changes. 18.13.1 is 18.13.0 plus docs.

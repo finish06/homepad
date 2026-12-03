@@ -2,6 +2,24 @@
   "pending": [],
   "versions": [
     {
+      "version": "18.14.0",
+      "date": "2026-12-03",
+      "changes": [
+        {
+          "type": "enhancement",
+          "text": "Outage times on tiles now read like the health chip: \"Offline · 1d\" instead of \"1560 min\"."
+        },
+        {
+          "type": "bug-fix",
+          "text": "The dashboard no longer jumps on first load: boxes start in columns and the page doesn't shift as the clock loads."
+        },
+        {
+          "type": "bug-fix",
+          "text": "The search box label fits on narrow screens, and muted text is easier to read."
+        }
+      ]
+    },
+    {
       "version": "18.13.1",
       "date": "2026-12-01",
       "changes": [
