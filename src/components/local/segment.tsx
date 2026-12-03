@@ -129,15 +129,18 @@ export function Segment<V extends string>({
             if (o.value !== value) onValueChange(o.value);
           }}
           className={cn(
-            'grid h-9 min-w-16 flex-1 cursor-pointer place-items-center rounded-md px-3 text-sm font-medium text-muted-foreground select-none',
+            // min-w-fit: an item never shrinks below its label (a flex item
+            // with a fixed min-width would, and cut "Compact" to "Compac" at
+            // 390px); the 40px label floor keeps the old 64px minimum.
+            'grid h-9 min-w-fit flex-1 cursor-pointer place-items-center rounded-md px-3 text-sm font-medium text-muted-foreground select-none',
             'transition-colors duration-(--duration-fast) ease-(--ease-standard)',
             'hover:bg-accent hover:text-accent-foreground',
             'data-checked:bg-primary data-checked:font-semibold data-checked:text-primary-foreground',
             'data-disabled:cursor-not-allowed data-disabled:hover:bg-transparent',
           )}
         >
-          <span className="col-start-1 row-start-1">{o.label}</span>
-          <span aria-hidden="true" className="invisible col-start-1 row-start-1 font-semibold">
+          <span className="col-start-1 row-start-1 min-w-10 text-center whitespace-nowrap">{o.label}</span>
+          <span aria-hidden="true" className="invisible col-start-1 row-start-1 min-w-10 font-semibold whitespace-nowrap">
             {o.label}
           </span>
         </RadioPrimitive.Root>
