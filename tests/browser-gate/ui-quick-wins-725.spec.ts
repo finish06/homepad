@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 import { mockApi, makeStatusTiles } from './mockApi';
+import { chooseFromGearMenu } from './menus';
 
 // SPEC-ui-quick-wins (#725) — the real-browser half of the seven quick wins.
 // jsdom has no layout, no paint, no real focus movement and no hover, so what
@@ -335,8 +336,7 @@ test('AC-014..AC-016: the Library groups by category and filters by Added', asyn
     }),
   );
   await page.goto('/');
-  await page.getByTestId('settings-gear').click();
-  await page.getByTestId('gear-add-apps').click();
+  await chooseFromGearMenu(page, 'gear-add-apps');
   const dialog = page.getByTestId('library-browse');
   await expect(dialog).toBeVisible();
   await expect(dialog.getByTestId('library-group-title')).toHaveText(['Media (2)', 'Network (1)', 'Other (1)']);

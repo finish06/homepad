@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures';
 import { mockApi, makeCategorized } from './mockApi';
 import { keyboardMoveBox } from './keyboardDrag';
+import { chooseFromGearMenu } from './menus';
 
 // AG-EDIT (#35 dnd gate) — real-browser only. Edit Dashboard restores drag-to-
 // reorder for the App Grid boxes (a regression: the App Grid replaced Catalog and
@@ -24,8 +25,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 async function enterEditMode(page: import('@playwright/test').Page) {
-  await page.getByTestId('settings-gear').click();
-  await page.getByTestId('gear-edit-dashboard').click();
+  await chooseFromGearMenu(page, 'gear-edit-dashboard');
 }
 
 test('drag grips appear only in Edit Dashboard mode', async ({ page }) => {

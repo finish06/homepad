@@ -3,6 +3,7 @@ import { test, expect } from './fixtures';
 import { installRgba } from './colour';
 import { mockApi } from './mockApi';
 import { keyboardMoveBox } from './keyboardDrag';
+import { chooseFromGearMenu } from './menus';
 
 // Design system colours compute as oklch(): read them with window.__rgba (colour.ts).
 test.beforeEach(async ({ page }) => installRgba(page));
@@ -96,8 +97,7 @@ async function setup(
 const box = (page: Page, id: string) => page.locator(`[data-box-id="${id}"]`);
 
 async function enterArrange(page: Page) {
-  await page.getByTestId('settings-gear').click();
-  await page.getByTestId('gear-edit-dashboard').click();
+  await chooseFromGearMenu(page, 'gear-edit-dashboard');
   await page.getByTestId('tile-favorite').first().waitFor({ state: 'visible' });
 }
 
@@ -377,8 +377,7 @@ test.describe('arrange mode with a collapsed box in the saved set (AC-013, AC-01
       await box(page, 'cat-1').getByTestId('width-btn-12').click();
       await expect(box(page, 'cat-1').getByTestId('width-btn-12')).toHaveAttribute('aria-pressed', 'true');
       // Leaving the mode brings the saved state back; nothing was PUT.
-      await page.getByTestId('settings-gear').click();
-      await page.getByTestId('gear-edit-dashboard').click();
+      await chooseFromGearMenu(page, 'gear-edit-dashboard');
       await expect(box(page, 'cat-1').getByTestId('box-tools')).toHaveCount(0);
       await expect(box(page, 'cat-2').getByTestId('box-tools')).toHaveCount(0);
       expect(server.puts).toEqual([]);

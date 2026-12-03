@@ -78,7 +78,7 @@ async function renderReady() {
 }
 
 function row(name: string) {
-  const r = screen.getAllByTestId('account-row').find((el) => within(el).queryByText(name, { selector: '.accounts-name' }));
+  const r = screen.getAllByTestId('account-row').find((el) => within(el).queryByText(name, { selector: '[data-testid="account-name"]' }));
   if (!r) throw new Error(`no row for ${name}`);
   return r;
 }
@@ -108,7 +108,9 @@ describe('the adult row menu (UX §2, AC-010)', () => {
       expect(btn).toHaveAttribute('aria-haspopup', 'menu');
       expect(btn).toHaveAttribute('aria-expanded', 'false');
       expect(btn.textContent).toMatch(/^Manage/);
-      expect(btn).toHaveTextContent('Manage ▾');
+      // R8 — the chevron is an icon (aria-hidden) that turns when open.
+      expect(btn).toHaveTextContent(/^Manage$/);
+      expect(btn.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     }
     expect(within(row('Sam')).getByRole('button', { name: /^Edit Sam/ })).toHaveTextContent('Edit ›');
     expect(within(row('Sam')).queryByRole('button', { name: /^Manage/ })).toBeNull();
@@ -132,12 +134,11 @@ describe('the adult row menu (UX §2, AC-010)', () => {
     await renderReady();
     const { menu } = await openMenu('Jo');
     expect(manage('Jo')).toHaveAttribute('aria-expanded', 'true');
-    expect(manage('Jo')).toHaveTextContent('Manage ▴');
     expect(menu).toHaveAccessibleName('Manage Jo');
     const items = within(menu).getAllByRole('menuitem');
     expect(items.map((i) => i.textContent)).toEqual(['Make admin', 'Remove Jo…']);
     expect(within(menu).getByRole('separator')).toBeInTheDocument();
-    expect(items[1]).toHaveClass('menu-item-danger');
+    expect(items[1]).toHaveAttribute('data-variant', 'destructive');
   });
 
   it('on an admin: Make member', async () => {
@@ -155,36 +156,24 @@ describe('the adult row menu (UX §2, AC-010)', () => {
 });
 
 describe('where the menu opens (UX §2.2)', () => {
-  it('under the button by default', async () => {
+  // R8 — the registry dropdown-menu places it (Base UI): under the button,
+  // right-aligned. Flipping above when the Admin Panel has no room below is
+  // Base UI's collision handling, measured in a real browser
+  // (tests/browser-gate/accounts-adults.spec.ts), not with jsdom's zero rects.
+  it('under the button by default, right-aligned', async () => {
     await renderReady();
     const { menu } = await openMenu('Jo');
-    expect(menu).toHaveClass('adult-menu');
-    expect(menu).not.toHaveClass('adult-menu--up');
-  });
-
-  it('above the button when there is no room below its scrolling panel', async () => {
-    await renderReady();
-    // The Admin Panel body scrolls; the menu must fit inside it.
-    document.body.style.overflowY = 'auto';
-    const rect = (top: number, height: number) =>
-      ({ top, bottom: top + height, height, left: 0, right: 200, width: 200, x: 0, y: top, toJSON: () => ({}) }) as DOMRect;
-    const spy = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-      if (this.getAttribute('role') === 'menu') return rect(window.innerHeight - 40, 140);
-      if (this.getAttribute('aria-haspopup') === 'menu') return rect(window.innerHeight - 90, 44);
-      return rect(0, window.innerHeight);
-    });
-    try {
-      const { menu } = await openMenu('Jo');
-      expect(menu).toHaveClass('adult-menu--up');
-    } finally {
-      spy.mockRestore();
-      document.body.style.overflowY = '';
-    }
+    expect(menu).toHaveAttribute('data-slot', 'dropdown-menu-content');
+    await waitFor(() => expect(menu).toHaveAttribute('data-side', 'bottom'));
+    expect(menu).toHaveAttribute('data-align', 'end');
   });
 });
 
 describe('the menu keyboard model (UX §6)', () => {
-  it('Enter opens with focus on the first item; ↓/↑ wrap; Home/End jump', async () => {
+  // R8 — the wrap from the last item to the first is Base UI's loopFocus,
+  // which jsdom's focus model doesn't run; the browser gate checks it
+  // (tests/browser-gate/accounts-adults.spec.ts), as for the account menu (R3).
+  it('Enter opens with focus on the first item; ↓/↑ move; Home/End jump', async () => {
     await renderReady();
     const u = userEvent.setup();
     manage('Alex').focus();
@@ -193,9 +182,9 @@ describe('the menu keyboard model (UX §6)', () => {
     await waitFor(() => expect(items[0]).toHaveFocus());
     await u.keyboard('{ArrowDown}');
     expect(items[1]).toHaveFocus();
-    await u.keyboard('{ArrowDown}');
-    expect(items[0]).toHaveFocus();
     await u.keyboard('{ArrowUp}');
+    expect(items[0]).toHaveFocus();
+    await u.keyboard('{End}');
     expect(items[1]).toHaveFocus();
     await u.keyboard('{Home}');
     expect(items[0]).toHaveFocus();
@@ -245,16 +234,17 @@ describe('the menu keyboard model (UX §6)', () => {
     await u.click(screen.getByText('Accounts'));
     expect(screen.queryByRole('menu')).toBeNull();
     await u.click(manage('Alex'));
-    expect(screen.getByRole('menu')).toBeInTheDocument();
+    // Base UI mounts the popup a tick after the press.
+    expect(await screen.findByRole('menu')).toBeInTheDocument();
     await u.click(manage('Alex'));
-    expect(screen.queryByRole('menu')).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
   });
 
   it('one menu at a time', async () => {
     await renderReady();
     const { u } = await openMenu('Alex');
     await u.click(manage('Jo'));
-    expect(screen.getAllByRole('menu')).toHaveLength(1);
+    await waitFor(() => expect(screen.getAllByRole('menu')).toHaveLength(1));
     expect(screen.getByRole('menu')).toHaveAccessibleName('Manage Jo');
   });
 });
@@ -270,8 +260,11 @@ describe('Remove (UX §3.1)', () => {
     expect(within(dialog).queryByText(/pending invite/)).toBeNull();
     expect(within(dialog).queryByText(/single sign-on/)).toBeNull();
     const buttons = within(dialog).getAllByRole('button');
-    expect(buttons.map((b) => b.textContent)).toEqual(['Cancel', 'Remove Alex']);
-    expect(buttons[1]).toHaveClass('settings-danger-btn');
+    // R8 — names, not text: a busy label is reserved inside the button (§3.1).
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0]).toHaveAccessibleName('Cancel');
+    expect(buttons[1]).toHaveAccessibleName('Remove Alex');
+    expect(buttons[1]).toHaveAttribute('data-variant', 'destructive');
     await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus());
   });
 
@@ -395,15 +388,15 @@ describe('Make member and Make admin (UX §3.2, §3.3)', () => {
     );
     expect(within(dialog).queryByText(/Admins can do everything/)).toBeNull();
     const primary = within(dialog).getByRole('button', { name: 'Make member' });
-    expect(primary).not.toHaveClass('settings-danger-btn');
+    expect(primary).toHaveAttribute('data-variant', 'default');
     await u.click(primary);
     expect(setAccountRole).toHaveBeenCalledWith('u-alex', 'member');
     expect(within(dialog).getByRole('button', { name: 'Saving…' })).toBeDisabled();
 
     finish({ ok: true, status: 200, account: { ...ALEX, role: 'member' } });
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-    expect(within(row('Alex')).getByText('member')).toHaveClass('role-pill');
-    expect(screen.getAllByTestId('account-row').map((r) => r.querySelector('.accounts-name')?.textContent)).toEqual([
+    expect(within(row('Alex')).getByText('member')).toHaveAttribute('data-testid', 'account-role');
+    expect(screen.getAllByTestId('account-row').map((r) => r.querySelector('[data-testid="account-name"]')?.textContent)).toEqual([
       'Caleb',
       'Alex',
       'Jo',
@@ -423,14 +416,18 @@ describe('Make member and Make admin (UX §3.2, §3.3)', () => {
     expect(dialog).toHaveAccessibleDescription(
       'Jo will be signed out on every device. After signing in again, Jo can change apps, settings and accounts.',
     );
+    // R8 — the amber line is the --warning-text colour.
     expect(within(dialog).getByText('Admins can do everything you can, including inviting other admins.')).toHaveClass(
-      'add-adult-warn',
+      'text-warning-text',
     );
-    expect(within(dialog).getAllByRole('button').map((b) => b.textContent)).toEqual(['Cancel', 'Make admin']);
+    const buttons = within(dialog).getAllByRole('button');
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0]).toHaveAccessibleName('Cancel');
+    expect(buttons[1]).toHaveAccessibleName('Make admin');
     await u.click(within(dialog).getByRole('button', { name: 'Make admin' }));
     expect(setAccountRole).toHaveBeenCalledWith('u-jo', 'admin');
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-    expect(within(row('Jo')).getByText('admin')).toHaveClass('role-pill');
+    expect(within(row('Jo')).getByText('admin')).toHaveAttribute('data-testid', 'account-role');
     expect(screen.getByRole('status')).toHaveTextContent('Jo is now an admin.');
   });
 });
@@ -513,7 +510,7 @@ describe('errors inside a confirm (UX §3.4)', () => {
     const { u, dialog } = await openConfirm('Jo', 'Make admin');
     await u.click(within(dialog).getByRole('button', { name: 'Make admin' }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-    expect(within(row('Jo')).getByText('admin')).toHaveClass('role-pill');
+    expect(within(row('Jo')).getByText('admin')).toHaveAttribute('data-testid', 'account-role');
   });
 });
 

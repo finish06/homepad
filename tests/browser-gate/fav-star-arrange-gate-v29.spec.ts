@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures';
 import { mockApi, makeStatusTiles } from './mockApi';
+import { chooseFromGearMenu } from './menus';
 
 // SPEC v29 — the ★ is a control only in arrange mode.
 //
@@ -30,8 +31,7 @@ async function boot(page: import('@playwright/test').Page, favorite: boolean) {
 }
 
 const openArrange = async (page: import('@playwright/test').Page) => {
-  await page.getByTestId('settings-gear').click();
-  await page.getByTestId('gear-edit-dashboard').click();
+  await chooseFromGearMenu(page, 'gear-edit-dashboard');
 };
 
 test.describe('v29 — the favorite ★ outside arrange mode', () => {

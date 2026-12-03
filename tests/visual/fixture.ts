@@ -74,6 +74,16 @@ export function board() {
 
 export type Who = 'admin' | 'kid' | 'signed-out';
 
+const ACCOUNTS = [
+  { id: 'u-alex', name: 'Alex Rivera', role: 'admin', lastSeenAt: null, email: 'alex@example.com', avatarColor: 'blue', hasPassword: true },
+  { id: 'u-sam', name: 'Sam Rivera', role: 'admin', lastSeenAt: null, email: 'sam@example.com', avatarColor: 'purple', hasPassword: true },
+  { id: 'u-jo', name: 'Jo', role: 'user', lastSeenAt: null, email: 'jo@example.com', avatarColor: '', hasPassword: true },
+  { id: 'k-maya', name: 'Maya', role: 'kid', lastSeenAt: null, avatarColor: 'teal', appCount: 5, deviceCount: 1 },
+];
+const INVITES = [
+  { id: 'i-pat', name: 'Pat', role: 'user', createdAt: '2026-11-25T10:00:00Z', expiresAt: '2026-12-02T10:00:00Z', createdBy: { id: 'u-alex', name: 'Alex Rivera' } },
+];
+
 const KID_APPS = ['immich', 'photoprism', 'audiobookshelf', 'jellyfin', 'emby'];
 
 export async function mockHousehold(page: Page, who: Who, mode: 'light' | 'dark'): Promise<void> {
@@ -105,6 +115,14 @@ export async function mockHousehold(page: Page, who: Who, mode: 'light' | 'dark'
         weather: { enabled: true, state: 'ok', asOf: FIXED_NOW.toISOString(), place: 'Rotterdam', units: 'c', temp: 7.7, high: 9, low: 2.8, condition: 'cloudy', isDay: true },
         search: { enabled: true, name: 'DuckDuckGo', url: 'https://duckduckgo.com/?q={query}', ...(kid ? {} : { kids: false }) },
       });
+    }
+    // SPEC-design-system-v2-migration R8 — the household for the Accounts and
+    // kid editor frames: Alex (you), another admin, a member, and Maya.
+    if (path === '/api/admin/accounts') return json(route, ACCOUNTS);
+    if (path === '/api/admin/invites') return json(route, INVITES);
+    if (path === '/api/admin/kids/k-maya/services') return json(route, { serviceIds: KID_APPS });
+    if (path === '/api/admin/kids/k-maya/sessions') {
+      return json(route, [{ id: 's-1', userAgent: 'Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X)', createdAt: '2026-11-20T10:00:00Z', lastSeenAt: FIXED_NOW.toISOString() }]);
     }
     if (path === '/api/alerts' || path === '/api/alerts/history') return json(route, { events: [] });
     if (path === '/api/status') return json(route, { statuses: {} });

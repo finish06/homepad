@@ -1,11 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { authConfig, listAccounts, listInvites, type Account, type AuthConfig, type Invite } from '../api';
-import { avatarColorId, avatarSwatch } from '../lib/avatarColor';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Avatar } from '@/components/local/avatar';
+import { avatarColorId } from '../lib/avatarColor';
+import { userInitials } from '../lib/initials';
+import { ERROR, LIST, NOTE, ROW, SUMMARY } from './layers';
 import AddAdultDialog from './AddAdultDialog';
 import AdultRowMenu from './AdultRowMenu';
 import KidEditor from './KidEditor';
 import PendingInvites from './PendingInvites';
 import { roleLabel } from './inviteFormat';
+import { cn } from '@/lib/utils';
 // SPEC-household-basics — the Accounts additions' styles ride in this lazy
 // admin chunk, not the entry stylesheet (tests/infra/bundle-budget.test.ts).
 import './household.css';
@@ -168,94 +174,99 @@ export default function AccountsSection({
       ref={sectionRef}
       data-testid="settings-accounts"
       aria-labelledby="settings-accounts-h"
-      className="settings-section accounts-section"
+      className="settings-section"
     >
-      <div className="accounts-head">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 id="settings-accounts-h" className="settings-section-title">
           Accounts
         </h3>
-        <div className="accounts-actions">
-          <button
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button
             ref={addAdultRef}
             type="button"
+            variant="outline"
             data-testid="accounts-add-adult"
-            className="library-add"
             onClick={() => setAddingAdult(true)}
           >
             + Add an adult
-          </button>
-          <button
-            type="button"
-            data-testid="accounts-add-kid"
-            className="library-add"
-            onClick={() => setEditor({ kid: null })}
-          >
+          </Button>
+          <Button type="button" variant="outline" data-testid="accounts-add-kid" onClick={() => setEditor({ kid: null })}>
             + Add a kid
-          </button>
+          </Button>
         </div>
       </div>
 
       {/* Standing information, not an event: a note, not an alert. It can't be
-          dismissed; it goes away when the setting changes (UX §3.1). */}
+          dismissed; it goes away when the setting changes (UX §3.1). The
+          warning tint of the registry alert, without its role=alert. */}
       {config?.registration === 'open' && state === 'ready' && (
-        <div role="note" className="accounts-warning" data-testid="accounts-open-warning">
-          <span aria-hidden="true">⚠ </span>
+        <div
+          role="note"
+          data-testid="accounts-open-warning"
+          className="mt-3 rounded-lg border border-warning-border bg-warning-subtle px-3 py-2.5 text-sm leading-5 text-warning-subtle-foreground"
+        >
+          <span aria-hidden="true">⚠︎ </span>
           Anyone who can open Homepad can create an account.
           {hasKids && <> A kid who signs out could make an adult account.</>} To stop this, set{' '}
-          <code>HOMEPAD_REGISTRATION=invite_only</code>.{' '}
-          <a href={REGISTRATION_DOCS} target="_blank" rel="noreferrer">
+          <code className="font-mono">HOMEPAD_REGISTRATION=invite_only</code>.{' '}
+          <a href={REGISTRATION_DOCS} target="_blank" rel="noreferrer" className="font-semibold underline underline-offset-4">
             How ›
           </a>
         </div>
       )}
 
       {state === 'loading' && (
-        <div className="accounts-list" aria-busy="true">
+        <div className={LIST} aria-busy="true">
           <span className="sr-only" role="status">
             Loading accounts…
           </span>
           {[0, 1, 2].map((i) => (
-            <div key={i} data-testid="account-skeleton" className="accounts-row accounts-row--skeleton" aria-hidden="true">
-              <span className="settings-skeleton-bar settings-skeleton-bar--dt" />
-              <span className="settings-skeleton-bar settings-skeleton-bar--dd" />
+            <div key={i} data-testid="account-skeleton" className={cn(ROW, 'justify-between')} aria-hidden="true">
+              <Skeleton className="h-4 w-28" />
+              <Skeleton className="h-4 w-40" />
             </div>
           ))}
         </div>
       )}
 
       {state === 'error' && (
-        <div className="accounts-error" data-testid="accounts-error">
-          <span className="settings-error" role="alert">
+        <div className="mt-3 flex flex-wrap items-center gap-3" data-testid="accounts-error">
+          <span className={ERROR} role="alert">
             Couldn't load accounts.
           </span>
-          <button type="button" className="settings-ghost-btn" onClick={load}>
+          <Button type="button" variant="outline" onClick={load}>
             Retry
-          </button>
+          </Button>
         </div>
       )}
 
       {state === 'ready' && (
         <>
-          <ul className="accounts-list" aria-label="Accounts">
+          <ul className={LIST} aria-label="Accounts">
             {accounts.map((a) => (
-              <li key={a.id} data-testid="account-row" className="accounts-item">
+              <li key={a.id} data-testid="account-row">
                 {a.role === 'kid' ? (
+                  // UX §2 (AC-015) — the whole kid row is the one target. Its
+                  // contents are words, never a pill inside the button (spec §3.1).
                   <button
                     type="button"
-                    className="accounts-row accounts-row--kid"
+                    className={cn(
+                      ROW,
+                      'w-full cursor-pointer text-left transition-colors duration-(--duration-fast) hover:bg-accent',
+                    )}
                     aria-label={`Edit ${a.name}, kid, ${kidSummary(a)}`}
                     onClick={() => setEditor({ kid: a })}
                   >
                     <AccountIdentity account={a} />
-                    <span className="accounts-summary">{kidSummary(a)}</span>
-                    <span className="accounts-edit" aria-hidden="true">
+                    <span className={SUMMARY}>{kidSummary(a)}</span>
+                    <span className="shrink-0 font-medium text-link" aria-hidden="true">
                       Edit ›
                     </span>
                   </button>
                 ) : (
-                  <div className="accounts-row">
+                  <div className={ROW}>
                     <AccountIdentity account={a} />
-                    <span className="accounts-summary accounts-email" title={a.email}>
+                    <span className={SUMMARY} title={a.email}>
                       {a.id === currentUserId ? 'you' : a.email}
                     </span>
                     {a.id !== currentUserId && (
@@ -278,7 +289,7 @@ export default function AccountsSection({
             ))}
           </ul>
           {!hasKids && (
-            <p data-testid="accounts-empty" className="settings-section-note accounts-empty">
+            <p data-testid="accounts-empty" className={cn(NOTE, 'mt-2')}>
               Kids get a dashboard with only the apps you choose, signed in on their own device.
             </p>
           )}
@@ -286,13 +297,13 @@ export default function AccountsSection({
             <PendingInvites invites={invites} onRevoked={(id) => setInvites((cur) => cur.filter((i) => i.id !== id))} />
           )}
           {invitesState === 'error' && (
-            <div className="accounts-error invites" data-testid="invites-error">
-              <span className="settings-error" role="alert">
+            <div className="mt-4 flex flex-wrap items-center gap-3" data-testid="invites-error">
+              <span className={ERROR} role="alert">
                 Couldn't load pending invites.
               </span>
-              <button type="button" className="settings-ghost-btn" onClick={loadInvites}>
+              <Button type="button" variant="outline" onClick={loadInvites}>
                 Retry
-              </button>
+              </Button>
             </div>
           )}
         </>
@@ -337,18 +348,25 @@ export default function AccountsSection({
   );
 }
 
+// The person: their avatar (initials on their identity colour), their name,
+// and the role as a word, not a badge (spec §3.1: a kid row is one button).
 function AccountIdentity({ account }: { account: Account }) {
   return (
     <>
-      <span
+      <Avatar
         data-testid="account-dot"
         data-color={avatarColorId(account.avatarColor)}
-        className="account-dot"
-        style={{ backgroundColor: avatarSwatch(account.avatarColor) }}
-        aria-hidden="true"
+        initials={userInitials({ name: account.name, email: account.email ?? '' })}
+        color={account.avatarColor}
+        size={32}
+        decorative
       />
-      <span className="accounts-name">{account.name}</span>
-      <span className="role-pill accounts-role">{roleLabel(account.role)}</span>
+      <span data-testid="account-name" className="shrink-0 font-semibold text-foreground">
+        {account.name}
+      </span>
+      <span data-testid="account-role" className="shrink-0 text-muted-foreground">
+        {roleLabel(account.role)}
+      </span>
     </>
   );
 }

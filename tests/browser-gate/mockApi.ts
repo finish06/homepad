@@ -1,4 +1,5 @@
 import { type Page } from '@playwright/test';
+import { chooseFromGearMenu } from './menus';
 
 // A real-browser fixture for the App Grid stacking gate (SPEC-app-grid §2). We
 // deliberately do NOT stand up the Go API + DB in CI — the bug this gate catches
@@ -129,8 +130,7 @@ export async function mockApi(
 // enter the mode first. Exposed here rather than copied into each spec so the
 // gear-menu path lives in one place.
 export async function enterArrange(page: Page): Promise<void> {
-  await page.getByTestId('settings-gear').click();
-  await page.getByTestId('gear-edit-dashboard').click();
+  await chooseFromGearMenu(page, 'gear-edit-dashboard');
   // The menu closes on activation; wait for the control the caller came for.
   await page.getByTestId('tile-favorite').first().waitFor({ state: 'visible' });
 }

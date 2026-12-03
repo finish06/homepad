@@ -5,6 +5,9 @@ import Modal from '../ui/Modal';
 import { trapTab } from '../ui/trapTab';
 import { possessive } from './device';
 import { endDay, roleLabel } from './inviteFormat';
+import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import { CONFIRM, CONFIRM_ACTIONS, CONFIRM_BODY, ERROR, LIST, OVERLAY, ROW, SUMMARY, TITLE } from './layers';
 
 // SPEC-household-basics UX §3.1 (AC-011, AC-019) — the pending invites, under
 // the account list. Shown only when there is one. Revoke asks first (H-2): a
@@ -24,20 +27,24 @@ export default function PendingInvites({
   if (invites.length === 0) return null;
 
   return (
-    <div className="invites" data-testid="pending-invites">
-      <h4 id={headId} className="invites-title">
+    <div className="mt-5" data-testid="pending-invites">
+      <h4 id={headId} className="text-sm leading-5 font-semibold text-foreground">
         Pending invites
       </h4>
-      <ul className="accounts-list" aria-labelledby={headId}>
+      <ul className={cn(LIST, 'mt-2')} aria-labelledby={headId}>
         {invites.map((inv) => (
-          <li key={inv.id} data-testid="invite-row" className="accounts-item">
-            <div className="accounts-row">
-              <span className="accounts-name">{inv.name}</span>
-              <span className="role-pill accounts-role">{roleLabel(inv.role)}</span>
-              <span className="accounts-summary">{`made by ${inv.createdBy.name} · ends ${endDay(inv.expiresAt)}`}</span>
-              <button
+          <li key={inv.id} data-testid="invite-row">
+            <div className={ROW}>
+              <span data-testid="account-name" className="shrink-0 font-semibold text-foreground">
+                {inv.name}
+              </span>
+              <span data-testid="account-role" className="shrink-0 text-muted-foreground">
+                {roleLabel(inv.role)}
+              </span>
+              <span className={SUMMARY}>{`made by ${inv.createdBy.name} · ends ${endDay(inv.expiresAt)}`}</span>
+              <Button
                 type="button"
-                className="settings-ghost-btn invites-revoke"
+                variant="outline"
                 aria-label={`Revoke ${possessive(inv.name)} invite`}
                 onClick={() => {
                   setError(false);
@@ -45,13 +52,13 @@ export default function PendingInvites({
                 }}
               >
                 Revoke
-              </button>
+              </Button>
             </div>
           </li>
         ))}
       </ul>
       {error && (
-        <p role="alert" className="settings-error">
+        <p role="alert" className={cn(ERROR, 'mt-2')}>
           Couldn't revoke the invite. Try again.
         </p>
       )}
@@ -98,7 +105,7 @@ function RevokeConfirm({
   return createPortal(
     <Modal
       onDismiss={onCancel}
-      overlayClassName="launcher-overlay add-offer-overlay kid-confirm-overlay"
+      overlayClassName={OVERLAY}
       overlayTestId="invite-revoke-overlay"
       escapeDismisses={false}
     >
@@ -108,7 +115,7 @@ function RevokeConfirm({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={bodyId}
-        className="add-offer-panel kid-confirm-panel"
+        className={CONFIRM}
         onKeyDown={(e) => {
           if (e.key === 'Tab') {
             e.stopPropagation();
@@ -120,24 +127,19 @@ function RevokeConfirm({
           }
         }}
       >
-        <h3 id={titleId} className="add-offer-title">
+        <h3 id={titleId} className={TITLE}>
           {`Revoke ${possessive(invite.name)} invite?`}
         </h3>
-        <p id={bodyId} className="kid-confirm-body">
+        <p id={bodyId} className={CONFIRM_BODY}>
           The link stops working.
         </p>
-        <div className="kid-confirm-actions">
-          <button ref={cancelRef} type="button" className="settings-ghost-btn kid-btn" onClick={onCancel}>
+        <div className={CONFIRM_ACTIONS}>
+          <Button ref={cancelRef} type="button" variant="outline" onClick={onCancel}>
             Cancel
-          </button>
-          <button
-            type="button"
-            className="library-add settings-danger-btn kid-btn"
-            disabled={busy}
-            onClick={() => void revoke()}
-          >
+          </Button>
+          <Button type="button" variant="destructive" disabled={busy} onClick={() => void revoke()}>
             Revoke
-          </button>
+          </Button>
         </div>
       </div>
     </Modal>,

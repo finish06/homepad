@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { installRgba } from './colour';
 import { makeBoxes, mockApi } from './mockApi';
+import { chooseFromGearMenu } from './menus';
 
 // Design system colours compute as oklch(): read them with window.__rgba (colour.ts).
 test.beforeEach(async ({ page }) => installRgba(page));
@@ -341,8 +342,7 @@ test.describe('dashboard skeleton — the Favorites box (SPEC-favorites-recents 
         return set.call(this, key, value);
       };
     }, SHAPE_KEY);
-    await page.getByTestId('settings-gear').click();
-    await page.getByTestId('gear-edit-dashboard').click();
+    await chooseFromGearMenu(page, 'gear-edit-dashboard');
     // Radarr (svc-33) is not starred yet: star it in its own box.
     await page.locator('[data-box-id="cat-2"] [data-service-id="svc-33"] [data-testid="tile-favorite"]').click();
     await expect(page.locator('[data-testid="favorites-box"] [data-service-id="svc-33"]')).toBeVisible();

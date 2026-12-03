@@ -40,8 +40,6 @@ function declarations(text: string): { sel: string; prop: string; val: string }[
 const TEXT_LABELS = new Set([
   '.menu-check',
   '.dark .menu-check',
-  '.role-pill',
-  '.dark .role-pill',
   '.edit-mode-banner',
   '.dark .edit-mode-banner',
   '.edit-mode-banner-exit',
@@ -53,8 +51,8 @@ const TEXT_LABELS = new Set([
   '.library-manage-link',
   '.settings-save-flag',
   '.dark .settings-save-flag',
-  '.accounts-edit',
-  '.dark .accounts-edit',
+  // .role-pill and .accounts-edit went with the Accounts rows' move to v2
+  // tokens (SPEC-design-system-v2-migration R8).
   // backup-import.css (spec §3).
   '.bi-plan-row--update .bi-mark',
   '.dark .bi-plan-row--update .bi-mark',

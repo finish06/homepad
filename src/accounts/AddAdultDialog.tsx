@@ -6,6 +6,13 @@ import Modal from '../ui/Modal';
 import { trapTab } from '../ui/trapTab';
 import LinkOnce from './LinkOnce';
 import { endDay } from './inviteFormat';
+import { XIcon } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { RadioGroup } from '@/components/local/radio-group';
+import { Reserve } from '@/components/local/reserve';
+import { cn } from '@/lib/utils';
+import { BODY, ERROR, FOOT, HEAD, LABEL, NOTE, OVERLAY, PANEL, TITLE, WARN } from './layers';
 
 // SPEC-household-basics UX §3.2–§3.3 (AC-008, AC-019, AC-022, AC-031) — "Add an
 // adult". The admin names the adult and picks Member or Admin, and gets a link
@@ -56,7 +63,7 @@ export default function AddAdultDialog({
   return createPortal(
     <Modal
       onDismiss={onClose}
-      overlayClassName="launcher-overlay add-offer-overlay kid-editor-overlay"
+      overlayClassName={OVERLAY}
       overlayTestId="add-adult-overlay"
       escapeDismisses={false}
       restoreFocus
@@ -67,16 +74,16 @@ export default function AddAdultDialog({
         aria-modal="true"
         aria-labelledby={`${uid}-title`}
         data-testid="add-adult"
-        className="kid-editor-panel add-adult-panel"
+        className={cn(PANEL, 'max-w-[520px]')}
         onKeyDown={onKeyDown}
       >
-        <div className="library-head">
-          <h2 id={`${uid}-title`} className="library-title">
+        <div className={HEAD}>
+          <h2 id={`${uid}-title`} className={TITLE}>
             {title}
           </h2>
-          <button type="button" aria-label={`Close ${title}`} onClick={onClose} className="launcher-clear library-close">
-            ✕
-          </button>
+          <Button type="button" variant="ghost" size="icon" aria-label={`Close ${title}`} onClick={onClose}>
+            <XIcon aria-hidden="true" />
+          </Button>
         </div>
         {created ? (
           <LinkOnce
@@ -140,92 +147,78 @@ function InviteForm({
     setError(isAccountLimit(r) ? accountLimitMessage(r.error) : "Couldn't create the invite. Try again.");
   }
 
-  const radio = (value: InviteRole, label: string, help: string) => (
-    <div className="add-adult-role">
-      <input
-        id={`${uid}-${value}`}
-        type="radio"
-        name={`${uid}-role`}
-        value={value}
-        checked={role === value}
-        onChange={() => setRole(value)}
-        aria-describedby={`${uid}-${value}-help`}
-      />
-      <div>
-        <label htmlFor={`${uid}-${value}`} className="add-adult-role-label">
-          {label}
-        </label>
-        <p id={`${uid}-${value}-help`} className="add-adult-help">
-          {help}
-        </p>
-      </div>
-    </div>
-  );
-
+  // The form is the dialog's scrolling body and pinned footer.
   return (
-    <form className="add-adult-body" onSubmit={submit}>
-      <div className="kid-field">
-        <label htmlFor={`${uid}-name`} className="add-offer-label">
-          Name
-        </label>
-        <input
-          ref={nameRef}
-          id={`${uid}-name`}
-          className="settings-input"
-          value={name}
-          autoComplete="off"
-          aria-invalid={problem ? true : undefined}
-          aria-describedby={problem ? `${uid}-name-err` : undefined}
-          onChange={(e) => {
-            setName(e.target.value);
-            setError(null);
-          }}
-        />
-        {problem && (
-          <p id={`${uid}-name-err`} className="settings-error kid-name-error">
-            {problem}
+    <form className="flex min-h-0 flex-1 flex-col" onSubmit={submit}>
+      <div className={BODY}>
+        <div className="flex flex-col gap-2">
+          <label htmlFor={`${uid}-name`} className={LABEL}>
+            Name
+          </label>
+          <Input
+            ref={nameRef}
+            id={`${uid}-name`}
+            value={name}
+            autoComplete="off"
+            aria-invalid={problem ? true : undefined}
+            aria-describedby={problem ? `${uid}-name-err` : undefined}
+            onChange={(e) => {
+              setName(e.target.value);
+              setError(null);
+            }}
+          />
+          {problem && (
+            <p id={`${uid}-name-err`} className={ERROR}>
+              {problem}
+            </p>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <span id={`${uid}-role-label`} className={LABEL}>
+            Role
+          </span>
+          {/* The registry radio-group stand-in (R6): one Tab stop, arrows
+              choose, the chosen row recolours as a whole. */}
+          <RadioGroup<InviteRole>
+            aria-labelledby={`${uid}-role-label`}
+            value={role}
+            onValueChange={setRole}
+            options={[
+              { value: 'member', label: 'Member', description: 'Uses the dashboard. Keeps their own favorites and settings.' },
+              { value: 'admin', label: 'Admin', description: 'Also adds apps, and manages accounts and settings.' },
+            ]}
+          />
+          {role === 'admin' && <p className={WARN}>Admins can do everything you can, including inviting other admins.</p>}
+        </div>
+
+        <p className={NOTE}>
+          You'll get a link to send them. It works once, for 7 days. They pick their own email and password.
+        </p>
+        {/* SPEC-signin-hardening AC-021, UX §5 — under invite_only, PocketID
+            makes accounts only for the admin and member groups. */}
+        {oidcEnabled && (
+          <p className={NOTE}>
+            {registration === 'open'
+              ? 'They can also sign in with PocketID. No invite needed.'
+              : 'PocketID only makes accounts for people in your admin or member group. Anyone else needs this invite. After they join, they can use PocketID too if it has the same email.'}
+          </p>
+        )}
+
+        {error && (
+          <p role="alert" className={ERROR}>
+            {error}
           </p>
         )}
       </div>
 
-      <div role="radiogroup" aria-labelledby={`${uid}-role-label`} className="add-adult-roles">
-        <span id={`${uid}-role-label`} className="add-offer-label">
-          Role
-        </span>
-        {radio('member', 'Member', 'Uses the dashboard. Keeps their own favorites and settings.')}
-        {radio('admin', 'Admin', 'Also adds apps, and manages accounts and settings.')}
-        {role === 'admin' && (
-          <p className="add-adult-warn">Admins can do everything you can, including inviting other admins.</p>
-        )}
-      </div>
-
-      <p className="settings-section-note">
-        You'll get a link to send them. It works once, for 7 days. They pick their own email and password.
-      </p>
-      {/* SPEC-signin-hardening AC-021, UX §5 — under invite_only, PocketID
-          makes accounts only for the admin and member groups. */}
-      {oidcEnabled && (
-        <p className="settings-section-note">
-          {registration === 'open'
-            ? 'They can also sign in with PocketID. No invite needed.'
-            : 'PocketID only makes accounts for people in your admin or member group. Anyone else needs this invite. After they join, they can use PocketID too if it has the same email.'}
-        </p>
-      )}
-
-      {error && (
-        <p role="alert" className="settings-error">
-          {error}
-        </p>
-      )}
-
-      <div className="kid-editor-foot">
-        <span className="kid-foot-spacer" />
-        <button type="button" className="settings-ghost-btn kid-btn" onClick={onCancel}>
+      <div className={FOOT}>
+        <Button type="button" variant="outline" onClick={onCancel}>
           Cancel
-        </button>
-        <button type="submit" className="library-add kid-btn" disabled={!valid || busy}>
-          {busy ? 'Creating…' : 'Create link'}
-        </button>
+        </Button>
+        <Button type="submit" disabled={!valid || busy}>
+          <Reserve labels={{ idle: 'Create link', busy: 'Creating…' }} state={busy ? 'busy' : 'idle'} />
+        </Button>
       </div>
     </form>
   );

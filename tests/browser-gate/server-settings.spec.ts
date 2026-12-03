@@ -2,6 +2,7 @@ import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 import { mockApi, makeStatusTiles } from './mockApi';
 import { mockServerSettings } from './serverSettingsMocks';
+import { chooseFromAccountMenu } from './menus';
 
 // SPEC-admin-server-settings UX §2.3, §8, §10 — what only a real browser shows:
 // the rows stack at phone width with no sideways scroll, every button is a
@@ -24,8 +25,7 @@ async function openSystem(page: Page, width: number, height: number, scheme: 'li
     },
   });
   await page.goto('/');
-  await page.getByTestId('user-menu-trigger').click();
-  await page.getByTestId('menu-admin-settings').click();
+  await chooseFromAccountMenu(page, 'menu-admin-settings');
   await expect(page.getByTestId('setting-row-GATUS_BASE_URL')).toBeVisible();
   return mock;
 }

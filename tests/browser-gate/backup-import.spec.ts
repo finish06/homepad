@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures';
 import type { Locator, Page } from '@playwright/test';
 import { BACKUP_FILE, mockTransfer, SERVICES_YAML } from './transferMocks';
+import { chooseFromAccountMenu } from './menus';
 
 // SPEC-backup-import TASK-308 — the Backup and import section and both flows in a
 // real browser, at the iPad portrait width the UX was checked at (§7: "the modals
@@ -16,8 +17,7 @@ async function openSection(page: Page, w: number, h: number) {
   await page.setViewportSize({ width: w, height: h });
   const mock = await mockTransfer(page);
   await page.goto('/');
-  await page.getByTestId('user-menu-trigger').click();
-  await page.getByTestId('menu-admin-settings').click();
+  await chooseFromAccountMenu(page, 'menu-admin-settings');
   const panel = page.getByRole('dialog', { name: 'Admin Panel' });
   await expect(panel).toBeVisible();
   const section = page.getByTestId('settings-backup');
@@ -143,8 +143,7 @@ test('Copy works without the Clipboard API, as on plain http', async ({ page }) 
   await mockTransfer(page);
   await page.goto('/');
   expect(await page.evaluate(() => typeof navigator.clipboard)).toBe('undefined');
-  await page.getByTestId('user-menu-trigger').click();
-  await page.getByTestId('menu-admin-settings').click();
+  await chooseFromAccountMenu(page, 'menu-admin-settings');
   await page.getByTestId('settings-backup').getByRole('button', { name: 'Import…' }).click();
   const dialog = page.getByRole('dialog', { name: /Import from Homepage/ });
   await dialog.getByRole('textbox', { name: 'services.yaml' }).fill(SERVICES_YAML);
@@ -169,8 +168,7 @@ test('a parse error selects the line in the pasted file (UX §4.1)', async ({ pa
     importError: { status: 422, code: 'not_homepage_services', message: 'not a list', file: 'services', line: 2 },
   });
   await page.goto('/');
-  await page.getByTestId('user-menu-trigger').click();
-  await page.getByTestId('menu-admin-settings').click();
+  await chooseFromAccountMenu(page, 'menu-admin-settings');
   await page.getByTestId('settings-backup').getByRole('button', { name: 'Import…' }).click();
   const box = page.getByRole('textbox', { name: 'services.yaml' });
   await box.fill('services:\n  web:\n    image: nginx\n');

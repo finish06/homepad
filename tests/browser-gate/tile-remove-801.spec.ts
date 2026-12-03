@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 import { mockApi, makeCategorized } from './mockApi';
+import { chooseFromGearMenu } from './menus';
 
 // SPEC-remove-tile TC-007 (#801) — real-browser gate for "Remove app". jsdom
 // has no layout and no activation model, so it can't see the 44px targets or
@@ -11,8 +12,7 @@ import { mockApi, makeCategorized } from './mockApi';
 async function openEdit(page: Page) {
   await page.goto('/');
   await expect(page.getByTestId('app-grid-box').first()).toBeVisible();
-  await page.getByTestId('settings-gear').click();
-  await page.getByTestId('gear-edit-dashboard').click();
+  await chooseFromGearMenu(page, 'gear-edit-dashboard');
   await page.getByRole('button', { name: 'Edit Service 2' }).click();
   await expect(page.getByTestId('tile-edit-modal')).toBeVisible();
 }

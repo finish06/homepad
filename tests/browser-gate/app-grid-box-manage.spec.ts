@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures';
 import { mockApi, makeCategorized } from './mockApi';
+import { chooseFromGearMenu } from './menus';
 
 // #241 (Edit Dashboard surface) — real-browser check that box rename + delete
 // work end to end through a real click path (the retired CategoryManager, ported
@@ -28,8 +29,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 async function enterEditMode(page: import('@playwright/test').Page) {
-  await page.getByTestId('settings-gear').click();
-  await page.getByTestId('gear-edit-dashboard').click();
+  await chooseFromGearMenu(page, 'gear-edit-dashboard');
 }
 
 test('rename a box: real click → editor → Save updates the title', async ({ page }) => {

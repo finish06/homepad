@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 import { mockApi, makeStatusTiles, enterArrange } from './mockApi';
+import { chooseFromAccountMenu } from './menus';
 
 // SPEC-tile-density — the v16 density switch, real-browser GATE.
 //
@@ -25,8 +26,7 @@ function tile(page: Page, name: string) {
 // these tests assert about the GRID is unchanged; only the route to the control
 // moved.
 async function openDensityControl(page: import('@playwright/test').Page) {
-  await page.getByTestId('user-menu-trigger').click();
-  await page.getByTestId('menu-my-settings').click();
+  await chooseFromAccountMenu(page, 'menu-my-settings');
   await page.getByTestId('density-toggle').waitFor();
 }
 

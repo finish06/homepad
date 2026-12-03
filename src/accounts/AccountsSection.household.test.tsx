@@ -82,9 +82,9 @@ describe('the section head (UX §3.1)', () => {
     vi.mocked(listAccounts).mockResolvedValue([ADMIN, ALEX, MAYA]);
     render(<AccountsSection currentUserId="u-admin" />);
     const rows = await screen.findAllByTestId('account-row');
-    expect(within(rows[0]).getByText('admin')).toHaveClass('role-pill');
-    expect(within(rows[1]).getByText('member')).toHaveClass('role-pill');
-    expect(within(rows[2]).getByText('kid')).toHaveClass('role-pill');
+    expect(within(rows[0]).getByText('admin')).toHaveAttribute('data-testid', 'account-role');
+    expect(within(rows[1]).getByText('member')).toHaveAttribute('data-testid', 'account-role');
+    expect(within(rows[2]).getByText('kid')).toHaveAttribute('data-testid', 'account-role');
     expect(screen.queryByText('user')).not.toBeInTheDocument();
   });
 });
@@ -132,9 +132,9 @@ describe('Pending invites (AC-011, AC-019)', () => {
     const rows = within(list).getAllByTestId('invite-row');
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent('Jordan');
-    expect(within(rows[0]).getByText('admin')).toHaveClass('role-pill');
+    expect(within(rows[0]).getByText('admin')).toHaveAttribute('data-testid', 'account-role');
     expect(rows[0]).toHaveTextContent(`made by Caleb · ends ${DAY}`);
-    expect(within(rows[1]).getByText('member')).toHaveClass('role-pill');
+    expect(within(rows[1]).getByText('member')).toHaveAttribute('data-testid', 'account-role');
     expect(within(rows[0]).getByRole('button', { name: "Revoke Jordan's invite" })).toBeInTheDocument();
   });
 

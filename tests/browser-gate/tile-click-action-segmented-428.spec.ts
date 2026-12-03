@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures';
 import { mockApi, makeStatusTiles } from './mockApi';
+import { chooseFromGearMenu } from './menus';
 
 // #428 — Kare §8.1: the click action as ≥44px targets that fill the field at every
 // width. SPEC-design-system-v2-migration R6 made it a radio group (DS §2.7.4: a
@@ -24,8 +25,7 @@ async function openTileEditor(page: import('@playwright/test').Page, width: numb
   await mockApi(page, services as never, categories, 'admin');
   await page.goto('/');
   if (classicScrollbars) await page.addStyleTag({ content: CLASSIC_SCROLLBARS });
-  await page.getByTestId('settings-gear').click();
-  await page.getByTestId('gear-edit-dashboard').click();
+  await chooseFromGearMenu(page, 'gear-edit-dashboard');
   await page.getByTestId('tile-edit').first().click();
   await expect(page.getByRole('radiogroup', { name: 'Click action' })).toBeVisible();
   // The dialog puts focus on Title once it has opened.

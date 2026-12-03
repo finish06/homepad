@@ -619,22 +619,6 @@
   /* v18 — trailing checkmark on an active toggle item (Arrange/Edit tiles). */
 
   /* §6.3.1 Identity — email + role pill. */
-  .role-pill {
-    display: inline-block;
-    margin-top: 5px;
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: #4f46e5;
-    background: #eef0fe;
-    padding: 2px 8px;
-    border-radius: 9999px;
-  }
-  .dark .role-pill {
-    color: #c7d2fe;
-    background: rgba(99, 102, 241, 0.18);
-  }
 
   /* §6.3.2 Separator. */
   .menu-sep {
@@ -1727,103 +1711,10 @@
     color: #aab2c5;
   }
 
-  /* SPEC-kid-accounts UX §2 — the Accounts section (first in the Admin Panel).
-     Rows reuse the settings-row look; a kid row is ONE button, the whole row
-     the target, never under 44px (UX §2, AC-015). */
-  .accounts-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-  }
-  .accounts-list {
-    margin-top: 10px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-  .accounts-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    width: 100%;
-    min-height: 48px;
-    padding: 8px 12px;
-    border: 1px solid rgba(15, 23, 42, 0.08);
-    border-radius: 10px;
-    font-size: 13px;
-    text-align: left;
-  }
-  .accounts-row--kid:hover {
-    background: #f4f5fb;
-  }
-  .accounts-row--kid:focus-visible {
-    outline: 2px solid var(--accent-ui);
-    outline-offset: 2px;
-  }
-  .accounts-row--skeleton {
-    justify-content: space-between;
-  }
-  .account-dot {
-    flex: none;
-    width: 14px;
-    height: 14px;
-    border-radius: 9999px;
-    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.12);
-  }
-  .accounts-name {
-    font-weight: 650;
-    color: #0f172a;
-  }
-  .accounts-role {
-    margin-top: 0;
-  }
-  .accounts-summary {
-    flex: 1;
-    min-width: 0;
-    color: #475069;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .accounts-edit {
-    flex: none;
-    font-weight: 600;
-    color: #4f46e5;
-  }
-  .accounts-error {
-    margin-top: 10px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-  .accounts-error .settings-error {
-    margin-top: 0;
-  }
-  .accounts-empty {
-    margin-top: 8px;
-    color: #475069;
-  }
-  .dark .accounts-row {
-    border-color: rgba(255, 255, 255, 0.1);
-  }
-  .dark .accounts-row--kid:hover {
-    background: rgba(255, 255, 255, 0.05);
-  }
-  .dark .accounts-name {
-    color: #e6e9f2;
-  }
-  .dark .accounts-summary,
-  .dark .accounts-empty {
-    color: #aab2c5;
-  }
-  .dark .accounts-edit {
-    color: #c7d2fe;
-  }
-
-  /* SPEC-kid-accounts UX §3/§4 — the kid editor and the sign-in-here confirm.
-     Opaque cards above the Admin Panel (add-offer-overlay supplies z 70); the
-     editor's body scrolls between a fixed head and foot. */
+  /* The kid editor's old card, head/foot and confirm classes. The Accounts
+     dialogs moved to v2 utilities (src/accounts/layers.ts, design-system v2
+     R8); the backup dialogs, Change password and the chunk-error card still
+     use these. */
   .kid-editor-panel {
     display: flex;
     flex-direction: column;
@@ -1837,27 +1728,9 @@
       0 0 0 1px rgba(15, 23, 42, 0.03);
     animation: launcher-scrim-in 0.14s ease;
   }
-  .kid-editor-form {
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    flex: 1;
-  }
   .dark .kid-editor-panel {
     background: #0e1117;
     border-color: rgba(255, 255, 255, 0.08);
-  }
-  .kid-editor-body {
-    overflow-y: auto;
-    padding: 4px 16px 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-  }
-  .kid-identity {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px 24px;
   }
   .kid-field {
     display: flex;
@@ -1866,201 +1739,14 @@
   }
   /* The 220px basis is a width, for the name and colour row. In a column
      (the link and password dialogs) it became a 220px height (#617). */
-  .kid-identity > .kid-field {
-    flex: 1 1 220px;
-  }
   .kid-field .settings-input {
     flex: none;
     min-height: 44px;
     font-size: 15px;
   }
-  .kid-name-error {
-    margin-top: 0;
-  }
-  .kid-swatches {
-    display: flex;
-    flex-wrap: wrap;
-  }
-  .kid-swatch {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 44px;
-    min-height: 44px;
-    border-radius: 8px;
-    cursor: pointer;
-  }
-  .kid-swatch-dot {
-    width: 24px;
-    height: 24px;
-    border-radius: 9999px;
-  }
-  .kid-swatch input:checked + .kid-swatch-dot {
-    box-shadow:
-      0 0 0 2px #fff,
-      0 0 0 4px #0f172a;
-  }
-  .dark .kid-swatch input:checked + .kid-swatch-dot {
-    box-shadow:
-      0 0 0 2px #0e1117,
-      0 0 0 4px #fff;
-  }
-  .kid-swatch input:focus-visible + .kid-swatch-dot {
-    outline: 2px solid var(--accent-ui);
-    outline-offset: 5px;
-  }
-  .kid-apps-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 12px;
-  }
-  .kid-apps-head .settings-section-title {
-    flex: 1 1 auto;
-  }
-  .kid-count {
-    font-size: 13px;
-    font-weight: 650;
-    color: #475069;
-    font-variant-numeric: tabular-nums;
-  }
-  .kid-search {
-    flex: 0 1 200px;
-    min-height: 40px;
-  }
-  .kid-warning {
-    margin-top: 6px;
-    font-size: 13px;
-    font-weight: 600;
-    color: #b45309;
-  }
-  .kid-hint {
-    font-size: 13px;
-    color: #475069;
-  }
-  .kid-checklist {
-    margin: 8px 0;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-  .kid-section-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-  .kid-section-toggle,
-  .kid-tristate {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 44px;
-    padding: 0 8px;
-    border-radius: 8px;
-    font-size: 14px;
-  }
-  .kid-section-toggle {
-    font-weight: 650;
-    color: #0f172a;
-  }
-  .kid-tristate {
-    font-size: 13px;
-    color: #475069;
-  }
-  .kid-section-toggle:hover,
-  .kid-tristate:hover {
-    background: #f4f5fb;
-  }
-  .kid-caret {
-    width: 12px;
-  }
-  .kid-tristate-box {
-    width: 18px;
-    height: 18px;
-    border-radius: 4px;
-    border: 2px solid #94a3b8;
-    background: #fff center / 12px no-repeat;
-  }
-  .kid-tristate[data-state='true'] .kid-tristate-box,
-  .kid-tristate[data-state='mixed'] .kid-tristate-box {
-    border-color: var(--accent-ui);
-    background-color: var(--accent-ui);
-  }
-  .kid-tristate[data-state='true'] .kid-tristate-box {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
-  }
-  .kid-tristate[data-state='mixed'] .kid-tristate-box {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='white' stroke-width='4' stroke-linecap='round'%3E%3Cpath d='M6 12h12'/%3E%3C/svg%3E");
-  }
-  .kid-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    padding: 2px 0 8px 28px;
-  }
-  .kid-chips[hidden] {
-    display: none;
-  }
-  .kid-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 44px;
-    padding: 0 12px 0 10px;
-    border: 1px solid rgba(15, 23, 42, 0.12);
-    border-radius: 10px;
-    font-size: 14px;
-    color: #0f172a;
-    cursor: pointer;
-  }
-  .kid-chip:has(input:checked) {
-    border-color: var(--accent-ui);
-    background: color-mix(in srgb, var(--accent-ui) 12%, transparent);
-  }
-  .kid-chip input {
-    width: 18px;
-    height: 18px;
-    accent-color: var(--accent-ui);
-  }
-  .kid-chip-icon {
-    width: 20px;
-    height: 20px;
-    border-radius: 5px;
-    object-fit: contain;
-  }
-  .kid-devices {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-  .kid-device-list {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-  .kid-device-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    font-size: 13px;
-    color: #334155;
-  }
   .kid-btn {
     min-height: 44px;
     padding: 6px 14px;
-  }
-  .kid-signin {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px;
-    margin-top: 4px;
-  }
-  .kid-signin .kid-btn:disabled {
-    opacity: 0.55;
   }
   .kid-editor-foot {
     display: flex;
@@ -2072,12 +1758,6 @@
   }
   .kid-foot-spacer {
     flex: 1;
-  }
-  .kid-strip-text {
-    flex: 1 1 240px;
-    font-size: 13px;
-    font-weight: 600;
-    color: #0f172a;
   }
   .kid-confirm-overlay {
     z-index: 80; /* above the kid editor (70) */
@@ -2095,39 +1775,10 @@
     justify-content: flex-end;
     gap: 8px;
   }
-  .dark .kid-count,
-  .dark .kid-hint,
-  .dark .kid-tristate,
-  .dark .kid-device-row,
   .dark .kid-confirm-body {
     color: #aab2c5;
   }
-  .dark .kid-section-toggle,
-  .dark .kid-chip,
-  .dark .kid-strip-text {
-    color: #e6e9f2;
-  }
-  .dark .kid-section-toggle:hover,
-  .dark .kid-tristate:hover {
-    background: rgba(255, 255, 255, 0.05);
-  }
-  .dark .kid-chip {
-    border-color: rgba(255, 255, 255, 0.14);
-  }
-  .dark .kid-tristate-box {
-    background-color: #11151c;
-    border-color: #64748b;
-  }
   /* SPEC-accent-ui — the dark fill is the pastel --accent-ui, so the mark is ink. */
-  .dark .kid-tristate[data-state='true'] .kid-tristate-box {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b0d16' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
-  }
-  .dark .kid-tristate[data-state='mixed'] .kid-tristate-box {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='%230b0d16' stroke-width='4' stroke-linecap='round'%3E%3Cpath d='M6 12h12'/%3E%3C/svg%3E");
-  }
-  .dark .kid-warning {
-    color: #fbbf24;
-  }
   .dark .kid-editor-foot {
     border-top-color: rgba(255, 255, 255, 0.07);
   }

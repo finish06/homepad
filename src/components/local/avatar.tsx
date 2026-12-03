@@ -1,5 +1,7 @@
+import type { ComponentProps } from 'react';
 import { cn } from '@/lib/utils';
 import { avatarColorId } from '@/lib/avatarColor';
+import { ACCENTS, type AccentId } from '@/theme/accent';
 
 // SPEC-design-system-v2-migration §5 — a local stand-in for the registry's
 // v2.1 `avatar` (DS spec AC-AV01–AV05, AV11; design-system #21), on v2 tokens
@@ -22,7 +24,7 @@ const FILL = {
   pink: 'bg-(--identity-pink) text-(--identity-pink-fg)',
   purple: 'bg-(--identity-purple) text-(--identity-purple-fg)',
 } as const;
-const DOT = {
+export const IDENTITY_DOT = {
   blue: 'bg-(--identity-blue)',
   teal: 'bg-(--identity-teal)',
   green: 'bg-(--identity-green)',
@@ -32,6 +34,11 @@ const DOT = {
   pink: 'bg-(--identity-pink)',
   purple: 'bg-(--identity-purple)',
 } as const;
+
+// The hue each stored id shows (hp-identity.css): a colour's name is the colour
+// you see, so the kid colour picker reads "Cyan" for the stored `teal`.
+// The hue's name, from the one list (src/theme/accent.ts, R3).
+export const IDENTITY_LABEL = Object.fromEntries(ACCENTS.map((a) => [a.id, a.label])) as Record<AccentId, string>;
 
 const SIZE = {
   24: 'size-6 text-xs',
@@ -46,7 +53,8 @@ export function Avatar({
   decorative = false,
   name,
   className,
-}: {
+  ...rest
+}: Omit<ComponentProps<'span'>, 'color' | 'children'> & {
   initials: string;
   // An account's stored avatarColor id; unknown or unset reads as blue.
   color?: string;
@@ -59,6 +67,7 @@ export function Avatar({
   const id = avatarColorId(color);
   return (
     <span
+      {...rest}
       data-slot="avatar"
       data-identity={id}
       aria-hidden={decorative || undefined}
@@ -88,7 +97,7 @@ export function IdentityDot({ color, className, testId }: { color?: string; clas
       data-testid={testId}
       data-color={id}
       aria-hidden="true"
-      className={cn('inline-block size-3 shrink-0 rounded-full', DOT[id], className)}
+      className={cn('inline-block size-3 shrink-0 rounded-full', IDENTITY_DOT[id], className)}
     />
   );
 }

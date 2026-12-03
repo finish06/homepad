@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures';
 import type { Locator, Page } from '@playwright/test';
 import { defaultAccounts, mockAdminAccounts, type MockAccount } from './kidMocks';
+import { chooseFromAccountMenu, openManage } from './menus';
 
 // SPEC-password-reset-link UX §2 and §7 checkpoints 1, 2 and 5 in a real
 // browser: "Make a reset link" in an adult's Manage menu (second, ≥44px), not
@@ -34,8 +35,7 @@ async function openAccounts(page: Page, w: number, h: number) {
     });
   });
   await page.goto('/');
-  await page.getByTestId('user-menu-trigger').click();
-  await page.getByTestId('menu-accounts').click();
+  await chooseFromAccountMenu(page, 'menu-accounts');
   const panel = page.getByRole('dialog', { name: 'Admin Panel' });
   await expect(panel).toBeVisible();
   await expect(page.getByTestId('account-row')).toHaveCount(4);
@@ -71,7 +71,7 @@ for (const [label, w, h] of [
   test.describe(`Make a reset link — ${label}`, () => {
     test('second in the menu, ≥44px, untruncated; an SSO-only adult has none', async ({ page }) => {
       await openAccounts(page, w, h);
-      await page.getByRole('button', { name: 'Manage Jo' }).click();
+      await openManage(page, 'Jo');
       const menu = page.getByRole('menu', { name: 'Manage Jo' });
       await expect(menu.getByRole('menuitem')).toHaveText(['Make admin', 'Make a reset link', 'Remove Jo…']);
       await settled(menu);
@@ -82,13 +82,13 @@ for (const [label, w, h] of [
       await hitTestable(item, 'Make a reset link');
 
       await page.keyboard.press('Escape');
-      await page.getByRole('button', { name: 'Manage Pat' }).click();
+      await openManage(page, 'Pat');
       await expect(page.getByRole('menu', { name: 'Manage Pat' }).getByRole('menuitem')).toHaveText(['Make admin', 'Remove Pat…']);
     });
 
     test('the dialog fits, its buttons are ≥44px, and Escape closes only it', async ({ page }) => {
       const { panel, made } = await openAccounts(page, w, h);
-      await page.getByRole('button', { name: 'Manage Jo' }).click();
+      await openManage(page, 'Jo');
       await page.getByRole('menuitem', { name: 'Make a reset link' }).click();
       const dialog = page.getByRole('dialog', { name: 'Reset link for Jo' });
       await expect(dialog.getByLabel('Reset link', { exact: true })).toHaveValue(/\/#reset=tok-a-long-reset-token-for-jo-0123456789$/);
@@ -117,7 +117,7 @@ for (const [label, w, h] of [
     // one row gap (14px) under the field.
     test('no empty gap between the link and Copy link', async ({ page }) => {
       await openAccounts(page, w, h);
-      await page.getByRole('button', { name: 'Manage Jo' }).click();
+      await openManage(page, 'Jo');
       await page.getByRole('menuitem', { name: 'Make a reset link' }).click();
       const dialog = page.getByRole('dialog', { name: 'Reset link for Jo' });
       const input = dialog.getByLabel('Reset link', { exact: true });

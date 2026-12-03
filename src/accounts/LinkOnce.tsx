@@ -1,5 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { canCopy, copyHint } from '../lib/copyText';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Reserve } from '@/components/local/reserve';
+import { BODY, FOOT, LABEL, NOTE } from './layers';
 
 // SPEC-household-basics UX §3.3 and SPEC-password-reset-link UX §2.2 — the
 // link-once view the invite dialog and the reset-link dialog share: the link
@@ -63,53 +67,56 @@ export default function LinkOnce({
 
   const share = typeof navigator.share === 'function';
 
+  // The scrolling body and the pinned footer of the dialog it sits in.
   return (
-    <div className="add-adult-body">
-      <p>{intro}</p>
-      <div className="kid-field">
-        <label htmlFor={`${uid}-link`} className="add-offer-label">
-          {label}
-        </label>
-        <input
-          ref={fieldRef}
-          id={`${uid}-link`}
-          className="settings-input add-adult-link"
-          value={link}
-          readOnly
-          onFocus={(e) => e.currentTarget.select()}
-        />
-        {fallback && <p className="settings-section-note">{copyHint()}</p>}
-      </div>
-      {!fallback && (
-        <div className="add-adult-actions">
-          <button ref={copyRef} type="button" className="library-add kid-btn" onClick={() => void copy()}>
-            {copied ? 'Copied' : 'Copy link'}
-          </button>
-          {share && (
-            <button
-              type="button"
-              className="settings-ghost-btn kid-btn"
-              onClick={() => void navigator.share({ title: shareTitle, url: link }).catch(() => {})}
-            >
-              Share…
-            </button>
-          )}
+    <>
+      <div className={BODY}>
+        <p>{intro}</p>
+        <div className="flex flex-col gap-2">
+          <label htmlFor={`${uid}-link`} className={LABEL}>
+            {label}
+          </label>
+          <Input
+            ref={fieldRef}
+            id={`${uid}-link`}
+            className="font-mono text-sm"
+            value={link}
+            readOnly
+            onFocus={(e) => e.currentTarget.select()}
+          />
+          {fallback && <p className={NOTE}>{copyHint()}</p>}
         </div>
-      )}
-      <span role="status" aria-live="polite" className="sr-only">
-        {copied ? 'Copied' : ''}
-      </span>
-      {footer.map((line) => (
-        <p key={line} className="settings-section-note">
-          {line}
-        </p>
-      ))}
-      <div className="kid-editor-foot">
-        <span className="kid-foot-spacer" />
-        <button type="button" className="library-add kid-btn" onClick={onDone}>
-          Done
-        </button>
+        {!fallback && (
+          <div className="flex flex-wrap gap-2">
+            {/* "Copied" takes the button's place at its width (spec §3.1). */}
+            <Button ref={copyRef} type="button" onClick={() => void copy()}>
+              <Reserve labels={{ idle: 'Copy link', copied: 'Copied' }} state={copied ? 'copied' : 'idle'} />
+            </Button>
+            {share && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void navigator.share({ title: shareTitle, url: link }).catch(() => {})}
+              >
+                Share…
+              </Button>
+            )}
+          </div>
+        )}
+        <span role="status" aria-live="polite" className="sr-only">
+          {copied ? 'Copied' : ''}
+        </span>
+        {footer.map((line) => (
+          <p key={line} className={NOTE}>
+            {line}
+          </p>
+        ))}
       </div>
-    </div>
+      <div className={FOOT}>
+        <Button type="button" onClick={onDone}>
+          Done
+        </Button>
+      </div>
+    </>
   );
 }

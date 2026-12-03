@@ -5,6 +5,9 @@ import Modal from '../ui/Modal';
 import { trapTab } from '../ui/trapTab';
 import { possessive } from './device';
 import type { AdultAction } from './AdultRowMenu';
+import { Button } from '@/components/ui/button';
+import { Reserve } from '@/components/local/reserve';
+import { CONFIRM, CONFIRM_ACTIONS, CONFIRM_BODY, ERROR, OVERLAY, TITLE, WARN } from './layers';
 
 // SPEC-household-manage-adults UX §3 — the three confirms: Remove, Make
 // member, Make admin. Each is a small alertdialog card, the same as "Revoke
@@ -102,7 +105,7 @@ export default function AdultConfirm({
   return createPortal(
     <Modal
       onDismiss={dismiss}
-      overlayClassName="launcher-overlay add-offer-overlay kid-confirm-overlay"
+      overlayClassName={OVERLAY}
       overlayTestId="adult-confirm-overlay"
       escapeDismisses={false}
     >
@@ -112,7 +115,7 @@ export default function AdultConfirm({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={bodyId}
-        className="add-offer-panel kid-confirm-panel adult-confirm"
+        className={CONFIRM}
         onKeyDown={(e) => {
           if (e.key === 'Tab') {
             e.stopPropagation();
@@ -124,10 +127,10 @@ export default function AdultConfirm({
           }
         }}
       >
-        <h3 id={titleId} className="add-offer-title">
+        <h3 id={titleId} className={TITLE}>
           {title}
         </h3>
-        <div className="kid-confirm-body">
+        <div className={CONFIRM_BODY}>
           <p id={bodyId}>{body}</p>
           {remove && pendingInvites > 0 && (
             <p>{`${possessive(name)} ${pendingInvites} pending ${pendingInvites === 1 ? 'invite' : 'invites'} will stop working.`}</p>
@@ -135,36 +138,32 @@ export default function AdultConfirm({
           {remove && oidcEnabled && (
             <p>{`If ${name} uses single sign-on, they can sign in again that way. To stop that, remove them in your identity provider too.`}</p>
           )}
-          {action === 'admin' && <p className="add-adult-warn">Admins can do everything you can, including inviting other admins.</p>}
+          {action === 'admin' && <p className={WARN}>Admins can do everything you can, including inviting other admins.</p>}
         </div>
         {failure && (
-          <p role="alert" className="settings-error">
+          <p role="alert" className={ERROR}>
             {failure.line}
           </p>
         )}
-        <div className="kid-confirm-actions">
+        <div className={CONFIRM_ACTIONS}>
           {failure?.kind === 'signout' ? (
-            <button
-              ref={reloadRef}
-              type="button"
-              className="library-add kid-btn"
-              onClick={() => window.location.reload()}
-            >
+            <Button ref={reloadRef} type="button" onClick={() => window.location.reload()}>
               Reload
-            </button>
+            </Button>
           ) : (
             <>
-              <button ref={cancelRef} type="button" className="settings-ghost-btn kid-btn" disabled={busy} onClick={dismiss}>
+              <Button ref={cancelRef} type="button" variant="outline" disabled={busy} onClick={dismiss}>
                 {stale ? 'Close' : 'Cancel'}
-              </button>
-              <button
+              </Button>
+              {/* The busy label takes the button's place at its width (spec §3.1). */}
+              <Button
                 type="button"
-                className={`library-add kid-btn${remove ? ' settings-danger-btn' : ''}`}
+                variant={remove ? 'destructive' : 'default'}
                 disabled={busy || stale}
                 onClick={() => void run()}
               >
-                {busy ? busyLabel : primary}
-              </button>
+                <Reserve labels={{ idle: primary, busy: busyLabel }} state={busy ? 'busy' : 'idle'} />
+              </Button>
             </>
           )}
         </div>

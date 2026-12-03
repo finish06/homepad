@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures';
 import type { Locator, Page } from '@playwright/test';
 import { defaultAccounts, mockAdminAccounts, type MockAccount, type MockInvite } from './kidMocks';
+import { chooseFromAccountMenu, openManage } from './menus';
 
 // SPEC-household-manage-adults UX §2–§4 in a real browser: the "Manage ▾"
 // menu on other adults' rows (touch size, where it opens, what never
@@ -35,8 +36,7 @@ async function openAccounts(page: Page, w: number, h: number, opts: Parameters<t
   await page.setViewportSize({ width: w, height: h });
   const mock = await mockAdminAccounts(page, { accounts: accounts() }, opts);
   await page.goto('/');
-  await page.getByTestId('user-menu-trigger').click();
-  await page.getByTestId('menu-accounts').click();
+  await chooseFromAccountMenu(page, 'menu-accounts');
   const panel = page.getByRole('dialog', { name: 'Admin Panel' });
   await expect(panel).toBeVisible();
   await expect(page.getByTestId('account-row')).toHaveCount(4);
@@ -70,18 +70,18 @@ for (const [label, w, h] of [
   ['desktop 1280', 1280, 800],
 ] as const) {
   test.describe(`Manage adults — ${label}`, () => {
-    test('Manage ▾ on other adults only, ≥44px, and the name, pill and button never truncate', async ({ page }) => {
+    test('Manage on other adults only, ≥44px, and the name, role and button never truncate', async ({ page }) => {
       await openAccounts(page, w, h);
       const rows = page.getByTestId('account-row');
       await expect(rows.nth(0).getByRole('button')).toHaveCount(0);
       for (const i of [1, 2]) {
         const btn = rows.nth(i).getByRole('button', { name: /^Manage / });
-        await expect(btn).toHaveText('Manage ▾');
+        await expect(btn).toHaveText('Manage');
         await hitTestable(btn, `row ${i} Manage`);
         expect((await btn.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         expect(await notTruncated(btn), 'the Manage button truncates').toBe(true);
-        expect(await notTruncated(rows.nth(i).locator('.accounts-name')), 'the name truncates').toBe(true);
-        expect(await notTruncated(rows.nth(i).locator('.role-pill')), 'the pill truncates').toBe(true);
+        expect(await notTruncated(rows.nth(i).getByTestId('account-name')), 'the name truncates').toBe(true);
+        expect(await notTruncated(rows.nth(i).getByTestId('account-role')), 'the role truncates').toBe(true);
         const row = (await rows.nth(i).boundingBox())!;
         const b = (await btn.boundingBox())!;
         expect(b.x + b.width, 'Manage sits inside its row').toBeLessThanOrEqual(row.x + row.width + 0.5);
@@ -95,7 +95,7 @@ for (const [label, w, h] of [
       await btn.click();
       const menu = page.getByRole('menu', { name: 'Manage Jo' });
       await expect(menu).toBeVisible();
-      await expect(btn).toHaveText('Manage ▴');
+      await expect(btn).toHaveAttribute('aria-expanded', 'true');
       await settled(menu);
       const m = (await menu.boundingBox())!;
       const b = (await btn.boundingBox())!;
@@ -112,19 +112,75 @@ for (const [label, w, h] of [
 
     test('Escape closes the menu and only the menu', async ({ page }) => {
       const { panel } = await openAccounts(page, w, h);
-      await page.getByRole('button', { name: 'Manage Alex' }).click();
+      await openManage(page, 'Alex');
       await expect(page.getByRole('menu')).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(page.getByRole('menu')).toHaveCount(0);
       await expect(panel).toBeVisible();
       await expect(page.getByRole('button', { name: 'Manage Alex' })).toBeFocused();
     });
+
+    // SPEC-design-system-v2-migration R8 — the registry menu's keyboard wrap
+    // (Base UI loopFocus; jsdom can't run it) and spec §3.1 AC-D03: opening
+    // turns the chevron in place, so the button keeps its box and moves nothing.
+    test('↓ from the last item wraps to the first, ↑ back; opening moves nothing', async ({ page }) => {
+      await openAccounts(page, w, h);
+      const btn = page.getByRole('button', { name: 'Manage Jo' });
+      const before = await btn.boundingBox();
+      const rowBefore = await page.getByTestId('account-row').nth(2).boundingBox();
+      await btn.focus();
+      await page.keyboard.press('Enter');
+      const menu = page.getByRole('menu', { name: 'Manage Jo' });
+      await expect(menu).toBeVisible();
+      const items = menu.getByRole('menuitem');
+      await expect(items.first()).toBeFocused();
+      await page.keyboard.press('End');
+      await expect(items.last()).toBeFocused();
+      await page.keyboard.press('ArrowDown');
+      await expect(items.first()).toBeFocused();
+      await page.keyboard.press('ArrowUp');
+      await expect(items.last()).toBeFocused();
+      await settled(btn);
+      expect(await btn.boundingBox()).toEqual(before);
+      expect(await page.getByTestId('account-row').nth(2).boundingBox()).toEqual(rowBefore);
+    });
   });
 }
 
+// UX §2.2 — with no room under the button inside the Admin Panel, the menu
+// opens above it (Base UI's collision handling, R8).
+test('the menu flips above the button when the panel has no room below', async ({ page }) => {
+  await openAccounts(page, 820, 420);
+  const btn = page.getByRole('button', { name: 'Manage Jo' });
+  // Put the button at the bottom edge of the viewport.
+  await btn.evaluate((el) => {
+    el.scrollIntoView({ block: 'end' });
+  });
+  const b = (await btn.boundingBox())!;
+  expect(420 - (b.y + b.height), 'the button sits low enough to need the flip').toBeLessThan(120);
+  await btn.click();
+  const menu = page.getByRole('menu', { name: 'Manage Jo' });
+  await expect(menu).toBeVisible();
+  await settled(menu);
+  const m = (await menu.boundingBox())!;
+  const b2 = (await btn.boundingBox())!;
+  expect(m.y + m.height, 'opens above the button').toBeLessThanOrEqual(b2.y + 0.5);
+  await expect(menu).toHaveAttribute('data-side', 'top');
+});
+
+// R8 — the menu is the registry dropdown-menu, positioned at z 50 by the
+// registry; it must show over the Admin Panel (a legacy layer at 60).
+test('the Manage menu is on top of the Admin Panel, not under it', async ({ page }) => {
+  await openAccounts(page, 1280, 800);
+  await openManage(page, 'Jo');
+  const item = page.getByRole('menuitem', { name: 'Make admin' });
+  await expect(item).toBeVisible();
+  await hitTestable(item, 'Make admin');
+});
+
 test('Remove at 390: the invites and single sign-on lines fit, and the row and invite leave', async ({ page }) => {
   const { mock } = await openAccounts(page, 390, 844, { oidcEnabled: true, invites: [PAT] });
-  await page.getByRole('button', { name: 'Manage Alex' }).click();
+  await openManage(page, 'Alex');
   await page.getByRole('menuitem', { name: 'Remove Alex…' }).click();
   const dialog = page.getByRole('alertdialog', { name: 'Remove Alex?' });
   await expect(dialog).toBeVisible();
@@ -147,7 +203,7 @@ test('Remove at 390: the invites and single sign-on lines fit, and the row and i
 // removed from Manage ▾. The confirm names them; your own row never gets a menu.
 test('Remove a member at 820: the confirm names Jo, Jo leaves, your row stays without a menu', async ({ page }) => {
   const { mock } = await openAccounts(page, 820, 1180);
-  await page.getByRole('button', { name: 'Manage Jo' }).click();
+  await openManage(page, 'Jo');
   await page.getByRole('menuitem', { name: 'Remove Jo…' }).click();
   const dialog = page.getByRole('alertdialog', { name: 'Remove Jo?' });
   await expect(dialog).toBeVisible();
@@ -161,21 +217,21 @@ test('Remove a member at 820: the confirm names Jo, Jo leaves, your row stays wi
   expect(mock.adultWrites).toEqual(['DELETE u-jo']);
 });
 
-test('Make admin at 1280: the amber line, then the pill reads admin', async ({ page }) => {
+test('Make admin at 1280: the amber line, then the role reads admin', async ({ page }) => {
   const { mock } = await openAccounts(page, 1280, 800);
-  await page.getByRole('button', { name: 'Manage Jo' }).click();
+  await openManage(page, 'Jo');
   await page.getByRole('menuitem', { name: 'Make admin' }).click();
   const dialog = page.getByRole('alertdialog', { name: 'Make Jo an admin?' });
-  await expect(dialog.locator('.add-adult-warn')).toHaveText('Admins can do everything you can, including inviting other admins.');
+  await expect(dialog.getByText('Admins can do everything you can, including inviting other admins.')).toHaveClass(/text-warning-text/);
   await dialog.getByRole('button', { name: 'Make admin' }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByTestId('account-row').nth(2).locator('.role-pill')).toHaveText('admin');
+  await expect(page.getByTestId('account-row').nth(2).getByTestId('account-role')).toHaveText('admin');
   expect(mock.adultWrites).toEqual(['PATCH u-jo admin']);
 });
 
 test('last_admin at 390: the line shows inside the confirm, which fits', async ({ page }) => {
   await openAccounts(page, 390, 844, { adultConflict: 'last_admin' });
-  await page.getByRole('button', { name: 'Manage Alex' }).click();
+  await openManage(page, 'Alex');
   await page.getByRole('menuitem', { name: 'Make member' }).click();
   const dialog = page.getByRole('alertdialog', { name: 'Make Alex a member?' });
   await dialog.getByRole('button', { name: 'Make member' }).click();

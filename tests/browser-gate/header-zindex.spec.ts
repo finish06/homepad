@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures';
 import { mockApi, makeBoxes } from './mockApi';
+import { chooseFromGearMenu } from './menus';
 
 // #57 REGRESSION GATE (retargeted for SPEC-app-grid §2) — real-browser only.
 //
@@ -26,8 +27,7 @@ import { mockApi, makeBoxes } from './mockApi';
 // the content's stacking and a tool link / width button wins the contested centre.
 
 async function enterEditMode(page: import('@playwright/test').Page) {
-  await page.getByTestId('settings-gear').click();
-  await page.getByTestId('gear-edit-dashboard').click();
+  await chooseFromGearMenu(page, 'gear-edit-dashboard');
 }
 
 test.beforeEach(async ({ page }) => {

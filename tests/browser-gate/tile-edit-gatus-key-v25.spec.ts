@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures';
 import { mockApi, makeStatusTiles } from './mockApi';
+import { chooseFromGearMenu } from './menus';
 
 // SPEC-v25-gatus-key-tile-health — real-browser GATE for the "Gatus endpoint key"
 // field added to the TileEditModal, plus the key→meter state contract.
@@ -38,8 +39,7 @@ const CATEGORY = [{ id: 'cat-1', name: 'Media', sortIndex: 0, gridWidth: 4 }];
 async function openTileEditor(page: import('@playwright/test').Page) {
   await page.goto('/');
   await expect(page.getByTestId('app-grid-box').first()).toBeVisible();
-  await page.getByTestId('settings-gear').click();
-  await page.getByTestId('gear-edit-dashboard').click();
+  await chooseFromGearMenu(page, 'gear-edit-dashboard');
   await page.getByTestId('tile-edit').first().click();
   await expect(page.getByTestId('tile-field-gatus-key')).toBeVisible();
 }

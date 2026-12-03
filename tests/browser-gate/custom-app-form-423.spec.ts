@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures';
 import type { Page, Locator } from '@playwright/test';
 import { mockApi, makeStatusTiles } from './mockApi';
+import { chooseFromGearMenu } from './menus';
 
 // #423: the custom-app form (ServiceForm, add mode, opened from the gear menu's
 // "Add custom app") had no real-browser gate, and QA couldn't reach it on staging
@@ -38,8 +39,7 @@ async function openForm(page: Page, width: number, height: number) {
     });
   });
   await page.goto('/');
-  await page.getByTestId('settings-gear').click();
-  await page.getByTestId('gear-add-custom-app').click();
+  await chooseFromGearMenu(page, 'gear-add-custom-app');
   const form = page.getByRole('dialog', { name: 'Add app' });
   await expect(form).toBeVisible();
   return { form, calls };

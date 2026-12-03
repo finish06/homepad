@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures';
 import { mockApi, makeCategorized } from './mockApi';
+import { chooseFromGearMenu } from './menus';
 
 // #322 / AC-011 — real-browser GATE. In Chromium, clicking "Keep editing" in the
 // discard strip was SAVING the tile: React reconciles the two .tile-edit-actions
@@ -32,8 +33,7 @@ test('Keep editing dismisses the discard strip without saving the tile (#322)', 
   await expect(page.getByTestId('app-grid-box').first()).toBeVisible();
 
   // Enter admin edit mode → the per-tile pencil (AC-001) appears.
-  await page.getByTestId('settings-gear').click();
-  await page.getByTestId('gear-edit-dashboard').click();
+  await chooseFromGearMenu(page, 'gear-edit-dashboard');
 
   // Open the tile's edit modal via the real pencil affordance.
   await page.getByTestId('tile-edit').first().click();

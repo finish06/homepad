@@ -112,6 +112,9 @@ describe('Add a kid (UX §3)', () => {
     expect(screen.getByLabelText('Name')).toHaveFocus();
     const radios = within(screen.getByRole('radiogroup', { name: 'Color' })).getAllByRole('radio');
     expect(radios.map((r) => (r as HTMLInputElement).value)).toEqual(['blue', 'teal', 'green', 'orange', 'pink', 'purple']);
+    // SPEC-design-system-v2-migration R8 — each swatch is the identity colour
+    // it shows (hp-identity.css) and is named for that hue, not the stored id.
+    expect(radios.map((r) => r.closest('label')?.textContent)).toEqual(['Blue', 'Cyan', 'Teal', 'Brown', 'Pink', 'Violet']);
     expect(screen.getByRole('radio', { name: 'Blue' })).toBeChecked();
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
   });

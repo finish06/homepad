@@ -5,6 +5,9 @@ import { reloadPage } from '../lib/reload';
 import Modal from '../ui/Modal';
 import { trapTab } from '../ui/trapTab';
 import { possessive } from './device';
+import { Button } from '@/components/ui/button';
+import { Reserve } from '@/components/local/reserve';
+import { CONFIRM, CONFIRM_ACTIONS, CONFIRM_BODY, ERROR, OVERLAY_TOP, TITLE } from './layers';
 
 // SPEC-kid-accounts UX §4 (TASK-404) — "Sign in this device as Maya?". This is
 // the one step that can lock the admin out of their own session on this device,
@@ -53,7 +56,7 @@ export default function SignInHereConfirm({
   return createPortal(
     <Modal
       onDismiss={onCancel}
-      overlayClassName="launcher-overlay add-offer-overlay kid-confirm-overlay"
+      overlayClassName={OVERLAY_TOP}
       overlayTestId="kid-signin-overlay"
       escapeDismisses={false}
     >
@@ -63,7 +66,7 @@ export default function SignInHereConfirm({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={bodyId}
-        className="add-offer-panel kid-confirm-panel"
+        className={CONFIRM}
         onKeyDown={(e) => {
           // Both keys stop here: the kid editor beneath must see neither.
           if (e.key === 'Tab') {
@@ -75,33 +78,28 @@ export default function SignInHereConfirm({
           }
         }}
       >
-        <h3 id={titleId} className="add-offer-title">
+        <h3 id={titleId} className={TITLE}>
           Sign in this device as {kidName}?
         </h3>
-        <div id={bodyId} className="kid-confirm-body">
+        <div id={bodyId} className={CONFIRM_BODY}>
           <p>
             {`You'll be signed out here, and this device will show ${possessive(kidName)} dashboard. It stays signed in until you sign it out from Accounts on another device.`}
           </p>
           <p>{`To manage Homepad again on this device, sign out of ${kidName} and sign in as yourself.`}</p>
         </div>
         {error && (
-          <p role="alert" className="settings-error">
+          <p role="alert" className={ERROR}>
             Couldn't sign this device in. Try again.
           </p>
         )}
-        <div className="kid-confirm-actions">
-          <button ref={cancelRef} type="button" className="settings-ghost-btn kid-btn" onClick={onCancel}>
+        <div className={CONFIRM_ACTIONS}>
+          <Button ref={cancelRef} type="button" variant="outline" onClick={onCancel}>
             Cancel
-          </button>
-          <button
-            type="button"
-            data-testid="kid-signin-confirm"
-            className="library-add kid-btn"
-            disabled={busy}
-            onClick={() => void confirm()}
-          >
-            {busy ? 'Signing in…' : `Sign in as ${kidName}`}
-          </button>
+          </Button>
+          {/* "Signing in…" takes the button's place at its width (spec §3.1). */}
+          <Button type="button" data-testid="kid-signin-confirm" disabled={busy} onClick={() => void confirm()}>
+            <Reserve labels={{ idle: `Sign in as ${kidName}`, busy: 'Signing in…' }} state={busy ? 'busy' : 'idle'} />
+          </Button>
         </div>
       </div>
     </Modal>,

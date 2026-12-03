@@ -3,6 +3,11 @@ import { createPortal } from 'react-dom';
 import { createResetLink, type CreatedResetLink } from '../passwordApi';
 import { endTime } from '../lib/passwordCopy';
 import { reloadPage } from '../lib/reload';
+import { XIcon } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
+import { cn } from '@/lib/utils';
+import { BODY, ERROR, FOOT, HEAD, OVERLAY, PANEL, TITLE } from './layers';
 import Modal from '../ui/Modal';
 import { trapTab } from '../ui/trapTab';
 import LinkOnce from './LinkOnce';
@@ -84,7 +89,7 @@ export default function ResetLinkDialog({
   return createPortal(
     <Modal
       onDismiss={close}
-      overlayClassName="launcher-overlay add-offer-overlay kid-editor-overlay"
+      overlayClassName={OVERLAY}
       overlayTestId="reset-link-overlay"
       escapeDismisses={false}
       restoreFocus
@@ -95,21 +100,21 @@ export default function ResetLinkDialog({
         aria-modal="true"
         aria-labelledby={`${uid}-title`}
         data-testid="reset-link"
-        className="kid-editor-panel add-adult-panel"
+        className={cn(PANEL, 'max-w-[520px] outline-none')}
         tabIndex={-1}
         onKeyDown={onKeyDown}
       >
-        <div className="library-head">
-          <h2 id={`${uid}-title`} className="library-title">
+        <div className={HEAD}>
+          <h2 id={`${uid}-title`} className={TITLE}>
             {title}
           </h2>
-          <button type="button" aria-label={`Close ${title}`} onClick={close} className="launcher-clear library-close">
-            ✕
-          </button>
+          <Button type="button" variant="ghost" size="icon" aria-label={`Close ${title}`} onClick={close}>
+            <XIcon aria-hidden="true" />
+          </Button>
         </div>
         {state.kind === 'making' && (
-          <div role="status" className="add-adult-body">
-            <span className="auth-spin" aria-hidden="true" />
+          <div role="status" className={cn(BODY, 'flex-row items-center gap-2')}>
+            <Spinner role={undefined} aria-label={undefined} aria-hidden="true" />
             <p>Making a link…</p>
           </div>
         )}
@@ -156,16 +161,16 @@ function ResetLinkError({
   onClose: () => void;
 }) {
   const close = (
-    <button type="button" className="library-add kid-btn" onClick={onClose}>
+    <Button type="button" onClick={onClose}>
       Close
-    </button>
+    </Button>
   );
   let line = "Couldn't make the link. Try again.";
   let buttons = (
     <>
-      <button type="button" className="settings-ghost-btn kid-btn" onClick={onRetry}>
+      <Button type="button" variant="outline" onClick={onRetry}>
         Try again
-      </button>
+      </Button>
       {close}
     </>
   );
@@ -181,20 +186,19 @@ function ResetLinkError({
   } else if (status === 401) {
     line = 'You were signed out. Reload the page to sign in again.';
     buttons = (
-      <button type="button" className="library-add kid-btn" onClick={reloadPage}>
+      <Button type="button" onClick={reloadPage}>
         Reload
-      </button>
+      </Button>
     );
   }
   return (
-    <div className="add-adult-body">
-      <p role="alert" className="settings-error">
-        {line}
-      </p>
-      <div className="kid-editor-foot">
-        <span className="kid-foot-spacer" />
-        {buttons}
+    <>
+      <div className={BODY}>
+        <p role="alert" className={ERROR}>
+          {line}
+        </p>
       </div>
-    </div>
+      <div className={FOOT}>{buttons}</div>
+    </>
   );
 }

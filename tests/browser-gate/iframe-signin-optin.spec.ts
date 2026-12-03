@@ -1,6 +1,7 @@
 import type { Locator } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { mockApi, makeStatusTiles } from './mockApi';
+import { chooseFromGearMenu } from './menus';
 
 // SPEC-iframe-sandbox-optin — what jsdom can't see: the switch row's geometry at
 // 390 and 1440 (UX §2.1, §2.2), the dimmed track with a full-colour reason line
@@ -20,8 +21,7 @@ async function boot(page: import('@playwright/test').Page, width: number, o: Ove
 }
 
 async function openEditor(page: import('@playwright/test').Page) {
-  await page.getByTestId('settings-gear').click();
-  await page.getByTestId('gear-edit-dashboard').click();
+  await chooseFromGearMenu(page, 'gear-edit-dashboard');
   await page.getByTestId('tile-edit').first().click();
   // SPEC-design-system-v2-migration R6: the click action is a radio group, and
   // the dialog puts focus on Title once it has opened.
