@@ -18,6 +18,7 @@
 //   continuous, no breakpoint jump. The App Grid's pane-fill grow model
 //   (SPEC-pane-fill-reflow R3/R4) fills the wider frame; tiles stay 190px.
 //
-// The JS mirror of this formula is `frameContentPx` in src/appGrid.ts — the
-// lone-box (R4) bin-pack reads it. Change the two together.
+// The JS mirror of this formula is `frameContentPx` in src/grid/appGridLayout.ts.
+// Since #854 the app reads no width (R4 packs spans) and only tests use it;
+// ultrawide-frame.test.ts keeps the two in step.
 export const CONTENT_WIDTH = 'mx-auto max-w-[max(1536px,92vw)] px-4';

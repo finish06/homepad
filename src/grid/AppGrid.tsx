@@ -42,15 +42,13 @@ import {
 import {
   boxesFromData,
   boxFloorCss,
-  boxWidthPx,
   contentMaxPx,
   favoritesBox,
-  frameContentPx,
   DEFAULT_WIDTH,
   isCategoryBox,
   isFavoritesBox,
   moveCategory,
-  rowFillCounts,
+  spanRowCounts,
   SPANS,
   type Box,
 } from './appGridLayout';
@@ -100,55 +98,6 @@ const SPAN_LABEL: Record<(typeof SPANS)[number], { glyph: string; name: string }
   6: { glyph: '½', name: 'Half width' },
   12: { glyph: '1', name: 'Full width' },
 };
-
-// SPEC-pane-fill-reflow (Phase 1, R4) / SPEC-ultrawide-fluid-frame (Phase 1b) —
-// the shared CONTENT_WIDTH frame is `max-w-[max(1536px,92vw)] px-4` (layout.ts):
-// capped at 1536px on standard desktops, fluid 92vw on wider monitors. Lone-box
-// detection bin-packs the boxes' --w floors into that width via frameContentPx
-// (src/appGrid.ts), the JS mirror of the CSS token.
-
-// useViewportWidth tracks window.innerWidth so the width selector can offer a
-// --w that would render off-screen as DISABLED (A1 D-3). The ≤640px mobile
-// behavior itself is pure CSS now (D-4) — no JS width cap is needed.
-// #842 — box floors are CSS now (boxFloorCss), so this width no longer sizes
-// a box. It decides only which boxes are alone in their row (R4).
-function readViewportWidth(): number {
-  return document.documentElement.clientWidth || window.innerWidth || 1024;
-}
-
-function useViewportWidth(): number {
-  // Gitea #446 (Gracie, QA on the 12-col PR): the CSS frame is sized from the
-  // document's clientWidth — the viewport MINUS the vertical scrollbar — while
-  // window.innerWidth includes it. Sizing span floors from innerWidth made two
-  // half-span boxes 15px too wide for the row at 1440px whenever a scrollbar
-  // was present, so they wrapped one per row and keyboard DnD lost its
-  // neighbours. Read the same width the CSS gets. jsdom reports clientWidth 0,
-  // hence the innerWidth fallback (tests drive innerWidth).
-  const [vw, setVw] = useState(readViewportWidth);
-  useEffect(() => {
-    const onResize = () => setVw(readViewportWidth());
-    window.addEventListener('resize', onResize);
-    // #446 part 2 — clientWidth alone is not enough: the vertical scrollbar (which
-    // is what makes clientWidth < innerWidth) appears AFTER mount — the boxes
-    // render, the page grows past one screen, the scrollbar claims its ~15px — and
-    // that fires NO window resize. So the mount-time sample is the PRE-scrollbar
-    // width, the boxes keep the too-wide floor, and each wraps to its own row (the
-    // exact symptom, verified in the real Chromium sidecar: floor stuck at 696 until
-    // a synthetic resize dropped it to 688). Observe the document element so the
-    // layout-driven clientWidth change re-floors the boxes; it also fires once on
-    // observe (reconciling the mount value) and covers plain window resizes.
-    let ro: ResizeObserver | undefined;
-    if (typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(onResize);
-      ro.observe(document.documentElement);
-    }
-    return () => {
-      window.removeEventListener('resize', onResize);
-      ro?.disconnect();
-    };
-  }, []);
-  return vw;
-}
 
 // SPEC-group-header-collapse §3.5 — the collapse set's helpers.
 const NO_IDS: ReadonlySet<string> = new Set();
@@ -253,7 +202,6 @@ export default function AppGrid({
   // aria-live announcement for the drag-to-reorder a11y path (mirrors the old
   // Catalog category reorder — §10/A7).
   const [announce, setAnnounce] = useState('');
-  const viewportWidth = useViewportWidth();
   const gridTheme = useResolvedTheme();
   // v21 — the tile whose edit modal is open (with the pencil that opened it, for
   // focus return, AC-013), plus a small imperative toast for Save success/error
@@ -989,7 +937,6 @@ export default function AppGrid({
       <GridSkeleton
         shape={cachedShape}
         density={density}
-        viewportWidth={viewportWidth}
         isAdmin={isAdmin}
         dashboardEmpty={dashboardEmpty}
       />
@@ -997,11 +944,10 @@ export default function AppGrid({
   }
 
   // R4 — mark boxes alone in their visual row so BoxCard lifts their cap to 100%.
-  // Bin-pack the boxes' --w floors into the current .app-grid content width; a row
-  // of one is a lone box. Recomputes on viewportWidth + boxes changes (both already
-  // drive re-render), so it tracks resizes and width-selector edits live.
-  const contentWidth = frameContentPx(viewportWidth);
-  const rowCounts = rowFillCounts(viewBoxes.map((b) => boxWidthPx(b.width, contentWidth)), contentWidth);
+  // A row is full when its spans add up to 12 (spanRowCounts, #854); a row of one
+  // is a lone box. No width goes in, so the answer is the browser's at any width,
+  // and a width-selector edit re-renders it.
+  const rowCounts = spanRowCounts(viewBoxes.map((b) => b.width));
   const loneById = new Map(viewBoxes.map((b, i) => [b.id, rowCounts[i] === 1]));
   // Edit Dashboard is admin-only + client-ephemeral (a reload returns to view
   // mode). Only REAL category boxes rearrange; the synthetic Uncategorized box
@@ -1162,14 +1108,12 @@ function boxFlexStyle(span: number, count: number, lone: boolean): React.CSSProp
 function GridSkeleton({
   shape,
   density,
-  viewportWidth,
   isAdmin,
   dashboardEmpty,
 }: {
   // The cached shape, or null when there is none (missing, bad, another user's).
   shape: GridShape | null;
   density: TileDensity;
-  viewportWidth: number;
   isAdmin: boolean;
   dashboardEmpty: boolean;
 }) {
@@ -1181,9 +1125,7 @@ function GridSkeleton({
   const shown: GridShape = dashboardEmpty
     ? { boxes: (shape?.boxes ?? []).filter((b) => !b.favorites).map((b) => ({ ...b, count: 0 })) }
     : (shape ?? FALLBACK_SHAPE);
-  const contentWidth = frameContentPx(viewportWidth);
-  const floors = shown.boxes.map((b) => boxWidthPx(b.span, contentWidth));
-  const rowCounts = rowFillCounts(floors, contentWidth);
+  const rowCounts = spanRowCounts(shown.boxes.map((b) => b.span));
   // An empty box draws its real line, unseen, so a line that wraps in a narrow
   // box wraps here too. The admin's line carries a button, except while
   // admin-empty shows; a shape whose every box is empty is taken as that case
@@ -1199,8 +1141,8 @@ function GridSkeleton({
       <div className="app-grid" data-density={density} aria-hidden="true">
         {shown.boxes.map((b, i) => {
           const hasApps = b.count > 0;
-          // #773 — the floor is CSS (boxFlexStyle): `floors` (from the
-          // mount-time width) only decides which boxes are alone in their row.
+          // #773 — the floor is CSS (boxFlexStyle); #854 — which boxes are
+          // alone in their row comes from the spans, as in the loaded grid.
           const style = boxFlexStyle(b.span, b.count, rowCounts[i] === 1);
           return (
             <section

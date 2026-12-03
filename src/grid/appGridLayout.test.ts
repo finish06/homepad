@@ -8,11 +8,13 @@ import {
   contentMaxPx,
   DEFAULT_WIDTH,
   FAVORITES_BOX_ID,
+  frameContentPx,
   favoritesBox,
   isCategoryBox,
   isFavoritesBox,
   moveCategory,
   rowFillCounts,
+  spanRowCounts,
   SPANS,
   type Box,
 } from './appGridLayout';
@@ -135,6 +137,47 @@ describe('rowFillCounts (R4 lone-box detection)', () => {
 
   it('returns [] for no boxes', () => {
     expect(rowFillCounts([], 1504)).toEqual([]);
+  });
+});
+
+// #854 — R4 from spans alone. A box's floor is CSS (boxFloorCss): its span's
+// share of the row it sits in, less the gaps. So boxes share a row exactly
+// when their spans add up to 12 or less, whatever the row's width. No width
+// read in JS (stale before a classic scrollbar appears) goes into the result.
+describe('spanRowCounts (R4 lone-box detection by spans, #854)', () => {
+  it('fills a row up to 12 columns, then wraps', () => {
+    expect(spanRowCounts([6, 6])).toEqual([2, 2]);
+    expect(spanRowCounts([6, 6, 6])).toEqual([2, 2, 1]);
+    expect(spanRowCounts([4, 4, 4, 3])).toEqual([3, 3, 3, 1]);
+    expect(spanRowCounts([3, 3, 6, 12, 3])).toEqual([3, 3, 3, 1, 1]);
+    // 3 + 4 = 7; a 6 would make 13, so it starts the next row.
+    expect(spanRowCounts([3, 4, 6])).toEqual([2, 2, 1]);
+  });
+
+  it('marks a full-width box, a single box and no boxes', () => {
+    expect(spanRowCounts([12, 6])).toEqual([1, 1]);
+    expect(spanRowCounts([3])).toEqual([1]);
+    expect(spanRowCounts([])).toEqual([]);
+  });
+
+  it('snaps an off-scale width to its span first, as the floor does', () => {
+    expect(spanRowCounts([7, 6])).toEqual([2, 2]); // 7 snaps to 6
+    expect(spanRowCounts([11, 3])).toEqual([1, 1]); // 11 snaps to 12
+  });
+
+  // The pixel pack this replaces gives the same answer at every real width,
+  // so dropping the width changes no layout; it only stops depending on when
+  // the width was read.
+  it('agrees with the pixel-floor pack at every frame width from 320px to 3840px', () => {
+    const seqs: number[][] = [[]];
+    for (let len = 0; len < 4; len++)
+      for (const s of seqs.filter((q) => q.length === len)) for (const span of SPANS) seqs.push([...s, span]);
+    for (let vw = 320; vw <= 3840; vw += 7) {
+      const c = frameContentPx(vw);
+      const bySpans = seqs.map((spans) => spanRowCounts(spans));
+      const byPixels = seqs.map((spans) => rowFillCounts(spans.map((s) => boxWidthPx(s, c)), c));
+      expect(bySpans, `at ${vw}px`).toEqual(byPixels);
+    }
   });
 });
 

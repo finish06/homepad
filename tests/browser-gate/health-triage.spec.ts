@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { test, expect } from './fixtures';
 import { INFO_OFF, INFO_ON, downFor, mockWidgets, slowAt, type ServiceRow } from './widgetMocks';
@@ -445,6 +446,16 @@ test.describe('tab order matches screen order (AC-029, TC-024)', () => {
 // behind it, so a hairline pass is a pass on some backdrops only. Raised to
 // light .68 and dark chip label .60; each must now clear 4.8:1 on the pixels
 // beside it, at every width.
+// The widest viewport at which the clock shows no date at all: the
+// `@media (max-width: …)` in glance.css that hides .glance-date-short (the long
+// date is already hidden below 1024px).
+const NO_DATE_MAX_PX = (() => {
+  const css = readFileSync(resolve(process.cwd(), 'src/app/glance.css'), 'utf8');
+  const m = css.match(/@media\s*\(max-width:\s*(\d+)px\)\s*\{[^@]*?\.glance-date-short[^{]*\{\s*display:\s*none/);
+  if (!m) throw new Error('glance.css: no @media (max-width) that hides .glance-date-short');
+  return Number(m[1]);
+})();
+
 test.describe('muted text clears AA with room, pixel-sampled (#776)', () => {
   const cases = {
     light: ['.health-chip-label', '.glance-date:not([hidden])', '.glance-credit'],
@@ -480,8 +491,11 @@ test.describe('muted text clears AA with room, pixel-sampled (#776)', () => {
           }
           return out;
         }, [...cases[scheme]]);
-        // Every case that shows at this width was measured.
-        expect(texts.length).toBeGreaterThan(0);
+        // #854 — every case that shows at this width was found and measured;
+        // a selector that matched nothing used to pass without a check. At
+        // NO_DATE_MAX_PX and below the clock shows no date, so that case drops out.
+        const shown = cases[scheme].filter((sel) => width > NO_DATE_MAX_PX || !sel.startsWith('.glance-date'));
+        expect(texts.map((t) => t.sel)).toEqual(shown);
         for (const t of texts) {
           const bgs = await Promise.all(t.samples.map(([x, y]) => pixel(page, x, y)));
           const worst = Math.min(

@@ -13,7 +13,8 @@ import { FRAME_FLUID_VW, FRAME_MAX_PX, FRAME_PAD_PX, frameContentPx } from '../.
 //
 // jsdom has no layout, so this file guards the two halves of the contract that
 // must stay in lock-step: the CSS token (layout.ts) and its JS mirror
-// (frameContentPx in appGrid.ts, which the R4 lone-box bin-pack reads).
+// (frameContentPx in appGridLayout.ts; since #854 only tests read it, to
+// check the R4 span pack against the pixel one at real widths).
 
 describe('CONTENT_WIDTH token is the fluid frame (SPEC-ultrawide-fluid-frame)', () => {
   it('keeps the 1536px floor and grows as 92vw — one max() token, still centered', () => {

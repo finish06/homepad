@@ -104,13 +104,40 @@ export function rowFillCounts(floors: number[], contentWidth: number, gap: numbe
   return counts;
 }
 
+// #854 — R4 from spans alone. Each box's floor is CSS (boxFloorCss): its span's
+// share of the row it sits in, less the gaps, so a row of spans adding up to
+// 12 fills it exactly and one more box of any span wraps. That holds at every
+// width, so the pack needs no width: a 12-column row with no gaps between
+// spans. A width read in JS was read at mount, before a classic scrollbar
+// appears, and could call a box alone when the browser did not wrap it.
+// appGridLayout.test.ts checks this matches the pixel pack at every width.
+export function spanRowCounts(spans: number[]): number[] {
+  const counts: number[] = [];
+  let start = 0;
+  let used = 0;
+  const close = (end: number) => counts.push(...Array<number>(end - start).fill(end - start));
+  spans.forEach((w, i) => {
+    const span = clampWidth(w);
+    if (i > start && used + span > COLUMNS) {
+      close(i);
+      start = i;
+      used = 0;
+    }
+    used += span;
+  });
+  close(spans.length);
+  return counts;
+}
+
 // SPEC-ultrawide-fluid-frame (Phase 1b) — the JS mirror of the CONTENT_WIDTH
 // frame (src/layout.ts: `max-w-[max(1536px,92vw)] px-4`). The frame caps at
 // 1536px on standard desktops and grows fluidly as 92vw beyond ~1670px, so big
 // monitors (2560/3840) use their width instead of a fixed centered island.
 // frameContentPx returns the INNER width the `.app-grid` flex rows pack into
-// (frame minus the px-4 padding) — the R4 lone-box bin-pack reads it. Keep in
-// lock-step with the CSS token; ultrawide-frame.test.ts guards the pairing.
+// (frame minus the px-4 padding). Since #854 the app reads no width (R4 packs
+// spans), so only tests use it: to check the span pack against the pixel one at
+// real widths. Keep in lock-step with the CSS token; ultrawide-frame.test.ts
+// guards the pairing.
 export const FRAME_MAX_PX = 1536;
 export const FRAME_FLUID_VW = 0.92;
 export const FRAME_PAD_PX = 32;
