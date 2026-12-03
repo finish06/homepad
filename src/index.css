@@ -102,6 +102,10 @@
   /* DARK surface / glass / status tokens (§3.4–3.8). */
   --v-txt: rgba(255, 255, 255, 0.93);
   --v-muted: rgba(255, 255, 255, 0.54);
+  /* #776 — .54 read 4.3–4.5:1 on the health chip fill. The chip label uses
+     this instead; light has no override and falls back to --v-muted. Change
+     the two together. */
+  --v-muted-chip: rgba(255, 255, 255, 0.6);
   --v-faint: rgba(255, 255, 255, 0.36);
   --v-up: #43d18e;
   --v-up-strong: #43d18e;
@@ -377,7 +381,8 @@
   /* #843 — from 640px the clock is a 33px time, a 2px gap and a 19.5px date
      (glance.css: 22px and 13px at line-height 1.5), plus 32px of padding and
      a 2px border: 88.5px. The slot holds that before the chunk draws, or the
-     row grows 4.5px on load and moves the health card and grid below it. */
+     row grows 4.5px on load and moves the health card and grid below it.
+     tests/infra/clock-slot-height-843.test.ts works it out from the CSS. */
   @media (min-width: 640px) {
     .widget--clock,
     .widget--weather {
@@ -661,11 +666,8 @@
     font-weight: 500;
     letter-spacing: 0.16em;
     text-transform: uppercase;
-    color: var(--v-muted);
-  }
-  /* #776 — dark --v-muted (.54) read 4.3–4.5:1 on the chip fill. */
-  .dark .health-chip-label {
-    color: rgba(255, 255, 255, 0.6);
+    /* #776 — dark sets --v-muted-chip (its --v-muted is too faint here). */
+    color: var(--v-muted-chip, var(--v-muted));
   }
   .health-chip[data-sev='up'] .health-chip-n { color: var(--v-up); }
   .health-chip[data-sev='down'] .health-chip-n { color: var(--v-down); }
@@ -1539,7 +1541,14 @@
     color: #6e6e6e;
   }
   /* #844 — with web search on, the short label below 700px, the long one
-     from there (LauncherTrigger.tsx). */
+     from there (LauncherTrigger.tsx).
+     #854 — this stays a viewport query. A container query would need the
+     pill (or a wrapper) to be a size container, and then its width could no
+     longer come from its label, which is how the header centres it (#774).
+     The header row's width does not say how much room the pill has either:
+     the right-hand cluster changes width with the user's role and menus. If
+     the cluster is wide at 700-760px, the long label truncates with an
+     ellipsis (#774) and never overlaps; the button's name is its aria-label. */
   .launcher-trigger-label-long {
     display: none;
   }

@@ -247,6 +247,40 @@ describe('AppGrid rendering', () => {
       expect(media.style.getPropertyValue('--floor')).toBe(floorFor(3));
     });
 
+    // #854 — which box is alone in its row comes from spans alone (6 + 6 fill
+    // a row; the third 6 wraps), never from a width read in JS. That width
+    // was read at mount, before a classic scrollbar appears, so the grid no
+    // longer reads it or listens for the window or the page changing size.
+    it('decides lone boxes from spans only, and reads no width (#854)', async () => {
+      vi.mocked(api.categories).mockResolvedValue([cat('c1', 'Media', 0, 6), cat('c2', 'Infra', 1, 6), cat('c3', 'Home', 2, 6)]);
+      vi.mocked(api.services).mockResolvedValue([svc('s1', 'Plex', 'c1'), svc('s2', 'Grafana', 'c2'), svc('s3', 'Hass', 'c3')]);
+      const caps = () => screen.getAllByTestId('app-grid-box').map((b) => b.style.getPropertyValue('--cap'));
+      const listen = vi.spyOn(window, 'addEventListener');
+      const RO = globalThis.ResizeObserver;
+      const observed: Element[] = [];
+      globalThis.ResizeObserver = class {
+        observe(el: Element) {
+          observed.push(el);
+        }
+        unobserve() {}
+        disconnect() {}
+      } as unknown as typeof ResizeObserver;
+      try {
+        for (const width of [390, 1440, 3840]) {
+          window.innerWidth = width;
+          const { unmount } = render(<AppGrid isAdmin />);
+          await screen.findByTestId('app-grid');
+          expect(caps(), `${width}px`).toEqual([capFor(6, 1), capFor(6, 1), '100%']);
+          unmount();
+        }
+        expect(listen.mock.calls.filter(([type]) => type === 'resize')).toEqual([]);
+        expect(observed).not.toContain(document.documentElement);
+      } finally {
+        globalThis.ResizeObserver = RO;
+        listen.mockRestore();
+      }
+    });
+
     it('does NOT lift a lone EMPTY box to 100% — it stays at floor (AC-R3-5 over R4)', async () => {
       vi.mocked(api.categories).mockResolvedValue([cat('c1', 'Media', 0, 3)]);
       vi.mocked(api.services).mockResolvedValue([]);
