@@ -344,7 +344,7 @@ describe('Edit a kid (UX §3)', () => {
     await ready();
     expect(kidServices).toHaveBeenCalledWith('k-maya');
     expect(screen.getByLabelText('Name')).toHaveValue('Maya');
-    expect(screen.getByRole('radio', { name: 'Teal' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Cyan' })).toBeChecked();
     expect(screen.getByTestId('kid-app-count')).toHaveTextContent('5 of 10');
     expect(screen.getByText(/apps maya can see/i)).toBeInTheDocument();
     // Sections with a ticked app start expanded; the rest collapsed.
@@ -373,7 +373,7 @@ describe('Edit a kid (UX §3)', () => {
     vi.mocked(updateKid).mockResolvedValue({ ok: true, status: 200, account: { ...MAYA, avatarColor: 'purple' } });
     const { onSaved, onClose } = renderEditor(MAYA);
     await ready();
-    await userEvent.click(screen.getByRole('radio', { name: 'Purple' }));
+    await userEvent.click(screen.getByRole('radio', { name: 'Violet' }));
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(updateKid).toHaveBeenCalledWith('k-maya', { avatarColor: 'purple' });
@@ -440,14 +440,14 @@ describe('Edit a kid (UX §3)', () => {
     renderEditor(MAYA);
     expect(await screen.findByText("Couldn't load Maya's apps. Close this and try again.")).toBeInTheDocument();
     expect(screen.queryByTestId('kid-checklist')).toBeNull();
-    await userEvent.click(screen.getByRole('radio', { name: 'Purple' }));
+    await userEvent.click(screen.getByRole('radio', { name: 'Violet' }));
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
   });
 
   it('a kid color outside the six swatches still shows as selected', async () => {
     renderEditor({ ...MAYA, avatarColor: 'yellow' });
     await ready();
-    expect(screen.getByRole('radio', { name: 'Yellow' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Lime' })).toBeChecked();
   });
 });
 

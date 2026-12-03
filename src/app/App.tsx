@@ -18,7 +18,7 @@ import { useUptimeDisplayPref } from './uptimeDisplayPref';
 import type { SettingsScope, SettingsSection } from '../library/SettingsPanel';
 import WidgetArea from './WidgetArea';
 import AttentionFilterBar from './AttentionFilterBar';
-import { findTileWrap } from '../lib/focusKeep';
+import { arrangeFocusTarget, findTileWrap } from '../lib/focusKeep';
 import type { HealthVerdict } from './StatusBar';
 import CommandLauncher from '../launcher/CommandLauncher';
 import { LauncherProvider, useLauncher } from '../launcher/launcher';
@@ -318,10 +318,23 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
     );
     // Arranging turned it off: focus belongs with the arrange controls (the
     // banner's Done, or the first box), not the health headline.
-    const done = root?.querySelector<HTMLElement>('[data-testid="exit-edit-mode"]');
-    const target = editMode ? (done ?? firstBox) : f === 'show-all' ? (sw ?? firstBox) : (headline ?? sw ?? firstBox);
+    const target = editMode ? arrangeFocusTarget(root) : f === 'show-all' ? (sw ?? firstBox) : (headline ?? sw ?? firstBox);
     target?.focus();
   }, [filterOn, editMode]);
+  // SPEC-design-system-v2-migration R3 — arranging started from the Gear's
+  // registry menu: the menu took focus as the item was chosen and gives it
+  // back to nobody, so it would land on <body>. Hand it to the arrange
+  // controls instead (Done, or the first box; #831), as the bar does above.
+  // Only for that path: arranging turned on any other way leaves focus alone
+  // (#869 review).
+  const arrangeFromGear = useRef(false);
+  useLayoutEffect(() => {
+    if (!editMode || !arrangeFromGear.current) return;
+    arrangeFromGear.current = false;
+    const at = document.activeElement;
+    if (at && at !== document.body && !at.closest('[data-slot="dropdown-menu-content"]')) return;
+    arrangeFocusTarget(mainRef.current)?.focus();
+  }, [editMode]);
   // Library browse + add-custom-app remain (service management, not layout),
   // lifted here so the header Gear can trigger them and their result flows into
   // the shared services context that AppGrid renders from.
@@ -514,6 +527,10 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
           user={user}
           editMode={editMode}
           onToggleEdit={() => setEditMode((e) => !e)}
+          onGearArrange={() => {
+            arrangeFromGear.current = true;
+            setEditMode((e) => !e);
+          }}
           onOpenLibrary={() => openBrowse(null)}
           onOpenCustomAppForm={() => setCustomFormOpen(true)}
           onOpenAdminSettings={() => {

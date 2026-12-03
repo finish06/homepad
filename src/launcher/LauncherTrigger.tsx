@@ -1,6 +1,8 @@
 import { useContext } from 'react';
 import { useLauncher } from './launcher';
 import { WidgetsInfoContext } from '../widgets/context';
+import { Button } from '@/components/ui/button';
+import { Kbd, KbdGroup } from '@/components/local/kbd';
 
 // v8 §4.2 — the on-screen launcher affordance, placed between the v7 wordmark
 // and the avatar (D6). Touch/mouse users (no keyboard) open the launcher here;
@@ -25,16 +27,19 @@ export default function LauncherTrigger() {
   const { open, openLauncher } = useLauncher();
   // SPEC-status-widgets UX §5 — while web search is on, the pill says so.
   const web = useContext(WidgetsInfoContext)?.search.enabled === true;
+  // SPEC-design-system-v2-migration R3 (U-6) — an outline button: the search
+  // glyph, the label, and the ⌘K hint as a decorative `kbd` (aria-hidden; the
+  // button carries aria-keyshortcuts; hidden on touch, DS AC-KB02/KB03).
   return (
-    <button
-      type="button"
+    <Button
+      variant="outline"
       data-testid="launcher-trigger"
       onClick={openLauncher}
       aria-haspopup="dialog"
       aria-expanded={open}
       aria-keyshortcuts="Meta+K Control+K"
       aria-label="Open quick launcher"
-      className="launcher-trigger min-w-[44px]"
+      className="launcher-trigger h-11 min-w-[44px] rounded-full px-3 text-muted-foreground hover:text-foreground sm:px-4"
     >
       <svg
         data-testid="launcher-trigger-glyph"
@@ -64,8 +69,10 @@ export default function LauncherTrigger() {
             'Search…'
           )}
         </span>
-        <kbd className="launcher-trigger-kbd flex-none">{isMac() ? '⌘K' : 'Ctrl K'}</kbd>
+        <KbdGroup className="flex-none">
+          <Kbd className="launcher-trigger-kbd">{isMac() ? '⌘K' : 'Ctrl K'}</Kbd>
+        </KbdGroup>
       </span>
-    </button>
+    </Button>
   );
 }

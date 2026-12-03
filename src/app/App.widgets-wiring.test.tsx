@@ -243,7 +243,8 @@ describe('My settings → Widgets save failure', () => {
   it('puts the switch back and shows "Couldn’t save — try again."', async () => {
     serve({ ...ADULT, hiddenWidgets: [] }, ON, [SONARR], 500);
     await boot();
-    fireEvent.click(screen.getByTestId('user-menu-trigger'));
+    fireEvent.click((await screen.findByTestId('user-menu-trigger')));
+    await screen.findByTestId('user-menu');
     fireEvent.click(await screen.findByTestId('menu-my-settings'));
     const sw = await screen.findByTestId('setting-widget-clock');
     expect(screen.getByTestId('widget-prefs-status')).toHaveTextContent('');
@@ -255,7 +256,8 @@ describe('My settings → Widgets save failure', () => {
     // Closing the panel clears it: reopened, it doesn't report an old failure.
     fireEvent.click(screen.getByTestId('settings-close'));
     await waitFor(() => expect(screen.queryByTestId('settings-widget-prefs')).not.toBeInTheDocument());
-    fireEvent.click(screen.getByTestId('user-menu-trigger'));
+    fireEvent.click((await screen.findByTestId('user-menu-trigger')));
+    await screen.findByTestId('user-menu');
     fireEvent.click(await screen.findByTestId('menu-my-settings'));
     expect(await screen.findByTestId('widget-prefs-status')).toBeEmptyDOMElement();
   });

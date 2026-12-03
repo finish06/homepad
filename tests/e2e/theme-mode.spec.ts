@@ -89,7 +89,7 @@ test.describe('v3 — theme control', () => {
 
     await page.getByTestId('theme-dark').click();
     await expect.poll(() => htmlIsDark(page)).toBe(true);
-    await expect(page.getByTestId('theme-dark')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('theme-dark')).toHaveAttribute('aria-checked', 'true');
 
     await page.getByTestId('theme-light').click();
     await expect.poll(() => htmlIsDark(page)).toBe(false);
@@ -107,7 +107,7 @@ test.describe('v3 — theme control', () => {
     await page.goto('/');
     await openMenu(page);
 
-    await expect(page.getByTestId('theme-system')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('theme-system')).toHaveAttribute('aria-checked', 'true');
     expect(await htmlIsDark(page)).toBe(false);
 
     // Flip the OS to dark — System re-resolves with no reload.

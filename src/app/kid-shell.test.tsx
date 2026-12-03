@@ -131,8 +131,11 @@ describe('Kid shell — what is removed (AC-008)', () => {
   it('calls nothing a kid session is refused (no 403 can surface)', async () => {
     const u = userEvent.setup();
     await bootKid();
-    await u.click(screen.getByTestId('user-menu-trigger'));
-    await u.click(screen.getByTestId('user-menu-trigger'));
+    // Open the kid's menu, then close it again.
+    await u.click((await screen.findByTestId('user-menu-trigger')));
+    await screen.findByTestId('user-menu');
+    await u.click((await screen.findByTestId('user-menu-trigger')));
+    await waitFor(() => expect(screen.queryByTestId('user-menu')).toBeNull());
     await u.click(screen.getByTestId('kid-favorites-toggle'));
     await u.click(screen.getAllByTestId('tile-favorite')[0]);
     expect(forbiddenCalls()).toEqual([]);
@@ -142,7 +145,7 @@ describe('Kid shell — what is removed (AC-008)', () => {
 describe('Kid shell — the user menu (K-2)', () => {
   it('the trigger shows the kid’s color dot and name', async () => {
     await bootKid();
-    const trigger = screen.getByTestId('user-menu-trigger');
+    const trigger = (await screen.findByTestId('user-menu-trigger'));
     expect(trigger).toHaveTextContent('Maya');
     expect(within(trigger).getByTestId('kid-dot')).toHaveAttribute('data-color', 'teal');
   });
@@ -150,7 +153,8 @@ describe('Kid shell — the user menu (K-2)', () => {
   it('Sign out returns to the normal login screen', async () => {
     const u = userEvent.setup();
     await bootKid();
-    await u.click(screen.getByTestId('user-menu-trigger'));
+    await u.click((await screen.findByTestId('user-menu-trigger')));
+    await screen.findByTestId('user-menu');
     await u.click(screen.getByRole('menuitem', { name: 'Sign out' }));
     expect(await screen.findByText('Sign in to your dashboard')).toBeInTheDocument();
     expect(api.logout).toHaveBeenCalledTimes(1);
@@ -249,7 +253,8 @@ describe('Kid shell — accessibility', () => {
   it('the kid header and open menu have no axe violations', async () => {
     const u = userEvent.setup();
     await bootKid();
-    await u.click(screen.getByTestId('user-menu-trigger'));
+    await u.click((await screen.findByTestId('user-menu-trigger')));
+    await screen.findByTestId('user-menu');
     const results = await axe(document.querySelector('header')!, {
       // Pre-existing: ThemeControl's role="group" inside role="menu" (see UserMenu.test).
       rules: { 'aria-required-children': { enabled: false } },
@@ -263,7 +268,7 @@ describe('AC-018 — adults see no change', () => {
     serve(ADULT);
     render(<App />);
     await screen.findAllByTestId('tool-link');
-    expect(screen.getByTestId('settings-gear')).toBeInTheDocument();
+    expect((await screen.findByTestId('settings-gear'))).toBeInTheDocument();
     expect(screen.getByTestId('alert-bell')).toBeInTheDocument();
     expect(screen.getByTestId('status-bar')).toBeInTheDocument();
     expect(screen.queryByTestId('kid-favorites-toggle')).toBeNull();

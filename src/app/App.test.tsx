@@ -111,7 +111,7 @@ describe('auth gate', () => {
     expect(screen.getByTestId('app-grid-stub')).toBeInTheDocument();
     // v7 §6: the email moved into the avatar menu; identity is still always
     // present via the trigger (its title carries the email per §8).
-    expect(screen.getByTestId('user-menu-trigger')).toHaveAttribute('title', USER.email);
+    expect((await screen.findByTestId('user-menu-trigger'))).toHaveAttribute('title', USER.email);
   });
 
   it('logs in and reveals the catalog', async () => {
@@ -186,6 +186,7 @@ describe('auth gate', () => {
 
     // v7 §6: Log out now lives inside the avatar menu.
     await user.click(await screen.findByTestId('user-menu-trigger'));
+    await screen.findByTestId('user-menu');
     await user.click(screen.getByTestId('menu-logout'));
 
     expect(await screen.findByRole('button', { name: /sign in/i })).toBeInTheDocument();
@@ -348,6 +349,8 @@ describe('v7 §6 — top bar declutter + user menu', () => {
   async function openMenu(user: ReturnType<typeof userEvent.setup>) {
     const trigger = await screen.findByTestId('user-menu-trigger');
     await user.click(trigger);
+    // Base UI's menu mounts its popup a tick after the press (R3).
+    await screen.findByTestId('user-menu');
     return trigger;
   }
 
@@ -363,7 +366,7 @@ describe('v7 §6 — top bar declutter + user menu', () => {
     expect(screen.queryByTestId('user-menu')).not.toBeInTheDocument();
     // #166 — the per-user settings gear (Arrange-mode entry point) IS a
     // deliberate always-visible bar control, shown to every logged-in user.
-    expect(screen.getByTestId('settings-gear')).toBeInTheDocument();
+    expect((await screen.findByTestId('settings-gear'))).toBeInTheDocument();
   });
 
   it('avatar derives real initials from the display name (Caleb Dunn → CD)', async () => {
@@ -389,8 +392,8 @@ describe('v7 §6 — top bar declutter + user menu', () => {
     expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     await user.click(trigger);
+    expect(await screen.findByTestId('user-menu')).toHaveAttribute('role', 'menu');
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByTestId('user-menu')).toHaveAttribute('role', 'menu');
   });
 
   it('menu carries identity, role, theme control, settings and logout for every user', async () => {
@@ -413,7 +416,8 @@ describe('v7 §6 — top bar declutter + user menu', () => {
     mockedMe.mockResolvedValue(ADMIN);
     render(<App />);
     await dropLoading();
-    await user.click(screen.getByTestId('settings-gear'));
+    await user.click((await screen.findByTestId('settings-gear')));
+    await screen.findByTestId('gear-menu');
     expect(screen.queryByTestId('gear-edit-tiles')).not.toBeInTheDocument();
     expect(screen.queryByTestId('gear-arrange')).not.toBeInTheDocument();
     expect(screen.getByTestId('gear-add-apps')).toBeInTheDocument();
@@ -521,6 +525,7 @@ describe('v7 §6 — top bar declutter + user menu', () => {
 describe('v3 — theme control (now in the avatar menu) (A1, A12)', () => {
   async function openMenu(user: ReturnType<typeof userEvent.setup>) {
     await user.click(await screen.findByTestId('user-menu-trigger'));
+    await screen.findByTestId('user-menu');
   }
 
   it('shows the three-option control for a logged-in user (A1)', async () => {
@@ -541,8 +546,10 @@ describe('v3 — theme control (now in the avatar menu) (A1, A12)', () => {
     render(<App />);
     await dropLoading();
     await openMenu(user);
-    expect(screen.getByTestId('theme-dark')).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByTestId('theme-system')).toHaveAttribute('aria-pressed', 'false');
+    // R3: the theme segment is menuitemradio items (DS AC-SG09), so the state
+    // is aria-checked, not aria-pressed.
+    expect(screen.getByTestId('theme-dark')).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByTestId('theme-system')).toHaveAttribute('aria-checked', 'false');
   });
 
   it('does NOT show the control on the pre-auth screen (A12)', async () => {
@@ -612,6 +619,8 @@ describe('v9.3 §7.3 — admin Settings modal wiring (A17)', () => {
   async function openMenu(user: ReturnType<typeof userEvent.setup>) {
     const trigger = await screen.findByTestId('user-menu-trigger');
     await user.click(trigger);
+    // Base UI's menu mounts its popup a tick after the press (R3).
+    await screen.findByTestId('user-menu');
   }
 
   it('admin sees an Admin settings menu item that opens the settings panel', async () => {
@@ -665,7 +674,8 @@ describe('v19 AC-012 — shared-catalog edit-mode banner (live app)', () => {
     // No banner at rest (view mode).
     expect(screen.queryByTestId('edit-mode-banner')).not.toBeInTheDocument();
     // Enter edit mode via the Gear.
-    await user.click(screen.getByTestId('settings-gear'));
+    await user.click((await screen.findByTestId('settings-gear')));
+    await screen.findByTestId('gear-menu');
     await user.click(screen.getByTestId('gear-edit-dashboard'));
     const banner = screen.getByTestId('edit-mode-banner');
     expect(banner).toHaveTextContent('Editing the shared catalog — changes affect all users');

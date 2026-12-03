@@ -26,9 +26,10 @@ test('WebKit pages paint without backdrop-filter or box-shadow from the first fr
   const tile = page.getByTestId('tool-link').first();
   await expect(tile).toBeVisible();
 
-  // SPEC-design-system-v2-migration R2: the top bar is the only glass (Caleb's
-  // decision 1), so the blur is read on the header; the shadow on a tile.
-  const filter = await page.locator('header').first().evaluate((el) => {
+  // SPEC-design-system-v2-migration R2/R3: the top bar is the only glass
+  // (Caleb's decision 1), so the blur is read on the bar inside the header
+  // (theme-base's `.glass`); the shadow on a tile.
+  const filter = await page.locator('header .glass').first().evaluate((el) => {
     const s = getComputedStyle(el);
     return s.backdropFilter || s.getPropertyValue('-webkit-backdrop-filter');
   });
@@ -78,6 +79,10 @@ async function placedByGlass(page: Page): Promise<string[]> {
       // Only while it stays that small: a skip link that grows on focus counts.
       const box = el.getBoundingClientRect();
       if (el.classList.contains('sr-only') && box.width <= 1 && box.height <= 1) continue;
+      // SPEC-design-system-v2-migration R3 — beside an open registry menu, Base
+      // UI adds visually hidden spans (clip-path inset(50%), at most 1px): the
+      // focus guards that catch Tab and the aria-owns holder. Nothing to place.
+      if (getComputedStyle(el).clipPath === 'inset(50%)' && box.width <= 1 && box.height <= 1) continue;
       const s = getComputedStyle(el);
       const placed = s.position === 'absolute' || s.position === 'fixed';
       const stacked = s.position !== 'static' && s.zIndex !== 'auto';

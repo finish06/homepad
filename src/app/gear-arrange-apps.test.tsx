@@ -37,7 +37,8 @@ function renderHeader(role: 'admin' | 'member' = 'admin') {
 }
 
 const openGear = async () => {
-  await userEvent.click(screen.getByTestId('settings-gear'));
+  await userEvent.click((await screen.findByTestId('settings-gear')));
+  await screen.findByTestId('gear-menu');
   return screen.getByTestId('gear-menu');
 };
 
@@ -92,14 +93,15 @@ describe('gear menu — "Arrange apps" (AC-007..AC-011)', () => {
       />
       </LauncherProvider>,
     );
-    await userEvent.click(screen.getByTestId('settings-gear'));
+    await userEvent.click((await screen.findByTestId('settings-gear')));
+    await screen.findByTestId('gear-menu');
     await userEvent.click(screen.getByTestId('gear-edit-dashboard'));
     expect(onToggleEdit).toHaveBeenCalled();
   });
 
   it('AC-009 — neither the gear trigger nor the menu is still named "Edit dashboard"', async () => {
     renderHeader('admin');
-    const trigger = screen.getByTestId('settings-gear');
+    const trigger = (await screen.findByTestId('settings-gear'));
     expect(trigger.getAttribute('aria-label')).not.toMatch(/Edit dashboard/i);
     const menu = await openGear();
     expect(menu.getAttribute('aria-label')).not.toMatch(/Edit dashboard/i);

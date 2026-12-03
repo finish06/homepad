@@ -29,6 +29,17 @@ function renderMenu(
 
 async function open() {
   await userEvent.click(screen.getByTestId('user-menu-trigger'));
+  await screen.findByTestId('user-menu');
+}
+
+// SPEC-design-system-v2-migration R3 — the registry menu (Base UI) moves focus
+// to the first item when it is opened from the keyboard (Enter on the
+// trigger), and to the menu itself when it is opened with a pointer, as the
+// ARIA menu-button pattern allows. The arrow-key tests open it the keyboard way.
+async function openByKeyboard(user: ReturnType<typeof userEvent.setup>) {
+  screen.getByTestId('user-menu-trigger').focus();
+  await user.keyboard('{Enter}');
+  await screen.findByTestId('user-menu');
 }
 
 // `a` precedes `b` in document order.
@@ -53,9 +64,10 @@ describe('v18 A1/A10 — My Dashboard section (admin)', () => {
     const label = screen.getByTestId('menu-my-dashboard-section');
     expect(label).toBeInTheDocument();
     expect(label).toHaveTextContent(/my dashboard/i);
-    // Muted personal style, not the amber administration style.
-    expect(label).toHaveClass('menu-section-label');
-    expect(label).not.toHaveClass('menu-administration-section');
+    // Muted personal style (the registry menu label), not the amber
+    // administration style (R3: classes, not the legacy .menu-* rules).
+    expect(label).toHaveClass('text-muted-foreground');
+    expect(label).not.toHaveClass('text-warning-text');
     // It precedes the Go to my dashboard item; the old menu-edit is gone (v18).
     expect(precedes(label, screen.getByTestId('menu-go-dashboard'))).toBe(true);
     expect(screen.queryByTestId('menu-edit')).not.toBeInTheDocument();
@@ -72,7 +84,7 @@ describe('v18 A2 — Administration section (admin)', () => {
     const admin = screen.getByTestId('menu-administration-section');
     expect(admin).toBeInTheDocument();
     expect(admin).toHaveTextContent(/administration/i);
-    expect(admin).toHaveClass('menu-administration-section');
+    expect(admin).toHaveClass('text-warning-text');
 
     const go = screen.getByTestId('menu-go-dashboard');
     const settings = screen.getByTestId('menu-admin-settings');
@@ -242,9 +254,9 @@ describe('v12 A12 — dark theme labels', () => {
     await open();
     const my = screen.getByTestId('menu-my-dashboard-section');
     const admin = screen.getByTestId('menu-administration-section');
-    expect(my).toHaveClass('menu-section-label');
-    expect(my).not.toHaveClass('menu-administration-section');
-    expect(admin).toHaveClass('menu-administration-section');
+    expect(my).toHaveClass('text-muted-foreground');
+    expect(my).not.toHaveClass('text-warning-text');
+    expect(admin).toHaveClass('text-warning-text');
   });
 });
 
@@ -292,21 +304,21 @@ describe('OQ-1 (a) — My settings is reachable by every user', () => {
   });
 });
 
-// SPEC-ui-quick-wins AC-010 / AC-011 — the user menu's arrow keys now come from
-// the shared hook (src/ui/useMenuKeys.ts) the Gear menu uses: ArrowDown/Up wrap,
-// Home/End jump. The Appearance theme group is a role="group" reached by Tab
-// and stays out of the arrow order.
+// SPEC-ui-quick-wins AC-010 / AC-011 — ArrowDown/Up wrap, Home/End jump.
+// SPEC-design-system-v2-migration R3: the registry menu owns the keys, and the
+// Appearance theme segment is a row of menuitemradio items (DS AC-SG09), so
+// the arrows walk it too: System, Light, Dark come first.
 describe('AC-010 / AC-011 — user menu arrow keys', () => {
   const ids = () => document.activeElement?.getAttribute('data-testid');
 
-  it('ArrowDown/ArrowUp walk the menu items and wrap at both ends', async () => {
+  it('ArrowDown/ArrowUp walk the menu items', async () => {
     const user = userEvent.setup();
     renderMenu(ADMIN);
-    await open();
-    expect(ids()).toBe('menu-go-dashboard');
-    await user.keyboard('{ArrowUp}');
-    expect(ids()).toBe('menu-logout');
-    await user.keyboard('{ArrowDown}');
+    await openByKeyboard(user);
+    expect(ids()).toBe('theme-system');
+    // The wrap at both ends is Base UI's (loopFocus), which needs real layout;
+    // tests/browser-gate/ui-quick-wins-725.spec.ts (AC-010) asserts it.
+    await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
     expect(ids()).toBe('menu-go-dashboard');
     await user.keyboard('{ArrowDown}');
     expect(ids()).toBe('menu-my-settings');
@@ -317,22 +329,27 @@ describe('AC-010 / AC-011 — user menu arrow keys', () => {
   it('Home and End go to the first and last item', async () => {
     const user = userEvent.setup();
     renderMenu(USER);
-    await open();
+    await openByKeyboard(user);
     await user.keyboard('{End}');
     expect(ids()).toBe('menu-logout');
     await user.keyboard('{Home}');
-    expect(ids()).toBe('menu-go-dashboard');
+    expect(ids()).toBe('theme-system');
   });
 
-  it('the theme group is never reached by an arrow key', async () => {
+  // DS AC-SG04 / SG09 — the theme items are menuitemradio, in one radio
+  // group, and say their position ("Light, 2 of 3").
+  it('the theme segment items are menuitemradio items with their position', async () => {
     const user = userEvent.setup();
     renderMenu(USER);
-    await open();
-    const theme = screen.getByTestId('theme-control');
-    for (let i = 0; i < 8; i++) {
-      await user.keyboard('{ArrowDown}');
-      expect(theme.contains(document.activeElement)).toBe(false);
-    }
+    await openByKeyboard(user);
+    const items = ['theme-system', 'theme-light', 'theme-dark'].map((id) => screen.getByTestId(id));
+    items.forEach((el, i) => {
+      expect(el).toHaveAttribute('role', 'menuitemradio');
+      expect(el).toHaveAttribute('aria-posinset', String(i + 1));
+      expect(el).toHaveAttribute('aria-setsize', '3');
+    });
+    await user.keyboard('{ArrowDown}');
+    expect(ids()).toBe('theme-light');
   });
 });
 

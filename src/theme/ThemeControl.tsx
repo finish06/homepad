@@ -1,23 +1,29 @@
 import { useState } from 'react';
 import type { ThemePref } from '../api';
+import { MenuSegment } from '@/components/local/segment';
 import { useTheme } from './theme';
 
-// v3 theme control — a three-segment System / Light / Dark switch for the header
-// user menu. Renders for every logged-in user (personalization, not admin-gated,
-// unlike the v2 Edit toggle). A segmented control (not a two-state toggle)
-// because "System" must be explicitly selectable. Selecting a segment is
-// optimistic: useTheme().setPref applies the surface immediately, fires
-// PATCH /api/me, and rolls back with an inline error on failure.
+// v3 theme control — System / Light / Dark for the account menu, for every
+// signed-in user. "System" must be selectable, so it is a three-way choice, not
+// a toggle. Selecting is optimistic: useTheme().setPref applies the surface at
+// once, fires PATCH /api/me, and rolls back with an inline error on failure.
+//
+// SPEC-design-system-v2-migration R3: a segment of menuitemradio items inside
+// the account dropdown (DS spec AC-SG09; src/components/local/segment.tsx).
+// When System is chosen, what the OS resolves to is said beside the label, not
+// inside the segment: a hint appearing inside the selected item made it grow
+// (spec §3.1, AC-D03).
 
-const SEGMENTS: { value: ThemePref; label: string }[] = [
-  { value: 'system', label: 'System' },
-  { value: 'light', label: 'Light' },
-  { value: 'dark', label: 'Dark' },
+const OPTIONS: { value: ThemePref; label: string; testId: string }[] = [
+  { value: 'system', label: 'System', testId: 'theme-system' },
+  { value: 'light', label: 'Light', testId: 'theme-light' },
+  { value: 'dark', label: 'Dark', testId: 'theme-dark' },
 ];
 
 export default function ThemeControl() {
   const { pref, os, setPref } = useTheme();
   const [error, setError] = useState(false);
+  const resolved = os === 'dark' ? 'Dark' : 'Light';
 
   async function choose(next: ThemePref) {
     setError(false);
@@ -26,40 +32,20 @@ export default function ThemeControl() {
   }
 
   return (
-    <div
-      data-testid="theme-control"
-      role="group"
-      // When System is active, hint what the OS is currently resolving to so the
-      // user understands why the surface looks the way it does ("System · Dark").
-      aria-label={`Theme${pref === 'system' ? ` (System · ${os === 'dark' ? 'Dark' : 'Light'})` : ''}`}
-      className="inline-flex items-center rounded-lg border border-neutral-200 p-0.5 dark:border-neutral-700"
-    >
-      {SEGMENTS.map((seg) => {
-        const active = pref === seg.value;
-        return (
-          <button
-            key={seg.value}
-            type="button"
-            data-testid={`theme-${seg.value}`}
-            aria-pressed={active}
-            onClick={() => choose(seg.value)}
-            className={`inline-flex min-h-[44px] items-center justify-center rounded-md px-2.5 py-1 text-xs font-medium transition ${
-              active
-                ? 'bg-(--accent-ui) text-(--accent-ui-ink)'
-                : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800'
-            }`}
-          >
-            {seg.label}
-            {active && seg.value === 'system' && (
-              <span className="ml-1 opacity-80" data-testid="theme-system-hint">
-                · {os === 'dark' ? 'Dark' : 'Light'}
-              </span>
-            )}
-          </button>
-        );
-      })}
+    <div data-testid="theme-control" className="flex flex-col gap-1">
+      <MenuSegment
+        label={`Theme${pref === 'system' ? ` (System · ${resolved})` : ''}`}
+        value={pref}
+        options={OPTIONS}
+        onValueChange={(v) => void choose(v)}
+      />
+      {/* Always rendered, so the menu doesn't change height when System is
+          picked; empty for Light and Dark. */}
+      <span data-testid="theme-system-hint" className="min-h-4 px-1 text-xs text-muted-foreground">
+        {pref === 'system' ? `System is ${resolved} now` : ''}
+      </span>
       {error && (
-        <span data-testid="theme-error" role="alert" className="ml-2 text-xs text-red-600">
+        <span data-testid="theme-error" role="alert" className="px-1 text-xs text-danger-text">
           Couldn’t save
         </span>
       )}

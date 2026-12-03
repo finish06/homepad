@@ -10,6 +10,7 @@
 @source "../index.html";
 @import "./styles/homelab-base.css";
 @import "./styles/hp-aliases.css";
+@import "./styles/hp-identity.css";
 @import "./styles/hp-legacy-floor.css";
 @import "./styles/hp-compat.css";
 @import "@fontsource-variable/inter/wght-italic.css";
@@ -717,39 +718,6 @@
   }
 
   /* §6.2 Avatar trigger — 34×34 gradient circle, white initials, auth ring. */
-  .user-avatar {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    border-radius: 9999px;
-    background: linear-gradient(135deg, var(--accent-mid), var(--accent-3));
-    color: var(--on-accent);
-    font-weight: 700;
-    font-size: 14px;
-    box-shadow:
-      0 0 0 2px #fff,
-      0 0 0 4px color-mix(in srgb, var(--accent-3) 35%, transparent),
-      0 4px 10px -2px color-mix(in srgb, var(--accent-3) 50%, transparent);
-    transition:
-      transform 0.18s ease,
-      box-shadow 0.25s ease,
-      background 0.4s ease;
-  }
-  .user-avatar:hover {
-    transform: translateY(-1px);
-    box-shadow:
-      0 0 0 2px #fff,
-      0 0 0 4px color-mix(in srgb, var(--accent-3) 50%, transparent),
-      0 6px 14px -2px color-mix(in srgb, var(--accent-3) 60%, transparent);
-  }
-  .dark .user-avatar {
-    box-shadow:
-      0 0 0 2px #0e1117,
-      0 0 0 4px color-mix(in srgb, var(--accent-3) 35%, transparent),
-      0 4px 10px -2px color-mix(in srgb, var(--accent-3) 50%, transparent);
-  }
 
   /* §6.3 Dropdown — 248px, right-aligned under the avatar, menu shadow. */
   .user-menu {
@@ -782,44 +750,10 @@
 
   /* v18 — the Gear dropdown. Same card chrome as .user-menu (tokens, shadow,
      dark variant), narrower min-width, right-aligned under the gear. */
-  .gear-menu {
-    position: absolute;
-    top: calc(100% + 6px);
-    right: 0;
-    z-index: 50;
-    min-width: 200px;
-    padding: 6px;
-    /* R2 — the design system's popover surface; it flips with .dark. */
-    color: var(--popover-foreground);
-    background: var(--popover);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    box-shadow:
-      0 18px 40px -12px rgba(16, 24, 40, 0.28),
-      0 0 0 1px rgba(15, 23, 42, 0.03);
-    animation: user-menu-in 0.14s ease;
-  }
 
   /* v18 — trailing checkmark on an active toggle item (Arrange/Edit tiles). */
-  .menu-check {
-    margin-left: auto;
-    opacity: 0.9;
-    color: #4f46e5;
-  }
-  .dark .menu-check {
-    color: #c7d2fe;
-  }
 
   /* §6.3.1 Identity — email + role pill. */
-  .user-menu-email {
-    font-size: 13px;
-    font-weight: 650;
-    color: #0f172a;
-    word-break: break-all;
-  }
-  .dark .user-menu-email {
-    color: #f1f5f9;
-  }
   .role-pill {
     display: inline-block;
     margin-top: 5px;
@@ -848,14 +782,6 @@
   }
 
   /* §6.3.3 Appearance group label. */
-  .menu-label {
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: #94a3b8;
-    padding: 8px 12px 3px;
-  }
 
   /* §6.3 Menu item — base row + danger (logout) variant + leading icon. */
   .menu-item {
@@ -893,72 +819,19 @@
   .dark .menu-item-danger:hover {
     background: rgba(225, 29, 72, 0.12);
   }
-  .menu-icon {
-    flex: none;
-    width: 16px;
-    height: 16px;
-    opacity: 0.8;
-  }
 
   /* v12 §4.1 D2 — My Dashboard section label. Personal section, all users —
      same muted/uppercase style as .menu-label; amber stays reserved for the
      Administration section. */
-  .menu-section-label {
-    padding: 8px 12px 3px;
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: #94a3b8;
-  }
 
   /* v12 §4.1 D4 — Administration section divider in the UserMenu (rename of the
      v11 .menu-admin-section). Mirrors .menu-label's pattern, tinted amber to
      signal global/admin scope; now only ever sits above genuinely global
      controls (D3). */
-  .menu-administration-section {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 8px 12px 3px;
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: #d97706; /* amber-600 */
-  }
-  .dark .menu-administration-section {
-    color: #fbbf24; /* amber-400 */
-  }
 
   /* v11 §4.1 — tiny per-item scope tag (personal / global). */
-  .menu-scope-tag {
-    margin-left: auto;
-    font-size: 9px;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: #9aa3b8;
-    padding: 1px 5px;
-    border-radius: 4px;
-    background: rgba(15, 23, 42, 0.05);
-  }
-  .menu-scope-tag--global {
-    color: #b45309; /* amber-700 */
-    background: #fffbeb; /* amber-50 */
-  }
-  .dark .menu-scope-tag--global {
-    color: #fcd34d; /* amber-300 */
-    background: rgba(251, 191, 36, 0.12);
-  }
 
   /* v11 §4.1 D4 — non-admin "your dashboard is your settings" note. */
-  .menu-dashboard-note {
-    padding: 8px 12px 6px;
-    font-size: 11px;
-    color: #9aa3b8;
-    line-height: 1.4;
-  }
 
   /* v11 §4.4 D6 — edit-mode contextual banner; #149 adds inline exit button. */
   .edit-mode-banner {
@@ -1046,12 +919,6 @@
 
   /* §2 Motion — disable transforms under prefers-reduced-motion, keep opacity. */
   @media (prefers-reduced-motion: reduce) {
-    .user-avatar {
-      transition: box-shadow 0.25s ease;
-    }
-    .user-avatar:hover {
-      transform: none;
-    }
     .user-menu {
       animation-name: user-menu-fade;
     }
@@ -1281,30 +1148,6 @@
      icon-only on phones (the hint span is `hidden sm:flex`). Built from v7
      hairline/faint tokens; hover raises the hairline + a faint accent tint. */
   /* §4.1 ⌘K trigger — a v15 glass control pill (≥44px hit area, §6.3). */
-  .launcher-trigger {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 44px;
-    padding: 6px 12px;
-    border: 1px solid var(--v-brd);
-    border-radius: var(--r-pill);
-    background: var(--v-glass2);
-    color: var(--v-muted);
-    transition:
-      border-color 0.18s ease,
-      background 0.18s ease,
-      color 0.18s ease;
-  }
-  .launcher-trigger:hover {
-    border-color: color-mix(in srgb, var(--accent-3) 40%, var(--v-brd));
-    background: color-mix(in srgb, var(--accent-3) 8%, var(--v-glass2));
-    color: var(--v-txt);
-  }
-  .launcher-trigger:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 2px var(--accent-ui);
-  }
   .launcher-trigger-glyph {
     flex: none;
     width: 16px;
@@ -1342,19 +1185,6 @@
   /* #97 — a keycap, not a category chip. Neutral surface + a full hairline
      border whose thicker bottom edge (and faint drop shadow) give the key its
      raised, physical depth — no accent tint, so it no longer reads as a chip. */
-  .launcher-trigger-kbd {
-    font-size: 11px;
-    font-weight: 600;
-    color: #64748b;
-    background: #ffffff;
-    border: 1px solid rgba(15, 23, 42, 0.14);
-    border-bottom-width: 2px;
-    border-radius: 5px;
-    padding: 1px 6px;
-    min-width: 18px;
-    text-align: center;
-    box-shadow: 0 1px 0 rgba(15, 23, 42, 0.05);
-  }
 
   /* §2 — dark theme. Reuses the v7 dark surfaces/tokens; no new palette. */
   .dark .launcher-input-row {
@@ -1385,40 +1215,13 @@
   .dark .launcher-footer {
     border-top-color: rgba(255, 255, 255, 0.07);
   }
-  .dark .launcher-trigger {
-    border-color: rgba(255, 255, 255, 0.1);
-    /* #189 light fix darkened the resting glyph/placeholder to #6e6e6e for AA on
-       white; on the dark ground that reads too dim, so keep the original light
-       gray (clean at ~7:1 on near-black) here. */
-    color: #9aa3b8;
-  }
-  .dark .launcher-trigger:hover {
-    border-color: color-mix(in srgb, var(--accent-ui) 45%, transparent);
-    background: color-mix(in srgb, var(--accent-3) 12%, transparent);
-  }
   /* #97 — keycap on dark surfaces: faint raised key, no accent tint. */
-  .dark .launcher-trigger-kbd {
-    color: #aab2c5;
-    background: rgba(255, 255, 255, 0.04);
-    border-color: rgba(255, 255, 255, 0.14);
-    box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4);
-  }
 
   /* #127 — mobile tap targets. On phones (<640px) the search trigger collapses
      to an icon-only ~34px button and the avatar is 34px — both below the 44px
      WCAG-2.5.5/Apple-HIG minimum. Pad the interactive area (flex-centred, so the
      glyph stays put) without touching desktop, where the trigger is a wide pill
      and bumping the avatar would visibly resize it. */
-  @media (max-width: 639px) {
-    .launcher-trigger {
-      min-height: 44px;
-      min-width: 44px;
-    }
-    .user-avatar {
-      min-height: 44px;
-      min-width: 44px;
-    }
-  }
 
   /* §2 Motion — reduced-motion disables the launcher open transforms, keeping
      the opacity fades only (same rule as the v7 menu/tiles). */
@@ -1434,58 +1237,6 @@
   /* ── v17 Alert History — header bell + unread badge and the history overlay.
      The panel reuses .launcher-overlay/.launcher-panel chrome; only the bell,
      badge, header bar and event rows are new. ── */
-  .alert-bell {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    /* #182 — >=44px touch target (was 36×36, below the design-system minimum).
-       The 19px glyph stays centered; only the at-rest-invisible hover halo and
-       the hit box grow. */
-    width: 44px;
-    height: 44px;
-    border-radius: 9999px;
-    color: #475069;
-    background: transparent;
-    transition: background-color 0.12s ease, color 0.12s ease;
-  }
-  .alert-bell:hover {
-    background: #f4f5fb;
-    color: #1f2533;
-  }
-  .alert-bell-glyph {
-    width: 19px;
-    height: 19px;
-  }
-  .alert-bell-badge {
-    position: absolute;
-    /* anchored to the glyph's top-right corner inside the larger (44px) hit box */
-    top: 6px;
-    right: 6px;
-    min-width: 16px;
-    height: 16px;
-    padding: 0 4px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 9999px;
-    background: #ef4444;
-    color: #fff;
-    font-size: 10px;
-    font-weight: 700;
-    line-height: 1;
-    box-shadow: 0 0 0 2px #fff;
-  }
-  .dark .alert-bell {
-    color: #aab2c5;
-  }
-  .dark .alert-bell:hover {
-    background: rgba(255, 255, 255, 0.06);
-    color: #e6e9f2;
-  }
-  .dark .alert-bell-badge {
-    box-shadow: 0 0 0 2px #0e1117;
-  }
 
   /* AC-011 — fixed header, internally-scrolling body, clamped height. */
   .alert-history-panel {
@@ -2353,45 +2104,6 @@
 
   /* SPEC-kid-accounts UX §5 — the kid shell: "◉ Maya ▾" as the menu trigger,
      the dot in the menu identity, and the empty state. */
-  .kid-menu-trigger {
-    gap: 8px;
-    padding: 0 12px 0 10px;
-    border-radius: 9999px;
-    font-size: 14px;
-    font-weight: 650;
-    color: #0f172a;
-  }
-  .kid-menu-trigger:hover {
-    background: rgba(15, 23, 42, 0.05);
-  }
-  .dark .kid-menu-trigger {
-    color: #e6e9f2;
-  }
-  .dark .kid-menu-trigger:hover {
-    background: rgba(255, 255, 255, 0.06);
-  }
-  .kid-menu-name {
-    max-width: 12ch;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .kid-menu-caret {
-    font-size: 11px;
-    opacity: 0.6;
-  }
-  .kid-dot {
-    flex: none;
-    width: 14px;
-    height: 14px;
-    border-radius: 9999px;
-    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.12);
-  }
-  .kid-menu-identity {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
   .kid-empty {
     padding: 15vh 16px;
     text-align: center;
@@ -5273,16 +4985,16 @@
     }
   }
 
-  /* SPEC-design-system-v2-migration R1 — the active gear's tint. In CSS, not a
-     Tailwind arbitrary value: Tailwind 4 compiles bg-[color-mix(…)] with a
-     bare var(--accent-ui) fallback outside @supports, so a browser without
-     color-mix drew the gear's icon on its own colour. Here an old browser just
-     drops the declaration (Tailwind 3's behaviour): no tint, icon visible.
-     R3 replaces the gear. */
-  .gear-active {
-    background-color: color-mix(in srgb, var(--accent-ui) 12%, transparent);
-    /* R2 — a glyph is text: --link (>=4.5:1 on every ground). */
-    color: var(--link);
+  /* R3 — the floating top bar is theme-base's .glass. For people who ask for
+     less transparency it goes solid: --card, no blur or saturate, an opaque
+     --border rim (R2 did the same for the bar with utilities). */
+  @media (prefers-reduced-transparency: reduce) {
+    .glass {
+      background: var(--card);
+      border-color: var(--border);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
   }
 }
 

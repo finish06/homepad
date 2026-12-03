@@ -3,14 +3,99 @@
   "theme": "utility",
   "accent": "indigo",
   "items": {
+    "alert": {
+      "files": {
+        "src/components/ui/alert.tsx": "a8f6aaceb262e1a09672e382c8e53fb2f42c9616843db6ccffb8d10540b41212"
+      }
+    },
+    "badge": {
+      "files": {
+        "src/components/ui/badge.tsx": "82360613f99df6800c589c7e9479494d92e8d1540c26ce6132c9a84eb4e6023d"
+      }
+    },
+    "button": {
+      "files": {
+        "src/components/ui/button.tsx": "037a236a206cc9a97c8456a4d4a9299844e66a2e788ab66f4a4ef88545243ae7"
+      }
+    },
+    "card": {
+      "files": {
+        "src/components/ui/card.tsx": "09155004744bdecd56b859b313f375684e29df1646af917258a76339dcc32f5c"
+      }
+    },
+    "checkbox": {
+      "files": {
+        "src/components/ui/checkbox.tsx": "253da87eb7c5853aface417b3a858b741ced576e74899b58dfdd6cdfc865ccaf"
+      }
+    },
+    "dialog": {
+      "files": {
+        "src/components/ui/dialog.tsx": "d8534f6dae7a7baa2e4ab1569256c8a2f755f00d8b7b0c8d1109439b80348152"
+      }
+    },
+    "dropdown-menu": {
+      "files": {
+        "src/components/ui/dropdown-menu.tsx": "4fa39cf35d51e78e5b178bf561e4603a69d8d2d0c8bc16be43270c5ce693af47"
+      }
+    },
     "ds-lock": {
       "files": {
         "scripts/ds-lock.mjs": "e30bd2f2bff79912ff072c1b2e00e75191a3c50ab04ec9c60080ea0003434ff2"
       }
     },
+    "empty": {
+      "files": {
+        "src/components/ui/empty.tsx": "95f744bcb74c6a02329e6f935b96630c711b7e9e1064ae49054cfd1e099e2eab"
+      }
+    },
+    "field": {
+      "files": {
+        "src/components/ui/field.tsx": "205ef3c77fc0a7d97272345250b2ed86b60c835dca7098abf5291b8cd4e0bbfe"
+      }
+    },
+    "input": {
+      "files": {
+        "src/components/ui/input.tsx": "892a297c4656e741661660d05c71e3065416ce54ed3240717c539ea550dc85d3"
+      }
+    },
+    "label": {
+      "files": {
+        "src/components/ui/label.tsx": "e65fd6db2c3711ce32d69e4f40db863f07b339b19bd2a880998f57424736610e"
+      }
+    },
+    "sheet": {
+      "files": {
+        "src/components/ui/sheet.tsx": "bbff465d354576f7efdd11262121de8604b8ebc28b7740182d9159bc6fb40f9e"
+      }
+    },
+    "skeleton": {
+      "files": {
+        "src/components/ui/skeleton.tsx": "418a2304ca2a09270288c08e8f21ed1a01de565c6d0d42ab66deb2842ada636f"
+      }
+    },
+    "spinner": {
+      "files": {
+        "src/components/ui/spinner.tsx": "1b811468994c2fe0b15cf0c1400edef96ee272a3840c0b81d17214a0fb75d77a"
+      }
+    },
+    "switch": {
+      "files": {
+        "src/components/ui/switch.tsx": "6d1b6e97cd6be86a9b3ed83e30260dc396bc64325159e5fe5e17211f1cba662b"
+      }
+    },
+    "tabs": {
+      "files": {
+        "src/components/ui/tabs.tsx": "22fa88a5523355a98d10d9605f15644a50717b8371beef69d2e05849c1cbdde3"
+      }
+    },
     "theme-base": {
       "files": {
         "src/styles/homelab-base.css": "4405e04912dc77380ebd98e9bcaeddb94daed6327cd92ac6ecc2d3f8644c746a"
+      }
+    },
+    "tooltip": {
+      "files": {
+        "src/components/ui/tooltip.tsx": "5bf0c57c6242171ba6092c38d2a9d7c222f9366a4684bc78731821007e477d0c"
       }
     },
     "utils": {

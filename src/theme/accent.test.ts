@@ -17,10 +17,12 @@ describe('the eight avatar colour ids', () => {
     expect(ACCENTS.map((a) => a.id)).toEqual(['blue', 'teal', 'green', 'yellow', 'orange', 'red', 'pink', 'purple']);
   });
 
-  it('each has a label and a hex swatch', () => {
+  // R3 (#869 review): no hex swatch any more; a person's colour is the
+  // identity hue (identity-colours.test), so only the hue's name is here.
+  it('each has a label and no v15 swatch', () => {
     for (const a of ACCENTS) {
       expect(a.label.length).toBeGreaterThan(0);
-      expect(a.swatch).toMatch(/^#[0-9a-f]{6}$/i);
+      expect(a).not.toHaveProperty('swatch');
     }
   });
 });

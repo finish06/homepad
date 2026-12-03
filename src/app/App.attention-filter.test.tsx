@@ -193,7 +193,8 @@ describe('"Show only these" (AC-014, AC-015, TC-012)', () => {
     serve(ADMIN, fleet());
     await boot();
     fireEvent.click(toggle());
-    fireEvent.click(screen.getByTestId('settings-gear'));
+    fireEvent.click((await screen.findByTestId('settings-gear')));
+    await screen.findByTestId('gear-menu');
     fireEvent.click(await screen.findByTestId('gear-edit-dashboard'));
     await waitFor(() => expect(screen.queryByTestId('attention-filter-banner')).toBeNull());
     expect(screen.queryByTestId('health-attention-only')).toBeNull();
@@ -205,7 +206,8 @@ describe('"Show only these" (AC-014, AC-015, TC-012)', () => {
     serve(ADMIN, fleet());
     await boot();
     fireEvent.click(toggle());
-    fireEvent.click(screen.getByTestId('user-menu-trigger'));
+    fireEvent.click((await screen.findByTestId('user-menu-trigger')));
+    await screen.findByTestId('user-menu');
     fireEvent.click(await screen.findByTestId('menu-my-settings'));
     fireEvent.click(await screen.findByTestId('setting-widget-health'));
     await waitFor(() => expect(screen.queryByTestId('widget-health')).toBeNull());
@@ -217,7 +219,7 @@ describe('"Show only these" (AC-014, AC-015, TC-012)', () => {
     serve(ADMIN, fleet());
     await boot();
     fireEvent.click(toggle());
-    const gear = screen.getByTestId('settings-gear');
+    const gear = (await screen.findByTestId('settings-gear'));
     gear.focus();
     await poll(fleet({ sonarr: 'UP', radarr: 'UP' }));
     await waitFor(() => expect(said()).toBe('Everything is back up. Showing all apps.'));
@@ -261,7 +263,8 @@ describe('arranging and locate (review of #797)', () => {
     fireEvent.click(toggle());
     const showAll = screen.getByRole('button', { name: 'Show all apps' });
     showAll.focus();
-    fireEvent.click(screen.getByTestId('settings-gear'));
+    fireEvent.click((await screen.findByTestId('settings-gear')));
+    await screen.findByTestId('gear-menu');
     const item = await screen.findByTestId('gear-edit-dashboard');
     showAll.focus();
     fireEvent.click(item);
@@ -278,7 +281,8 @@ describe('arranging and locate (review of #797)', () => {
     await boot();
     fireEvent.click(toggle());
     const showAll = screen.getByRole('button', { name: 'Show all apps' });
-    fireEvent.click(screen.getByTestId('settings-gear'));
+    fireEvent.click((await screen.findByTestId('settings-gear')));
+    await screen.findByTestId('gear-menu');
     const item = await screen.findByTestId('gear-edit-dashboard');
     showAll.focus();
     fireEvent.click(item);
@@ -290,7 +294,8 @@ describe('arranging and locate (review of #797)', () => {
   it('a chip pressed while arranging scrolls to the tile and leaves focus on the chip', async () => {
     serve(ADMIN, fleet());
     await boot();
-    fireEvent.click(screen.getByTestId('settings-gear'));
+    fireEvent.click((await screen.findByTestId('settings-gear')));
+    await screen.findByTestId('gear-menu');
     fireEvent.click(await screen.findByTestId('gear-edit-dashboard'));
     await screen.findByTestId('edit-mode-banner');
     const chip = screen.getByRole('button', { name: /^Go to Sonarr/ });

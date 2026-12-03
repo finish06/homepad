@@ -48,7 +48,8 @@ describe('App — the Accounts menu item', () => {
     const u = userEvent.setup();
     render(<App />);
     await screen.findByTestId('app-grid-stub');
-    await u.click(screen.getByTestId('user-menu-trigger'));
+    await u.click((await screen.findByTestId('user-menu-trigger')));
+    await screen.findByTestId('user-menu');
     await u.click(screen.getByTestId('menu-accounts'));
     const panel = await screen.findByTestId('settings-panel-stub');
     expect(panel).toHaveAttribute('data-scope', 'admin');
@@ -60,10 +61,12 @@ describe('App — the Accounts menu item', () => {
     const u = userEvent.setup();
     render(<App />);
     await screen.findByTestId('app-grid-stub');
-    await u.click(screen.getByTestId('user-menu-trigger'));
+    await u.click((await screen.findByTestId('user-menu-trigger')));
+    await screen.findByTestId('user-menu');
     await u.click(screen.getByTestId('menu-accounts'));
     await u.click(await screen.findByTestId('settings-panel-close'));
-    await u.click(screen.getByTestId('user-menu-trigger'));
+    await u.click((await screen.findByTestId('user-menu-trigger')));
+    await screen.findByTestId('user-menu');
     await u.click(screen.getByTestId('menu-admin-settings'));
     expect(await screen.findByTestId('settings-panel-stub')).toHaveAttribute('data-initial', '');
   });
