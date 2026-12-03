@@ -295,9 +295,9 @@ export default function LibraryBrowse({
               <label
                 key={opt.id}
                 className={
-                  'relative inline-flex min-h-[44px] cursor-pointer items-center rounded-full border px-4 text-sm font-medium transition has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[color:var(--accent-ui)] ' +
+                  'relative inline-flex min-h-[44px] cursor-pointer items-center rounded-full border px-4 text-sm font-medium transition has-focus-visible:ring-2 has-focus-visible:ring-(--accent-ui) ' +
                   (show === opt.id
-                    ? 'border-[color:var(--accent-ui)] bg-[color:var(--accent-ui)] text-[color:var(--accent-ui-ink)]'
+                    ? 'border-(--accent-ui) bg-(--accent-ui) text-(--accent-ui-ink)'
                     : 'border-neutral-300 text-neutral-700 hover:bg-neutral-100 dark:border-neutral-600 dark:text-neutral-200 dark:hover:bg-neutral-800')
                 }
               >

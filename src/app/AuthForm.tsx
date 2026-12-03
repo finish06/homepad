@@ -241,7 +241,7 @@ export default function AuthForm({ onAuthed, ssoError }: { onAuthed: (u: User) =
             aria-pressed={showPassword}
             onMouseDown={(e) => e.preventDefault()}
             onClick={togglePassword}
-            className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center rounded-lg text-[color:var(--v-muted)] outline-none transition hover:text-[color:var(--v-txt)] focus-visible:text-[color:var(--v-txt)] focus-visible:ring-2 focus-visible:ring-[color:var(--accent-ui)]"
+            className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center rounded-lg text-(--v-muted) outline-hidden transition hover:text-(--v-txt) focus-visible:text-(--v-txt) focus-visible:ring-2 focus-visible:ring-(--accent-ui)"
           >
             <span className="sr-only">{showPassword ? 'Hide password' : 'Show password'}</span>
             <EyeIcon off={showPassword} />

@@ -96,7 +96,7 @@ export default function UserMenu({
         // #182 — the trigger box carries the >=44px touch target; the §6.2
         // 34×34 gradient disc lives on the inner span so the visual token is
         // unchanged while the hit area meets the design-system minimum.
-        className={`flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent-ui)]${
+        className={`flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full outline-hidden focus-visible:ring-2 focus-visible:ring-(--accent-ui)${
           isKid ? ' kid-menu-trigger' : ''
         }`}
       >

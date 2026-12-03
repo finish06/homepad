@@ -17,7 +17,7 @@ import { describe, expect, it } from 'vitest';
 const read = (p: string) => postcss.parse(readFileSync(resolve(process.cwd(), p), 'utf8'));
 const index = read('src/index.css');
 const glance = read('src/app/glance.css');
-const preflight = read('node_modules/tailwindcss/src/css/preflight.css');
+const preflight = read('node_modules/tailwindcss/preflight.css');
 
 // The value of `prop` in the last rule for `selector` outside any @media, or,
 // with `media`, inside an @media whose params match it.

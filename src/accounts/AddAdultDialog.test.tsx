@@ -245,15 +245,23 @@ describe('the link, once (UX §3.3)', () => {
     const copy = await screen.findByRole('button', { name: 'Copy link' });
     // user-event's setup() swaps in its own clipboard stub; put the spy back.
     setSecure(true);
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+    // A frozen clock (no shouldAdvanceTime): wall time spent polling must not
+    // move it toward the 2s reset (#867 review). The copy is async, so flush
+    // its promise inside act with a zero-length advance, then read.
+    vi.useFakeTimers();
     await act(async () => {
       fireEvent.click(copy);
+      await vi.advanceTimersByTimeAsync(0);
     });
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith(LINK);
     expect(screen.getByRole('button', { name: 'Copied' })).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Copied');
     await act(async () => {
-      vi.advanceTimersByTime(2100);
+      await vi.advanceTimersByTimeAsync(1900);
+    });
+    expect(screen.getByRole('button', { name: 'Copied' })).toBeInTheDocument();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(200);
     });
     expect(screen.getByRole('button', { name: 'Copy link' })).toBeInTheDocument();
   });

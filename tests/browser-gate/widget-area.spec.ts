@@ -447,6 +447,31 @@ test.describe('motion and transparency (AC-026)', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await open(page, 1440);
     await expect(page.getByTestId('glance-time')).toBeVisible();
+    // theme-base ends every animation and transition at 0.01ms under reduced
+    // motion (DS spec AC-R4; SPEC-design-system-v2-migration AC-R1-7). That
+    // rule would hide a widget animation with no reduced-motion rule of its
+    // own, so take exactly that one rule out and check homepad's rules as
+    // before. Fails if the rule is not found, so the check cannot go vacuous.
+    const removed = await page.evaluate(() => {
+      let n = 0;
+      const walk = (owner: CSSStyleSheet | CSSGroupingRule) => {
+        const list = owner.cssRules;
+        for (let i = list.length - 1; i >= 0; i--) {
+          const r = list[i];
+          if (
+            r instanceof CSSMediaRule &&
+            r.conditionText.includes('prefers-reduced-motion') &&
+            /animation-duration:\s*0\.01ms\s*!important/.test(r.cssText)
+          ) {
+            owner.deleteRule(i);
+            n++;
+          } else if ('cssRules' in r) walk(r as CSSGroupingRule);
+        }
+      };
+      for (const sheet of Array.from(document.styleSheets)) walk(sheet);
+      return n;
+    });
+    expect(removed).toBe(1);
     const moving = await page.evaluate(() =>
       Array.from(document.querySelectorAll('[data-testid="widget-area"] *'))
         .map((el) => getComputedStyle(el))

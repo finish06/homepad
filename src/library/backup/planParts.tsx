@@ -1,4 +1,4 @@
-import { forwardRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode, type Ref } from 'react';
 import type { Plan, PlanItem } from './transferApi';
 import { codeCopy, fieldWords } from '../importCopy';
 
@@ -163,18 +163,29 @@ export function groupCounts(items: PlanItem[]): string {
 
 // UX §7 — the step line is part of the heading's accessible name ("Restore from
 // backup, step 2 of 3"); the heading takes focus on every step change.
-export const StepHeading = forwardRef<HTMLHeadingElement, { id: string; title: string; step: number; extra?: string }>(
-  function StepHeading({ id, title, step, extra }, ref) {
-    return (
-      <h2 ref={ref} id={id} tabIndex={-1} className="library-title bi-title" aria-label={`${title}, step ${step} of 3`}>
-        {title}
-        <span className="bi-step" aria-hidden="true">
-          Step {step} of 3{extra ? ` · ${extra}` : ''}
-        </span>
-      </h2>
-    );
-  },
-);
+// React 19 passes `ref` as a prop (no forwardRef).
+export function StepHeading({
+  id,
+  title,
+  step,
+  extra,
+  ref,
+}: {
+  id: string;
+  title: string;
+  step: number;
+  extra?: string;
+  ref?: Ref<HTMLHeadingElement>;
+}) {
+  return (
+    <h2 ref={ref} id={id} tabIndex={-1} className="library-title bi-title" aria-label={`${title}, step ${step} of 3`}>
+      {title}
+      <span className="bi-step" aria-hidden="true">
+        Step {step} of 3{extra ? ` · ${extra}` : ''}
+      </span>
+    </h2>
+  );
+}
 
 // The discard confirm (the ServiceForm/KidEditor dirty-close pattern).
 export function DiscardStrip({ question, onKeep, onDiscard }: { question: string; onKeep: () => void; onDiscard: () => void }) {

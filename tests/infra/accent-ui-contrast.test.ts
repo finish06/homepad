@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { readTokenCss } from '../../src/test/tokenCss';
 import { describe, expect, it } from 'vitest';
 import { ACCENTS } from '../../src/theme/accent';
 
@@ -10,7 +11,9 @@ import { ACCENTS } from '../../src/theme/accent';
 // the stylesheet the way the cascade does and measures them. An accent added
 // to ACCENTS without passing tokens fails here (Kare 4).
 
-const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+// SPEC-design-system-v2-migration R1: the v15 token blocks moved to
+// src/styles/hp-tokens.css; the rules stay in index.css.
+const css = readTokenCss().replace(/\/\*[\s\S]*?\*\//g, '');
 
 // Kare's measured box composites (#820): the rendered glass box per mode.
 const BOX = { light: '#eaeef4', dark: '#131623' } as const;
@@ -122,10 +125,10 @@ describe('SPEC-accent-ui — --accent-ui tokens are safe for every accent in bot
     }
   });
 
-  it.each(ACCENTS.map((a) => a.id))('AC-001: %s light uses the §4.1 value; dark uses its --accent', (accent) => {
+  it.each(ACCENTS.map((a) => a.id))('AC-001: %s light uses the §4.1 value; dark uses its --hp-accent (was --accent)', (accent) => {
     expect(value(tokens(accent, 'light'), '--accent-ui').toLowerCase()).toBe(LIGHT_UI[accent]);
     const dark = tokens(accent, 'dark');
-    expect(value(dark, '--accent-ui')).toBe(value(dark, '--accent'));
+    expect(value(dark, '--accent-ui')).toBe(value(dark, '--hp-accent'));
   });
 
   it.each(cases)('AC-002: %s / %s ring is >=3:1 against the box (#820)', (accent, mode) => {
@@ -196,7 +199,7 @@ describe('SPEC-accent-ui — --accent-ui tokens are safe for every accent in bot
   it.each(cases)('AC-002: %s / %s selected changelog label is >=4.5:1 on its tint', (accent, mode) => {
     const ui = value(tokens(accent, mode), '--accent-ui');
     const d = mode === 'dark';
-    const rule = changelog.match(new RegExp(`${d ? '\\.dark ' : '(?:^|\\n)'}\\.changelog-version-btn\\.is-selected\\s*\\{([^}]*)\\}`));
+    const rule = changelog.match(new RegExp(`${d ? '\\.dark ' : '(?:^|\\n)[ \\t]*'}\\.changelog-version-btn\\.is-selected\\s*\\{([^}]*)\\}`));
     expect(rule).not.toBeNull();
     const pct = Number(rule![1].match(/background:\s*color-mix\(in srgb, var\(--accent-ui\) (\d+)%, transparent\)/)![1]) / 100;
     const a = hex(ui);

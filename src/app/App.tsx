@@ -135,8 +135,10 @@ export default function App() {
   // 401 on the next poll, "Sign out and continue" on a link screen), the grid
   // shape it leaves is that user's: remove it. Only on a signed-in → signed-out
   // change, never on boot (user is null before /api/me answers).
+  // A layout effect, so the clear lands before the sign-in screen paints
+  // (React 19 runs a passive effect after it; #865 review).
   const hadUser = useRef(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (hadUser.current && !user) clearShapeCache();
     hadUser.current = !!user;
   }, [user]);

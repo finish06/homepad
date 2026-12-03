@@ -53,4 +53,20 @@ export default tseslint.config(
       'no-empty': ['error', { allowEmptyCatch: true }],
     },
   },
+  {
+    // SPEC-design-system-v2-migration — the design-system scripts are Node ES
+    // modules: ds-lock.mjs (a registry file, kept byte-identical by the drift
+    // check), the CI checks around it, and the capture diff, whose page
+    // snippets also run in the browser.
+    files: ['scripts/**/*.mjs'],
+    languageOptions: {
+      globals: {
+        process: 'readonly', console: 'readonly', Buffer: 'readonly',
+        setTimeout: 'readonly', clearTimeout: 'readonly',
+        URL: 'readonly', fetch: 'readonly', Headers: 'readonly', AbortSignal: 'readonly',
+        Image: 'readonly', ImageData: 'readonly', OffscreenCanvas: 'readonly', FileReader: 'readonly',
+      },
+    },
+    rules: { 'no-empty': ['error', { allowEmptyCatch: true }] },
+  },
 );

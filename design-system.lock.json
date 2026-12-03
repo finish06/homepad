@@ -1,0 +1,23 @@
+{
+  "registry": "v2.1.0",
+  "theme": "utility",
+  "accent": "indigo",
+  "items": {
+    "ds-lock": {
+      "files": {
+        "scripts/ds-lock.mjs": "e30bd2f2bff79912ff072c1b2e00e75191a3c50ab04ec9c60080ea0003434ff2"
+      }
+    },
+    "theme-base": {
+      "files": {
+        "src/styles/homelab-base.css": "4405e04912dc77380ebd98e9bcaeddb94daed6327cd92ac6ecc2d3f8644c746a"
+      }
+    },
+    "utils": {
+      "files": {
+        "src/lib/utils.ts": "7c8c3dfc0cdd370d44932828eb067ef771c8fe7996693221d5d4b90af6d54f2d"
+      }
+    }
+  },
+  "ejected": []
+}

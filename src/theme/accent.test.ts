@@ -1,5 +1,4 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readTokenCss } from '../test/tokenCss';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   ACCENTS,
@@ -20,7 +19,9 @@ import {
 // .app-surface blobs read). jsdom sets the attribute fine; the pixels are the
 // browser gate + Kare's live review.
 
-const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+// SPEC-design-system-v2-migration R1: the v15 token blocks moved to
+// src/styles/hp-tokens.css; the rules stay in index.css.
+const css = readTokenCss();
 
 // Self-contained in-memory localStorage: some jsdom builds expose a partial
 // Storage, so the suite brings its own rather than depending on the host's.
@@ -75,7 +76,7 @@ describe('index.css declares a token block per accent', () => {
   it('has a [data-theme="…"] block for each accent with accent + field vars', () => {
     for (const a of ACCENTS) {
       const block = css.match(new RegExp(`\\[data-theme="${a.id}"\\][^{]*\\{([^}]*)\\}`))?.[1] ?? '';
-      expect(block, `expected a [data-theme="${a.id}"] block`).toContain('--accent:');
+      expect(block, `expected a [data-theme="${a.id}"] block`).toContain('--hp-accent:'); // --accent until R1 (v2 owns that name)
       expect(block).toContain('--accent-3:');
       // The ambient-field blob triplets the .app-surface reads (glass-v2 contract).
       expect(block).toContain('--accent-1:');

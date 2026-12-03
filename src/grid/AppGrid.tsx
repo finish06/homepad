@@ -1044,7 +1044,7 @@ export default function AppGrid({
       {/* v21 — Save success / error toast (AC-014/015). Bottom-right, auto-dismiss;
           same visual family as the cap5 status toasts. */}
       {toast && (
-        <div className="fixed bottom-4 right-4 z-[60] pointer-events-none">
+        <div className="fixed bottom-4 right-4 z-60 pointer-events-none">
           <div
             role={TOAST_KINDS[toast.kind].live === 'off' ? undefined : 'status'}
             aria-live={TOAST_KINDS[toast.kind].live}

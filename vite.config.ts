@@ -1,8 +1,10 @@
 /// <reference types="vitest/config" />
 import { execSync } from 'child_process';
 import { readFileSync } from 'fs';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 import { TEST_TIMEOUT_MS } from './src/test/asyncTimeout';
 
 // v15 — version badge. Both values are injected at build time so the footer can
@@ -36,6 +38,9 @@ if (envSha && envSha !== 'dev') {
 export default defineConfig({
   plugins: [
     react(),
+    // SPEC-design-system-v2-migration R1 — Tailwind 4 through its Vite plugin
+    // (no PostCSS config, no tailwind.config); src/index.css is the entry.
+    tailwindcss(),
     // Release awareness — emit /version.json alongside the bundle. It carries
     // the SAME version/sha pair baked into the JS via `define`, but as a
     // fetchable file nginx serves with no-store, so a long-lived tab can ask
@@ -56,6 +61,11 @@ export default defineConfig({
       },
     },
   ],
+  // `@/` → src/, the alias the registry components import through
+  // (components.json aliases).
+  resolve: {
+    alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+  },
   define: {
     __APP_VERSION__: JSON.stringify(appVersion),
     __GIT_SHA__: JSON.stringify(gitSha),

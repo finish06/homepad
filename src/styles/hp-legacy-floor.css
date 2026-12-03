@@ -1,0 +1,27 @@
+/* SPEC-design-system-v2-migration R1 — the strangler line for theme-base's
+   coarse-pointer 44px floor (homelab-base.css, @layer base).
+
+   homepad's legacy controls already meet 44px on touch, each by its own design:
+   a 34px ★ with a 44px hit area drawn by a pseudo-element, a 44px tap target
+   around the small Open-Meteo credit that leaves the line alone, segments that
+   fill their field. The floor would resize those boxes, move them into their
+   neighbours' taps and shift the widget row on load. So until a view is
+   swapped onto registry components, its legacy controls keep their own sizing:
+   this rule puts the floor's properties back to the browser default for every
+   control that is NOT a registry component (registry parts carry data-slot).
+   Any legacy rule that sizes a control still wins (this one has zero
+   specificity and comes first in the layer), and so does any Tailwind utility.
+   Each view round deletes legacy rules and moves its controls onto registry
+   components, which keep the floor; R11 deletes this file. */
+@layer components {
+  @media (pointer: coarse) {
+    :where(a[href], button, input:not([type="hidden"]), select, textarea, summary, [role="button"], [role="tab"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"], [role="switch"], [role="checkbox"], [role="radio"]):where(:not([data-slot])) {
+      min-height: revert;
+      min-width: revert;
+    }
+    :where(a[href]):where(:not([data-slot])) {
+      display: revert;
+      align-items: revert;
+    }
+  }
+}

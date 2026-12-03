@@ -31,7 +31,7 @@ Document hierarchy: PRD → Spec → Plan → User Test Cases → Automated Test
 | Language | TypeScript | 5.6 (strict) |
 | Framework | React | 19.3 |
 | Bundler | Vite | 5 |
-| Styling | Tailwind CSS 3.4 + `src/index.css` v15 tokens | — |
+| Styling | Tailwind CSS 4.3 (`@tailwindcss/vite`) + the `@homelab` design system v2 (utility + indigo, `components.json`, `design-system.lock.json`) + legacy `src/index.css` rules, migrating (SPEC-design-system-v2-migration) | — |
 | Drag & drop | dnd-kit | 6.3 |
 | Unit tests | Vitest + Testing Library + jest-axe | 2.1 |
 | Browser tests | Playwright | 1.60 |

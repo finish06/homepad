@@ -42,9 +42,34 @@ const INIT = `
   };
   window.__parse = function(s) {
     const m = s && s.match(/rgba?\\(([^)]+)\\)/);
-    if (!m) return null;
-    const p = m[1].split(',').map((x) => parseFloat(x.trim()));
-    return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 };
+    if (m) {
+      const p = m[1].split(',').map((x) => parseFloat(x.trim()));
+      return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 };
+    }
+    // Tailwind 4's palette is OKLCH and Chrome reports oklch() as computed, so
+    // let a 1px canvas convert any other colour to sRGB (SPEC-design-system-v2-migration R1).
+    if (!s || s === 'transparent') return null;
+    // The alpha is read from the string and the colour is painted opaque: a
+    // canvas stores premultiplied 8-bit RGBA, so painting a low-alpha colour
+    // and reading it back quantises its RGB (#867 review).
+    let a = 1;
+    const am = s.match(/\\/\\s*([\\d.]+)(%?)\\s*\\)$/);
+    if (am) a = am[2] ? parseFloat(am[1]) / 100 : parseFloat(am[1]);
+    const opaque = am ? s.replace(/\\s*\\/\\s*[\\d.]+%?\\s*\\)$/, ')') : s;
+    const c = document.createElement('canvas');
+    c.width = c.height = 1;
+    const x = c.getContext('2d');
+    // A string the canvas rejects leaves fillStyle as it was; two different
+    // sentinels catch that, so a contrast check never runs on a made-up colour.
+    x.fillStyle = '#010203';
+    x.fillStyle = opaque;
+    const first = x.fillStyle;
+    x.fillStyle = '#030201';
+    x.fillStyle = opaque;
+    if (first === '#010203' && x.fillStyle === '#030201') throw new Error('__parse: not a colour: ' + s);
+    x.fillRect(0, 0, 1, 1);
+    const d = x.getImageData(0, 0, 1, 1).data;
+    return { r: d[0], g: d[1], b: d[2], a };
   };
   window.__composite = function(fg, bg) {
     // fg over bg, both {r,g,b,a}; returns opaque {r,g,b}.

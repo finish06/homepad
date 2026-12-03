@@ -211,9 +211,14 @@ describe('Homepage — step 2, Preview (UX §4.2)', () => {
     const box = screen.getByRole('textbox', { name: 'Gatus endpoints' }) as HTMLTextAreaElement;
     expect(box).toHaveAttribute('readonly');
     expect(box.value).toContain('name: Sonarr');
+    // A clock that only moves when told: the 2 s "Copied" reset can't fire
+    // while a slow runner waits (#867 review).
     vi.useFakeTimers();
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+      // The copy is async: let its promise settle and React 19 commit
+      // "Copied" inside this act, without moving the clock (#865 QA).
+      await vi.advanceTimersByTimeAsync(0);
     });
     expect(writeText).toHaveBeenCalledWith(importPlan().gatusSnippet);
     expect(screen.getByTestId('copy-status')).toHaveTextContent('Copied');
@@ -363,7 +368,7 @@ describe('Homepage — Copy without the Clipboard API (#584, #587)', () => {
       fireEvent.click(copy);
     });
     expect(execCommand).toHaveBeenCalledWith('copy');
-    expect(screen.getByTestId('copy-status')).toHaveTextContent('Copied');
+    await waitFor(() => expect(screen.getByTestId('copy-status')).toHaveTextContent('Copied'));
     // The helper's own field is gone, and focus is back on Copy.
     expect(screen.getAllByRole('textbox', { name: 'Gatus endpoints' })).toHaveLength(1);
     expect(copy).toHaveFocus();
@@ -376,7 +381,9 @@ describe('Homepage — Copy without the Clipboard API (#584, #587)', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
     });
     const box = screen.getByRole('textbox', { name: 'Gatus endpoints' }) as HTMLTextAreaElement;
-    expect(box).toHaveFocus();
+    // The failed copy is async; React 19 can commit the focus move after act()
+    // returns (seen in CI on #867).
+    await waitFor(() => expect(box).toHaveFocus());
     expect([box.selectionStart, box.selectionEnd]).toEqual([0, box.value.length]);
     expect(screen.getByTestId('copy-status')).toHaveTextContent('Press Ctrl+C to copy.');
   });
@@ -392,8 +399,8 @@ describe('Homepage — Copy without the Clipboard API (#584, #587)', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
     });
-    expect(execCommand).toHaveBeenCalledWith('copy');
-    expect(screen.getByTestId('copy-status')).toHaveTextContent('Copied');
+    await waitFor(() => expect(execCommand).toHaveBeenCalledWith('copy'));
+    await waitFor(() => expect(screen.getByTestId('copy-status')).toHaveTextContent('Copied'));
   });
 
   it('Done: where nothing can copy, shows the snippet selected, with how to copy it', async () => {

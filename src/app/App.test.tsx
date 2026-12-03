@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor, waitForElementToBeRemoved } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitForElementToBeRemoved } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from './App';
 import { authConfig, login, logout, me, register, servicesWithStatus, setThemePref, type User } from '../api';
@@ -496,9 +496,7 @@ describe('v7 §6 — top bar declutter + user menu', () => {
     try {
       render(<App />);
       expect(await screen.findByRole('button', { name: /sign in/i })).toBeInTheDocument();
-      // The clear is a passive effect on the user change; React 19 can run it a
-      // tick after the sign-in screen paints.
-      await waitFor(() => expect(localStorage.getItem(SHAPE_KEY)).toBeNull());
+      expect(localStorage.getItem(SHAPE_KEY)).toBeNull();
     } finally {
       vi.mocked(servicesWithStatus).mockResolvedValue({ status: 200, services: [] });
     }

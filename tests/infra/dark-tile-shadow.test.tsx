@@ -1,6 +1,5 @@
+import { readTokenCss } from '../../src/test/tokenCss';
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 
 // Issue #93 (Walt's 2026-06-19 live UI review): dark-mode tiles read FLAT
 // against the background, because the dark tile inherited a shadow tuned for
@@ -15,7 +14,9 @@ import { resolve } from 'node:path';
 //
 // jsdom can't compute the full index.css cascade, but it DOES resolve a single
 // extracted rule's box-shadow (same trick as not-monitored.test.tsx).
-const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+// SPEC-design-system-v2-migration R1: the v15 token blocks moved to
+// src/styles/hp-tokens.css; the rules stay in index.css.
+const css = readTokenCss();
 
 function ruleBody(selectorRegex: RegExp): string {
   const match = css.match(selectorRegex);

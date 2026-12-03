@@ -895,6 +895,16 @@ describe('AC-023 — Test sign-in (TC-008)', () => {
     expect(saveServerSettings).toHaveBeenCalledWith({ OIDC_CLIENT_ID: 'homepad-new' }, { confirm: [], oidcTest: 'tok-1' });
   });
 
+  // Click "Test sign-in" and wait until the poll is running: React 19 starts
+  // the poll's setInterval (an effect of the "waiting" state) a scheduler tick
+  // after the click, so the fake clock must not move before the footer says
+  // it is waiting and that effect has been flushed (#865 review).
+  async function clickTestSignIn(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(screen.getByRole('button', { name: 'Test sign-in' }));
+    await waitFor(() => expect(screen.getByTestId('signin-footer')).toHaveTextContent('Waiting for the test sign-in…'));
+    await act(async () => {});
+  }
+
   it('a pass runs out after 10 minutes, and changing a value needs a new test', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
@@ -903,10 +913,7 @@ describe('AC-023 — Test sign-in (TC-008)', () => {
     vi.mocked(oidcTestStatus).mockResolvedValue({ state: 'passed', token: 'tok-1' });
     renderSystem();
     const r = await stageClientId(user);
-    await user.click(screen.getByRole('button', { name: 'Test sign-in' }));
-    // React 19 runs this update's effects (the poll's setInterval) a scheduler
-    // tick after the click; flush them so the clock below starts with the poll.
-    await act(async () => {});
+    await clickTestSignIn(user);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2000);
     });
@@ -918,10 +925,7 @@ describe('AC-023 — Test sign-in (TC-008)', () => {
     expect(foot).toHaveTextContent('The test ran out after 10 minutes. Test sign-in again.');
 
     // Pass again, then edit: the pass is gone.
-    await user.click(screen.getByRole('button', { name: 'Test sign-in' }));
-    // React 19 runs this update's effects (the poll's setInterval) a scheduler
-    // tick after the click; flush them so the clock below starts with the poll.
-    await act(async () => {});
+    await clickTestSignIn(user);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2000);
     });
@@ -940,10 +944,7 @@ describe('AC-023 — Test sign-in (TC-008)', () => {
     vi.mocked(oidcTestStatus).mockResolvedValue({ state: 'failed', message: 'That account is not an admin here.' });
     renderSystem();
     await stageClientId(user);
-    await user.click(screen.getByRole('button', { name: 'Test sign-in' }));
-    // React 19 runs this update's effects (the poll's setInterval) a scheduler
-    // tick after the click; flush them so the clock below starts with the poll.
-    await act(async () => {});
+    await clickTestSignIn(user);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2000);
     });
@@ -958,18 +959,12 @@ describe('AC-023 — Test sign-in (TC-008)', () => {
     vi.mocked(oidcTestStatus).mockResolvedValueOnce({ state: 'failed' }).mockResolvedValue({ state: 'pending' });
     renderSystem();
     await stageClientId(user);
-    await user.click(screen.getByRole('button', { name: 'Test sign-in' }));
-    // React 19 runs this update's effects (the poll's setInterval) a scheduler
-    // tick after the click; flush them so the clock below starts with the poll.
-    await act(async () => {});
+    await clickTestSignIn(user);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2000);
     });
     expect(screen.getByTestId('signin-footer')).toHaveTextContent('The test sign-in failed. Check the values and try again.');
-    await user.click(screen.getByRole('button', { name: 'Test sign-in' }));
-    // React 19 runs this update's effects (the poll's setInterval) a scheduler
-    // tick after the click; flush them so the clock below starts with the poll.
-    await act(async () => {});
+    await clickTestSignIn(user);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2000 * 150);
     });
