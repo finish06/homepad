@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { contrast, oklchToRgb, v2Token, type Mode } from './v2-tokens';
 import { resolve } from 'node:path';
 
 // v20 — Favorite ★ Touch Target & Contrast Fix (specs/v20-fav-star-a11y.md,
@@ -74,23 +75,29 @@ describe('v20 — favorite ★ touch target & contrast (#255)', () => {
     expect(computed(body, 'height')).toBe('34px');
   });
 
-  it('AC-003 — default ☆ light-mode color is slate-500 #64748b (≥3:1 on white)', () => {
-    const body = ruleBody('.app-grid-tool-fav {');
-    expect(computed(body, 'color')).toBe('rgb(100, 116, 139)');
+  // SPEC-design-system-v2-migration R5 — the ★ reads v2 tokens, one rule per
+  // state for both modes (the tokens flip), and its contrast is measured on the
+  // grounds a tile can have: --background (the tile), --card (the group panel,
+  // under a Not-monitored tile's transparent fill) and --danger-subtle (Down).
+  const tok = (mode: Mode, name: string) => oklchToRgb(v2Token(mode, name));
+  const GROUNDS = ['--background', '--card', '--danger-subtle'];
+
+  it('AC-003 — the resting ☆ is --muted-foreground, at least 3:1 on every tile ground in both modes', () => {
+    expect(ruleBody('.app-grid-tool-fav {')).toMatch(/color:\s*var\(--muted-foreground\)/);
+    for (const mode of ['light', 'dark'] as const)
+      for (const g of GROUNDS) expect(contrast(tok(mode, '--muted-foreground'), tok(mode, g)), `${mode} ${g}`).toBeGreaterThanOrEqual(3);
   });
 
-  it('AC-004 — dark-mode ☆, favorited amber, hover, and focus ring are unchanged', () => {
-    // Dark resting ☆ still slate-500.
-    expect(computed(ruleBody('.dark .app-grid-tool-fav {'), 'color')).toBe('rgb(100, 116, 139)');
-    // Favorited ★ in light mode: #ab6401 since #822 (was #f59e0b, 2.15:1 on
-    // white; SPEC-favorites-recents AC-014 and tests/infra/favorites-box-css).
-    expect(computed(ruleBody('.app-grid-tool-fav.is-favorite {'), 'color')).toBe('rgb(171, 100, 1)');
-    // Hover color unchanged (slate-600).
-    expect(computed(ruleBody('.app-grid-tool-fav:hover {'), 'color')).toBe('rgb(71, 85, 105)');
-    // Focus-visible ring is the accent ring (SPEC-accent-ui; was #6366f1). Match
-    // the standalone rule whose block carries the box-shadow (not the earlier
-    // combined opacity:1 rule).
-    expect(css).toMatch(/\.app-grid-tool-fav:focus-visible\s*\{[^}]*box-shadow:\s*0 0 0 2px var\(--accent-ui\)/);
+  it('AC-004 — favorited is --warning-text (≥3:1), hover fills the button itself, focus is the theme ring', () => {
+    // No .dark override is left to drift from the token.
+    expect(css).not.toMatch(/\.dark \.app-grid-tool-fav[^{]*\{[^}]*color:/);
+    expect(ruleBody('.app-grid-tool-fav.is-favorite {')).toMatch(/color:\s*var\(--warning-text\)/);
+    for (const mode of ['light', 'dark'] as const)
+      for (const g of GROUNDS) expect(contrast(tok(mode, '--warning-text'), tok(mode, g)), `${mode} ${g}`).toBeGreaterThanOrEqual(3);
+    // Hover: the button's own fill (§3.1, one shape), shared with the other tile controls.
+    expect(css).toMatch(/\.app-grid-tool-fav:hover,[\s\S]*?\{\s*background: var\(--accent\);\s*color: var\(--accent-foreground\);/);
+    // Focus: theme-base's :focus-visible outline; no rule turns it off.
+    expect(css).not.toMatch(/\.app-grid-tool-fav:focus-visible\s*\{[^}]*outline:\s*none/);
     // Resting opacity kept at 0.5 (§8.3).
     expect(computed(ruleBody('.app-grid-tool-fav {'), 'opacity')).toBe('0.5');
   });

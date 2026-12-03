@@ -100,13 +100,14 @@ test.describe('the tile widget line (AC-007…AC-009)', () => {
     });
   }
 
-  test('the status dot keeps its place and colour on a widget tile', async ({ page }) => {
+  // R5 — the dot is the tier's symbol now; its colour is the text colour.
+  test('the status mark keeps its colour on a widget tile', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await mockWidgets(page, { density: 'compact' });
     await page.goto('/');
     const dot = (n: string) => page.locator('.app-grid-tool-wrap', { hasText: n }).getByTestId('tile-status');
-    const a = await dot('Sonarr').evaluate((el) => getComputedStyle(el).backgroundColor);
-    const b = await dot('Gitea').evaluate((el) => getComputedStyle(el).backgroundColor);
+    const a = await dot('Sonarr').evaluate((el) => getComputedStyle(el).color);
+    const b = await dot('Gitea').evaluate((el) => getComputedStyle(el).color);
     expect(a).toBe(b);
   });
 });

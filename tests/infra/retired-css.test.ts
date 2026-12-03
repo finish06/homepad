@@ -55,6 +55,12 @@ const RETIRED = [
   'kid-section-toggle',
   'add-adult-panel',
   'adult-menu',
+  // R5 — the group header's count pill, "N down" pill and status bar; the
+  // count and the status are registry badges now (U-2).
+  'cat-count',
+  'app-grid-box-down',
+  'app-grid-box-bar',
+  'app-grid-box-bar-seg',
 ];
 
 // `.name` as a whole class token in a selector: not followed by more of a
@@ -109,8 +115,9 @@ describe('retired CSS stays deleted (AC-015, AC-017)', () => {
 
 describe('the live rules that share those prefixes stay (AC-015)', () => {
   const sels = selectors(css);
+  // .cat-count left this list in SPEC-design-system-v2-migration R5: the group
+  // count is the registry badge now, and the rule joined RETIRED.
   it.each([
-    'cat-count',
     'app-spinner',
   ])('.%s keeps its rule', (name) => {
     expect(sels.some((s) => selectorRe(name).test(s))).toBe(true);

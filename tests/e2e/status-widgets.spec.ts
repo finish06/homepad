@@ -105,7 +105,7 @@ test('TC-011 — a member hides the tile numbers and the clock, for this user on
   await page.getByRole('switch', { name: 'Clock' }).click();
   await page.getByTestId('settings-close').click();
 
-  await expect(line).toHaveText('Online · 41 ms');
+  await expect(line).toHaveText('✓\uFE0E Online · 41 ms');
   await expect(page.getByTestId('widget-clock')).toHaveCount(0);
   await expect(page.getByTestId('widget-weather')).toBeVisible();
   // #805 — each switch changes the page first and saves after

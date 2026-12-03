@@ -84,7 +84,17 @@ test.describe('one star, one colour (Kare 1.2, #822, AC-014)', () => {
       const box = await colour('[data-testid="favorites-box-star"]');
       const tile = await colour('[data-box-id="cat-1"] [data-testid="tile-favorite-indicator"]');
       expect(box).toBe(tile);
-      expect(box).toBe(dark ? 'rgb(251, 191, 36)' : 'rgb(171, 100, 1)');
+      // R5 — both read --warning-text, one rule for both modes.
+      const token = (n: string) =>
+        page.evaluate((v) => {
+          const el = document.createElement('i');
+          el.style.color = `var(${v})`;
+          document.body.append(el);
+          const c = getComputedStyle(el).color;
+          el.remove();
+          return c;
+        }, n);
+      expect(box).toBe(await token('--warning-text'));
       // The glyph paints with it.
       const fill = await page
         .locator('[data-testid="favorites-box-star"] path')

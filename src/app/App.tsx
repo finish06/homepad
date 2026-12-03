@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Button } from '@/components/ui/button';
 import {
   categories as fetchCategories,
   logout,
@@ -590,14 +591,16 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
               <span className="edit-mode-banner-label">
                 Editing the shared catalog — changes affect all users
               </span>
-              <button
+              {/* R5b — a registry Button; no press nudge (§3.1 AC-D03). */}
+              <Button
                 type="button"
+                size="sm"
                 data-testid="exit-edit-mode"
                 onClick={() => setEditMode(false)}
-                className="edit-mode-banner-exit"
+                className="edit-mode-banner-exit active:translate-y-0"
               >
                 Done
-              </button>
+              </Button>
             </div>
           )}
           {/* SPEC-health-triage §4.4 — where the edit-mode banner goes; the two

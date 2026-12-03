@@ -63,12 +63,15 @@ import {
   shapeOf,
   type GridShape,
 } from './gridShapeCache';
-import { BAND_CLASS, STATUS_LABEL, bandCounts, bandWidths, countPhrase, isDown, statusLine } from '../lib/statusBands';
+import { STATUS_LABEL, countPhrase, groupBadge, isDown, statusLine } from '../lib/statusBands';
+import { Badge } from '@/components/ui/badge';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { StatusMeter, type MeterState } from '@/components/local/status-meter';
 import ChunkErrorBoundary from '../ui/ChunkErrorBoundary';
 import { findBox, findCopyWrap, findTileWrap, firstTileLink, focusFallback, focusSpotOf, forgetOnRealBlur, type FocusSpot } from '../lib/focusKeep';
 import { useResolvedTheme } from '../theme/theme';
 import { type TileDensity } from './tileDensity';
-import { tileStatusLine } from './tileStatus';
+import { tileStatusParts } from './tileStatus';
 import { widgetLine, type WidgetLine } from '../widgets/format';
 import { ShowWidgetsContext } from '../widgets/context';
 
@@ -1067,6 +1070,13 @@ export default function AppGrid({
 // /api/library/{id}/add is admin-only). While member-empty already asks, the
 // box says only that it is empty.
 const EMPTY_BOX_BUTTON = 'Browse the App Library';
+// SPEC-design-system-v2-migration R5b — the grid's text buttons are registry
+// Buttons. §3.1 AC-D03: pressing never moves anything, so the registry's
+// 1px press nudge is cancelled here (design-system issue to follow).
+const GRID_BTN = 'active:translate-y-0';
+// The header's Delete: an outline button in the danger colours (the solid
+// destructive fill is for the confirm's "Delete box").
+const DANGER_OUTLINE = ' border-danger-border text-danger-text hover:bg-danger-subtle hover:text-danger-subtle-foreground';
 function emptyBoxLine(isAdmin: boolean, dashboardEmpty: boolean): string {
   if (isAdmin) return 'No apps yet.';
   return dashboardEmpty ? 'No apps here yet.' : 'No apps here yet. Ask an admin to add some.';
@@ -1175,7 +1185,7 @@ function GridSkeleton({
                   <div className="app-grid-empty-state">
                     <p className="app-grid-empty app-grid-skel-hidden">{emptyLine}</p>
                     {reserveButton && (
-                      <span className="settings-ghost-btn app-grid-empty-add app-grid-skel-hidden">
+                      <span className={`${buttonVariants({ variant: 'outline', size: 'sm' })} ${GRID_BTN} app-grid-empty-add app-grid-skel-hidden`}>
                         {EMPTY_BOX_BUTTON}
                       </span>
                     )}
@@ -1314,8 +1324,8 @@ function BoxCard({
       style={style}
     >
       <header className="app-grid-box-header">
-        {/* §3.1 — one group that never wraps: grip, chevron, title, pill, badge
-            and bar. The edit controls after it drop to their own line when the
+        {/* §3.1 — one group that never wraps: grip, chevron, title, count and
+            status badge (R5, U-2: the badge is outside the chevron button). The edit controls after it drop to their own line when the
             box is narrow; the metadata never wraps into them. */}
         <div className="app-grid-box-meta">
         {sortable && (
@@ -1373,24 +1383,28 @@ function BoxCard({
         </div>
         {canManage && (
           <div className="app-grid-box-actions">
-            <button
+            <Button
               type="button"
-              className="app-grid-box-action"
+              variant="outline"
+              size="sm"
+              className={GRID_BTN}
               data-testid="box-rename"
               aria-label={`Rename ${box.title}`}
               onClick={startRename}
             >
               Rename
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className="app-grid-box-action is-danger"
+              variant="outline"
+              size="sm"
+              className={GRID_BTN + DANGER_OUTLINE}
               data-testid="box-delete"
               aria-label={`Delete ${box.title}`}
               onClick={() => setConfirming(true)}
             >
               Delete
-            </button>
+            </Button>
           </div>
         )}
         {showSelector && (
@@ -1425,23 +1439,27 @@ function BoxCard({
               if (e.key === 'Escape') setRenaming(false);
             }}
           />
-          <button
+          <Button
             type="button"
-            className="app-grid-box-action"
+            variant="outline"
+            size="sm"
+            className={GRID_BTN}
             data-testid="box-rename-save"
             disabled={!name.trim() || renamingBusy}
             onClick={saveRename}
           >
             Save
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="app-grid-box-action"
+            variant="outline"
+            size="sm"
+            className={GRID_BTN}
             data-testid="box-rename-cancel"
             onClick={() => setRenaming(false)}
           >
             Cancel
-          </button>
+          </Button>
           {renameError && (
             <p className="app-grid-add-error" role="alert" data-testid="box-rename-error">
               {renameError}
@@ -1461,9 +1479,11 @@ function BoxCard({
             Delete <strong>{box.title}</strong>? Its apps move to Uncategorized.
           </p>
           <div className="app-grid-box-confirm-actions">
-            <button
+            <Button
               type="button"
-              className="app-grid-box-action is-danger"
+              variant="destructive"
+              size="sm"
+              className={GRID_BTN}
               data-testid="box-delete-yes"
               onClick={() => {
                 setConfirming(false);
@@ -1471,15 +1491,17 @@ function BoxCard({
               }}
             >
               Delete box
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className="app-grid-box-action"
+              variant="outline"
+              size="sm"
+              className={GRID_BTN}
               data-testid="box-delete-no"
               onClick={() => setConfirming(false)}
             >
               Cancel
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -1496,15 +1518,17 @@ function BoxCard({
             {emptyBoxLine(isAdmin, dashboardEmpty)}
           </p>
           {isAdmin && onAddToBox && (
-            <button
+            <Button
               type="button"
-              className="settings-ghost-btn app-grid-empty-add"
+              variant="outline"
+              size="sm"
+              className={GRID_BTN + ' app-grid-empty-add'}
               data-testid="box-add-from-library"
               aria-describedby={titleId}
               onClick={(e) => onAddToBox({ id: box.id, title: box.title }, e.currentTarget)}
             >
               {EMPTY_BOX_BUTTON}
-            </button>
+            </Button>
           )}
         </div>
       ) : fav ? (
@@ -1548,40 +1572,40 @@ function BoxCard({
   );
 }
 
-// SPEC-group-header-collapse §3.2, §3.3 — the header's count pill, "N down"
-// badge, hidden status line and status bar. Status colours are the health
-// meter's (src/lib/statusBands.ts), never the service or category hue (#352).
-// The pill reads as the count phrase; the badge and the bar are aria-hidden,
-// and the hidden line gives the exact split in the tile pips' words, so "2 down"
-// is never heard for one DOWN and one DEGRADED app. They follow the live poll;
-// changes are not announced.
+// SPEC-group-header-collapse §3.2, §3.3 — the header's count, the hidden
+// status line and the group's status badge. SPEC-design-system-v2-migration R5
+// (U-2, §3.1): the count is a secondary badge and the status is ONE registry
+// badge in the heading row, beside the name and outside the collapse button:
+// "✕︎ 2 down" while anything is down, else "▲︎ 1 slow", else "✓︎ 6 up" (and
+// "?︎ 3 not monitored" for a group with nothing monitored). The badge draws its
+// own symbol; it is aria-hidden, and the hidden line gives the exact split in
+// the tiles' words. Status colours are the status tokens, never the category
+// hue (#352). They follow the live poll; changes are not announced.
 function BoxStatusMeta({ tools }: { tools: Service[] }) {
   const n = tools.length;
   const statuses = tools.map((t) => t.status);
-  const down = statuses.filter(isDown).length;
-  const widths = bandWidths(bandCounts(statuses));
+  const badge = groupBadge(statuses);
   return (
     <>
-      <span className="cat-count app-grid-box-count" data-testid="box-count">
+      <Badge variant="secondary" className="app-grid-box-count tabular-nums" data-testid="box-count">
         <span aria-hidden="true">{n}</span>
         <span className="sr-only">{countPhrase(n)}</span>
-      </span>
+      </Badge>
       {n > 0 && (
         <span className="sr-only" data-testid="box-status-line">
           {statusLine(statuses)}
         </span>
       )}
-      {down > 0 && (
-        <span className="app-grid-box-down" data-testid="box-down-badge" aria-hidden="true">
-          {down} down
-        </span>
-      )}
-      {n > 0 && (
-        <span className="app-grid-box-bar" data-testid="box-status-bar" aria-hidden="true">
-          {widths.map((w, band) =>
-            w > 0 ? <span key={band} className={`app-grid-box-bar-seg ${BAND_CLASS[band]}`} style={{ width: `${w}px` }} /> : null,
-          )}
-        </span>
+      {badge && (
+        <Badge
+          variant={badge.variant}
+          className="app-grid-box-status tabular-nums"
+          data-testid="box-status-badge"
+          data-state={badge.variant}
+          aria-hidden="true"
+        >
+          {badge.text}
+        </Badge>
       )}
     </>
   );
@@ -1884,8 +1908,16 @@ function recentChecksSummary(checks?: UptimeCheck[]): string | null {
   return `Last ${checks.length} checks: ${up} up, ${checks.length - up} down`;
 }
 
-function UptimeSparkline({ checks }: { checks?: UptimeCheck[] }) {
-  // Index of the hovered dot, or null. Cleared on leave (AC-007, no delay).
+// SPEC-design-system-v2-migration R5b — the strip is the history meter
+// (src/components/local/status-meter.tsx, the DS's status-meter) with homepad's
+// extensions kept: each cell is role="img" with its result and time (AC-011),
+// a hover tooltip with the same words (cap4, never on touch, AC-004), and the
+// "75% / 4 checks" label. The strip's own words ("Last 20 checks: 19 up, 1
+// down", #477) are the tile link's description, through its describedById.
+const CHECK_STATE = (c: UptimeCheck): MeterState => (c.success ? 'ok' : 'down');
+
+function UptimeSparkline({ checks, id }: { checks?: UptimeCheck[]; id: string }) {
+  // Index of the hovered cell, or null. Cleared on leave (AC-007, no delay).
   const [hovered, setHovered] = useState<number | null>(null);
   if (!checks || checks.length === 0) return null;
   const total = checks.length;
@@ -1899,31 +1931,31 @@ function UptimeSparkline({ checks }: { checks?: UptimeCheck[] }) {
   const activeTime = active ? fmtCheckTime(active.timestamp) : '';
   return (
     <span className="uptime-sparkline" data-testid="uptime-sparkline">
-      <span className="uptime-sparkline-dots">
-        {checks.map((c, i) => {
+      <StatusMeter
+        variant="history"
+        describedById={id}
+        label="Checks"
+        ariaLabel={recentChecksSummary(checks) ?? undefined}
+        cells={checks.map(CHECK_STATE)}
+        className="uptime-sparkline-dots"
+        cellProps={(i) => {
+          const c = checks[i];
           const time = fmtCheckTime(c.timestamp);
           const result = c.success ? 'Passed' : 'Failed';
-          return (
-            <span
-              key={i}
-              className="uptime-dot"
-              data-testid="uptime-dot"
-              data-success={c.success}
-              // AC-011 — role="img" is load-bearing, not decoration. The June
-              // build put aria-label on a bare <span>, which has no role, and a
-              // label on a generic element is one assistive tech may discard.
-              // This mirrors the tile status pip a few lines up.
-              role="img"
-              aria-label={time ? `${result} – ${time}` : result}
-              onMouseEnter={canHover ? () => setHovered(i) : undefined}
-              onMouseLeave={canHover ? () => setHovered(null) : undefined}
-            />
-          );
-        })}
-      </span>
+          return {
+            'data-testid': 'uptime-dot',
+            'data-success': String(c.success),
+            // AC-011 — role="img" is load-bearing: a label on a bare <span>
+            // is one assistive tech may discard.
+            role: 'img',
+            'aria-label': time ? `${result} – ${time}` : result,
+            onMouseEnter: canHover ? () => setHovered(i) : undefined,
+            onMouseLeave: canHover ? () => setHovered(null) : undefined,
+          };
+        }}
+      />
       {active && (
-        // Anchored to the sparkline wrapper rather than the dot row: the row
-        // clips its overflow, and a tooltip inside it would be clipped away.
+        // Anchored to the strip's wrapper, above the cells; out of flow.
         <span className="uptime-tooltip" data-testid="uptime-tooltip" role="tooltip">
           <span className={active.success ? 'uptime-tooltip-pass' : 'uptime-tooltip-fail'}>
             {active.success ? '✓ Passed' : '✗ Failed'}
@@ -1999,6 +2031,7 @@ function ToolLink({
   const fav = service.favorite;
   // SPEC-242 D-4 — one-shot pulse when this tile's status changes on a live poll.
   const pulsing = useStatusPulse(service.status);
+  const parts = tileStatusParts(service, Date.now());
   // SPEC-status-widgets §2.2 — the widget line. `hasWidget` reserves the Large
   // line in every state; `wl` is the values to show, or null when the tile falls
   // back to today's line: an outage wins, and loading/error show nothing.
@@ -2043,25 +2076,30 @@ function ToolLink({
           : undefined
       }
     >
-      {/* SPEC-242 §5 — per-tile status pip. A SIBLING of the <a> (not nested), so
-          it stays out of the anchor's accessible name — its own aria-label carries
-          the status independently (D-1 DOM). top-LEFT at 8/8 mirrors the favorite ★
-          (top-right) so the two corner affordances never collide; pointer-events:
-          none (CSS) → it never intercepts a tap and adds zero layout (120px height,
-          AC-007). data-status drives the fill/ring/glow per state. */}
+      {/* SPEC-242 §5 — the per-tile status mark. A SIBLING of the <a> (not
+          nested), so it stays out of the anchor's accessible name; its own
+          aria-label carries the status (D-1 DOM). SPEC-design-system-v2-migration
+          R5 (§3.1, U-1): it is the tier's symbol as TEXT in the tier's colour,
+          never a dot or a pill. Large draws it top-left (the ★ is top-right);
+          Compact and List hide it, because their status line leads with the same
+          symbol and word. pointer-events: none (CSS), zero layout. */}
       <span
         className={`app-grid-tool-status${pulsing ? ' app-grid-tool-status--pulse' : ''}`}
         data-testid="tile-status"
         data-status={service.status}
+        data-tier={parts.tier}
         data-pulsing={pulsing ? 'true' : 'false'}
         role="img"
         title={STATUS_LABEL[service.status] ?? service.status}
         aria-label={`status: ${STATUS_LABEL[service.status] ?? service.status}`}
-      />
+      >
+        {parts.glyph}
+      </span>
       <a
         className="app-grid-tool"
         data-testid="tool-link"
         data-status={service.status}
+        data-tier={parts.tier}
         href={safeHref(service.url)}
         aria-label={service.name}
         aria-describedby={[wl ? lineId : '', checksText ? checksId : ''].filter(Boolean).join(' ') || undefined}
@@ -2089,21 +2127,39 @@ function ToolLink({
               {wl && <WidgetText line={wl} />}
             </span>
           )}
-          {/* The v16 status line: state word always, response time appended only
-              when Service.responseTimeMs is present (graceful degradation, OQ-6).
-              Rendered only in compact/list — Large is the legacy name-only tile.
-              The pip (above) still carries the a11y status; this line is the
-              human-readable "Slow"/"Offline · 6m"/latency read (OQ-8). */}
+          {/* The v16 status line, Compact and List only (Large is the
+              name-only tile). R5 (U-1): the tier's symbol and word in the
+              tier's text colour, then the response time or the outage length
+              ("✕︎ Down · 6m"); the detail appears only when the API sends it
+              (OQ-6). The status mark (above) still carries the a11y status. */}
           {density !== 'large' && (
             <span
               className="app-grid-tool-statusline"
               data-testid="tile-statusline"
               data-status={service.status}
+              data-tier={parts.tier}
               data-widget={wl ? (wl.stale ? 'stale' : 'ok') : undefined}
             >
               {/* SPEC-status-widgets AC-007 — the widget values take this line's
-                  place while the app is not offline; only the text changes. */}
-              {wl ? <WidgetText line={wl} /> : tileStatusLine(service, Date.now())}
+                  place while the app is not offline; only the text changes. A
+                  slow app keeps its symbol in front, so the tier is never the
+                  rim's colour alone. */}
+              {wl ? (
+                <>
+                  {parts.tier === 'slow' && (
+                    <span className="tile-status-glyph" aria-hidden="true">{`${parts.glyph} `}</span>
+                  )}
+                  <WidgetText line={wl} />
+                </>
+              ) : (
+                <>
+                  <span className="tile-status-word">
+                    <span aria-hidden="true">{`${parts.glyph} `}</span>
+                    {parts.word}
+                  </span>
+                  {parts.detail && <span className="tile-status-detail">{` · ${parts.detail}`}</span>}
+                </>
+              )}
             </span>
           )}
           {/* cap6 — the global admin toggle gates the uptime line here (D2, render
@@ -2114,7 +2170,7 @@ function ToolLink({
               per-tile uptime sparkline" in its own prose — written while the
               strip was still on the tile — so one preference governing both
               uptime elements is what that spec always described. */}
-          {showUptimeDisplay && <UptimeSparkline checks={service.uptimeChecks} />}
+          {showUptimeDisplay && <UptimeSparkline checks={service.uptimeChecks} id={checksId} />}
         </span>
       </a>
       {/* AC-010 — the link's name stays the service name; the widget line is its
@@ -2122,11 +2178,6 @@ function ToolLink({
       {wl && (
         <span id={lineId} className="sr-only">
           {wl.description}
-        </span>
-      )}
-      {checksText && (
-        <span id={checksId} className="sr-only" data-testid="tile-checks-summary">
-          {checksText}
         </span>
       )}
       {/* v29 §3.2 — the ★ does two jobs and only ONE is withdrawn here. In

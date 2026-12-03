@@ -64,13 +64,25 @@ test('AC-001/AC-006 — a corner tap OUTSIDE the 34×34 button but inside the 44
   expect(page.context().pages().length).toBe(pagesBefore);
 });
 
-test('AC-003 — default ☆ renders slate-500 (#64748b) in light mode at 768px', async ({ page }, testInfo) => {
+// SPEC-design-system-v2-migration R5 — the ☆ reads --muted-foreground (≥3:1 on
+// every tile ground, measured from the pinned theme in
+// tests/infra/app-grid-fav-a11y.test.tsx); here, that the live cascade paints it.
+test('AC-003 — default ☆ renders --muted-foreground in light mode at 768px', async ({ page }, testInfo) => {
   await page.goto('/');
   await enterArrange(page);
   const star = page.getByTestId('tile-favorite').first();
   await expect(star).toBeVisible();
   const color = await star.evaluate((el) => getComputedStyle(el).color);
-  expect(color).toBe('rgb(100, 116, 139)'); // #64748b — 4.76:1 on the white tile
+  const token = (n: string) =>
+    page.evaluate((v) => {
+      const el = document.createElement('i');
+      el.style.color = `var(${v})`;
+      document.body.append(el);
+      const c = getComputedStyle(el).color;
+      el.remove();
+      return c;
+    }, n);
+  expect(color).toBe(await token('--muted-foreground'));
   // Was an absolute path under /home/stitch — it passed only on its author's
   // machine and ENOENT'd everywhere else, including CI. outputPath() resolves
   // into this run's own artifact directory on any host.

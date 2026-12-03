@@ -57,7 +57,7 @@
   }
 
   /* §4 Status dot — 9×9. Shared by the ⌘K launcher rows and the alert history
-     (the App Grid pip is .app-grid-tool-status, SPEC-242).
+     (the App Grid's status mark is .app-grid-tool-status, SPEC-242).
      SPEC-ui-cleanup-18.3.0 AC-001 (#262): every filled state carries a 1px
      definition ring, the same as SPEC-242 D-2. Emerald, amber and the grey
      UNKNOWN fill fail 3:1 on a white surface; the ring composites to ≈#7b7f88,
@@ -111,26 +111,6 @@
     .toast-item {
       animation: none;
     }
-  }
-
-  /* #79 — app-count pill on each section header: muted, tabular digits so
-     widths don't jitter. */
-  .cat-count {
-    display: inline-block;
-    min-width: 1.1rem;
-    padding: 1px 6px;
-    font-size: 0.68rem;
-    font-weight: 700;
-    letter-spacing: normal;
-    text-align: center;
-    border-radius: 999px;
-    color: #64748b;
-    background: rgba(15, 23, 42, 0.06);
-    font-variant-numeric: tabular-nums;
-  }
-  .dark .cat-count {
-    color: #9aa3b8;
-    background: rgba(255, 255, 255, 0.08);
   }
 
   /* ===== SPEC-health-widget §4.5 — the widget area =====
@@ -536,11 +516,6 @@
   .health-metrics [data-stale='true'] [data-slot='status-meter-bar'] {
     opacity: 0.45;
   }
-  /* The band colours of the group header's status bar (SPEC-group-header-
-     collapse AC-003, lib/statusBands.ts); R5 replaces that bar. */
-  .health-tick-up { background: var(--v-up); }
-  .health-tick-down { background: var(--v-down); }
-  .health-tick-idle { background: var(--v-tick-idle); }
 
   /* The freshness stamp: the end of the meter's legend row. */
   .health-updated {
@@ -710,30 +685,6 @@
     display: flex;
     align-items: center;
     gap: 6px;
-  }
-
-  .edit-mode-banner-exit {
-    font-size: 11px;
-    font-weight: 600;
-    color: #4f46e5;
-    background: none;
-    border: 1px solid rgba(99, 102, 241, 0.3);
-    border-radius: 5px;
-    padding: 2px 8px;
-    cursor: pointer;
-    line-height: 1.5;
-    white-space: nowrap;
-    flex-shrink: 0;
-  }
-  .edit-mode-banner-exit:hover {
-    background: rgba(99, 102, 241, 0.1);
-  }
-  .dark .edit-mode-banner-exit {
-    color: #a5b4fc;
-    border-color: rgba(165, 180, 252, 0.3);
-  }
-  .dark .edit-mode-banner-exit:hover {
-    background: rgba(99, 102, 241, 0.15);
   }
 
   /* SPEC-health-triage §4.4 — the bar above a filtered grid, in the edit
@@ -1857,19 +1808,16 @@
   }
   .app-grid-box-title {
     font-size: 16px;
-    font-weight: 700;
-    color: #0f172a;
+    font-weight: 600;
+    color: var(--foreground);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
     min-width: 0;
     flex: 1 1 auto;
   }
-  .dark .app-grid-box-title {
-    color: #f5f5f5;
-  }
   /* SPEC-group-header-collapse §3.1 — the header's metadata: grip (arrange),
-     chevron, title, count pill, "N down" badge and status bar, in one group
+     chevron, title, count badge and status badge (R5, U-2), in one group
      that never wraps. Only the title shrinks (ellipsis). The edit controls are
      the header's next items, so at narrow widths they drop to their own line
      (the header keeps flex-wrap) and never split this group. Nothing here may
@@ -1902,9 +1850,9 @@
     border: none;
     border-radius: 8px;
     background: transparent;
-    color: #475569;
+    color: var(--muted-foreground);
     cursor: pointer;
-    transition: color 120ms ease, background 120ms ease;
+    transition: color 120ms ease, background-color 120ms ease;
   }
   [data-density='large'] .app-grid-box-chevron {
     width: 44px;
@@ -1918,14 +1866,6 @@
       margin: -10px -8px -10px -16px;
     }
   }
-  .app-grid-box-chevron:hover {
-    color: #0f172a;
-    background: rgba(15, 23, 42, 0.05);
-  }
-  .app-grid-box-chevron:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 2px var(--accent-ui);
-  }
   .app-grid-box-chevron svg {
     transition: transform 150ms ease;
   }
@@ -1937,9 +1877,6 @@
     .app-grid-box-chevron svg {
       transition: none;
     }
-  }
-  .dark .app-grid-box-chevron {
-    color: #cbd5e1;
   }
   /* SPEC-favorites-recents §4.1 (Kare 1.1-1.4) — the Favorites box's ★ takes
      the chevron's slot (that box has no chevron), so "Favorites" starts at the
@@ -1954,12 +1891,9 @@
     width: 24px;
     height: 24px;
     margin: 0 -4px 0 -6px;
-    color: #ab6401;
+    color: var(--warning-text);
     cursor: default;
     pointer-events: none;
-  }
-  .dark .app-grid-box-fav-star {
-    color: #fbbf24;
   }
   /* §4.2 (Kare 2.3, 2.4) — "Only you see this", on its own line 4px under the
      title row (the box's 12px gap less 8), starting at the title's x: the ★
@@ -1993,59 +1927,6 @@
       padding-left: 28px;
     }
   }
-  .dark .app-grid-box-chevron:hover {
-    color: #f5f5f5;
-    background: rgba(255, 255, 255, 0.06);
-  }
-  /* §3.2 — the pill is .cat-count; one shade darker in light mode so it keeps
-     4.5:1 on the translucent box (AC-017). */
-  :root:not(.dark) .app-grid-box-count {
-    color: #475569;
-  }
-  /* §3.3 — "N down": a red dot plus the words. The words carry the meaning, in
-     the body text colour on a faint red wash (red text on it is under 4.5:1 in
-     light mode, AC-017); the dot repeats it in the meter's red. */
-  .app-grid-box-down {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 1px 7px 1px 6px;
-    border-radius: 999px;
-    font-size: 0.72rem;
-    font-weight: 700;
-    line-height: 1.4;
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-    color: var(--v-txt);
-    background: color-mix(in srgb, var(--v-down) 12%, transparent);
-  }
-  .app-grid-box-down::before {
-    content: '';
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--v-down);
-  }
-  /* §3.2 — the status bar: 64×5px, up to three bands in meter order, widths
-     set inline (src/lib/statusBands.ts bandWidths, always 64px in all). The
-     band colours are the meter's .health-tick-* classes; the gray band takes
-     --v-unknown here, because the meter's --v-tick-idle is too faint to keep
-     3:1 against the box (AC-017) and a box that is all gray must still show. */
-  .app-grid-box-bar {
-    display: flex;
-    width: 64px;
-    height: 5px;
-    margin-left: auto;
-    border-radius: 999px;
-    overflow: hidden;
-  }
-  .app-grid-box-bar-seg {
-    flex: 0 0 auto;
-    height: 100%;
-  }
-  .app-grid-box-bar .health-tick-idle {
-    background: var(--v-unknown);
-  }
   /* §3.4 — the folded box: its header row only, at its width. The body wrapper
      (the chevron's aria-controls target) lays out as if absent while open. */
   .app-grid-box.is-collapsed {
@@ -2069,35 +1950,13 @@
     margin: -6px -4px -6px -6px;
     border: none;
     background: transparent;
-    color: #94a3b8;
+    color: var(--muted-foreground);
     font-size: 18px;
     line-height: 1;
     border-radius: 10px;
     cursor: grab;
     touch-action: none;
-    transition: color 120ms ease, background 120ms ease;
-  }
-  .app-grid-box-grip:hover {
-    color: #475569;
-    background: rgba(15, 23, 42, 0.05);
-  }
-  .app-grid-box-grip:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 2px var(--accent-ui);
-  }
-  .app-grid-box-grip[aria-pressed='true'] {
-    color: var(--link); /* R2: text and glyphs read --link (>=4.5:1 on every ground, DS §2.1.2); --accent-ui is for rings and fills */
-    cursor: grabbing;
-  }
-  .dark .app-grid-box-grip {
-    color: #64748b;
-  }
-  .dark .app-grid-box-grip:hover {
-    color: #cbd5e1;
-    background: rgba(255, 255, 255, 0.06);
-  }
-  .dark .app-grid-box-grip[aria-pressed='true'] {
-    color: var(--link); /* R2: text and glyphs read --link (>=4.5:1 on every ground, DS §2.1.2); --accent-ui is for rings and fills */
+    transition: color 120ms ease, background-color 120ms ease;
   }
   /* The box being dragged lifts above its siblings + dims slightly. */
   .app-grid-box.is-grabbed {
@@ -2111,48 +1970,6 @@
     display: inline-flex;
     gap: 4px;
     flex: 0 0 auto;
-  }
-  .app-grid-box-action {
-    min-height: 32px;
-    padding: 4px 10px;
-    border-radius: 8px;
-    border: 1px solid rgba(15, 23, 42, 0.12);
-    background: rgba(255, 255, 255, 0.6);
-    color: #475569;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
-  }
-  .app-grid-box-action:hover {
-    background: rgba(15, 23, 42, 0.06);
-  }
-  .app-grid-box-action:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 2px var(--accent-ui);
-  }
-  .app-grid-box-action:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
-  .app-grid-box-action.is-danger {
-    color: #dc2626;
-    border-color: rgba(220, 38, 38, 0.3);
-  }
-  .app-grid-box-action.is-danger:hover {
-    background: rgba(220, 38, 38, 0.08);
-  }
-  .dark .app-grid-box-action {
-    background: rgba(255, 255, 255, 0.05);
-    border-color: rgba(255, 255, 255, 0.12);
-    color: #cbd5e1;
-  }
-  .dark .app-grid-box-action:hover {
-    background: rgba(255, 255, 255, 0.09);
-  }
-  .dark .app-grid-box-action.is-danger {
-    color: #f87171;
-    border-color: rgba(248, 113, 113, 0.35);
   }
   .app-grid-box-rename {
     display: flex;
@@ -2169,20 +1986,13 @@
     margin: 4px 0 2px;
     padding: 8px 10px;
     border-radius: 10px;
-    background: rgba(220, 38, 38, 0.06);
-    border: 1px solid rgba(220, 38, 38, 0.2);
-  }
-  .dark .app-grid-box-confirm {
-    background: rgba(248, 113, 113, 0.08);
-    border-color: rgba(248, 113, 113, 0.28);
+    background: var(--danger-subtle);
+    border: 1px solid var(--danger-border);
   }
   .app-grid-box-confirm-text {
     font-size: 13px;
-    color: #7f1d1d;
+    color: var(--danger-subtle-foreground);
     margin: 0 0 8px;
-  }
-  .dark .app-grid-box-confirm-text {
-    color: #fca5a5;
   }
   .app-grid-box-confirm-actions {
     display: flex;
@@ -2190,11 +2000,8 @@
   }
   .app-grid-empty {
     font-size: 13px;
-    color: #737373;
+    color: var(--muted-foreground);
     padding: 8px 2px;
-  }
-  .dark .app-grid-empty {
-    color: #9aa3b8;
   }
   /* SPEC-dashboard-empty-loading AC-009 — the empty box: its line, then the
      admin's "Browse the App Library" button under it. */
@@ -2258,6 +2065,15 @@
   /* The admin's empty-box button, reserved but not drawn (AC-009). */
   .app-grid-skeleton .app-grid-skel-hidden {
     visibility: hidden;
+  }
+  /* R5b — the reserved "Browse the App Library" is a span drawn with the
+     registry Button's classes; on a touch screen the real Button also takes
+     theme-base's 44px floor, so the reserve takes it too (#773, AC-009). */
+  @media (pointer: coarse) {
+    .app-grid-skeleton .app-grid-empty-add {
+      min-height: 44px;
+      min-width: 44px;
+    }
   }
   .app-grid-skeleton .app-grid-tool-name.app-grid-skel-bar::before {
     top: 4px;
@@ -2343,48 +2159,34 @@
     box-shadow: var(--elevation-sm);
     text-decoration: none;
     text-align: center;
-    transition: transform 0.18s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+    transition: border-color 150ms ease, background-color 150ms ease;
   }
-  /* Hover lifts 2px and the edge picks up the accent (§4.3, AC-V15-024). */
+  /* SPEC-design-system-v2-migration R5 (U-1, §3.1, AC-T03) — the tile is one
+     shape and carries its own tier: Online is the plain card; Slow is the
+     --warning-border rim; Down the --danger-border rim on --danger-subtle; Not
+     monitored a dashed --muted-foreground rim with no fill. The rim is always
+     the same 1px border (only its colour and style change), so no state moves
+     or resizes a tile (AC-D03). Hover only darkens the rim of a plain tile and
+     never lifts it; focus is theme-base's --ring outline. */
   .app-grid-tool:hover {
-    transform: translateY(-2px);
-    border-color: color-mix(in srgb, var(--accent-3) 45%, var(--v-tilebrd));
-    box-shadow: var(--elevation-md),
-      0 0 0 1px color-mix(in srgb, var(--accent-3) 22%, transparent);
+    border-color: var(--input);
   }
-  .app-grid-tool:active {
-    transform: translateY(0);
+  .app-grid-tool[data-tier='slow'] {
+    border-color: var(--warning-border);
   }
-  .app-grid-tool:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 2px var(--accent-ui);
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .app-grid-tool,
-    .app-grid-tool:hover,
-    .app-grid-tool:active {
-      transform: none;
-    }
-  }
-  /* Status tile treatments (AC-V15-021). DOWN/DEGRADED get a left status bar +
-     a status-tinted border; DOWN additionally tints its fill. Idle (not
-     monitored) gets a dashed ring. Text stays at full token contrast — no blanket
-     opacity (§9 correction #1). */
-  /* R2 — the down tile is the design system's danger tier: the -subtle tint
-     with its -border rim; text on it reads -subtle-foreground (a linted pair),
-     not the -text colour meant for the plain grounds. */
-  .app-grid-tool[data-status='DOWN'] {
+  .app-grid-tool[data-tier='down'] {
     border-color: var(--danger-border);
     background: var(--danger-subtle);
-    box-shadow: inset 3px 0 0 var(--v-down), var(--elevation-sm);
   }
-  .app-grid-tool[data-status='DEGRADED'] {
-    border-color: color-mix(in srgb, var(--v-degraded) 42%, var(--v-tilebrd));
-    box-shadow: inset 3px 0 0 var(--v-degraded), var(--elevation-sm);
-  }
-  .app-grid-tool[data-status='NOT_MONITORED'] {
+  .app-grid-tool[data-tier='unknown'] {
     border-style: dashed;
-    border-color: var(--v-idle);
+    border-color: var(--muted-foreground);
+    background: transparent;
+    box-shadow: none;
+  }
+  .app-grid-tool:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
   .app-grid-tool-icon {
     flex: none;
@@ -2397,14 +2199,7 @@
     justify-content: center;
     border-radius: var(--r-ico);
     overflow: hidden;
-    background: var(--v-glass2);
-    box-shadow: inset 0 0 0 1px var(--v-ico-hi);
-  }
-  .dark .app-grid-tool-icon {
-    background: var(--v-glass2);
-  }
-  .app-grid-tool[data-status='NOT_MONITORED'] .app-grid-tool-icon {
-    opacity: 0.82;
+    background: var(--muted);
   }
   .app-grid-tool-icon img {
     width: 100%;
@@ -2417,7 +2212,7 @@
     font-size: 15px;
     font-weight: 600;
     line-height: 1.25;
-    color: #262626;
+    color: var(--foreground);
     text-align: center;
     /* Two-line clamp (D-2): a distinguishing trailing token survives (#195) —
        "ArchiveTeam Warrior1" / "…Warrior2" keep their suffix on line 2. The name
@@ -2430,9 +2225,6 @@
     line-clamp: 2;
     overflow: hidden;
     overflow-wrap: anywhere;
-  }
-  .dark .app-grid-tool-name {
-    color: #f5f5f5;
   }
   /* SPEC uptime-windows §6 — long-window availability under the name. Muted,
      small, contained; wraps rather than overflowing on narrow tiles. Only
@@ -2449,14 +2241,11 @@
        #5f5f5f clears 4.5 across every measured light composite (~4.97 on the
        darkest DOWN pink, ~5.5 on Kare's; UP ≥5.2) while staying visibly muted
        below the #262626 name. Dark (#a3a3a3, 4.95) is unaffected. */
-    color: #5f5f5f;
+    color: var(--muted-foreground);
     text-align: center;
     overflow-wrap: anywhere;
   }
-  .dark .app-grid-tool-uptime {
-    color: #a3a3a3;
-  }
-  /* specs/uptime-sparkline.md + cap4 — the ≤20-dot history strip and its hover
+  /* specs/uptime-sparkline.md + cap4 — the ≤20-check history strip and its hover
      tooltip. `position: relative` anchors the tooltip (which must escape the
      dot row's own overflow clip). Width 100% so the strip spans the tile the
      way the uptime line above it does. */
@@ -2469,35 +2258,16 @@
     width: 100%;
     margin-top: 4px;
   }
-  /* Dots share the row evenly and never wrap: 20 checks or 4, the strip is the
-     same width and the same height, so a tile does not change size as history
-     accumulates. overflow guards the degenerate case of a very long array. */
-  .uptime-sparkline-dots {
-    display: flex;
-    flex-wrap: nowrap;
-    gap: 2px;
-    overflow: hidden;
-  }
-  .uptime-dot {
-    flex: 1 1 0;
-    min-width: 1px;
-    height: 5px;
-    border-radius: 1px;
-    background: #10b981;
-  }
-  .uptime-dot[data-success='false'] {
-    background: #ef4444;
-  }
+  /* R5b — the cells are the history meter's (status-meter.tsx): they share the
+     row evenly, never under 4px, and the strip is the same height for 20 checks
+     or 4, so a tile does not change size as history accumulates. */
   /* The label reuses the long-window line's contrast-audited tokens (#351) —
      the two sit adjacent on the tile and must read as one family. */
   .uptime-label {
     font-size: 11px;
     line-height: 1.3;
-    color: #5f5f5f;
+    color: var(--muted-foreground);
     text-align: center;
-  }
-  .dark .uptime-label {
-    color: #a3a3a3;
   }
   /* cap4 AC-010/AC-005 — a dark slab with light text, which reads on both
      themes (so it needs no .dark variant, per the spec's §4 note) and never
@@ -2547,13 +2317,13 @@
     border: none;
     border-radius: 999px;
     background: transparent;
-    color: #64748b;
+    color: var(--muted-foreground);
     font-size: 16px;
     line-height: 1;
     cursor: pointer;
     opacity: 0.5;
     touch-action: manipulation;
-    transition: color 120ms ease, background 120ms ease, opacity 120ms ease;
+    transition: color 120ms ease, background-color 120ms ease, opacity 120ms ease;
   }
   /* v20 (#255, spec §8.1) — extend only the invisible hit area to 44×44,
      centered on the painted 34×34 button so the glyph does not move (0px delta)
@@ -2572,21 +2342,9 @@
   .app-grid-tool-fav:focus-visible {
     opacity: 1;
   }
-  .app-grid-tool-fav:hover {
-    background: rgba(15, 23, 42, 0.06);
-    color: #475569;
-  }
-  .app-grid-tool-fav:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 2px var(--accent-ui);
-  }
   /* #822 — light ★ #ab6401 (v2 --warning): 4.61:1 on white, where #f59e0b
      was 2.15:1 (WCAG 1.4.11 asks 3:1). The Favorites box's title ★ uses the
      same value, so one star is one colour. */
-  .app-grid-tool-fav.is-favorite {
-    color: #ab6401;
-    opacity: 1;
-  }
   /* v29 §3.2 — the INERT favorite indicator shown outside arrange mode. It paints
      identically to the control (same class, so a favorite looks the same in both
      modes) but it must not consume pointer events.
@@ -2601,16 +2359,6 @@
   }
   .app-grid-tool-fav.is-indicator::before {
     content: none;
-  }
-  .dark .app-grid-tool-fav {
-    color: #64748b;
-  }
-  .dark .app-grid-tool-fav:hover {
-    background: rgba(255, 255, 255, 0.08);
-    color: #cbd5e1;
-  }
-  .dark .app-grid-tool-fav.is-favorite {
-    color: #fbbf24;
   }
   /* v21 §8.1 — per-tile pencil edit affordance. Mirrors the ★ construction (34×34
      painted glyph + a transparent centered 44×44 ::before, zero layout shift) but
@@ -2638,7 +2386,7 @@
     cursor: pointer;
     opacity: 0.85;
     touch-action: manipulation;
-    transition: color 120ms ease, background 120ms ease, opacity 120ms ease;
+    transition: color 120ms ease, background-color 120ms ease, opacity 120ms ease;
   }
   .app-grid-tool-edit::before {
     content: '';
@@ -2652,15 +2400,6 @@
   .app-grid-tool-wrap:hover .app-grid-tool-edit,
   .app-grid-tool-edit:focus-visible {
     opacity: 1;
-  }
-  .app-grid-tool-edit:hover {
-    background: color-mix(in srgb, var(--accent-ui) 12%, transparent);
-    /* A glyph is text: it stays --link (>=4.5:1); the tint marks the hover. */
-    color: var(--link);
-  }
-  .app-grid-tool-edit:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 2px var(--accent-ui);
   }
   /* Edit-mode tile treatment (§8.1): a 2px INSET accent ring marks each editable
      tile — enough to read "tap to edit" without a dim/scrim that would fight the
@@ -2690,7 +2429,7 @@
     height: 34px;
     border: none;
     background: transparent;
-    color: #64748b; /* LIGHT rest — slate-500, §8.7 */
+    color: var(--muted-foreground); /* LIGHT rest — slate-500, §8.7 */
     font-size: 18px;
     line-height: 1;
     border-radius: 999px;
@@ -2709,28 +2448,6 @@
     width: 44px;
     height: 44px;
   }
-  .app-grid-tool-grip:hover {
-    color: #475569;
-    background: rgba(15, 23, 42, 0.06);
-  }
-  .app-grid-tool-grip:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 2px var(--accent-ui);
-  }
-  .app-grid-tool-grip[aria-pressed='true'] {
-    color: var(--link); /* R2: text and glyphs read --link (>=4.5:1 on every ground, DS §2.1.2); --accent-ui is for rings and fills */
-    cursor: grabbing;
-  }
-  .dark .app-grid-tool-grip {
-    color: #94a3b8; /* DARK rest — slate-400 */
-  }
-  .dark .app-grid-tool-grip:hover {
-    color: #cbd5e1;
-    background: rgba(255, 255, 255, 0.08);
-  }
-  .dark .app-grid-tool-grip[aria-pressed='true'] {
-    color: var(--link); /* R2: text and glyphs read --link (>=4.5:1 on every ground, DS §2.1.2); --accent-ui is for rings and fills */
-  }
   /* v28 §8.3 — lifted / dragging tile. The scale is on the inner .app-grid-tool
      (dnd-kit owns the wrapper's transform for translation, so scaling the child
      avoids clobbering the drag translate); the wrapper only lifts its z-index.
@@ -2741,7 +2458,7 @@
   .app-grid-tool-wrap.is-grabbed .app-grid-tool {
     transform: scale(1.03);
     box-shadow: var(--elevation-lg);
-    border-color: var(--accent-ui);
+    border-color: var(--ring);
     cursor: grabbing;
   }
   /* v28 §8.5 — reduced motion: drop the scale (a motion cue) but KEEP the
@@ -2758,112 +2475,39 @@
       transition: none;
     }
   }
-  /* #242 — per-tile status pip on the App Grid tool tile (SPEC-242 §5, Kare).
-     9px solid circle at top-LEFT (8/8) — mirrors the favorite ★ at top-right so
-     the two corner affordances never collide (D-1). pointer-events:none + absolute
-     in .app-grid-tool-wrap → zero layout impact; the 120px tile height (A1 AC-007)
-     is untouched. A mandatory 1px definition ring (D-2) lifts the emerald/amber/
-     neutral fills — which fail the 3:1 non-text floor on the near-white tile — to a
-     ≥3:1 boundary; the state-coloured glow (D-3) is the at-a-glance calm/alarm read
-     and is OFF for UNKNOWN + NOT_MONITORED (infra noise / absence, not a failure). */
+  /* SPEC-242 §5, R5 — the status mark is the tier's symbol as text (✓︎ ▲︎ ✕︎ ?︎)
+     in the tier's text colour: a symbol, not a dot (§3.1). Large draws it in the
+     top-left corner (the ★ owns the top-right); absolute and pointer-events:
+     none, so it adds no layout (A1 AC-007). Compact and List keep it for
+     assistive tech only: their status line leads with the same symbol and word.
+     D-4 — a single-shot pulse on the tile whose status changed (transform
+     only, no reflow); none under reduced motion (JS skips it too). */
   .app-grid-tool-status {
     position: absolute;
-    top: 8px;
-    left: 8px;
-    width: 9px;
-    height: 9px;
-    box-sizing: border-box;
-    border-radius: 9999px;
+    top: 6px;
+    left: 9px;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 16px;
     pointer-events: none;
+    color: var(--muted-foreground);
   }
-  /* Light-mode fills + composed box-shadow: 1px definition ring, then the state
-     glow (UP/DOWN/DEGRADED). UNKNOWN carries the ring only — no alarm glow (§4). */
-  .app-grid-tool-status[data-status='UP'] {
-    background: #10b981;
-    box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.55),
-      0 0 0 3px rgba(16, 185, 129, 0.14), 0 0 8px rgba(16, 185, 129, 0.5);
+  .app-grid-tool-status[data-tier='ok'] {
+    color: var(--success-text);
   }
-  .app-grid-tool-status[data-status='DOWN'] {
-    background: #ef4444;
-    box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.55),
-      0 0 0 3px rgba(244, 63, 94, 0.14), 0 0 8px rgba(244, 63, 94, 0.45);
+  .app-grid-tool-status[data-tier='slow'] {
+    color: var(--warning-text);
   }
-  .app-grid-tool-status[data-status='DEGRADED'] {
-    background: #fbbf24;
-    box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.55),
-      0 0 0 3px rgba(251, 191, 36, 0.16), 0 0 8px rgba(251, 191, 36, 0.5);
+  .app-grid-tool-status[data-tier='down'] {
+    color: var(--danger-subtle-foreground);
   }
-  .app-grid-tool-status[data-status='UNKNOWN'] {
-    background: #a3a3a3;
-    box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.55);
-  }
-  /* SPEC-ui-quick-wins AC-012 (decided §7 Q4) — DOWN and DEGRADED differ by SHAPE,
-     not only colour: DOWN is a diamond (the same 9px box turned 45°, small
-     radius), DEGRADED a rounded square; UP and UNKNOWN stay circles. Same box,
-     same fills, ring and glow (SPEC-242 D-2/D-3): the box-shadow follows the
-     border radius, so no clip-path, which would cut the ring and glow off.
-     The turn uses the separate `rotate` property, not `transform`, so it
-     composes with the D-4 change-pulse's `transform: scale()` instead of being
-     replaced by it mid-pulse. Absolute and pointer-events:none as before, so no
-     tile moves (AC-013). */
-  .app-grid-tool-status[data-status='DOWN'] {
-    border-radius: 1.5px;
-    rotate: 45deg;
-  }
-  .app-grid-tool-status[data-status='DEGRADED'] {
-    border-radius: 2px;
-  }
-  /* NOT_MONITORED — the sole hollow/dashed shape (AC-017): transparent fill + a
-     1.5px dashed neutral-500 ring that IS the boundary (no extra definition ring),
-     no glow. neutral-500 #737373 measures 4.74:1 vs #fff — raised from the failing
-     neutral-400 (#80 fix, D-5). */
-  .app-grid-tool-status[data-status='NOT_MONITORED'] {
-    background: transparent;
-    border: 1.5px dashed #737373;
-  }
-  /* Dark parity — swap the definition ring to a light hairline (dark fills already
-     clear 3:1; the hairline is separation + parity, D-2); keep the same glow. */
-  .dark .app-grid-tool-status[data-status='UP'] {
-    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28),
-      0 0 0 3px rgba(16, 185, 129, 0.14), 0 0 8px rgba(16, 185, 129, 0.5);
-  }
-  .dark .app-grid-tool-status[data-status='DOWN'] {
-    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28),
-      0 0 0 3px rgba(244, 63, 94, 0.14), 0 0 8px rgba(244, 63, 94, 0.45);
-  }
-  .dark .app-grid-tool-status[data-status='DEGRADED'] {
-    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28),
-      0 0 0 3px rgba(251, 191, 36, 0.16), 0 0 8px rgba(251, 191, 36, 0.5);
-  }
-  .dark .app-grid-tool-status[data-status='UNKNOWN'] {
-    background: #737373;
-    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28);
-  }
-  .dark .app-grid-tool-status[data-status='NOT_MONITORED'] {
-    border-color: #a3a3a3;
-  }
-  /* §3.8/§3.9 — DOWN is the one state that draws the eye with a continuous pulse
-     (DEGRADED does not). Scoped :not(--pulse) so it yields to the single-shot
-     change-pulse below, and frozen under prefers-reduced-motion. */
-  .app-grid-tool-status[data-status='DOWN']:not(.app-grid-tool-status--pulse) {
-    animation: down-status-breathe 1.6s ease-in-out infinite;
-  }
-  @keyframes down-status-breathe {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.5; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .app-grid-tool-status[data-status='DOWN']:not(.app-grid-tool-status--pulse) {
-      animation: none;
-    }
-  }
-  /* D-4 — single-shot pulse fired only on the tile whose status changed (JS adds
-     the class on a poll diff). scale(1→1.7→1), 0.6s, transform only (no reflow).
-     Reduced-motion: no pulse — JS skips the class; this @media is belt-and-braces. */
-  @keyframes app-grid-status-pulse {
-    0% { transform: scale(1); }
-    35% { transform: scale(1.7); }
-    100% { transform: scale(1); }
+  .app-grid[data-density='compact'] .app-grid-tool-status,
+  .app-grid[data-density='list'] .app-grid-tool-status {
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    white-space: nowrap;
   }
   .app-grid-tool-status--pulse {
     animation: app-grid-status-pulse 0.6s ease-out;
@@ -2872,6 +2516,11 @@
     .app-grid-tool-status--pulse {
       animation: none;
     }
+  }
+  @keyframes app-grid-status-pulse {
+    0% { transform: scale(1); }
+    35% { transform: scale(1.7); }
+    100% { transform: scale(1); }
   }
   /* Touch devices have no hover — keep the star reachable (always visible). */
   @media (hover: none) {
@@ -2885,8 +2534,8 @@
      densities; only the track + tile shape change here. Large is the legacy
      vertical name-only tile (unchanged — the base .app-grid-tool* rules above).
      Compact (the new default) and List are the v16 horizontal tiles: icon left,
-     name over a status line, and the status dot on the FIXED RIGHT RAIL so a
-     column of tiles scans as a column of dots. */
+     name over a status line that leads with the tier's symbol and word (R5;
+     the status dot on a right rail is gone). */
 
   /* The name + status-line block. Large: transparent to layout (display:contents),
      so the name/uptime lay out exactly as the legacy tile. Compact/List: a real
@@ -2921,7 +2570,7 @@
     gap: 6px;
   }
 
-  /* Horizontal tile shell (compact + list): icon left, text, dot on the right. */
+  /* Horizontal tile shell (compact + list): icon left, then the text. */
   .app-grid[data-density='compact'] .app-grid-tool,
   .app-grid[data-density='list'] .app-grid-tool {
     flex-direction: row;
@@ -2933,11 +2582,11 @@
   }
   .app-grid[data-density='compact'] .app-grid-tool {
     height: 68px;
-    padding: 0 34px 0 11px; /* right pad clears the dot's right rail */
+    padding: 0 34px 0 11px; /* right pad clears the ★ and the pencil */
   }
   .app-grid[data-density='list'] .app-grid-tool {
     height: 44px;
-    padding: 0 52px 0 10px; /* right pad clears the dot rail + the moved ★ */
+    padding: 0 60px 0 10px; /* right pad clears the ★ (right 30, 30 wide) and the pencil */
     gap: 10px;
     border-radius: 12px;
   }
@@ -2972,21 +2621,20 @@
     font-weight: 500;
   }
 
-  /* The v16 status line under (compact) / beside (list) the name. Mono, muted;
-     DOWN/DEGRADED tint it their hue. Rendered only in compact/list (JS gate). */
+  /* The v16 status line under (compact) / beside (list) the name. Rendered
+     only in compact/list (JS gate). R5 (U-1): the symbol and word are text in
+     the tier's text colour (on the down tile's --danger-subtle fill, its
+     -subtle-foreground, the linted pair); the response time after them and a
+     widget line stay muted. */
   .app-grid-tool-statusline,
   .app-grid-tool-widget {
-    font-family: 'SF Mono', ui-monospace, 'JetBrains Mono', Menlo, monospace;
+    font-family: var(--font-mono);
     font-size: 10.5px;
     line-height: 1.35;
-    color: #5f5f5f;
+    color: var(--muted-foreground);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-  .dark .app-grid-tool-statusline,
-  .dark .app-grid-tool-widget {
-    color: #a3a3a3;
   }
   /* SPEC-status-widgets §2.2 — the widget line. Compact/List reuse the status
      line (only its text changes); Large adds this one line under the name,
@@ -3018,14 +2666,50 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .app-grid-tool-statusline[data-status='DOWN'] {
-    color: var(--danger-subtle-foreground);
-  }
-  .app-grid-tool-statusline[data-status='DEGRADED'] {
-    color: var(--v-degraded-text);
-  }
   .app-grid[data-density='list'] .app-grid-tool-statusline {
     flex: 0 0 auto;
+  }
+  .tile-status-word,
+  .tile-status-glyph {
+    font-family: var(--font-sans);
+    font-weight: 600;
+  }
+  .app-grid-tool-statusline[data-tier='ok'] .tile-status-word {
+    color: var(--success-text);
+  }
+  .app-grid-tool-statusline[data-tier='slow'] :is(.tile-status-word, .tile-status-glyph) {
+    color: var(--warning-text);
+  }
+  .app-grid-tool-statusline[data-tier='down'],
+  .app-grid-tool-statusline[data-tier='down'] .tile-status-word {
+    color: var(--danger-subtle-foreground);
+  }
+
+  /* R5 — the tile and group controls on v2 tokens. Each is one shape: hover
+     and press fill the control itself (--accent, the neutral hover fill), focus
+     is theme-base's --ring outline, never a second shape inside (§3.1). */
+  .app-grid-box-chevron:hover,
+  .app-grid-box-grip:hover,
+  .app-grid-tool-grip:hover,
+  .app-grid-tool-fav:hover,
+  .app-grid-tool-edit:hover {
+    background: var(--accent);
+    color: var(--accent-foreground);
+  }
+  .app-grid-box-grip[aria-pressed='true'],
+  .app-grid-tool-grip[aria-pressed='true'] {
+    color: var(--link);
+    cursor: grabbing;
+  }
+  /* The ★ is the whole control (§3.1): favouriting recolours the glyph in
+     place (☆ → ★, --warning-text), in the same 34px box, so nothing moves.
+     After the shared hover rule, so a hovered ★ keeps its colour. */
+  .app-grid-tool-fav.is-favorite {
+    color: var(--warning-text);
+    opacity: 1;
+  }
+  .app-grid-box-status {
+    margin-left: auto;
   }
 
   /* The long-window uptime line is redundant with the status line in the
@@ -3047,22 +2731,9 @@
     display: none;
   }
 
-  /* The status dot on the FIXED RIGHT RAIL (compact + list). Same pip element;
-     Large keeps it top-left (base rule). Vertically centred via a top offset (not
-     a transform) so the SPEC-242 change-pulse scale still animates from centre. */
-  .app-grid[data-density='compact'] .app-grid-tool-status,
-  .app-grid[data-density='list'] .app-grid-tool-status {
-    top: calc(50% - 4.5px);
-    left: auto;
-    right: 12px;
-  }
-  .app-grid[data-density='list'] .app-grid-tool-status {
-    right: 12px;
-  }
-  /* The favorite ★ sits top-right in the tall tiles (Large/Compact — it clears the
-     centre-right dot vertically). In the short List row it would land ON the dot,
-     so move it just LEFT of the dot's rail, vertically centred (the dot must stay
-     visible — it is the colour-blind-safe status shape, SPEC-242). */
+  /* The favorite ★ sits top-right in the tall tiles (Large/Compact). In the
+     short List row it sits at the right, vertically centred, in the rail the
+     old status dot used (R5: the status is the line's symbol and word now). */
   .app-grid[data-density='list'] .app-grid-tool-fav {
     top: 50%;
     right: 30px;
@@ -3070,12 +2741,9 @@
     width: 30px;
     height: 30px;
   }
-  /* SPEC-242 D-1a re-measurement (2026-09-13, 236px compact tile, 68px tall):
-     the 34px ★ at top:4/right:4 spanned y 4–38 and the centred 9px dot y 30–39 —
-     an 8px OVERLAP on the same rail, so the star's painted disc sat on the dot.
-     Pull the star in to 26px at top:2/right:2 (y 2–28): 2px clear of the dot,
-     both still on one rail, so the tile reads star-over-dot. The 44px invisible
-     hit area (::before) is unchanged and still covers the glyph. */
+  /* SPEC-242 D-1a (2026-09-13, 236px compact tile, 68px tall): the ★ is 26px
+     at top:2/right:2 so it clears the pencil below it in edit mode. The 44px
+     invisible hit area (::before) still covers the glyph. */
   .app-grid[data-density='compact'] .app-grid-tool-fav {
     top: 2px;
     right: 2px;
@@ -3237,10 +2905,6 @@
   @media (prefers-reduced-motion: reduce) {
     .app-grid-tool {
       transition: border-color 0.25s;
-    }
-    .app-grid-tool:hover,
-    .app-grid-tool:active {
-      transform: none;
     }
   }
   /* ≤640px (A1 D-4): each box goes full-width and its tools cap at 2 columns with
@@ -3526,6 +3190,31 @@
     }
     .app-grid-tools {
       grid-template-columns: repeat(2, minmax(0, 190px));
+    }
+    /* SPEC-design-system-v2-migration R5b (U-3) — Compact is two per row on a
+       phone too (its 236px track would leave one). Two ~150px tracks are too
+       narrow for the side-by-side tile, so it stacks like Kare's mock: icon
+       over the name, the status line and the strip. A fixed height, as on
+       desktop (68px), so a tile never changes size with its contents, and the
+       skeleton tile (icon + name only) is the loaded tile's size (#773). */
+    .app-grid[data-density='compact'] .app-grid-tools {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .app-grid[data-density='compact'] .app-grid-tool {
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: flex-start;
+      gap: 8px;
+      height: 116px;
+      padding: 11px;
+    }
+    .app-grid[data-density='compact'] .app-grid-tool-text {
+      width: 100%;
+    }
+    /* Edit mode: the pencil and the grip take the bottom corners, so the
+       content keeps clear of them (the 44px hit areas are unchanged). */
+    .app-grid[data-density='compact'] .app-grid-tool-wrap.is-editing .app-grid-tool {
+      height: 150px;
     }
   }
 

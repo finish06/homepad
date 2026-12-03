@@ -134,3 +134,49 @@ describe('#872 review', () => {
     expect(historyLabel('H', cells, 12)).toBe('H: 4 checks so far, 4 online; latest online');
   });
 });
+
+// R5b — homepad's extensions for the tile strip (not in DS v2.1): the caller's
+// words for the name, per-cell labels (which make the strip a group, since an
+// img's children are presentational), and the words again as hidden text for
+// a link's aria-describedby.
+describe('history — homepad extensions (R5b)', () => {
+  it('without them it is the DS strip: role="img", historyLabel words, no extra text', () => {
+    render(<StatusMeter variant="history" label="Plex" cells={['ok', 'down']} data-testid="h" />);
+    const h = screen.getByTestId('h');
+    expect(h).toHaveAttribute('role', 'img');
+    expect(h).toHaveAttribute('aria-label', historyLabel('Plex', ['ok', 'down']));
+    expect(screen.queryByTestId('status-meter-description')).toBeNull();
+  });
+
+  it('cellProps label each cell, and the strip becomes a labelled group', async () => {
+    const { container } = render(
+      <StatusMeter
+        variant="history"
+        label="Plex"
+        ariaLabel="Last 2 checks: 1 up, 1 down"
+        cells={['ok', 'down']}
+        data-testid="h"
+        cellProps={(i) => ({ role: 'img', 'aria-label': i === 0 ? 'Passed' : 'Failed', 'data-testid': 'cell' })}
+      />,
+    );
+    const h = screen.getByTestId('h');
+    expect(h).toHaveAttribute('role', 'group');
+    expect(h).toHaveAttribute('aria-label', 'Last 2 checks: 1 up, 1 down');
+    const cells = screen.getAllByTestId('cell');
+    expect(cells.map((c) => c.getAttribute('aria-label'))).toEqual(['Passed', 'Failed']);
+    // The meter's own attributes win over a caller's.
+    expect(cells.map((c) => c.getAttribute('data-state'))).toEqual(['ok', 'down']);
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('describedById repeats the words as hidden text a link can point at', () => {
+    render(
+      <>
+        <a href="#x" aria-label="Plex" aria-describedby="d">Plex</a>
+        <StatusMeter variant="history" label="Plex" ariaLabel="Last 2 checks: 1 up, 1 down" cells={['ok', 'down']} describedById="d" />
+      </>,
+    );
+    expect(screen.getByRole('link', { name: 'Plex' })).toHaveAccessibleDescription('Last 2 checks: 1 up, 1 down');
+    expect(screen.getByTestId('status-meter-description')).toHaveClass('sr-only');
+  });
+});

@@ -13,50 +13,31 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
+import { contrast, oklchToRgb, v2Token, type Mode } from './v2-tokens';
 
 const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
 
-// The light-mode rule is the bare `.app-grid-tool-uptime {…}` (the dark override
-// is `.dark .app-grid-tool-uptime`). Match the one NOT prefixed by `.dark `.
-function lightUptimeColor(): string {
-  const rule = css.match(/(?<!\.dark\s)\.app-grid-tool-uptime\s*\{([^}]*)\}/);
-  expect(rule, '.app-grid-tool-uptime (light) rule not found').not.toBeNull();
-  const m = rule![1].match(/color:\s*(#[0-9a-fA-F]{6})/);
-  expect(m, 'color not found in light .app-grid-tool-uptime').not.toBeNull();
-  return m![1];
-}
-
-function relLuminance([r, g, b]: [number, number, number]): number {
-  const lin = (c: number) => {
-    const s = c / 255;
-    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-}
-
-function hexToRgb(hex: string): [number, number, number] {
-  const n = parseInt(hex.slice(1), 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
-
-function contrast(fg: [number, number, number], bg: [number, number, number]): number {
-  const [l1, l2] = [relLuminance(fg), relLuminance(bg)].sort((a, b) => b - a);
-  return (l1 + 0.05) / (l2 + 0.05);
-}
-
-// Kare's pixel-sampled composited fills (light mode). DOWN is the worst case; if
-// the meta clears AA there it clears the lighter UP fill too.
-const DOWN_PINK: [number, number, number] = [249, 234, 236];
-const UP_FILL: [number, number, number] = [253, 253, 253];
-
 describe('#351 — app-grid uptime meta clears WCAG-AA in light mode', () => {
-  it('A351 — DOWN-tile uptime meta reads >=4.5:1 over the pink light fill (was 4.07)', () => {
-    const fg = hexToRgb(lightUptimeColor());
-    expect(contrast(fg, DOWN_PINK)).toBeGreaterThanOrEqual(4.5);
+  // SPEC-design-system-v2-migration R5 — the meta line reads --muted-foreground
+  // and the tiles' grounds are v2 tokens, so the pair is measured from the
+  // pinned theme instead of Kare's composited glass pixels (the glass is gone,
+  // R2): the Down tile's --danger-subtle fill, the tile's --background, and the
+  // group panel's --card under a Not-monitored tile, in light AND dark.
+  const tok = (mode: Mode, name: string) => oklchToRgb(v2Token(mode, name));
+  it('the light rule reads --muted-foreground, and no .dark rule overrides it', () => {
+    const rule = css.match(/(?<!\.dark\s)\.app-grid-tool-uptime\s*\{([^}]*)\}/);
+    expect(rule?.[1]).toMatch(/color:\s*var\(--muted-foreground\)/);
+    expect(css).not.toMatch(/\.dark \.app-grid-tool-uptime\s*\{/);
   });
 
-  it('A351 — UP-tile uptime meta stays >=4.5:1 in light mode (was a thin 4.70)', () => {
-    const fg = hexToRgb(lightUptimeColor());
-    expect(contrast(fg, UP_FILL)).toBeGreaterThanOrEqual(4.5);
+  it('A351 — DOWN-tile uptime meta reads >=4.5:1 over the --danger-subtle fill (was 4.07 on the pink glass)', () => {
+    for (const mode of ['light', 'dark'] as const)
+      expect(contrast(tok(mode, '--muted-foreground'), tok(mode, '--danger-subtle')), mode).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('A351 — UP-tile uptime meta stays >=4.5:1 on the tile and the panel', () => {
+    for (const mode of ['light', 'dark'] as const)
+      for (const g of ['--background', '--card'])
+        expect(contrast(tok(mode, '--muted-foreground'), tok(mode, g)), `${mode} ${g}`).toBeGreaterThanOrEqual(4.5);
   });
 });

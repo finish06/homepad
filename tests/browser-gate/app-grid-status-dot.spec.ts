@@ -19,7 +19,7 @@ function dot(page: import('@playwright/test').Page, state: string) {
 }
 
 test.describe('SPEC-242 per-tile status dot', () => {
-  // Gate 1 — the dot sits in the tile's TOP-LEFT corner (8/8) and never overlaps
+  // Gate 1 — the mark (a dot until R5, the tier's symbol since) sits in the tile's TOP-LEFT corner (8/8) and never overlaps
   // the favorite ★ (top-right). This is the whole point of D-1's top-left choice:
   // top-right is already taken by the star. Measured against real geometry.
   test('the status dot sits top-left of the tile and does not overlap the favorite star', async ({
@@ -46,7 +46,7 @@ test.describe('SPEC-242 per-tile status dot', () => {
       expect(pip).not.toBeNull();
       expect(star).not.toBeNull();
 
-      // Top-left inset ≈ 8px (border box; box-shadow ring is outside boundingBox).
+      // Top-left inset ≈ 8px (R5: the symbol's line box at top 6 / left 9).
       expect(pip!.x - tile!.x).toBeGreaterThanOrEqual(6);
       expect(pip!.x - tile!.x).toBeLessThanOrEqual(10);
       expect(pip!.y - tile!.y).toBeGreaterThanOrEqual(6);
@@ -58,10 +58,13 @@ test.describe('SPEC-242 per-tile status dot', () => {
     }
   });
 
-  // Gate 2 — each state paints its OWN colour (AC-002..006). Solids carry a fill;
-  // NOT_MONITORED is the sole hollow/dashed shape (transparent fill + dashed ring,
-  // AC-017). Read from getComputedStyle so it's the real cascade, not a class guess.
-  test('each state paints its distinct colour, NOT_MONITORED a dashed hollow ring', async ({
+  // Gate 2 — each state paints its OWN colour (AC-002..006). SPEC-design-system-
+  // v2-migration R5 (U-1, §3.1): the mark is the tier's symbol in the tier's
+  // text colour, and the tile itself carries the tier: Slow a --warning-border
+  // rim, Down a --danger-border rim on --danger-subtle, Not monitored a dashed
+  // --muted-foreground rim with no fill (the colour-blind-safe shape, AC-017).
+  // Compared with each token as the browser resolves it, through a probe.
+  test('each state paints its tier: the symbol\'s colour and the tile\'s rim and fill', async ({
     page,
   }) => {
     const { services, categories } = makeStatusTiles(STATES);
@@ -69,35 +72,41 @@ test.describe('SPEC-242 per-tile status dot', () => {
     await mockApi(page, services, categories, 'member');
     await page.goto('/');
 
-    const styleOf = (state: string) =>
-      dot(page, state).evaluate((el) => {
-        const s = getComputedStyle(el);
-        return {
-          background: s.backgroundColor,
-          borderStyle: s.borderStyle,
-          borderColor: s.borderColor,
-          boxShadow: s.boxShadow,
-        };
+    const token = (name: string, prop: 'color' | 'background-color' = 'color') =>
+      page.evaluate(
+        ([n, p]) => {
+          const el = document.createElement('i');
+          el.style.setProperty(p, `var(${n})`);
+          document.body.append(el);
+          const v = getComputedStyle(el).getPropertyValue(p);
+          el.remove();
+          return v;
+        },
+        [name, prop] as const,
+      );
+    const look = (state: string) =>
+      page.locator('.app-grid-tool-wrap', { hasText: `App ${state}` }).evaluate((wrap) => {
+        const mark = getComputedStyle(wrap.querySelector('[data-testid="tile-status"]')!);
+        const tile = getComputedStyle(wrap.querySelector('[data-testid="tool-link"]')!);
+        return { mark: mark.color, rim: tile.borderTopColor, rimStyle: tile.borderTopStyle, rimWidth: tile.borderTopWidth, fill: tile.backgroundColor };
       });
 
-    expect((await styleOf('UP')).background).toBe('rgb(16, 185, 129)');
-    expect((await styleOf('DOWN')).background).toBe('rgb(239, 68, 68)');
-    expect((await styleOf('DEGRADED')).background).toBe('rgb(251, 191, 36)');
-    expect((await styleOf('UNKNOWN')).background).toBe('rgb(163, 163, 163)');
+    expect((await look('UP')).mark).toBe(await token('--success-text'));
+    expect((await look('DEGRADED')).mark).toBe(await token('--warning-text'));
+    expect((await look('DOWN')).mark).toBe(await token('--danger-subtle-foreground'));
+    expect((await look('UNKNOWN')).mark).toBe(await token('--muted-foreground'));
+    expect((await look('NOT_MONITORED')).mark).toBe(await token('--muted-foreground'));
 
-    // NOT_MONITORED: hollow (transparent) + dashed ring — the colour-blind-safe shape.
-    const nm = await styleOf('NOT_MONITORED');
-    expect(nm.background).toBe('rgba(0, 0, 0, 0)');
-    expect(nm.borderStyle).toBe('dashed');
-    expect(nm.borderColor).toBe('rgb(115, 115, 115)');
-
-    // Glow ON for the failure states, OFF for UNKNOWN + NOT_MONITORED (§4/D-3).
-    expect((await styleOf('UP')).boxShadow).toContain('16, 185, 129');
-    expect((await styleOf('DOWN')).boxShadow).toContain('244, 63, 94');
-    // UNKNOWN keeps only the 1px definition ring — no coloured glow layers.
-    const unknownShadow = (await styleOf('UNKNOWN')).boxShadow;
-    expect(unknownShadow).not.toContain('16, 185, 129');
-    expect(unknownShadow).not.toContain('244, 63, 94');
+    expect((await look('DEGRADED')).rim).toBe(await token('--warning-border'));
+    const down = await look('DOWN');
+    expect(down.rim).toBe(await token('--danger-border'));
+    expect(down.fill).toBe(await token('--danger-subtle', 'background-color'));
+    const nm = await look('NOT_MONITORED');
+    expect(nm.fill).toBe('rgba(0, 0, 0, 0)');
+    expect(nm.rimStyle).toBe('dashed');
+    expect(nm.rim).toBe(await token('--muted-foreground'));
+    // AC-D03 — every tier's rim is the same 1px, so no tier resizes a tile.
+    for (const st of STATES) expect((await look(st)).rimWidth, st).toBe('1px');
   });
 
   // Gate 3 — the pip adds NO layout height (AC-007). It's absolute + pointer-

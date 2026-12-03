@@ -94,6 +94,25 @@ type HistoryProps = {
   id?: string;
   className?: string;
   'data-testid'?: string;
+  /**
+   * homepad extension (not in DS v2.1, design-system issue to follow): the
+   * strip's accessible name in the caller's words, instead of historyLabel().
+   */
+  ariaLabel?: string;
+  /**
+   * homepad extension: per-cell attributes (a label naming result and time,
+   * hover handlers for a tooltip, test ids). With it the strip is a labelled
+   * role="group" rather than role="img", because an img's children are
+   * presentational and the cells' own labels would be hidden.
+   */
+  /**
+   * homepad extension: render the strip's words a second time as hidden TEXT
+   * with this id, for a tile link's aria-describedby. A describedby target's
+   * aria-label is not used by every description computation (jsdom's
+   * dom-accessibility-api skips it), text content always is.
+   */
+  describedById?: string;
+  cellProps?: (index: number) => React.HTMLAttributes<HTMLSpanElement> & Record<`data-${string}`, string | boolean | undefined>;
 };
 
 export function StatusMeter(props: SummaryProps | HistoryProps) {
@@ -146,7 +165,7 @@ function Summary({ label, counts, className, legendEnd, barHidden = false, 'data
 const MIN_CELL = 4;
 const GAP = 1;
 
-function History({ label, cells, id, className, 'data-testid': testId }: HistoryProps) {
+function History({ label, cells, id, className, 'data-testid': testId, ariaLabel, cellProps, describedById }: HistoryProps) {
   const ref = useRef<HTMLDivElement>(null);
   // How many cells fit; until a width is known (no ResizeObserver, or a
   // zero-width first layout) every cell shows. Re-measured when the cell
@@ -167,26 +186,40 @@ function History({ label, cells, id, className, 'data-testid': testId }: History
   }, [cells.length]);
   const shown = Math.min(cells.length, fit);
   const visible = cells.slice(cells.length - shown);
-  return (
+  const words = ariaLabel ?? historyLabel(label, cells, shown);
+  const strip = (
     <div
       ref={ref}
       id={id}
-      role="img"
-      aria-label={historyLabel(label, cells, shown)}
+      role={cellProps ? 'group' : 'img'}
+      aria-label={words}
       data-slot="status-meter"
       data-variant="history"
       data-testid={testId}
       className={cn('flex h-2 w-full gap-px', className)}
     >
-      {visible.map((c, i) => (
-        <span
-          key={i}
-          data-slot="status-meter-cell"
-          data-index={cells.length - shown + i}
-          data-state={c ?? 'none'}
-          className={cn('h-full min-w-1 flex-1 rounded-[2px]', c === null ? 'bg-muted' : FILL[c])}
-        />
-      ))}
+      {visible.map((c, i) => {
+        const index = cells.length - shown + i;
+        return (
+          <span
+            key={index}
+            {...cellProps?.(index)}
+            data-slot="status-meter-cell"
+            data-index={index}
+            data-state={c ?? 'none'}
+            className={cn('h-full min-w-1 flex-1 rounded-[2px]', c === null ? 'bg-muted' : FILL[c])}
+          />
+        );
+      })}
     </div>
+  );
+  if (!describedById) return strip;
+  return (
+    <>
+      {strip}
+      <span id={describedById} className="sr-only" data-testid="status-meter-description">
+        {words}
+      </span>
+    </>
   );
 }

@@ -265,7 +265,7 @@ test.describe('header fits (AC-015)', () => {
   for (const density of ['large', 'compact', 'list'] as const) {
     for (const width of [390, 1440]) {
       for (const mode of ['view', 'arrange'] as const) {
-        test(`${density} at ${width}px, ${mode}: title, pill, badge and bar on one line, clear of the edit controls`, async ({
+        test(`${density} at ${width}px, ${mode}: title, count and status badge on one line, clear of the edit controls`, async ({
           page,
         }) => {
           await setup(page, { density, width, role: mode === 'arrange' ? 'admin' : 'member' });
@@ -280,7 +280,8 @@ test.describe('header fits (AC-015)', () => {
             const boxes = Array.from(document.querySelectorAll('[data-testid="app-grid"] > .app-grid-box'));
             for (const b of boxes) {
               const id = b.getAttribute('data-box-id');
-              const meta = ['.app-grid-box-chevron', '.app-grid-box-title', '.app-grid-box-count', '.app-grid-box-down', '.app-grid-box-bar']
+              // R5 (U-2): the count and the status are registry badges; the bar went.
+              const meta = ['.app-grid-box-chevron', '.app-grid-box-title', '.app-grid-box-count', '.app-grid-box-status']
                 .map((s) => b.querySelector(s))
                 .filter((e): e is Element => !!e)
                 .map((e) => ({ cls: e.className, r: e.getBoundingClientRect() }));
@@ -295,13 +296,11 @@ test.describe('header fits (AC-015)', () => {
                 if (meta[i].r.left < meta[i - 1].r.right - 0.5) out.push(`${id}: ${meta[i].cls} overlaps ${meta[i - 1].cls}`);
               }
               const box = b.getBoundingClientRect();
-              const bar = b.querySelector('.app-grid-box-bar');
-              if (bar) {
-                const r = bar.getBoundingClientRect();
-                if (Math.abs(r.width - 64) > 0.5 || Math.abs(r.height - 5) > 0.5) out.push(`${id}: bar is ${r.width}×${r.height}`);
-                if (r.right > box.right - 16 + 0.5) out.push(`${id}: bar runs past the box padding`);
-                const segs = Array.from(bar.children).reduce((a, s) => a + s.getBoundingClientRect().width, 0);
-                if (Math.abs(segs - 64) > 0.5) out.push(`${id}: bar segments sum to ${segs}`);
+              const badge = b.querySelector('.app-grid-box-status');
+              if (badge) {
+                const r = badge.getBoundingClientRect();
+                if (r.right > box.right - 16 + 0.5) out.push(`${id}: status badge runs past the box padding`);
+                if (badge.closest('button')) out.push(`${id}: status badge is inside a button`);
               }
               const controls = ['.app-grid-box-actions', '[data-testid="width-selector"]']
                 .map((s) => b.querySelector(s))
@@ -387,7 +386,7 @@ test.describe('arrange mode with a collapsed box in the saved set (AC-013, AC-01
 
 test.describe('contrast (AC-017)', () => {
   for (const scheme of ['light', 'dark'] as const) {
-    test(`pill and badge text keep 4.5:1, bar bands 3:1 against the box, in ${scheme} mode`, async ({ page }) => {
+    test(`count and status badge text keep 4.5:1 on their own fills, in ${scheme} mode`, async ({ page }) => {
       await setup(page);
       await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
       await page.goto('/');
@@ -420,8 +419,7 @@ test.describe('contrast (AC-017)', () => {
         const boxEl = document.querySelector('[data-box-id="cat-1"]')!;
         const boxBg = parse(getComputedStyle(boxEl).backgroundColor);
         const pill = boxEl.querySelector('.app-grid-box-count')!;
-        const badge = boxEl.querySelector('.app-grid-box-down')!;
-        const segs = Array.from(boxEl.querySelectorAll('.app-grid-box-bar-seg'));
+        const badge = boxEl.querySelector('.app-grid-box-status')!;
         const res: Record<string, number> = {};
         // The box sits on the page ground. SPEC-design-system-v2-migration R2:
         // the ground is the flat --background (was a --bg-1 → --bg-2 gradient
@@ -437,20 +435,14 @@ test.describe('contrast (AC-017)', () => {
             const ratio = contrast(over(parse(cs.color), bg), bg);
             res[name] = Math.min(res[name] ?? 99, ratio);
           }
-          for (const s of segs) {
-            const name = `bar ${s.className.replace('app-grid-box-bar-seg ', '')}`;
-            const ratio = contrast(over(parse(getComputedStyle(s).backgroundColor), box), box);
-            res[name] = Math.min(res[name] ?? 99, ratio);
-          }
         }
         return res;
       });
-      expect(Object.keys(r)).toEqual(['pill', 'badge', 'bar health-tick-up', 'bar health-tick-idle', 'bar health-tick-down']);
+      // R5 (U-2): the bar went with the "N down" pill; the status badge is one
+      // registry badge whose text sits on its own fill.
+      expect(Object.keys(r)).toEqual(['pill', 'badge']);
       expect(r.pill, JSON.stringify(r)).toBeGreaterThanOrEqual(4.5);
       expect(r.badge, JSON.stringify(r)).toBeGreaterThanOrEqual(4.5);
-      for (const k of ['bar health-tick-up', 'bar health-tick-idle', 'bar health-tick-down']) {
-        expect(r[k], `${k}: ${JSON.stringify(r)}`).toBeGreaterThanOrEqual(3);
-      }
     });
   }
 });

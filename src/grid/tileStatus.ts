@@ -1,7 +1,7 @@
 import type { Service } from '../api';
 
 // SPEC-tile-density §status-line — the compact/list tile's second line ("Online ·
-// 41 ms", "Slow · 1.9 s", "Offline · 6m", "Not monitored").
+// 41 ms", "Slow · 1.9 s", "Down · 6m", "Not monitored").
 //
 // THE ONE REAL CONSTRAINT (OQ-6): GET /api/services carries no response time today
 // (Service.responseTimeMs is optional and currently absent). So the line DEGRADES
@@ -65,27 +65,41 @@ export function outageDuration(m: number): { short: string; spoken: string } | n
   return { short: `${d}d`, spoken: plural(d, 'day') };
 }
 
-export function tileStatusLine(service: Service, nowMs: number): string {
+// SPEC-design-system-v2-migration R5 (U-1, §3.1) — the line as its parts: the
+// tier, its symbol (U+FE0E, so iOS draws text, not an emoji) and word, and the
+// detail after the " · ". The tile draws the symbol and word in the tier's text
+// colour; tileStatusLine is the same words as one string.
+export type TileTier = 'ok' | 'slow' | 'down' | 'unknown' | 'none';
+
+export type TileStatusParts = { tier: TileTier; glyph: string; word: string; detail: string | null };
+
+export function tileStatusParts(service: Service, nowMs: number): TileStatusParts {
   const ms = service.responseTimeMs;
   const latency = typeof ms === 'number' && Number.isFinite(ms) ? formatLatency(ms) : null;
   switch (service.status) {
     case 'UP':
-      return latency ? `Online · ${latency}` : 'Online';
+      return { tier: 'ok', glyph: '✓\uFE0E', word: 'Online', detail: latency };
     case 'DEGRADED':
-      // OQ-8 — "Slow" is the tile status-line label ONLY; the pip's aria-label and
+      // OQ-8 — "Slow" is the tile's word ONLY; the status glyph's aria-label and
       // title keep "DEGRADED" (assistive output is unchanged).
-      return latency ? `Slow · ${latency}` : 'Slow';
+      return { tier: 'slow', glyph: '▲\uFE0E', word: 'Slow', detail: latency };
     case 'DOWN': {
-      // #821 — the chip's words: "Offline · 6m / 2h / 1d", and "20m+" when
-      // the whole window failed (OQ-7a). Same minutes (outageSince, AC-005),
-      // same rollup (outageDuration), so tile and chip can't disagree.
+      // #821 — the chip's units: "6m / 2h / 1d", and "20m+" when the whole
+      // window failed (OQ-7a). Same minutes (outageSince, AC-005), same rollup
+      // (outageDuration), so tile and chip can't disagree. U-1: the word is
+      // "Down", the meter's and the badge's word.
       const o = outageSince(service);
       const d = o ? outageDuration(outageMinutes(o, nowMs)) : null;
-      return o && d ? `Offline · ${d.short}${o.atLeast ? '+' : ''}` : 'Offline';
+      return { tier: 'down', glyph: '✕\uFE0E', word: 'Down', detail: o && d ? `${d.short}${o.atLeast ? '+' : ''}` : null };
     }
     case 'NOT_MONITORED':
-      return 'Not monitored';
+      return { tier: 'unknown', glyph: '?\uFE0E', word: 'Not monitored', detail: null };
     default:
-      return 'Unknown';
+      return { tier: 'none', glyph: '?\uFE0E', word: 'Unknown', detail: null };
   }
+}
+
+export function tileStatusLine(service: Service, nowMs: number): string {
+  const p = tileStatusParts(service, nowMs);
+  return p.detail ? `${p.word} · ${p.detail}` : p.word;
 }

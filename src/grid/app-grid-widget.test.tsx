@@ -109,7 +109,7 @@ describe('Compact and List — the widget values take the status line (AC-007)',
   it('an outage wins: DOWN shows the status words, not the widget', async () => {
     await renderGrid('compact', [svc({ status: 'DOWN', widget: widget() })]);
     const line = screen.getByTestId('tile-statusline');
-    expect(line).toHaveTextContent(/^Offline/);
+    expect(line).toHaveTextContent(/^✕\uFE0E Down/);
     expect(line).not.toHaveAttribute('data-widget');
     expect(screen.getByTestId('tool-link')).not.toHaveAttribute('aria-describedby');
   });
