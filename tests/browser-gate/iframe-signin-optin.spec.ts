@@ -71,7 +71,24 @@ test('UX §4 — greyed out dims only the switch; the reason keeps the help colo
   await page.getByTestId('tile-field-url').fill(`${new URL(page.url()).origin}/grafana/`);
   const sw = page.getByRole('switch', { name: LABEL });
   await expect(sw).toHaveAttribute('aria-disabled', 'true');
-  expect(await sw.evaluate((el) => getComputedStyle(el).opacity)).toBe('0.5');
+  // SPEC-design-system-v2-migration R7 — was opacity 0.5 on the legacy
+  // switch. The registry switch is greyed out the registry's way (AC-C03, no
+  // opacity): a --muted track behind an --input rim and a --muted-foreground
+  // thumb, while it stays focusable (aria-disabled, not disabled).
+  expect(await sw.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+  // The track eases to its greyed colours (--duration-instant); read them settled.
+  await sw.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+  const drawn = await sw.evaluate((el) => {
+    const probe = document.createElement('span');
+    el.append(probe);
+    const tok = (v: string) => ((probe.style.color = `var(${v})`), getComputedStyle(probe).color);
+    const want = { muted: tok('--muted'), input: tok('--input'), mutedFg: tok('--muted-foreground') };
+    probe.remove();
+    const track = getComputedStyle(el.querySelector('[data-slot="switch-track"]')!);
+    const thumb = getComputedStyle(el.querySelector('[data-slot="switch-thumb"]')!);
+    return { want, got: { muted: track.backgroundColor, input: track.borderTopColor, mutedFg: thumb.backgroundColor } };
+  });
+  expect(drawn.got).toEqual(drawn.want);
   const reason = page.getByTestId('tile-signin-help');
   await expect(reason).toHaveText("Not available for pages on this Homepad's own address.");
   expect(await reason.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');

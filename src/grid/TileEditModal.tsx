@@ -7,6 +7,7 @@ import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { FormDialog, FormDialogBody, FormDialogFooter, FormDialogHeader, NATIVE_FIELD, type DismissReason } from '@/components/local/form-dialog';
 import { RadioGroup } from '@/components/local/radio-group';
+import { Switch } from '@/components/ui/switch';
 import {
   deleteIcon,
   fetchIcon,
@@ -493,27 +494,25 @@ export default function TileEditModal({
                   <span id={signInLabelId} className="tile-edit-label pt-3">
                     {SIGNIN_LABEL}
                   </span>
-                  <button
-                    type="button"
-                    role="switch"
-                    className="settings-switch"
+                  <Switch
+                    nativeButton
+                    render={<button type="button" />}
                     data-testid="tile-signin-switch"
-                    aria-checked={signInUsable && keepSignIn}
+                    checked={signInUsable && keepSignIn}
                     aria-disabled={signInUsable ? undefined : true}
-                    // UX §4 — greyed out dims only the track and thumb; the reason
-                    // line below keeps its full colour.
-                    style={signInUsable ? undefined : { opacity: 0.5, cursor: 'not-allowed' }}
+                    // UX §4 — greyed out draws the switch as the registry's
+                    // disabled one (muted track, muted thumb) while it stays
+                    // focusable; the reason line below keeps its full colour.
+                    className="self-center aria-disabled:cursor-not-allowed aria-disabled:[&_[data-slot=switch-track]]:border-input aria-disabled:[&_[data-slot=switch-track]]:bg-muted aria-disabled:[&_[data-slot=switch-thumb]]:bg-muted-foreground aria-disabled:[&_[data-slot=switch-thumb]]:shadow-none"
                     aria-labelledby={signInLabelId}
                     aria-describedby={signInLineId}
-                    onClick={() => {
+                    onCheckedChange={() => {
                       if (signInUsable) setKeepSignIn((v) => !v);
                     }}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') e.preventDefault();
                     }}
-                  >
-                    <span className="settings-switch-thumb" aria-hidden="true" />
-                  </button>
+                  />
                 </div>
                 <p id={signInLineId} className="tile-edit-help" data-testid="tile-signin-help" aria-live="polite">
                   {SIGNIN_LINE[signInKind]}

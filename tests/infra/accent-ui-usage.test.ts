@@ -126,7 +126,10 @@ describe('SPEC-accent-ui — the chrome reads --accent-ui, not fixed indigo', ()
   it('AC-007: rings on accent fills and selected states are outlines with a transparent gap', () => {
     const decl = declarations(readFileSync(resolve(root, 'src/index.css'), 'utf8'));
     const prop = (sel: string, p: string) => decl.filter((d) => d.sel === sel && d.prop === p).map((d) => d.val);
-    for (const sel of ['.app-grid-width-btn:focus-visible::before', '.density-toggle-btn:focus-visible']) {
+    // SPEC-design-system-v2-migration R7: '.density-toggle-btn:focus-visible'
+    // left this list with the legacy density buttons; the density control is
+    // the local Segment, checked below.
+    for (const sel of ['.app-grid-width-btn:focus-visible::before']) {
       expect(prop(sel, 'outline'), sel).toContain('2px solid var(--accent-ui)');
       expect(prop(sel, 'box-shadow'), sel).toEqual([]);
     }
@@ -135,9 +138,13 @@ describe('SPEC-accent-ui — the chrome reads --accent-ui, not fixed indigo', ()
     expect(prop('.health-attention-only:focus-visible', 'box-shadow')).toEqual([]);
     expect(prop('.health-attention-only:focus-visible', 'outline-offset')).toContain('2px');
     expect(prop('.app-grid-width-btn:focus-visible::before', 'outline-offset')).toContain('2px');
-    // No rule for the density button (any state, any mode) turns the outline off.
-    const off = decl.filter((d) => /density-toggle-btn/.test(d.sel) && d.prop === 'outline' && /none|0\b/.test(d.val));
-    expect(off.map((d) => d.sel)).toEqual([]);
+    // R7 — the density control is the local Segment: its radios keep
+    // theme-base's :focus-visible ring (a 2px --ring outline), so nothing in
+    // the Segment turns the outline off.
+    const seg = readFileSync(resolve(root, 'src/components/local/segment.tsx'), 'utf8');
+    const segment = seg.slice(seg.indexOf('export function Segment<'));
+    expect(segment).not.toMatch(/outline-none|outline-0|outline-hidden/);
+    expect(readFileSync(resolve(root, 'src/grid/TileDensityToggle.tsx'), 'utf8')).toMatch(/<Segment\b/);
   });
 
   it('AC-007: dark rest colours do not override the pressed accent', () => {

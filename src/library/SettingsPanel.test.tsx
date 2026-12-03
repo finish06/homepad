@@ -224,6 +224,13 @@ describe('v11 A4 — Admin Panel title + scope subtitle', () => {
     expect(close).toHaveAccessibleName('Close admin panel');
     expect(screen.queryByRole('button', { name: 'Close settings' })).not.toBeInTheDocument();
   });
+
+  // #876 review: the close button names the dialog it closes.
+  it('the personal panel\'s close button says "Close my settings"', async () => {
+    renderPanel({ isAdmin: false, scope: 'personal' });
+    await screen.findByTestId('settings-panel');
+    expect(screen.getByTestId('settings-close')).toHaveAccessibleName('Close my settings');
+  });
 });
 
 // v11 §4.3 A5/A6 — section scope notes spell out cross-user impact.
@@ -352,12 +359,14 @@ describe('SPEC-health-bar-visibility-toggle — personal scope', () => {
     expect(await screen.findByTestId('settings-panel')).toHaveAttribute('aria-label', 'Admin Panel');
   });
 
-  it('AC-014 — the control is a ≥44px target and has no a11y violations', async () => {
+  it('AC-014 — the control is the registry switch (≥44px on touch) and has no a11y violations', async () => {
     const { container } = renderPanel({ scope: 'personal', isAdmin: false });
     const toggle = await screen.findByTestId('setting-health-bar');
     // The house rule from v19: interactive controls clear 44×44px. jsdom has no
-    // layout, so assert the declared minimum the stylesheet is built around.
-    expect(toggle.className).toMatch(/settings-switch/);
+    // layout, so assert the control the size is built into: the registry switch,
+    // which theme-base's coarse floor lifts to 44×44 on touch (R7; was the
+    // legacy .settings-switch). Measured in tests/browser-gate/settings-r7.spec.ts.
+    expect(toggle).toHaveAttribute('data-slot', 'switch');
     expect(await axe(container)).toHaveNoViolations();
   });
 });

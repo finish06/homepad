@@ -1,4 +1,6 @@
 import { Menu as MenuPrimitive } from '@base-ui/react/menu';
+import { RadioGroup as RadioGroupPrimitive } from '@base-ui/react/radio-group';
+import { Radio as RadioPrimitive } from '@base-ui/react/radio';
 import { cn } from '@/lib/utils';
 
 // SPEC-design-system-v2-migration §5 — a local stand-in for the registry's v2.1
@@ -65,5 +67,81 @@ export function MenuSegment<V extends string>({
         </MenuPrimitive.RadioItem>
       ))}
     </MenuPrimitive.RadioGroup>
+  );
+}
+
+// The non-menu variant (DS spec AC-SG01–SG08): a named radiogroup of radios on
+// Base UI RadioGroup + Radio. One Tab stop; the arrows move focus AND select,
+// and wrap at either end; each radio says its place (aria-posinset /
+// aria-setsize). The same one-shape rule as MenuSegment: the selected radio's
+// whole box is --primary with --primary-foreground at 600 on a --muted track,
+// and every item reserves its bold width, so selecting moves nothing. `h-9` is
+// a height, so theme-base's coarse floor (a min-height on role=radio) lifts
+// each radio to 44px on touch.
+export function Segment<V extends string>({
+  label,
+  value,
+  options,
+  onValueChange,
+  className,
+  testId,
+  disabled,
+  'aria-labelledby': labelledBy,
+  'aria-describedby': describedBy,
+}: {
+  // The group's name: `label`, or the id of a visible label.
+  label?: string;
+  'aria-labelledby'?: string;
+  'aria-describedby'?: string;
+  value: V;
+  options: SegmentOption<V>[];
+  onValueChange: (next: V) => void;
+  className?: string;
+  testId?: string;
+  disabled?: boolean;
+}) {
+  return (
+    <RadioGroupPrimitive
+      data-slot="segment"
+      data-testid={testId}
+      aria-label={label}
+      aria-labelledby={labelledBy}
+      aria-describedby={describedBy}
+      disabled={disabled}
+      value={value}
+      onValueChange={(v) => onValueChange(v as V)}
+      className={cn('inline-flex items-stretch gap-1 rounded-lg bg-muted p-1', className)}
+    >
+      {options.map((o, i) => (
+        <RadioPrimitive.Root
+          key={o.value}
+          value={o.value}
+          data-slot="segment-item"
+          data-testid={o.testId}
+          aria-label={o.label}
+          aria-posinset={i + 1}
+          aria-setsize={options.length}
+          // Enter picks the focused option, as homepad's segmented buttons
+          // did; a Base UI radio only takes Space (#876 review).
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter' || disabled) return;
+            e.preventDefault();
+            if (o.value !== value) onValueChange(o.value);
+          }}
+          className={cn(
+            'grid h-9 min-w-16 flex-1 cursor-pointer place-items-center rounded-md px-3 text-sm font-medium text-muted-foreground select-none',
+            'transition-colors duration-(--duration-fast) ease-(--ease-standard)',
+            'hover:bg-accent hover:text-accent-foreground',
+            'data-checked:bg-primary data-checked:font-semibold data-checked:text-primary-foreground',
+            'data-disabled:cursor-not-allowed data-disabled:hover:bg-transparent',
+          )}
+        >
+          <span className="col-start-1 row-start-1">{o.label}</span>
+          <span aria-hidden="true" className="invisible col-start-1 row-start-1 font-semibold">
+            {o.label}
+          </span>
+        </RadioPrimitive.Root>
+      ))}
+    </RadioGroupPrimitive>
   );
 }

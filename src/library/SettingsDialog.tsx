@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
+import { Reserve } from '@/components/local/reserve';
 import { createPortal } from 'react-dom';
 import Modal from '../ui/Modal';
 import { trapTab } from '../ui/trapTab';
@@ -92,17 +94,12 @@ export default function SettingsDialog({
           </p>
         )}
         <div className="kid-confirm-actions">
-          <button ref={cancelRef} type="button" className="settings-ghost-btn kid-btn" disabled={busy} onClick={dismiss}>
+          <Button ref={cancelRef} type="button" variant="outline" disabled={busy} onClick={dismiss}>
             {cancelLabel}
-          </button>
-          <button
-            type="button"
-            className={`library-add kid-btn${danger ? ' settings-danger-btn' : ''}`}
-            disabled={busy}
-            onClick={onConfirm}
-          >
-            {busy ? busyLabel : primary}
-          </button>
+          </Button>
+          <Button type="button" variant={danger ? 'destructive' : 'default'} disabled={busy} onClick={onConfirm}>
+            <Reserve labels={{ idle: primary, busy: busyLabel }} state={busy ? 'busy' : 'idle'} />
+          </Button>
         </div>
       </div>
     </Modal>,

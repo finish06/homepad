@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { fetchWidgetsInfo } from './widgetsInfo';
 import { geocode, saveWidgetSettings, type Place, type WidgetSettingsPatch } from './widgetAdminApi';
+import { Switch as RegistrySwitch } from '@/components/ui/switch';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { NATIVE_FIELD } from '@/components/local/form-dialog';
+import { RadioGroup } from '@/components/local/radio-group';
+import { cn } from '@/lib/utils';
+import { Segment } from '@/components/local/segment';
 import './widget-admin.css';
 
 // SPEC-status-widgets AC-026 / UX §7 — Admin Panel → Widgets, after System
@@ -174,26 +183,24 @@ export default function WidgetsSettings({ onChanged }: { onChanged?: () => void 
         </div>
       </dl>
       <div className="widget-controls">
-        <fieldset className="widget-radios">
-          <legend className="settings-kv-help">Time</legend>
-          {(
-            [
-              ['Device’s choice', null],
-              ['12-hour', true],
-              ['24-hour', false],
-            ] as const
-          ).map(([label, v]) => (
-            <label key={label} className="widget-radio">
-              <input
-                type="radio"
-                name="widgets-clock-format"
-                checked={s.clockHour12 === v}
-                onChange={() => void save({ clockHour12: v }, { clockHour12: v })}
-              />
-              {label}
-            </label>
-          ))}
-        </fieldset>
+        {/* R7 — the local RadioGroup (R6): each option says what it shows. */}
+        <span id="widgets-clock-format-label" className="settings-kv-help">
+          Time
+        </span>
+        <RadioGroup
+          aria-labelledby="widgets-clock-format-label"
+          name="widgets-clock-format"
+          value={hour12Value(s.clockHour12)}
+          onValueChange={(v) => {
+            const next = hour12Of(v);
+            void save({ clockHour12: next }, { clockHour12: next });
+          }}
+          options={[
+            { value: 'device', label: 'Device’s choice', description: 'Follows this device’s clock setting' },
+            { value: '12', label: '12-hour', description: '9:41 PM' },
+            { value: '24', label: '24-hour', description: '21:41' },
+          ]}
+        />
       </div>
 
       <dl className="settings-kv">
@@ -213,29 +220,29 @@ export default function WidgetsSettings({ onChanged }: { onChanged?: () => void 
         </div>
       </dl>
       <div className="widget-controls">
-        <form className="settings-inline-form" onSubmit={findPlaces}>
+        <form className="flex flex-wrap items-center gap-2" onSubmit={findPlaces}>
           <label htmlFor="widgets-place" className="settings-kv-help">
             Place
           </label>
-          <input
+          <Input
             id="widgets-place"
-            className="settings-number widget-place-input"
+            className="w-auto flex-1 basis-48"
             type="text"
             autoComplete="off"
             value={placeQuery}
             onChange={(e) => setPlaceQuery(e.target.value)}
           />
-          <button type="submit" className="settings-inline-save" disabled={placeQuery.trim().length < 2}>
+          <Button type="submit" variant="outline" disabled={placeQuery.trim().length < 2}>
             Find
-          </button>
+          </Button>
         </form>
         {Array.isArray(places) ? (
           <ul className="widget-places" aria-label="Places">
             {places.map((p, i) => (
               <li key={`${p.lat},${p.lon},${i}`}>
-                <button type="button" className="widget-place" onClick={() => void pick(p)}>
+                <Button type="button" variant="ghost" className="h-auto min-h-9 w-full justify-start py-2 text-left whitespace-normal" onClick={() => void pick(p)}>
                   {[p.name, p.region, p.country].filter(Boolean).join(', ')}
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
@@ -246,20 +253,21 @@ export default function WidgetsSettings({ onChanged }: { onChanged?: () => void 
         ) : (
           s.weatherPlace && <p className="widget-picked">{picked || s.weatherPlace} ✓</p>
         )}
-        <fieldset className="widget-radios">
-          <legend className="settings-kv-help">Units</legend>
-          {(['c', 'f'] as const).map((u) => (
-            <label key={u} className="widget-radio">
-              <input
-                type="radio"
-                name="widgets-units"
-                checked={s.weatherUnits === u}
-                onChange={() => void save({ weatherUnits: u }, { weatherUnits: u })}
-              />
-              {u === 'c' ? '°C' : '°F'}
-            </label>
-          ))}
-        </fieldset>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Named by the visible word, like the Time group (#876 review). */}
+          <span id="widgets-units-label" className="settings-kv-help">
+            Units
+          </span>
+          <Segment
+            aria-labelledby="widgets-units-label"
+            value={s.weatherUnits}
+            onValueChange={(u) => void save({ weatherUnits: u }, { weatherUnits: u })}
+            options={[
+              { value: 'c', label: '°C' },
+              { value: 'f', label: '°F' },
+            ]}
+          />
+        </div>
         <p className="settings-kv-help">Weather data by Open-Meteo.com.</p>
       </div>
 
@@ -278,13 +286,14 @@ export default function WidgetsSettings({ onChanged }: { onChanged?: () => void 
         </div>
       </dl>
       <div className="widget-controls">
-        <div className="settings-inline-form">
+        <div className="flex flex-wrap items-center gap-2">
           <label htmlFor="widgets-provider" className="settings-kv-help">
             Search provider
           </label>
           <select
             id="widgets-provider"
-            className="settings-number"
+            data-slot="native-select"
+            className={cn(NATIVE_FIELD, 'h-9 w-auto flex-1 basis-48')}
             value={presetValue}
             onChange={(e) => {
               const v = e.target.value;
@@ -307,7 +316,7 @@ export default function WidgetsSettings({ onChanged }: { onChanged?: () => void 
         </div>
         {custom !== null && (
           <form
-            className="settings-inline-form"
+            className="flex flex-wrap items-center gap-2"
             onSubmit={(e) => {
               e.preventDefault();
               const url = custom.trim();
@@ -319,18 +328,18 @@ export default function WidgetsSettings({ onChanged }: { onChanged?: () => void 
             <label htmlFor="widgets-custom" className="settings-kv-help">
               Custom address
             </label>
-            <input
+            <Input
               id="widgets-custom"
-              className="settings-number widget-place-input"
+              className="w-auto flex-1 basis-48"
               type="url"
               placeholder="https://search.example/?q={query}"
               value={custom}
               aria-invalid={customErr ? true : undefined}
               onChange={(e) => setCustom(e.target.value)}
             />
-            <button type="submit" className="settings-inline-save">
+            <Button type="submit" variant="outline">
               Save address
-            </button>
+            </Button>
             {customErr && (
               <p className="settings-error" role="alert">
                 {customErr}
@@ -338,20 +347,30 @@ export default function WidgetsSettings({ onChanged }: { onChanged?: () => void 
             )}
           </form>
         )}
-        <label className="widget-check">
-          <input
-            type="checkbox"
+        <Label className="min-h-9 self-start">
+          <Checkbox
             checked={s.kidWebSearch}
-            onChange={() => void save({ kidWebSearch: !s.kidWebSearch }, { kidWebSearch: !s.kidWebSearch })}
+            onCheckedChange={() => void save({ kidWebSearch: !s.kidWebSearch }, { kidWebSearch: !s.kidWebSearch })}
           />
           Kids can search the web
-        </label>
+        </Label>
       </div>
     </section>
   );
 }
 
-// The settings pill switch, shared with My settings → Widgets.
+// The clock's hour12 (null = the device decides) as a radio value, and back.
+type Hour12 = 'device' | '12' | '24';
+// Only an explicit false is 24-hour; null or a missing value follows the
+// device (#876 review).
+const hour12Value = (h: boolean | null | undefined): Hour12 => (h === true ? '12' : h === false ? '24' : 'device');
+const hour12Of = (v: Hour12): boolean | null => (v === 'device' ? null : v === '12');
+
+// The settings switch, shared with My settings → Widgets: the registry
+// `switch` (SPEC-design-system-v2-migration R7). Controlled: it reports a click
+// and draws the `on` it is given. Rendered on a native <button type="button">
+// so `disabled` stays the real attribute (out of the tab order, never submits
+// a form), as the v19 switch was.
 export function Switch({
   labelId,
   describedBy,
@@ -372,19 +391,17 @@ export function Switch({
   onClick: () => void;
 }) {
   return (
-    <button
-      type="button"
-      role="switch"
+    <RegistrySwitch
+      nativeButton
+      render={<button type="button" />}
+      checked={drawnOff ? false : on}
       aria-checked={on}
       aria-labelledby={labelId}
       aria-describedby={describedBy}
       data-testid={testId}
       data-drawn={drawnOff ? 'off' : undefined}
       disabled={disabled}
-      className="settings-switch"
-      onClick={onClick}
-    >
-      <span className="settings-switch-thumb" aria-hidden="true" />
-    </button>
+      onCheckedChange={() => onClick()}
+    />
   );
 }

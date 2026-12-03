@@ -96,6 +96,6 @@ describe('System settings — uptime display toggle (cap6)', () => {
     expect(note?.textContent ?? '').not.toMatch(/read-only/i);
     // SPEC-admin-server-settings §2.3 — the uptime row has no source badge.
     const row = screen.getByTestId('setting-row-showUptimeDisplay');
-    expect(row.querySelector('.settings-src-badge')).toBeNull();
+    expect(row.querySelector('[data-testid="setting-source"]')).toBeNull();
   });
 });

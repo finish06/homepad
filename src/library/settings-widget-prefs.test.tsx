@@ -197,13 +197,14 @@ describe('My settings → Widgets (AC-028)', () => {
     expect(screen.queryByTestId('setting-show-widgets')).not.toBeInTheDocument();
   });
 
-  it('AC-029 — every switch uses the 44×44 settings switch, and the group passes axe', async () => {
+  it('AC-029 — every switch is the registry switch (44×44 on touch), and the group passes axe', async () => {
     const { container } = renderPanel({
       household: { clock: false, weather: true, health: true },
       hiddenWidgets: ['health'],
       onSetHiddenWidgets: vi.fn(),
     });
-    for (const [id] of ROWS) expect(screen.getByTestId(id)).toHaveClass('settings-switch');
+    // SPEC-design-system-v2-migration R7 — was the legacy .settings-switch.
+    for (const [id] of ROWS) expect(screen.getByTestId(id)).toHaveAttribute('data-slot', 'switch');
     expect(await axe(container)).toHaveNoViolations();
   });
 });

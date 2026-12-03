@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Button } from '@/components/ui/button';
 import ServerSettingRow from './ServerSettingRow';
 import SettingsDialog from './SettingsDialog';
 import { failureMessage, noteText, sortRows, toOutcome, type RunSave } from './serverSettingsRun';
@@ -279,31 +280,26 @@ export default function SigninSettings({
             </p>
           )}
           {test.state === 'waiting' && (
-            <a className="settings-signin-link" href={test.url} target="_blank" rel="noopener noreferrer">
+            <a className="text-link underline underline-offset-4" href={test.url} target="_blank" rel="noopener noreferrer">
               Open the test sign-in page
             </a>
           )}
           {count > 0 && (
             <span className="settings-setting-actions">
-              <button type="button" className="settings-ghost-btn settings-setting-btn" onClick={discard}>
+              <Button type="button" variant="outline" onClick={discard}>
                 Discard
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
-                className="settings-ghost-btn settings-setting-btn"
+                variant="outline"
                 disabled={envOnly || test.state === 'starting'}
                 onClick={() => void runTest()}
               >
                 Test sign-in
-              </button>
-              <button
-                type="button"
-                className="library-add settings-setting-btn"
-                disabled={envOnly}
-                onClick={() => setReview(OPEN)}
-              >
+              </Button>
+              <Button type="button" disabled={envOnly} onClick={() => setReview(OPEN)}>
                 Review and save
-              </button>
+              </Button>
             </span>
           )}
         </div>
@@ -327,9 +323,9 @@ export default function SigninSettings({
             ))}
           </ul>
           {review.lockout && review.offerTest && (
-            <button type="button" className="settings-ghost-btn kid-btn" onClick={() => void runTest()}>
+            <Button type="button" variant="outline" className="self-start" onClick={() => void runTest()}>
               Test sign-in
-            </button>
+            </Button>
           )}
         </SettingsDialog>
       )}

@@ -1,4 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Reserve } from '@/components/local/reserve';
 import { changePassword } from '../passwordApi';
 import { newPasswordProblem, PW_HINT, PW_MISMATCH } from '../lib/passwordCopy';
 import { waitMessage } from '../lib/waitMessage';
@@ -43,10 +47,10 @@ export default function ChangePassword({ email }: { email: string }) {
       )}
       <div className="settings-kv-row settings-kv-row--control">
         <p className="settings-section-note">Change the password you sign in with.</p>
-        <button
+        <Button
           ref={toggleRef}
           type="button"
-          className="settings-ghost-btn kid-btn"
+          variant="outline"
           aria-expanded={open}
           aria-controls={`${uid}-form`}
           onClick={() => {
@@ -55,7 +59,7 @@ export default function ChangePassword({ email }: { email: string }) {
           }}
         >
           Change password
-        </button>
+        </Button>
       </div>
       {open && <PasswordForm id={`${uid}-form`} email={email} onCancel={() => close(false)} onSaved={() => close(true)} />}
     </section>
@@ -130,14 +134,11 @@ function PasswordForm({
     hint?: string,
   ) => (
     <div className="kid-field">
-      <label htmlFor={`${uid}-${key}`} className="add-offer-label">
-        {label}
-      </label>
-      <input
+      <Label htmlFor={`${uid}-${key}`}>{label}</Label>
+      <Input
         ref={ref}
         id={`${uid}-${key}`}
         type="password"
-        className="settings-input"
         autoComplete={autoComplete}
         value={value}
         disabled={busy}
@@ -173,12 +174,12 @@ function PasswordForm({
       )}
       <div className="kid-editor-foot">
         <span className="kid-foot-spacer" />
-        <button type="button" className="settings-ghost-btn kid-btn" onClick={onCancel} disabled={busy}>
+        <Button type="button" variant="outline" onClick={onCancel} disabled={busy}>
           Cancel
-        </button>
-        <button type="submit" className="library-add kid-btn" disabled={busy}>
-          {busy ? 'Saving…' : 'Save password'}
-        </button>
+        </Button>
+        <Button type="submit" disabled={busy}>
+          <Reserve labels={{ idle: 'Save password', busy: 'Saving…' }} state={busy ? 'busy' : 'idle'} />
+        </Button>
       </div>
     </form>
   );

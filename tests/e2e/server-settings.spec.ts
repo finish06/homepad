@@ -26,20 +26,20 @@ async function openSystem(page: Page, opts: ServerSettingsOpts = {}) {
 test('TC-001 — change the Gatus address, then reset it', async ({ page }) => {
   const mock = await openSystem(page);
   const row = page.getByTestId('setting-row-GATUS_BASE_URL');
-  await expect(row.locator('.settings-src-badge')).toHaveText(/env/);
+  await expect(row.locator('[data-testid="setting-source"]')).toHaveText(/env/);
   await row.getByRole('button', { name: 'Edit Gatus address' }).click();
   const field = row.getByRole('textbox', { name: 'Gatus address' });
   await field.fill('https://status.example.com');
   await field.press('Enter');
   await expect(row.getByText('Saved ✓')).toBeVisible();
-  await expect(row.locator('.settings-src-badge')).toHaveText(/UI/);
+  await expect(row.locator('[data-testid="setting-source"]')).toHaveText(/UI/);
   await expect(row.getByText('Saved by Caleb, Nov 23')).toBeVisible();
   expect(mock.patches).toEqual([{ set: { GATUS_BASE_URL: 'https://status.example.com' } }]);
 
   await row.getByRole('button', { name: 'Reset Gatus address to env' }).click();
   await expect(row.getByText('Reset to env: http://gatus.example.com:8080?')).toBeVisible();
   await row.getByRole('button', { name: 'Reset', exact: true }).click();
-  await expect(row.locator('.settings-src-badge')).toHaveText(/env/);
+  await expect(row.locator('[data-testid="setting-source"]')).toHaveText(/env/);
   await expect(row.getByText('http://gatus.example.com:8080')).toBeVisible();
   expect(mock.deletes).toEqual(['GATUS_BASE_URL']);
 });
@@ -63,7 +63,7 @@ test('TC-005 — secure cookies on, on plain http: the dialog leads with it', as
   expect(mock.patches).toEqual([]);
   await dialog.getByRole('button', { name: 'Turn on' }).click();
   await expect(row.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
-  await expect(row.locator('.settings-src-badge')).toHaveText(/UI/);
+  await expect(row.locator('[data-testid="setting-source"]')).toHaveText(/UI/);
   expect(mock.patches).toEqual([{ set: { COOKIE_SECURE: true }, confirm: ['cookie_secure_on'] }]);
 });
 
@@ -96,7 +96,7 @@ test('TC-007 — set the member group and save the Sign-in group', async ({ page
   await expect(dialog).toContainText('The redirect URL must be registered with your provider first.');
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByTestId('signin-footer')).toContainText('Sign-in settings saved ✓');
-  await expect(row.locator('.settings-src-badge')).toHaveText(/UI/);
+  await expect(row.locator('[data-testid="setting-source"]')).toHaveText(/UI/);
   expect(mock.patches).toEqual([{ set: { OIDC_MEMBER_GROUP: 'homepad' } }]);
 });
 

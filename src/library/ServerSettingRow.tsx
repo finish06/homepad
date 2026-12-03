@@ -1,4 +1,11 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
+import { Segment } from '@/components/local/segment';
+import { Reserve } from '@/components/local/reserve';
+import { cn } from '@/lib/utils';
 import type { ServerSetting, SettingValue } from './serverSettingsApi';
 import {
   BADGE_TEXT,
@@ -289,21 +296,21 @@ export default function ServerSettingRow({
           )}
           {isBool && (
             <>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={checked}
+              <Switch
+                nativeButton
+                render={<button type="button" />}
+                checked={checked}
                 aria-labelledby={labelId}
                 aria-busy={busy === 'saving'}
                 // Not disabled while busy: a confirm dialog may be open, and
-                // focus must be able to come back here. flip() ignores clicks.
+                // focus must be able to come back here. flip() ignores clicks,
+                // and the switch says so: dimmed with a progress cursor while
+                // its save is in flight (#876 review).
+                className="aria-busy:cursor-progress aria-busy:opacity-70"
                 disabled={locked}
-                className="settings-switch"
                 data-testid={switchTestId ?? `setting-switch-${spec.key}`}
-                onClick={() => void flip()}
-              >
-                <span className="settings-switch-thumb" aria-hidden="true" />
-              </button>
+                onCheckedChange={() => void flip()}
+              />
               <span className="settings-setting-onoff" aria-hidden="true">
                 {isStaged && '✎ '}
                 {checked ? 'On' : 'Off'}
@@ -314,10 +321,17 @@ export default function ServerSettingRow({
             <span className="settings-setting-pending">changed, not saved</span>
           ) : (
             showBadge && (
-              <span className="settings-env-badge settings-src-badge" data-source={setting.source}>
+              // R7 — the registry badge, beside the controls (never inside one).
+              // A UI value takes v2's info tint; env and default stay neutral.
+              <Badge
+                variant="secondary"
+                data-testid="setting-source"
+                className={cn(setting.source === 'ui' && 'border-info-border bg-info-subtle text-info-subtle-foreground')}
+                data-source={setting.source}
+              >
                 <span aria-hidden="true">{BADGE_TEXT[setting.source].short}</span>
                 <span className="sr-only">{BADGE_TEXT[setting.source].long}</span>
-              </span>
+              </Badge>
             )
           )}
         </div>
@@ -333,30 +347,24 @@ export default function ServerSettingRow({
             onKeyDown={onFieldKeys}
           >
             {spec.kind === 'choice' ? (
-              <div role="radiogroup" aria-labelledby={labelId} aria-describedby={helpId} className="settings-segmented">
-                {spec.choices?.map((c) => (
-                  <button
-                    key={c.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={draft === c.value}
-                    className="settings-segmented-opt"
-                    disabled={busy !== null}
-                    onClick={() => setDraft(c.value)}
-                  >
-                    {c.label}
-                  </button>
-                ))}
-              </div>
+              <Segment
+                aria-labelledby={labelId}
+                aria-describedby={helpId}
+                className="self-start"
+                value={draft}
+                disabled={busy !== null}
+                onValueChange={setDraft}
+                options={(spec.choices ?? []).map((c) => ({ value: c.value, label: c.label }))}
+              />
             ) : (
               <span className="settings-setting-field">
-                <input
+                <Input
                   ref={(el) => { fieldRef.current = el; }}
                   type={secret ? 'password' : spec.kind === 'number' ? 'text' : spec.kind === 'url' ? 'url' : 'text'}
                   inputMode={spec.kind === 'number' ? 'numeric' : undefined}
                   autoComplete="off"
                   spellCheck={false}
-                  className="settings-input settings-setting-input"
+                  className="flex-1"
                   aria-labelledby={labelId}
                   aria-describedby={`${helpId}${clientError || error ? ` ${errId}` : ''}`}
                   aria-invalid={!!(clientError || error) || undefined}
@@ -386,12 +394,12 @@ export default function ServerSettingRow({
               </span>
             )}
             <span className="settings-setting-actions">
-              <button type="button" className="settings-ghost-btn settings-setting-btn" disabled={busy !== null} onClick={cancelEdit}>
+              <Button type="button" variant="outline" disabled={busy !== null} onClick={cancelEdit}>
                 Cancel
-              </button>
-              <button type="submit" className="library-add settings-setting-btn" disabled={!canSave}>
-                {busy === 'saving' ? 'Saving…' : grouped ? 'Done' : 'Save'}
-              </button>
+              </Button>
+              <Button type="submit" disabled={!canSave}>
+                <Reserve labels={{ idle: grouped ? 'Done' : 'Save', saving: 'Saving…' }} state={busy === 'saving' ? 'saving' : 'idle'} />
+              </Button>
             </span>
           </form>
         ) : (
@@ -411,10 +419,10 @@ export default function ServerSettingRow({
                 <span>{resetQuestion}</span>
                 {fallback && <span className="settings-setting-detail">{fallback}</span>}
                 <span className="settings-setting-actions">
-                  <button
+                  <Button
                     ref={confirmResetRef}
                     type="button"
-                    className="settings-ghost-btn settings-setting-btn"
+                    variant="outline"
                     disabled={busy !== null}
                     onClick={() => {
                       setConfirmReset(false);
@@ -422,25 +430,23 @@ export default function ServerSettingRow({
                     }}
                   >
                     Cancel
-                  </button>
-                  <button
-                    type="button"
-                    className="library-add settings-setting-btn"
-                    disabled={busy !== null}
-                    onClick={() => void reset()}
-                  >
-                    {busy === 'resetting' ? 'Resetting…' : secret ? 'Remove' : 'Reset'}
-                  </button>
+                  </Button>
+                  <Button type="button" disabled={busy !== null} onClick={() => void reset()}>
+                    <Reserve
+                      labels={{ idle: secret ? 'Remove' : 'Reset', resetting: 'Resetting…' }}
+                      state={busy === 'resetting' ? 'resetting' : 'idle'}
+                    />
+                  </Button>
                 </span>
               </span>
             ) : (
               (canReset || (!readonly && !isBool)) && (
                 <span className="settings-setting-actions">
                   {canReset && (
-                    <button
+                    <Button
                       ref={resetRef}
                       type="button"
-                      className="settings-ghost-btn settings-setting-btn"
+                      variant="outline"
                       aria-label={resetAria}
                       disabled={busy !== null}
                       onClick={() => {
@@ -449,19 +455,19 @@ export default function ServerSettingRow({
                       }}
                     >
                       {resetWord}
-                    </button>
+                    </Button>
                   )}
                   {!readonly && !isBool && (
-                    <button
+                    <Button
                       ref={editRef}
                       type="button"
-                      className="settings-ghost-btn settings-setting-btn"
+                      variant="outline"
                       aria-label={`${secret ? 'Replace' : 'Edit'} ${spec.label}`}
                       disabled={locked || busy !== null}
                       onClick={startEdit}
                     >
                       {secret ? 'Replace' : 'Edit'}
-                    </button>
+                    </Button>
                   )}
                 </span>
               )

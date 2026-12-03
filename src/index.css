@@ -113,8 +113,8 @@
     }
   }
 
-  /* #79 — app-count pill on each section header. Mirrors the house badge style
-     (.settings-env-badge): muted, tabular digits so widths don't jitter. */
+  /* #79 — app-count pill on each section header: muted, tabular digits so
+     widths don't jitter. */
   .cat-count {
     display: inline-block;
     min-width: 1.1rem;
@@ -1233,7 +1233,7 @@
   .library-title {
     font-size: 16px;
     font-weight: 700;
-    color: #0f172a;
+    color: var(--foreground);
   }
   /* v11 §4.2 — Admin Panel title + global-scope subtitle group. */
   .settings-admin-title-group {
@@ -1242,12 +1242,9 @@
     gap: 2px;
   }
   .settings-admin-subtitle {
-    font-size: 11px;
-    color: #b45309; /* amber-700 */
+    font-size: 12px;
+    color: var(--warning-text); /* R7 — v2's AA warning text, both modes */
     font-weight: 500;
-  }
-  .dark .settings-admin-subtitle {
-    color: #fbbf24; /* amber-400 */
   }
   .library-subtitle {
     margin-top: 2px;
@@ -1368,9 +1365,6 @@
     color: hsl(var(--chip-hue) 75% 80%);
     background: hsl(var(--chip-hue) 45% 55% / 0.18);
   }
-  .dark .library-title {
-    color: #e6e9f2;
-  }
   .dark .library-row:hover {
     background: rgba(255, 255, 255, 0.05);
   }
@@ -1395,33 +1389,44 @@
     color: #e6e9f2;
   }
 
-  /* §7.3 — admin Settings panel (library management + read-only system). */
+  /* §7.3 — admin Settings panel (library management + read-only system).
+     SPEC-design-system-v2-migration R7 — each section is a card (--card, a
+     --border rim, --radius-xl) on the panel's --background ground, as in
+     Kare's settings mock; titles are sentence case. Text is v2 tokens, which
+     carry both modes, so there are no .dark overrides. */
   .settings-body {
     padding: 12px 16px 16px;
     display: flex;
     flex-direction: column;
-    gap: 22px;
+    gap: 16px;
+  }
+  .settings-body > .settings-section {
+    padding: 20px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    background: var(--card);
+    color: var(--card-foreground);
   }
   .settings-note {
-    font-size: 13px;
-    color: #475069;
+    font-size: 14px;
+    color: var(--muted-foreground);
   }
   .settings-section-title {
-    font-size: 13px;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: #0f172a;
+    font-size: 16px;
+    line-height: 24px;
+    font-weight: 600;
+    color: var(--foreground);
   }
   .settings-section-note {
     margin-top: 2px;
-    font-size: 12px;
-    color: var(--v-muted); /* R2 — #9aa3b8 was 2.4:1 on white; the one muted text */
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--muted-foreground);
   }
   .settings-error {
     margin-top: 8px;
-    font-size: 13px;
-    color: #be123c;
+    font-size: 14px;
+    color: var(--danger-text);
   }
   .settings-kv {
     margin-top: 10px;
@@ -1433,49 +1438,22 @@
     display: flex;
     justify-content: space-between;
     gap: 16px;
-    font-size: 13px;
+    font-size: 14px;
   }
   .settings-kv-row dt {
-    color: #475069;
-    font-weight: 600;
+    color: var(--foreground);
+    font-weight: 500;
   }
   .settings-kv-row dd {
-    color: #0f172a;
+    color: var(--foreground);
     text-align: right;
-  }
-  /* v12 §4.2 D5 — per-field read-only marker on each System row. Small, muted,
-     styled like .library-chip; the paragraph note keeps its context but no
-     longer carries the read-only signal alone. */
-  .settings-env-badge {
-    display: inline-block;
-    margin-left: 6px;
-    padding: 1px 5px;
-    font-size: 9px;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    border-radius: 4px;
-    /* SPEC-v26 §8.6 — light badge grey lifted #9aa3b8→#5b6472 (2.5:1→~5.0:1 on
-       the pale fill). This feature stamps the badge 10× down a column, so the
-       pre-existing light-mode contrast miss is fixed here. Dark already passes at
-       #9aa3b8, so it is preserved below. */
-    color: #5b6472;
-    background: rgba(15, 23, 42, 0.05);
-    vertical-align: middle;
-  }
-  .dark .settings-env-badge {
-    color: #9aa3b8;
-    background: rgba(255, 255, 255, 0.07);
   }
   /* cap6 §9.5 — the one writable System row: a hairline separates it from the
      [env] read-only block below. */
   .settings-kv-row--control {
     padding-bottom: 12px;
-    border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+    border-bottom: 1px solid var(--border);
     align-items: center;
-  }
-  .dark .settings-kv-row--control {
-    border-bottom-color: rgba(255, 255, 255, 0.1);
   }
   /* dd holds [ save-flag ][ switch ] right-aligned, matching the env-row cells. */
   .settings-kv-row--control dd {
@@ -1483,45 +1461,9 @@
     align-items: center;
     gap: 8px;
   }
-
-  .settings-inline-form {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .settings-number {
-    width: 6.5em;
-    min-height: 36px;
-    padding: 0 8px;
-    border-radius: 8px;
-    border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    font-variant-numeric: tabular-nums;
-  }
-  .settings-number[aria-invalid='true'] {
-    border-color: var(--v-down);
-  }
   .settings-unit {
     font-size: 12px;
     color: var(--v-muted, #64748b);
-  }
-  .settings-inline-save {
-    min-height: 36px;
-    padding: 0 12px;
-    border-radius: 8px;
-    border: 0;
-    font: inherit;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    color: #0b1220;
-    background: var(--v-up);
-    cursor: pointer;
-  }
-  .settings-inline-save:disabled {
-    opacity: 0.45;
-    cursor: default;
   }
 
   .settings-kv-label {
@@ -1623,121 +1565,42 @@
       background-image: none;
     }
   }
-  /* Pill switch — 44×44 hit area, 44×24 visible track centered inside (≥44 touch
-     target; OFF track carries a 1.5px #767676 boundary so it clears the 3:1
-     UI-component rule instead of ghosting on a pale fill). */
   /* cap6 v2 AC-028a — help text under a System row label, for a control whose
      effect is not immediately visible. */
   .settings-kv-help {
     display: block;
     margin-top: 2px;
-    font-size: 11.5px;
+    font-size: 13px;
     font-weight: 400;
     line-height: 1.4;
-    color: var(--v-muted);
-  }
-  .settings-switch {
-    position: relative;
-    flex: none;
-    width: 44px;
-    height: 44px;
-    padding: 10px 0;
-    border: 0;
-    background: none;
-    cursor: pointer;
-  }
-  .settings-switch::before {
-    content: '';
-    display: block;
-    width: 44px;
-    height: 24px;
-    border-radius: 999px;
-    background: #e4e7ee;
-    border: 1.5px solid #767676;
-    transition: background 150ms ease-out, border-color 150ms ease-out;
-  }
-  .settings-switch-thumb {
-    position: absolute;
-    top: 12px;
-    left: 2px;
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-    background: #fff;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
-    transition: left 150ms ease-out;
-  }
-  .settings-switch[aria-checked='true']::before {
-    background: var(--accent-ui);
-    border-color: transparent;
-  }
-  .settings-switch[aria-checked='true'] .settings-switch-thumb {
-    left: 22px;
-  }
-  .settings-switch:focus-visible {
-    outline: 2px solid var(--accent-ui);
-    outline-offset: 2px;
-    border-radius: 999px;
-  }
-  .settings-switch[aria-busy='true'] {
-    opacity: 0.7;
-    cursor: progress;
+    color: var(--muted-foreground);
   }
   /* Transient "Saving…" / "Saved ✓" / error flag — reserve width so the switch
-     never jumps as the flag appears and clears. */
+     never jumps as the flag appears and clears. R7: on v2 tokens. */
   .settings-save-flag {
     min-width: 56px;
     text-align: right;
     font-size: 12px;
     font-weight: 600;
-    color: #4f46e5;
+    color: var(--link);
     opacity: 0;
-    transition: opacity 150ms ease-out;
+    transition: opacity var(--duration-fast) var(--ease-standard);
   }
   .settings-save-flag[data-state='saving'] {
-    color: #9aa3b8;
+    color: var(--muted-foreground);
     opacity: 1;
   }
   .settings-save-flag[data-state='saved'] {
     opacity: 1;
   }
   .settings-save-flag[data-state='error'] {
-    color: #b42318;
+    color: var(--danger-text);
     opacity: 1;
   }
-  .dark .settings-switch::before {
-    background: rgba(255, 255, 255, 0.1);
-    border-color: rgba(255, 255, 255, 0.45);
-  }
-  .dark .settings-switch[aria-checked='true'] .settings-switch-thumb {
-    background: var(--accent-ui-ink); /* the thumb reads on the pastel track */
-  }
-  .dark .settings-switch-thumb {
-    background: #e6e9f2;
-  }
-  .dark .settings-save-flag {
-    color: #a5b4fc;
-  }
-  .dark .settings-save-flag[data-state='error'] {
-    color: #fca5a5;
-  }
   @media (prefers-reduced-motion: reduce) {
-    .settings-switch::before,
-    .settings-switch-thumb,
     .settings-save-flag {
       transition: none;
     }
-  }
-  .library-edit {
-    margin-top: 10px;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    align-items: center;
-  }
-  /* #92 — trigger that opens the Add-offer modal (replaces the inline form). */
-  .settings-add-offer-trigger {
-    margin-top: 10px;
   }
   /* #92 — Add-offer modal: its own scrim + card above the Admin Panel. */
   .add-offer-overlay {
@@ -1820,33 +1683,6 @@
     outline: none;
     border-color: var(--accent-ui);
   }
-  .settings-list {
-    margin-top: 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-  .settings-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px;
-    padding: 8px 10px;
-    border: 1px solid rgba(15, 23, 42, 0.08);
-    border-radius: 10px;
-  }
-  .settings-row-name {
-    flex: 1;
-    min-width: 0;
-    font-weight: 650;
-    color: #0f172a;
-  }
-  .settings-row-actions {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-  }
-  .settings-icon-btn,
   .settings-ghost-btn {
     min-height: 30px;
     padding: 4px 10px;
@@ -1856,12 +1692,8 @@
     color: #475069;
     border: 1px solid rgba(15, 23, 42, 0.12);
   }
-  .settings-icon-btn:hover,
   .settings-ghost-btn:hover {
     background: #f4f5fb;
-  }
-  .settings-icon-btn:disabled {
-    opacity: 0.4;
   }
   .settings-danger {
     color: #be123c;
@@ -1869,49 +1701,15 @@
   .settings-danger-btn {
     background: linear-gradient(135deg, #e11d48, #f43f5e);
   }
-  .settings-confirm {
-    flex-basis: 100%;
-    margin-top: 8px;
-    padding: 10px 12px;
-    border-radius: 10px;
-    background: rgba(225, 29, 72, 0.06);
-    border: 1px solid rgba(225, 29, 72, 0.2);
-    font-size: 13px;
-    color: #475069;
-  }
-  .settings-confirm-actions {
-    margin-top: 8px;
-    display: flex;
-    gap: 8px;
-  }
-  .dark .settings-note,
-  .dark .settings-kv-row dt {
-    color: #aab2c5;
-  }
-  .dark .settings-section-title,
-  .dark .settings-kv-row dd,
-  .dark .settings-row-name {
-    color: #e6e9f2;
-  }
-  /* SPEC-v26 §8.4 — .settings-error is #be123c with no dark override (~3.0:1 on
-     the dark panel, under the 4.5:1 body-text bar). Lift it to #fda4af (~7.8:1). */
-  .dark .settings-error {
-    color: #fda4af;
-  }
   .dark .settings-input {
     background: #11151c;
     border-color: rgba(255, 255, 255, 0.12);
     color: #e6e9f2;
   }
-  .dark .settings-row {
-    border-color: rgba(255, 255, 255, 0.1);
-  }
-  .dark .settings-icon-btn,
   .dark .settings-ghost-btn {
     border-color: rgba(255, 255, 255, 0.14);
     color: #aab2c5;
   }
-  .dark .settings-icon-btn:hover,
   .dark .settings-ghost-btn:hover {
     background: rgba(255, 255, 255, 0.05);
   }
@@ -3671,76 +3469,6 @@
     left: 4px; /* starts at x −34 */
     width: 35px; /* right edge unchanged */
     transform: translateY(-50%);
-  }
-
-  /* Segmented pill — one rounded track, the active option filled (never colour
-     alone: it also carries the shadow/weight + aria-checked). */
-  .density-toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    padding: 3px;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.65);
-    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.08);
-  }
-  .dark .density-toggle {
-    background: rgba(30, 30, 40, 0.6);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
-  }
-  .density-toggle-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 34px;
-    padding: 0 12px;
-    border: none;
-    border-radius: 999px;
-    background: transparent;
-    color: #475569;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: background 120ms ease, color 120ms ease, box-shadow 120ms ease;
-  }
-  .density-toggle-btn:hover {
-    color: #0f172a;
-    background: rgba(15, 23, 42, 0.05);
-  }
-  .density-toggle-btn:focus-visible {
-    /* an outline, so the selected state's box-shadow can't replace it */
-    outline: 2px solid var(--accent-ui);
-    outline-offset: 0;
-  }
-  .density-toggle-btn.is-selected {
-    color: #0f172a;
-    background: #fff;
-    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.12), inset 0 0 0 1px rgba(15, 23, 42, 0.06);
-  }
-  .dark .density-toggle-btn {
-    color: #cbd5e1;
-  }
-  .dark .density-toggle-btn:hover {
-    color: #f8fafc;
-    background: rgba(255, 255, 255, 0.06);
-  }
-  .dark .density-toggle-btn.is-selected {
-    color: #f8fafc;
-    background: rgba(255, 255, 255, 0.14);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
-  }
-  .density-toggle-glyph {
-    font-size: 13px;
-    line-height: 1;
-  }
-  /* On a phone the labels drop to save width; the glyph + aria-label carry it. */
-  @media (max-width: 560px) {
-    .density-toggle-label {
-      display: none;
-    }
-    .density-toggle-btn {
-      padding: 0 10px;
-    }
   }
 
   /* Width selector: 28px visual centered in a ≥44px hit area (§6.3), horizontally
