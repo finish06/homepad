@@ -106,7 +106,7 @@ const boxEl = (id: string) => document.querySelector(`[data-box-id="${id}"]`) as
 const chevron = (title: string) => screen.getByRole('button', { name: `${title} apps` });
 const isOpen = (id: string) => within(boxEl(id)).queryAllByTestId(/^(box-tools|box-empty)$/).length > 0;
 
-describe('count pill (AC-001)', () => {
+describe('count badge (AC-001)', () => {
   it('shows the app count, read as "1 app", "0 apps" or "6 apps"', async () => {
     renderGrid();
     await screen.findByTestId('app-grid');
@@ -118,64 +118,50 @@ describe('count pill (AC-001)', () => {
       ['', '1', '1 app'],
     ]) {
       const p = pill(id);
-      expect(p).toHaveClass('cat-count');
+      // R5 (U-2) — the count is the registry's secondary badge.
+      expect(p).toHaveAttribute('data-slot', 'badge');
+      expect(p).toHaveAttribute('data-variant', 'secondary');
       expect(p.querySelector('[aria-hidden="true"]')!.textContent).toBe(n);
       expect(p.querySelector('.sr-only')!.textContent).toBe(phrase);
     }
   });
 });
 
-describe('status bar (AC-002, AC-003)', () => {
-  const segs = (id: string) =>
-    Array.from(within(boxEl(id)).getByTestId('box-status-bar').children).map((s) => ({
-      cls: s.className,
-      w: parseFloat((s as HTMLElement).style.width),
-    }));
+// SPEC-design-system-v2-migration R5 (U-2, §3.1) — the status bar and the
+// "N down" pill are one registry status badge now, outside the chevron button.
+const statusBadge = (id: string) => within(boxEl(id)).queryByTestId('box-status-badge');
+const badgeText = (id: string) => {
+  const b = statusBadge(id)!;
+  return { variant: b.getAttribute('data-variant'), glyph: b.querySelector('[data-slot="badge-glyph"]')?.textContent, words: b.textContent!.replace(b.querySelector('[data-slot="badge-glyph"]')?.textContent ?? '', '') };
+};
 
-  it('draws green, gray, red in that order, sized by the formula, 64px in all, aria-hidden', async () => {
-    renderGrid();
-    await screen.findByTestId('app-grid');
-    const bar = within(boxEl('c1')).getByTestId('box-status-bar');
-    expect(bar).toHaveAttribute('aria-hidden', 'true');
-    const s = segs('c1');
-    expect(s.map((x) => x.cls)).toEqual([
-      expect.stringContaining('health-tick-up'),
-      expect.stringContaining('health-tick-idle'),
-      expect.stringContaining('health-tick-down'),
-    ]);
-    // 2 green, 2 gray (UNKNOWN + NOT_MONITORED), 2 red (DOWN + DEGRADED).
-    for (const x of s) expect(x.w).toBeCloseTo(4 + 52 * (2 / 6), 3);
-    expect(s.reduce((a, x) => a + x.w, 0)).toBeCloseTo(64, 3);
-  });
-
-  it('a one-band box is one 64px segment; an all-gray box is all gray (OQ-4)', async () => {
-    const svcs = [svc('c1', 'UNKNOWN'), svc('c1', 'NOT_MONITORED'), svc('c2', 'UP')];
+describe('group status badge (AC-002, AC-003, AC-005; R5 U-2)', () => {
+  it('the worst state wins: down, then slow, then up; it is aria-hidden and is not inside a button', async () => {
+    const svcs = [svc('c1', 'UP'), svc('c1', 'DOWN'), svc('c1', 'DEGRADED'), svc('c2', 'UP'), svc('c2', 'DEGRADED'), svc('c2', 'DEGRADED'), svc('c3', 'UP'), svc('c3', 'UP')];
     vi.mocked(api.services).mockResolvedValue(svcs);
     renderGrid();
     await screen.findByTestId('app-grid');
-    expect(segs('c1')).toEqual([{ cls: expect.stringContaining('health-tick-idle'), w: 64 }]);
-    expect(segs('c2')).toEqual([{ cls: expect.stringContaining('health-tick-up'), w: 64 }]);
+    expect(badgeText('c1')).toEqual({ variant: 'down', glyph: '✕\uFE0E', words: '1 down' });
+    expect(badgeText('c2')).toEqual({ variant: 'warn', glyph: '▲\uFE0E', words: '2 slow' });
+    expect(badgeText('c3')).toEqual({ variant: 'ok', glyph: '✓\uFE0E', words: '2 up' });
+    for (const id of ['c1', 'c2', 'c3']) {
+      expect(statusBadge(id)).toHaveAttribute('aria-hidden', 'true');
+      expect(statusBadge(id)!.closest('button')).toBeNull();
+    }
   });
 
-  it('98 up, 1 gray, 1 down never overflows and one red app still shows', async () => {
-    const svcs = [
-      ...Array.from({ length: 98 }, () => svc('c1', 'UP')),
-      svc('c1', 'UNKNOWN'),
-      svc('c1', 'DOWN'),
-    ];
-    vi.mocked(api.services).mockResolvedValue(svcs);
+  it('a group with nothing monitored says so; one still unknown says unknown', async () => {
+    vi.mocked(api.services).mockResolvedValue([svc('c1', 'NOT_MONITORED'), svc('c1', 'NOT_MONITORED'), svc('c2', 'UNKNOWN'), svc('c2', 'NOT_MONITORED')]);
     renderGrid();
     await screen.findByTestId('app-grid');
-    const s = segs('c1');
-    expect(s).toHaveLength(3);
-    expect(s[2].w).toBeGreaterThanOrEqual(4);
-    expect(s.reduce((a, x) => a + x.w, 0)).toBeCloseTo(64, 3);
+    expect(badgeText('c1')).toEqual({ variant: 'unknown', glyph: '?\uFE0E', words: '2 not monitored' });
+    expect(badgeText('c2')).toEqual({ variant: 'unknown', glyph: '?\uFE0E', words: '2 unknown' });
   });
 
-  it('an empty box shows "0" and no bar', async () => {
+  it('an empty box shows "0" and no status badge', async () => {
     renderGrid();
     await screen.findByTestId('app-grid');
-    expect(within(boxEl('c3')).queryByTestId('box-status-bar')).toBeNull();
+    expect(statusBadge('c3')).toBeNull();
   });
 });
 
@@ -191,16 +177,15 @@ describe('hidden status line (AC-004)', () => {
   });
 });
 
-describe('"N down" badge (AC-005)', () => {
-  it('counts DOWN plus DEGRADED, is aria-hidden, and is hidden at 0', async () => {
+describe('the status badge while folded (AC-005)', () => {
+  it('Uncategorized and the fixture box count DOWN only', async () => {
     renderGrid();
     await screen.findByTestId('app-grid');
-    const badge = within(boxEl('c1')).getByTestId('box-down-badge');
-    expect(badge.textContent).toBe('2 down');
-    expect(badge).toHaveAttribute('aria-hidden', 'true');
-    expect(within(boxEl('')).getByTestId('box-down-badge').textContent).toBe('1 down');
-    expect(within(boxEl('c2')).queryByTestId('box-down-badge')).toBeNull();
-    expect(within(boxEl('c3')).queryByTestId('box-down-badge')).toBeNull();
+    // One DOWN + one DEGRADED in Media: the badge names the worst tier, "1 down"
+    // (it was "2 down" counting DEGRADED too before R5).
+    expect(badgeText('c1').words).toBe('1 down');
+    expect(badgeText('').words).toBe('1 down');
+    expect(badgeText('c2')).toMatchObject({ variant: 'ok', words: '1 up' });
   });
 
   it('still shows while the box is collapsed', async () => {
@@ -208,9 +193,8 @@ describe('"N down" badge (AC-005)', () => {
     renderGrid();
     await screen.findByTestId('app-grid');
     expect(isOpen('c1')).toBe(false);
-    expect(within(boxEl('c1')).getByTestId('box-down-badge').textContent).toBe('2 down');
+    expect(badgeText('c1').words).toBe('1 down');
     expect(within(boxEl('c1')).getByTestId('box-count')).toBeInTheDocument();
-    expect(within(boxEl('c1')).getByTestId('box-status-bar')).toBeInTheDocument();
   });
 });
 
@@ -238,11 +222,12 @@ describe('chevron (AC-006, AC-007, AC-008)', () => {
     expect(document.getElementById(empty.getAttribute('aria-controls')!)).not.toBeNull();
   });
 
-  it('Uncategorized gets pill, bar and badge but no chevron', async () => {
+  it('Uncategorized gets the count and status badges but no chevron', async () => {
     renderGrid();
     await screen.findByTestId('app-grid');
     expect(within(boxEl('')).queryByRole('button', { name: /apps$/ })).toBeNull();
     expect(within(boxEl('')).getByTestId('box-count')).toBeInTheDocument();
+    expect(statusBadge('')).toBeInTheDocument();
     expect(screen.getAllByTestId('box-chevron')).toHaveLength(3);
   });
 
@@ -611,13 +596,12 @@ describe('an unmount while a PUT is in flight (code review, #746)', () => {
 });
 
 describe('kids (AC-016)', () => {
-  it('a kid sees pill, bar and badge, no chevron, and the grid makes no collapse request', async () => {
+  it('a kid sees the count and status badges, no chevron, and the grid makes no collapse request', async () => {
     renderGrid({ isKid: true });
     await screen.findByTestId('app-grid');
     expect(screen.queryAllByTestId('box-chevron')).toHaveLength(0);
     expect(within(boxEl('c1')).getByTestId('box-count')).toBeInTheDocument();
-    expect(within(boxEl('c1')).getByTestId('box-status-bar')).toBeInTheDocument();
-    expect(within(boxEl('c1')).getByTestId('box-down-badge').textContent).toBe('2 down');
+    expect(badgeText('c1').words).toBe('1 down');
     expect(['c1', 'c2', 'c3'].every(isOpen)).toBe(true);
     expect(api.getCollapsedCategories).not.toHaveBeenCalled();
     expect(api.setCollapsedCategories).not.toHaveBeenCalled();
@@ -654,8 +638,8 @@ describe('arrange mode (AC-013)', () => {
         expect(within(boxEl('c1')).getByTestId('box-rename')).toBeInTheDocument();
         expect(within(boxEl('c1')).getByTestId('width-selector')).toBeInTheDocument();
       }
-      // Pill, bar and badge stay.
-      expect(within(boxEl('c1')).getByTestId('box-down-badge')).toBeInTheDocument();
+      // The count and status badges stay.
+      expect(statusBadge('c1')).toBeInTheDocument();
       rerender({ editMode: false });
       expect(isOpen('c1')).toBe(false);
       expect(chevron('Media')).toHaveAttribute('aria-expanded', 'false');

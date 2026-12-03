@@ -58,7 +58,8 @@ test.describe('#476 — the uptime preference controls something visible at the 
     await boot(page, false);
     await expect(page.getByTestId('uptime-sparkline')).toHaveCount(0);
     // The rest of the tile is untouched: this is a render gate, not a data purge.
-    await expect(page.getByTestId('tile-status').first()).toBeVisible();
+    // R5: in compact the visible status is the line's symbol and word.
+    await expect(page.getByTestId('tile-statusline').first()).toBeVisible();
     expect(await page.getByTestId('tool-link').count()).toBeGreaterThan(0);
   });
 

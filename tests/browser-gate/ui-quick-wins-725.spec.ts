@@ -241,52 +241,44 @@ test('AC-010: the user menu arrows wrap, through the theme segment', async ({ pa
   await expect(page.getByTestId('theme-system')).toBeFocused();
 });
 
-// ── Item 5: pip shapes ─────────────────────────────────────────────────────
+// ── Item 5: status marks (were pip shapes) ─────────────────────────────────
 
 const STATES = ['UP', 'DOWN', 'DEGRADED', 'UNKNOWN', 'NOT_MONITORED'];
 
+// SPEC-design-system-v2-migration R5 (U-1, §3.1) — the shapes became symbols:
+// the mark is the tier's symbol as text (✓︎ ▲︎ ✕︎ ?︎), so DOWN and DEGRADED
+// still differ by more than colour. The DOWN "breathe" went with the dot: the
+// down tile carries its own rim and fill now.
+const GLYPH: Record<string, string> = { UP: '✓\uFE0E', DOWN: '✕\uFE0E', DEGRADED: '▲\uFE0E', UNKNOWN: '?\uFE0E', NOT_MONITORED: '?\uFE0E' };
+
 for (const density of ['large', 'compact', 'list'] as const) {
-  test(`AC-012 / AC-013: DOWN is a diamond, DEGRADED a rounded square, and no tile moves (${density})`, async ({ page }) => {
+  test(`AC-012 / AC-013: each state has its own symbol, and no tile moves (${density})`, async ({ page }) => {
     const { services, categories } = makeStatusTiles(STATES);
     await mockApi(page, services, categories, 'member', density);
     await page.goto('/');
     await expect(page.getByTestId('tile-status')).toHaveCount(STATES.length);
 
-    const shapes = await page.getByTestId('tile-status').evaluateAll((els) =>
-      els.map((el) => {
-        const s = getComputedStyle(el);
-        return {
-          status: el.getAttribute('data-status'),
-          rotate: s.rotate,
-          radius: s.borderTopLeftRadius,
-          w: (el as HTMLElement).offsetWidth,
-          h: (el as HTMLElement).offsetHeight,
-          role: el.getAttribute('role'),
-          label: el.getAttribute('aria-label'),
-        };
-      }),
+    const marks = await page.getByTestId('tile-status').evaluateAll((els) =>
+      els.map((el) => ({
+        status: el.getAttribute('data-status'),
+        text: el.textContent,
+        position: getComputedStyle(el).position,
+        role: el.getAttribute('role'),
+        label: el.getAttribute('aria-label'),
+      })),
     );
-    const by = Object.fromEntries(shapes.map((x) => [x.status, x]));
+    const by = Object.fromEntries(marks.map((x) => [x.status, x]));
     for (const st of STATES) {
-      // Same 9px box at every density (SPEC-242), same accessible image.
-      expect(by[st].w, st).toBe(9);
-      expect(by[st].h, st).toBe(9);
+      expect(by[st].text, st).toBe(GLYPH[st]);
+      expect(by[st].position, st).toBe('absolute');
       expect(by[st].role, st).toBe('img');
       expect(by[st].label, st).toMatch(/^status: /i);
     }
-    expect(by.UP.radius).toBe('9999px');
-    expect(by.UNKNOWN.radius).toBe('9999px');
-    expect(by.UP.rotate).toBe('none');
-    expect(by.DOWN.rotate).toBe('45deg');
-    expect(by.DOWN.radius).toBe('1.5px');
-    expect(by.DEGRADED.rotate).toBe('none');
-    expect(by.DEGRADED.radius).toBe('2px');
-    // Three distinct solid shapes; NOT_MONITORED stays the only hollow one.
-    const key = (x: { rotate: string; radius: string }) => `${x.rotate}/${x.radius}`;
-    expect(new Set([key(by.UP), key(by.DOWN), key(by.DEGRADED)]).size).toBe(3);
+    // Three distinct symbols for the three monitored states.
+    expect(new Set([by.UP.text, by.DOWN.text, by.DEGRADED.text]).size).toBe(3);
 
-    // No tile moves or changes size: the same page with every pip forced back
-    // to a plain circle lays out identically.
+    // No tile moves or changes size: the same page without the marks lays out
+    // identically (they are absolute, out of flow).
     const rects = () =>
       page.locator('.app-grid-tool-wrap').evaluateAll((els) =>
         els.map((el) => {
@@ -294,27 +286,22 @@ for (const density of ['large', 'compact', 'list'] as const) {
           return [r.x, r.y, r.width, r.height].map(Math.round);
         }),
       );
-    const shaped = await rects();
-    await page.addStyleTag({
-      content: '.app-grid-tool-status { rotate: none !important; border-radius: 9999px !important; }',
-    });
-    expect(await rects()).toEqual(shaped);
+    const marked = await rects();
+    await page.addStyleTag({ content: '.app-grid-tool-status { display: none !important; }' });
+    expect(await rects()).toEqual(marked);
   });
 }
 
-test('AC-013: the DOWN breathe stops under reduced motion and the diamond stays', async ({ page }) => {
+test('AC-013: under reduced motion the DOWN mark does not animate and keeps its symbol', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const { services, categories } = makeStatusTiles(['DOWN']);
   await mockApi(page, services, categories, 'member');
   await page.goto('/');
   const pip = page.getByTestId('tile-status');
   await expect(pip).toHaveCount(1);
-  const s = await pip.evaluate((el) => {
-    const c = getComputedStyle(el);
-    return { anim: c.animationName, rotate: c.rotate };
-  });
+  const s = await pip.evaluate((el) => ({ anim: getComputedStyle(el).animationName, text: el.textContent }));
   expect(s.anim).toBe('none');
-  expect(s.rotate).toBe('45deg');
+  expect(s.text).toBe('✕\uFE0E');
 });
 
 // ── Item 6: the App Library ────────────────────────────────────────────────

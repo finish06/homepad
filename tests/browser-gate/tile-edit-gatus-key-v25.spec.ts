@@ -133,17 +133,27 @@ test('the health meter paints GREEN=up, RED=down, GRAY=not-monitored, GRAY=unkno
   await mockApi(page, services, categories, 'member');
   await page.goto('/');
 
-  const dot = (state: string) =>
-    page.locator('.app-grid-tool-wrap', { hasText: `App ${state}` }).getByTestId('tile-status');
-  const bgOf = (state: string) =>
-    dot(state).evaluate((el) => getComputedStyle(el).backgroundColor);
-  const borderOf = (state: string) =>
-    dot(state).evaluate((el) => getComputedStyle(el).borderStyle);
+  // SPEC-design-system-v2-migration R5 (U-1) — the mark is the tier's symbol in
+  // its text colour, and the tile carries the tier's rim and fill.
+  const look = (state: string) =>
+    page.locator('.app-grid-tool-wrap', { hasText: `App ${state}` }).evaluate((wrap) => {
+      const mark = wrap.querySelector('[data-testid="tile-status"]')!;
+      const tile = getComputedStyle(wrap.querySelector('[data-testid="tool-link"]')!);
+      return { glyph: mark.textContent, color: getComputedStyle(mark).color, fill: tile.backgroundColor, rim: tile.borderTopStyle };
+    });
+  const token = (name: string) =>
+    page.evaluate((n) => {
+      const el = document.createElement('i');
+      el.style.color = `var(${n})`;
+      document.body.append(el);
+      const v = getComputedStyle(el).color;
+      el.remove();
+      return v;
+    }, name);
 
-  expect(await bgOf('UP')).toBe('rgb(16, 185, 129)'); // GREEN
-  expect(await bgOf('DOWN')).toBe('rgb(239, 68, 68)'); // RED
-  expect(await bgOf('UNKNOWN')).toBe('rgb(163, 163, 163)'); // GRAY (mismatched key)
-  // NOT_MONITORED (no key) = the hollow, dashed GRAY shape — visually distinct.
-  expect(await bgOf('NOT_MONITORED')).toBe('rgba(0, 0, 0, 0)');
-  expect(await borderOf('NOT_MONITORED')).toBe('dashed');
+  expect(await look('UP')).toMatchObject({ glyph: '✓\uFE0E', color: await token('--success-text') }); // ONLINE
+  expect(await look('DOWN')).toMatchObject({ glyph: '✕\uFE0E', color: await token('--danger-subtle-foreground') }); // DOWN
+  expect(await look('UNKNOWN')).toMatchObject({ glyph: '?\uFE0E', color: await token('--muted-foreground'), rim: 'solid' }); // mismatched key
+  // NOT_MONITORED (no key) = the hollow, dashed tile — visually distinct from UNKNOWN.
+  expect(await look('NOT_MONITORED')).toMatchObject({ fill: 'rgba(0, 0, 0, 0)', rim: 'dashed' });
 });

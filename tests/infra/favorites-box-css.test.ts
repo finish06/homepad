@@ -35,17 +35,19 @@ function contrast(a: string, b: string): number {
 }
 
 describe('one star, one colour (Kare 1.2, #822, AC-014)', () => {
-  it('the light favorited tile ★ is #ab6401 and meets 3:1 on white', () => {
-    expect(decl('.app-grid-tool-fav.is-favorite', 'color')).toBe('#ab6401');
-    expect(contrast('#ab6401', '#ffffff')).toBeGreaterThanOrEqual(3);
-    // The old value failed: the reason for #822.
+  // SPEC-design-system-v2-migration R5 — both stars read --warning-text, one
+  // rule for both modes (the token flips; ≥3:1 on every tile ground is measured
+  // in app-grid-fav-a11y.test.tsx). #822's reason stands: amber fill #f59e0b
+  // failed 3:1 on white, so the star is the warning TEXT colour, not the fill.
+  it('the favorited tile ★ is --warning-text, with no .dark override', () => {
+    expect(decl('.app-grid-tool-fav.is-favorite', 'color')).toBe('var(--warning-text)');
+    expect(rules('.dark .app-grid-tool-fav.is-favorite')).toEqual([]);
     expect(contrast('#f59e0b', '#ffffff')).toBeLessThan(3);
   });
 
   it('the box title ★ matches the tile ★ in light and in dark', () => {
-    expect(decl('.app-grid-box-fav-star', 'color')).toBe(decl('.app-grid-tool-fav.is-favorite', 'color'));
-    expect(decl('.dark .app-grid-box-fav-star', 'color')).toBe(decl('.dark .app-grid-tool-fav.is-favorite', 'color'));
-    expect(decl('.dark .app-grid-box-fav-star', 'color')).toBe('#fbbf24');
+    expect(decl('.app-grid-box-fav-star', 'color')).toBe('var(--warning-text)');
+    expect(rules('.dark .app-grid-box-fav-star')).toEqual([]);
   });
 });
 

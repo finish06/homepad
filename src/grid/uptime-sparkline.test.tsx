@@ -323,3 +323,15 @@ describe('#477 — the tile link describes the recent checks', () => {
     expect(screen.queryByTestId('tile-checks-summary')).toBeNull();
   });
 });
+
+// SPEC-design-system-v2-migration R5b — the strip is the history meter.
+describe('R5b — the strip is the local status-meter history', () => {
+  it('renders as the meter with a cell per check: ok for a pass, down for a fail', async () => {
+    await renderGrid();
+    const meter = within(tileFor('Monitored App')).getByTestId('uptime-sparkline').querySelector('[data-slot="status-meter"]')!;
+    expect(meter).toHaveAttribute('data-variant', 'history');
+    expect(meter).toHaveAttribute('role', 'group');
+    expect(meter).toHaveAttribute('aria-label', 'Last 4 checks: 3 up, 1 down');
+    expect(dots().map((d) => d.getAttribute('data-state'))).toEqual(['ok', 'ok', 'down', 'ok']);
+  });
+});

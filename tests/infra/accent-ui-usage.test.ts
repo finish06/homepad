@@ -108,7 +108,9 @@ describe('SPEC-accent-ui — the chrome reads --accent-ui, not fixed indigo', ()
     const uses = (sel: string, prop: string) =>
       decl.some((d) => d.sel === sel && d.prop === prop && /var\(--accent-ui\)/.test(d.val));
     expect(uses('.app-grid-tool-wrap.is-located > .app-grid-tool', 'outline')).toBe(true);
-    expect(uses('.app-grid-tool:focus-visible', 'box-shadow')).toBe(true);
+    // R5: the tile's focus ring is theme-base's --ring outline (the same indigo).
+    const v2tile = decl.some((d) => d.sel === '.app-grid-tool:focus-visible' && d.prop === 'outline' && d.val === '2px solid var(--ring)');
+    expect(v2tile).toBe(true);
     // SPEC-design-system-v2-migration R4: the health widget reads the design
     // system's own names for the same indigo: the pressed fill is --primary and
     // the rings are --ring outlines (--accent-ui aliases --primary since R2).
@@ -151,7 +153,9 @@ describe('SPEC-accent-ui — the chrome reads --accent-ui, not fixed indigo', ()
       // SPEC-design-system-v2-migration R2: a pressed glyph is text, so it reads
       // --link (>=4.5:1 on every ground); --accent-ui stays for rings and fills.
       decl.some((d) => d.sel === sel && d.prop === p && /var\(--link\)/.test(d.val));
-    expect(has(".dark .app-grid-box-grip[aria-pressed='true']", 'color')).toBe(true);
-    expect(has(".dark .app-grid-tool-grip[aria-pressed='true']", 'color')).toBe(true);
+    // R5: one rule for both modes (the token flips), shared by both grips, and
+    // no .dark rule for either grip sets a colour that could override it.
+    expect(has(".app-grid-box-grip[aria-pressed='true'], .app-grid-tool-grip[aria-pressed='true']", 'color')).toBe(true);
+    expect(decl.filter((d) => /^\.dark \.app-grid-(box|tool)-grip/.test(d.sel) && d.prop === 'color')).toEqual([]);
   });
 });

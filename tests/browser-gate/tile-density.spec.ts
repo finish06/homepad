@@ -48,11 +48,13 @@ test.describe('SPEC-tile-density — the density switch', () => {
     await expect(page.getByRole('radio', { name: /compact/i })).toHaveAttribute('aria-checked', 'true');
   });
 
-  test('the status dot sits on the fixed RIGHT rail in compact — and holds it down a column', async ({
+  // SPEC-design-system-v2-migration R5 (U-1, §3.1) — the right-rail dot is
+  // gone: compact's status line leads with the tier's symbol and word, and the
+  // status mark stays in the DOM, for assistive tech only (clipped to 1px).
+  test('compact leads the status line with the symbol and word; the mark is for assistive tech only', async ({
     page,
   }) => {
-    // A single column of tiles, all UP, so their dots should line up on one x.
-    const { services, categories } = makeStatusTiles(['UP', 'UP', 'UP', 'UP']);
+    const { services, categories } = makeStatusTiles(['UP', 'DEGRADED', 'DOWN', 'NOT_MONITORED']);
     await setDensity(page, 'compact');
     await page.setViewportSize({ width: 1440, height: 900 });
     await mockApi(page, services, categories, 'member', 'compact');
@@ -60,31 +62,24 @@ test.describe('SPEC-tile-density — the density switch', () => {
 
     const wraps = page.locator('.app-grid-tool-wrap');
     await expect(wraps).toHaveCount(4);
-
-    const dotX: number[] = [];
-    for (let i = 0; i < 4; i++) {
-      const wrap = wraps.nth(i);
-      const link = await wrap.getByTestId('tool-link').boundingBox();
-      const pip = await wrap.getByTestId('tile-status').boundingBox();
-      expect(link).not.toBeNull();
-      expect(pip).not.toBeNull();
-      // RIGHT rail: the pip sits in the right quarter of the tile, not the left.
-      expect(pip!.x - link!.x).toBeGreaterThan(link!.width * 0.7);
-      // Vertically centred, not pinned to the top.
-      const pipMid = pip!.y + pip!.height / 2;
-      const linkMid = link!.y + link!.height / 2;
-      expect(Math.abs(pipMid - linkMid)).toBeLessThanOrEqual(6);
-      dotX.push(Math.round(pip!.x - link!.x));
+    const want: Record<string, string> = { UP: '✓\uFE0E Online', DEGRADED: '▲\uFE0E Slow', DOWN: '✕\uFE0E Down', NOT_MONITORED: '?\uFE0E Not monitored' };
+    for (const [state, words] of Object.entries(want)) {
+      const wrap = tile(page, `App ${state}`);
+      await expect(wrap.getByTestId('tile-statusline')).toContainText(words);
+      const mark = wrap.getByTestId('tile-status');
+      await expect(mark).toHaveAttribute('role', 'img');
+      await expect(mark).toHaveAttribute('aria-label', /^status: /);
+      const box = await mark.boundingBox();
+      expect(box!.width * box!.height, state).toBeLessThanOrEqual(1);
     }
-    // Within each tile, the pip sits at the same rail offset (±2 px) — right:12px is fixed.
-    expect(Math.max(...dotX) - Math.min(...dotX)).toBeLessThanOrEqual(2);
   });
 
-  // SPEC-242 D-1a (re-measured 2026-09-13): the favorite ★ and the right-rail dot
-  // must not overlap in the horizontal densities. Named for the symptom: before
-  // the fix the 34px star's disc sat 8px into the dot on a 68px compact tile.
+  // SPEC-242 D-1a (re-measured 2026-09-13): the favorite ★ must not overlap
+  // the tile's status read in the horizontal densities. R5: that read is the
+  // status line's symbol and word now (the right-rail dot is gone), so the ★
+  // is checked against the line's text instead of the dot.
   for (const density of ['compact', 'list'] as const) {
-    test(`the favorite ★ does not overlap the status dot in ${density}`, async ({ page }) => {
+    test(`the favorite ★ does not overlap the status line in ${density}`, async ({ page }) => {
       const { services, categories } = makeStatusTiles(['UP']);
       services[0].favorite = true;
       await setDensity(page, density);
@@ -99,26 +94,33 @@ test.describe('SPEC-tile-density — the density switch', () => {
       // v29 — this property now has to hold in BOTH modes, so it is checked twice
       // rather than relocated. The fixture tile is favorited, so in the browsing
       // view the corner is occupied by the inert ★ INDICATOR; in arrange mode it
-      // is the button. Both sit in the same corner as the right-rail dot, so both
-      // can collide with it, and only checking one would leave the other free to
-      // regress.
-      const pipBrowse = await wrap.getByTestId('tile-status').boundingBox();
+      // is the button. Only checking one would leave the other free to regress.
+      // The line's text box (a Range), not the element: the element spans the
+      // text block, the words are what must stay clear.
+      const lineText = () =>
+        wrap.getByTestId('tile-statusline').evaluate((el) => {
+          const r = document.createRange();
+          r.selectNodeContents(el);
+          const b = r.getBoundingClientRect();
+          return { x: b.x, y: b.y, width: b.width, height: b.height };
+        });
+      const pipBrowse = await lineText();
       const indicator = await wrap.getByTestId('tile-favorite-indicator').boundingBox();
       expect(indicator, 'a favorited tile must still show the inert ★ while browsing').not.toBeNull();
       expect(pipBrowse).not.toBeNull();
       expect(
         overlaps(indicator!, pipBrowse!),
-        `browsing: ★ indicator ${JSON.stringify(indicator)} overlaps dot ${JSON.stringify(pipBrowse)}`,
+        `browsing: ★ indicator ${JSON.stringify(indicator)} overlaps the status line ${JSON.stringify(pipBrowse)}`,
       ).toBe(false);
 
       await enterArrange(page);
       const star = await wrap.getByTestId('tile-favorite').boundingBox();
-      const pip = await wrap.getByTestId('tile-status').boundingBox();
+      const pip = await lineText();
       expect(star).not.toBeNull();
       expect(pip).not.toBeNull();
       expect(
         overlaps(star!, pip!),
-        `arrange: ★ ${JSON.stringify(star)} overlaps dot ${JSON.stringify(pip)}`,
+        `arrange: ★ ${JSON.stringify(star)} overlaps the status line ${JSON.stringify(pip)}`,
       ).toBe(false);
     });
   }
@@ -133,7 +135,8 @@ test.describe('SPEC-tile-density — the density switch', () => {
     await page.goto('/');
 
     const line = tile(page, 'App UP').getByTestId('tile-statusline');
-    await expect(line).toHaveText('Online');
+    // R5 (U-1): the tier's symbol leads the word.
+    await expect(line).toHaveText('✓\uFE0E Online');
     await expect(line).not.toContainText('ms');
     await expect(line).not.toContainText('--');
   });
@@ -159,7 +162,7 @@ test.describe('SPEC-tile-density — the density switch', () => {
     expect(b!.y).toBeGreaterThan(a!.y + a!.height - 2);
   });
 
-  test('Large keeps the legacy top-left dot (density is a real switch, not a rename)', async ({
+  test('Large keeps the status mark top-left (density is a real switch, not a rename)', async ({
     page,
   }) => {
     const { services, categories } = makeStatusTiles(['UP']);
