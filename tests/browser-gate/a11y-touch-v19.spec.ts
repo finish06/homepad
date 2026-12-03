@@ -361,6 +361,14 @@ async function paintedGround(page: Page, selector: string): Promise<RGB> {
   });
   const png = await el.screenshot({ animations: 'disabled' });
   await hide.evaluate((n) => (n as Element).remove());
+  // Registry controls transition their colour (R9: the sign-in card's
+  // buttons and inputs are registry components), so un-hiding the text starts
+  // a colour fade; let it land before the colour is read.
+  await page.evaluate(async () => {
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const fades = document.getAnimations().filter((a) => a instanceof CSSTransition);
+    await Promise.all(fades.map((a) => a.finished.catch(() => undefined)));
+  });
   return page.evaluate(async (b64) => {
     const img = new Image();
     img.src = `data:image/png;base64,${b64}`;

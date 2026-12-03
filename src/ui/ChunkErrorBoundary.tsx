@@ -1,3 +1,4 @@
+import { AuthAction, AuthCard, AuthMain, AuthSubtitle } from '../app/authCard';
 import { Component, useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import Modal from './Modal';
@@ -46,19 +47,13 @@ export default class ChunkErrorBoundary extends Component<Props, { failed: boole
     }
     if (this.props.onClose) return <LoadFailedDialog onClose={this.props.onClose} />;
     return (
-      <main className="app-surface auth-main font-sans">
-        <div className="auth-card" role="alert" data-testid="chunk-error">
-          <p className="auth-title text-base font-semibold">{TITLE}</p>
-          <p className="auth-subtitle mt-1 text-sm">{BODY}</p>
-          <button
-            type="button"
-            className="auth-cta mt-5 flex min-h-[44px] w-full items-center justify-center py-2 text-sm font-semibold"
-            onClick={reloadPage}
-          >
-            Reload
-          </button>
-        </div>
-      </main>
+      <AuthMain footer={false}>
+        <AuthCard className="auth-card" role="alert" data-testid="chunk-error">
+          <p className="auth-title text-base font-semibold text-card-foreground">{TITLE}</p>
+          <AuthSubtitle className="mt-1">{BODY}</AuthSubtitle>
+          <AuthAction onClick={reloadPage}>Reload</AuthAction>
+        </AuthCard>
+      </AuthMain>
     );
   }
 }

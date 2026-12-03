@@ -90,7 +90,9 @@ describe('flat ground, glass on the top bar only (decisions 1 and 2)', () => {
   it('the widget slots, group panels and sign-in card are solid cards', () => {
     expect(css.match(/\n {2}\.widget \{([^}]*)\}/)![1]).toMatch(/background: var\(--card\);/);
     expect(css.match(/\n {2}\.app-grid-box \{([\s\S]*?)\n {2}\}/)![1]).toMatch(/background: var\(--card\);/);
-    expect(css.match(/\n {2}\.auth-card \{([^}]*)\}/)![1]).toMatch(/background: var\(--card\);/);
+    // R9: the sign-in card is the registry card (bg-card), not a legacy rule.
+    expect(read('src/app/authCard.tsx')).toMatch(/import \{ Card \} from '@\/components\/ui\/card';/);
+    expect(css).not.toMatch(/\n {2}\.auth-card \{/);
   });
 });
 

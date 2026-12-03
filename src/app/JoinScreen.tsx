@@ -1,6 +1,22 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { acceptInvite, logout, lookupInvite, type InviteInfo, type User } from '../api';
 import { waitMessage } from '../lib/waitMessage';
+import {
+  AuthAction,
+  AuthAlert,
+  AuthCard,
+  AuthFieldError,
+  AuthInput,
+  AuthLabel,
+  AuthLoading,
+  AuthLogo,
+  AuthMain,
+  AuthPanel,
+  AuthSecondaryAction,
+  AuthSubmit,
+  AuthSubtitle,
+  AuthTitle,
+} from './authCard';
 
 // SPEC-household-basics AC-020, UX §4 — the Join screen, opened from an invite
 // link (/#invite=…). It is the sign-in card again, in one of four states:
@@ -63,64 +79,45 @@ export default function JoinScreen({
   switch (phase.kind) {
     case 'ask':
       body = (
-        <Card title="Join Homepad">
-          <p className="auth-subtitle mt-1 text-sm">
+        <AuthPanel title="Join Homepad">
+          <AuthSubtitle className="mt-1">
             {`You're signed in as ${user?.name || user?.email}. Sign out to use this invite.`}
-          </p>
-          <button
-            type="button"
-            onClick={() => void signOutAndContinue()}
-            className="auth-cta mt-5 flex min-h-[44px] w-full items-center justify-center py-2 text-sm font-semibold"
-          >
+          </AuthSubtitle>
+          <AuthAction onClick={() => void signOutAndContinue()}>
             Sign out and continue
-          </button>
-          <button
-            type="button"
-            onClick={onLeave}
-            className="auth-secondary mt-3 flex min-h-[44px] w-full items-center justify-center text-sm"
-          >
+          </AuthAction>
+          <AuthSecondaryAction onClick={onLeave}>
             Keep me here
-          </button>
-        </Card>
+          </AuthSecondaryAction>
+        </AuthPanel>
       );
       break;
     case 'loading':
       // The card keeps the live form's height, so nothing jumps when it lands.
       body = (
-        <Card title="Join Homepad" minHeight>
-          <div role="status" className="mt-8 flex justify-center">
-            <span className="auth-spin" aria-hidden="true" />
-            <span className="sr-only">Checking your invite…</span>
-          </div>
-        </Card>
+        <AuthPanel title="Join Homepad" className="min-h-105">
+          <AuthLoading label="Checking your invite…" />
+        </AuthPanel>
       );
       break;
     case 'dead':
       body = (
-        <Card title="This invite link doesn't work anymore.">
-          <p className="auth-subtitle mt-2 text-sm">Ask for a new one.</p>
-          <button
-            type="button"
-            onClick={onLeave}
-            className="auth-cta mt-5 flex min-h-[44px] w-full items-center justify-center py-2 text-sm font-semibold"
-          >
+        <AuthPanel title="This invite link doesn't work anymore.">
+          <AuthSubtitle className="mt-2">Ask for a new one.</AuthSubtitle>
+          <AuthAction onClick={onLeave}>
             Go to sign in
-          </button>
-        </Card>
+          </AuthAction>
+        </AuthPanel>
       );
       break;
     case 'retry':
       body = (
-        <Card title="Join Homepad">
-          <p className="auth-error mt-3 text-sm">{waitMessage(phase.wait)}</p>
-          <button
-            type="button"
-            onClick={() => setPhase({ kind: 'loading' })}
-            className="auth-cta mt-5 flex min-h-[44px] w-full items-center justify-center py-2 text-sm font-semibold"
-          >
+        <AuthPanel title="Join Homepad">
+          <AuthAlert className="mt-3">{waitMessage(phase.wait)}</AuthAlert>
+          <AuthAction onClick={() => setPhase({ kind: 'loading' })}>
             Try again
-          </button>
-        </Card>
+          </AuthAction>
+        </AuthPanel>
       );
       break;
     case 'live':
@@ -136,33 +133,9 @@ export default function JoinScreen({
       break;
   }
 
-  return (
-    <main className="app-surface auth-main font-sans">
-      {body}
-      <p className="auth-footer" data-testid="auth-footer">
-        homepad v{__APP_VERSION__}
-      </p>
-    </main>
-  );
+  return <AuthMain>{body}</AuthMain>;
 }
 
-function Logo() {
-  return (
-    <div className="auth-logo mb-4 inline-flex">
-      <img src="/icon-192.png" alt="homepad" className="h-11 w-11 rounded-xl" />
-    </div>
-  );
-}
-
-function Card({ title, minHeight = false, children }: { title: string; minHeight?: boolean; children: ReactNode }) {
-  return (
-    <div className="auth-card" style={minHeight ? { minHeight: 420 } : undefined}>
-      <Logo />
-      <h1 className="auth-title text-xl font-semibold">{title}</h1>
-      {children}
-    </div>
-  );
-}
 
 function JoinForm({
   token,
@@ -185,6 +158,9 @@ function JoinForm({
   const [error, setError] = useState('');
   const hintId = useId();
   const takenId = useId();
+  const nameId = useId();
+  const emailId = useId();
+  const passwordId = useId();
 
   async function join(e: React.FormEvent) {
     e.preventDefault();
@@ -202,27 +178,30 @@ function JoinForm({
   }
 
   return (
-    <form onSubmit={join} className="auth-card">
-      <Logo />
-      <h1 className="auth-title text-xl font-semibold">Join Homepad</h1>
-      <p className="auth-subtitle mt-1 text-sm">{`${invite.inviterName} invited you.`}</p>
-      <p className="auth-subtitle text-sm">{invite.role === 'admin' ? "You'll be an admin." : "You'll be a member."}</p>
+    <AuthCard>
+      <form onSubmit={join} className="auth-card">
+        <AuthLogo />
+        <AuthTitle>Join Homepad</AuthTitle>
+        <AuthSubtitle className="mt-1">{`${invite.inviterName} invited you.`}</AuthSubtitle>
+        <AuthSubtitle>{invite.role === 'admin' ? "You'll be an admin." : "You'll be a member."}</AuthSubtitle>
 
-      <label className="auth-label mt-5 block text-[13px] font-medium">
-        Name
-        <input
+        <AuthLabel htmlFor={nameId} className="mt-5">
+          Name
+        </AuthLabel>
+        <AuthInput
+          id={nameId}
           required
           autoComplete="name"
           maxLength={40}
           value={name}
           onChange={(e) => setName(e.target.value)}
-          className="auth-field mt-1.5 min-h-[44px] w-full"
         />
-      </label>
 
-      <label className="auth-label mt-4 block text-[13px] font-medium">
-        Email
-        <input
+        <AuthLabel htmlFor={emailId} className="mt-4">
+          Email
+        </AuthLabel>
+        <AuthInput
+          id={emailId}
           type="email"
           required
           autoComplete="email"
@@ -234,21 +213,21 @@ function JoinForm({
             setEmail(e.target.value);
             setEmailTaken(false);
           }}
-          className="auth-field mt-1.5 min-h-[44px] w-full"
         />
-      </label>
-      {emailTaken && (
-        <p id={takenId} className="auth-error mt-1.5 text-sm">
-          That email already has an account. Sign in instead.{' '}
-          <button type="button" onClick={onLeave} className="auth-link underline">
-            Sign in
-          </button>
-        </p>
-      )}
+        {emailTaken && (
+          <AuthFieldError id={takenId}>
+            That email already has an account. Sign in instead.{' '}
+            <button type="button" onClick={onLeave} className="auth-link text-link underline underline-offset-4">
+              Sign in
+            </button>
+          </AuthFieldError>
+        )}
 
-      <label className="auth-label mt-4 block text-[13px] font-medium">
-        Password
-        <input
+        <AuthLabel htmlFor={passwordId} className="mt-4">
+          Password
+        </AuthLabel>
+        <AuthInput
+          id={passwordId}
           type="password"
           required
           autoComplete="new-password"
@@ -256,30 +235,18 @@ function JoinForm({
           value={password}
           aria-describedby={hintId}
           onChange={(e) => setPassword(e.target.value)}
-          className="auth-field mt-1.5 min-h-[44px] w-full"
         />
-      </label>
-      <p id={hintId} className="auth-subtitle mt-1.5 text-xs">
-        At least 8 characters.
-      </p>
+        <AuthSubtitle id={hintId} className="mt-1.5 text-xs">
+          At least 8 characters.
+        </AuthSubtitle>
 
-      {error && <p className="auth-error mt-3 text-sm">{error}</p>}
+        {error && <AuthAlert className="mt-3">{error}</AuthAlert>}
 
-      <button
-        type="submit"
-        disabled={busy}
-        className="auth-cta mt-5 flex min-h-[44px] w-full items-center justify-center gap-2 py-2 text-sm font-semibold"
-      >
-        {busy ? (
-          <>
-            <span className="auth-spin" aria-hidden="true" />
-            Joining…
-          </>
-        ) : (
-          'Join'
-        )}
-      </button>
-      <p className="auth-subtitle mt-3 text-xs">{`The link ends ${endDay(invite.expiresAt)}.`}</p>
-    </form>
+        <AuthSubmit busy={busy} busyLabel="Joining…">
+          Join
+        </AuthSubmit>
+        <AuthSubtitle className="mt-3 text-xs">{`The link ends ${endDay(invite.expiresAt)}.`}</AuthSubtitle>
+      </form>
+    </AuthCard>
   );
 }

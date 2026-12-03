@@ -2,6 +2,20 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from
 import { authConfig, login, register, type AuthConfig, type Result, type User } from '../api';
 import { accountLimitMessage, isAccountLimit } from '../lib/accountLimit';
 import { waitMessage } from '../lib/waitMessage';
+import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
+import {
+  AuthAlert,
+  AuthCard,
+  AuthInput,
+  AuthLabel,
+  AuthLogo,
+  AuthMain,
+  AuthSecondaryAction,
+  AuthSubmit,
+  AuthSubtitle,
+  AuthTitle,
+} from './authCard';
 
 // v27 login-glass — if a PocketID/OIDC redirect stalls (e.g. a PocketBase
 // restart), the browser keeps our page on screen while the request hangs, so a
@@ -43,6 +57,7 @@ export default function AuthForm({ onAuthed, ssoError }: { onAuthed: (u: User) =
   // Has the field ever had focus? Before that, its caret position means nothing.
   const everFocused = useRef(false);
   const passwordId = useId();
+  const emailId = useId();
   const capsId = useId();
   // SPEC-signin-hardening UX §2 — the single sign-on line, for the code App
   // read from /#signin-error=. Its copy is a lazy module, loaded only when a
@@ -178,157 +193,137 @@ export default function AuthForm({ onAuthed, ssoError }: { onAuthed: (u: User) =
   const cta = mode === 'setup' ? 'Create admin account' : mode === 'register' ? 'Create account' : 'Sign in';
 
   return (
-    <main className="app-surface auth-main font-sans">
-      <form onSubmit={handleSubmit} className="auth-card">
-        <div className="auth-logo mb-4 inline-flex">
-          <img src="/icon-192.png" alt="homepad" className="h-11 w-11 rounded-xl" />
-        </div>
-        <h1 className="auth-title text-xl font-semibold">homepad</h1>
-        <p className="auth-subtitle mt-1 text-sm">{subtitle}</p>
-        {mode === 'setup' && <p className="auth-subtitle mt-1 text-sm">This first account is the admin.</p>}
-        {sso && (
-          <p role="alert" className="auth-error mt-3 text-sm">
-            {sso}
-          </p>
-        )}
+    <AuthMain>
+      <AuthCard>
+        <form onSubmit={handleSubmit} className="auth-card">
+          <AuthLogo />
+          <AuthTitle>homepad</AuthTitle>
+          <AuthSubtitle className="mt-1">{subtitle}</AuthSubtitle>
+          {mode === 'setup' && <AuthSubtitle className="mt-1">This first account is the admin.</AuthSubtitle>}
+          {sso && <AuthAlert className="mt-3">{sso}</AuthAlert>}
 
-        <label className="auth-label mt-5 block text-[13px] font-medium">
-          Email
-          <input
+          <AuthLabel htmlFor={emailId} className="mt-5">
+            Email
+          </AuthLabel>
+          <AuthInput
+            id={emailId}
             type="email"
             required
             autoComplete="email"
             placeholder="you@home.lan"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="auth-field mt-1.5 min-h-[44px] w-full"
           />
-        </label>
 
-        {/* SPEC-ui-quick-wins §3.7 — the label no longer wraps the input, so
-            the show/hide button beside it never joins the field's name. */}
-        <label htmlFor={passwordId} className="auth-label mt-4 block text-[13px] font-medium">
-          Password
-        </label>
-        <div className="relative mt-1.5">
-          <input
-            ref={passwordRef}
-            id={passwordId}
-            type={showPassword ? 'text' : 'password'}
-            required
-            autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-            placeholder="••••••••"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            onKeyDown={readCapsLock}
-            onKeyUp={readCapsLock}
-            onFocus={() => {
-              everFocused.current = true;
-            }}
-            onBlur={() => setCapsLock(false)}
-            aria-describedby={
-              [mode === 'setup' ? hintId : '', capsLock ? capsId : ''].filter(Boolean).join(' ') || undefined
-            }
-            className="auth-field min-h-[44px] w-full pr-12"
-          />
-          {/* AC-018 — 44×44, type="button" so it never submits. Its name is its
-              (visually hidden) text, not an aria-label, so it is not picked up
-              as a label for the password field either. A mouse press must not
-              take focus out of the field. */}
-          <button
-            type="button"
-            data-testid="auth-password-toggle"
-            aria-pressed={showPassword}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={togglePassword}
-            className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center rounded-lg text-(--v-muted) outline-hidden transition hover:text-(--v-txt) focus-visible:text-(--v-txt) focus-visible:ring-2 focus-visible:ring-(--accent-ui)"
-          >
-            <span className="sr-only">{showPassword ? 'Hide password' : 'Show password'}</span>
-            <EyeIcon off={showPassword} />
-          </button>
-        </div>
-        {mode === 'setup' && (
-          <p id={hintId} className="auth-subtitle mt-1.5 text-xs">
-            At least 8 characters.
-          </p>
-        )}
-        {/* AC-019 — always in the DOM (empty when off), so the polite live
-            region exists before its text appears and the hint is announced. */}
-        <p id={capsId} aria-live="polite" className={capsLock ? 'auth-subtitle mt-1.5 text-xs' : 'sr-only'}>
-          {capsLock ? 'Caps Lock is on' : ''}
-        </p>
-
-        {error && (
-          <p key={errorSeq} role="alert" className="auth-error mt-3 text-sm">
-            {error}
-          </p>
-        )}
-
-        <button
-          type="submit"
-          disabled={busy}
-          className="auth-cta mt-5 flex min-h-[44px] w-full items-center justify-center gap-2 py-2 text-sm font-semibold"
-        >
-          {busy ? (
-            <>
-              <span className="auth-spin" aria-hidden="true" />
-              Signing in…
-            </>
-          ) : (
-            cta
-          )}
-        </button>
-
-        {/* Only while sign-up is open: a kid who signs out on a closed install
-            sees a plain sign-in and nothing else to do (UX §2). */}
-        {canRegister && mode !== 'setup' && (
-          <button
-            type="button"
-            onClick={() => {
-              setMode(mode === 'login' ? 'register' : 'login');
-              setError('');
-            }}
-            className="auth-secondary mt-3 flex min-h-[44px] w-full items-center justify-center text-center text-sm"
-          >
-            {mode === 'login' ? 'Create account' : 'Have an account? Sign in'}
-          </button>
-        )}
-
-        {/* No PocketID on Set up: an OIDC sign-in makes a member unless the
-            provider's admin group says otherwise, so it can't be relied on to
-            make the first admin. */}
-        {oidcEnabled && mode !== 'setup' && (
-          <>
-            <div className="auth-divider my-4 flex items-center gap-3 text-xs">
-              <span className="auth-divider-rule h-px flex-1" />
-              or
-              <span className="auth-divider-rule h-px flex-1" />
-            </div>
-            <button
+          {/* SPEC-ui-quick-wins §3.7 — the label does not wrap the input, so
+              the show/hide button beside it never joins the field's name. */}
+          <AuthLabel htmlFor={passwordId} className="mt-4">
+            Password
+          </AuthLabel>
+          <div className="relative">
+            <AuthInput
+              ref={passwordRef}
+              id={passwordId}
+              type={showPassword ? 'text' : 'password'}
+              required
+              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+              placeholder="••••••••"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              onKeyDown={readCapsLock}
+              onKeyUp={readCapsLock}
+              onFocus={() => {
+                everFocused.current = true;
+              }}
+              onBlur={() => setCapsLock(false)}
+              aria-describedby={
+                [mode === 'setup' ? hintId : '', capsLock ? capsId : ''].filter(Boolean).join(' ') || undefined
+              }
+              className="pr-12"
+            />
+            {/* AC-018 — 44×44, type="button" so it never submits. Its name is its
+                (visually hidden) text, not an aria-label, so it is not picked up
+                as a label for the password field either. A mouse press must not
+                take focus out of the field. */}
+            <Button
               type="button"
-              onClick={handlePocketId}
-              disabled={oidcBusy}
-              className="auth-oidc flex min-h-[44px] w-full items-center justify-center gap-2 py-2 text-sm font-medium"
+              variant="ghost"
+              size="icon"
+              data-testid="auth-password-toggle"
+              aria-pressed={showPassword}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={togglePassword}
+              className="absolute top-1.5 right-0 size-11 text-muted-foreground hover:bg-transparent hover:text-foreground"
             >
-              {oidcBusy ? (
-                <>
-                  <span className="auth-spin" aria-hidden="true" />
-                  Signing in…
-                </>
-              ) : (
-                'Log in with PocketID'
-              )}
-            </button>
-          </>
-        )}
-      </form>
+              <span className="sr-only">{showPassword ? 'Hide password' : 'Show password'}</span>
+              <EyeIcon off={showPassword} />
+            </Button>
+          </div>
+          {mode === 'setup' && (
+            <AuthSubtitle id={hintId} className="mt-1.5 text-xs">
+              At least 8 characters.
+            </AuthSubtitle>
+          )}
+          {/* AC-019 — always in the DOM (empty when off), so the polite live
+              region exists before its text appears and the hint is announced.
+              R9 §3.1 (AC-D03): its line is reserved, so the hint appearing
+              moves nothing below it. */}
+          <p id={capsId} aria-live="polite" className="auth-caps mt-1.5 min-h-4 text-xs leading-4 text-muted-foreground">
+            {capsLock ? 'Caps Lock is on' : ''}
+          </p>
 
-      {/* #9 — faint version footer so an operator can see which build they're
-          hitting before authenticating. */}
-      <p className="auth-footer" data-testid="auth-footer">
-        homepad v{__APP_VERSION__}
-      </p>
-    </main>
+          {/* The error has a slot of its own (one line of the alert), so a
+              one-line error appearing moves nothing below it (§3.1 AC-D03). */}
+          <div className="auth-error-slot mt-2 min-h-12">{error && <AuthAlert key={errorSeq}>{error}</AuthAlert>}</div>
+
+          <AuthSubmit busy={busy} busyLabel="Signing in…" className="mt-3">
+            {cta}
+          </AuthSubmit>
+
+          {/* Only while sign-up is open: a kid who signs out on a closed install
+              sees a plain sign-in and nothing else to do (UX §2). */}
+          {canRegister && mode !== 'setup' && (
+            <AuthSecondaryAction
+              onClick={() => {
+                setMode(mode === 'login' ? 'register' : 'login');
+                setError('');
+              }}
+            >
+              {mode === 'login' ? 'Create account' : 'Have an account? Sign in'}
+            </AuthSecondaryAction>
+          )}
+
+          {/* No PocketID on Set up: an OIDC sign-in makes a member unless the
+              provider's admin group says otherwise, so it can't be relied on to
+              make the first admin. */}
+          {oidcEnabled && mode !== 'setup' && (
+            <>
+              <div className="auth-divider my-4 flex items-center gap-3 text-xs text-muted-foreground">
+                <span aria-hidden="true" className="h-px flex-1 bg-border" />
+                or
+                <span aria-hidden="true" className="h-px flex-1 bg-border" />
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handlePocketId}
+                disabled={oidcBusy}
+                className="auth-oidc min-h-[44px] w-full"
+              >
+                {oidcBusy ? (
+                  <>
+                    <Spinner aria-hidden="true" />
+                    Signing in…
+                  </>
+                ) : (
+                  'Log in with PocketID'
+                )}
+              </Button>
+            </>
+          )}
+        </form>
+      </AuthCard>
+    </AuthMain>
   );
 }
 
