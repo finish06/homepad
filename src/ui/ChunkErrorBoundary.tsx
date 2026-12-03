@@ -1,6 +1,7 @@
 import { AuthAction, AuthCard, AuthMain, AuthSubtitle } from '../app/authCard';
 import { Component, useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { Button } from '@/components/ui/button';
 import Modal from './Modal';
 import { trapTab } from './trapTab';
 import { reloadPage } from '../lib/reload';
@@ -61,8 +62,14 @@ export default class ChunkErrorBoundary extends Component<Props, { failed: boole
 const TITLE = "Couldn't load this";
 const BODY = 'Check your connection, then reload the page.';
 
-// The same small alertdialog card as the settings confirms (SettingsDialog):
-// focus starts on Close, Tab stays inside, Escape closes.
+// The small alertdialog card: focus starts on Close, Tab stays inside, Escape
+// closes. SPEC-design-system-v2-migration R10 — drawn like the registry
+// `dialog` (the --background veil, a --popover card with a --border edge,
+// registry buttons), but on homepad's Modal shell, not Base UI's Dialog: this
+// boundary is in the entry, and it is what shows when a chunk could not be
+// fetched, so it cannot wait on a chunk itself. With Base UI's dialog in the
+// entry (this card and the then-eager alert history), R10's draft measured the
+// entry at 162,889 B gzip against 143,010 B without it.
 function LoadFailedDialog({ onClose }: { onClose: () => void }) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -74,7 +81,7 @@ function LoadFailedDialog({ onClose }: { onClose: () => void }) {
   }, []);
 
   return createPortal(
-    <Modal onDismiss={onClose} overlayClassName="launcher-overlay add-offer-overlay kid-confirm-overlay">
+    <Modal onDismiss={onClose} overlayClassName="fixed inset-0 z-80 flex items-center justify-center bg-background/80 p-4">
       <div
         ref={dialogRef}
         role="alertdialog"
@@ -82,7 +89,7 @@ function LoadFailedDialog({ onClose }: { onClose: () => void }) {
         aria-labelledby={titleId}
         aria-describedby={bodyId}
         data-testid="chunk-error"
-        className="add-offer-panel kid-confirm-panel"
+        className="grid w-full max-w-sm gap-4 rounded-xl border border-border bg-popover p-6 text-sm text-popover-foreground shadow-lg"
         onKeyDown={(e) => {
           if (e.key === 'Tab') {
             e.stopPropagation();
@@ -90,19 +97,21 @@ function LoadFailedDialog({ onClose }: { onClose: () => void }) {
           }
         }}
       >
-        <h3 id={titleId} className="add-offer-title">
-          {TITLE}
-        </h3>
-        <div className="kid-confirm-body" id={bodyId}>
-          <p>{BODY}</p>
+        <div className="flex flex-col gap-2">
+          <h3 id={titleId} className="font-display text-lg leading-7 font-semibold">
+            {TITLE}
+          </h3>
+          <p id={bodyId} className="text-muted-foreground">
+            {BODY}
+          </p>
         </div>
-        <div className="kid-confirm-actions">
-          <button ref={closeRef} type="button" className="settings-ghost-btn kid-btn" onClick={onClose}>
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button ref={closeRef} type="button" variant="outline" onClick={onClose}>
             Close
-          </button>
-          <button type="button" className="library-add kid-btn" onClick={reloadPage}>
+          </Button>
+          <Button type="button" onClick={reloadPage}>
             Reload
-          </button>
+          </Button>
         </div>
       </div>
     </Modal>,

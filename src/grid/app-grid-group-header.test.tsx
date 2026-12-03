@@ -393,7 +393,8 @@ describe('loading and the saved set (AC-009, AC-012)', () => {
     const toast = screen.getByTestId('tile-toast');
     expect(toast).toHaveAttribute('aria-live', 'off');
     expect(toast).not.toHaveAttribute('role');
-    expect(toast).toHaveClass('border-amber-500');
+    // R10 — the notice's tone is the --warning glyph (was an amber left border).
+    expect(within(toast).getByTestId('toast-glyph')).toHaveAttribute('data-tone', 'warning');
     // The next fold is announced plainly: the notice is not repeated.
     await act(async () => chevron('Games').click());
     expect(screen.getByTestId('app-grid-announce').textContent).toBe('Games collapsed. 1 app: 1 up.');

@@ -1,13 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
+import { XIcon } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { cn } from '@/lib/utils';
 import changelog from '../changelog.json';
-import Modal from '../ui/Modal';
-import './changelog.css';
 
 // v15 — changelog overlay. Modeled on fleet-feed's Option B+ design: a two-panel
-// dialog (version list + change detail) with a fixed 88px chip gutter so every
+// dialog (version list + change detail) with a fixed chip gutter so every
 // description starts at the same x regardless of chip length. Data is a static
 // JSON import — no backend call. App.tsx lazy-loads this module, so the JSON
 // ships in this async chunk, never in the entry (tests/infra/bundle-budget).
+// SPEC-design-system-v2-migration R10 — the registry `dialog` (full screen
+// below 640px) and `badge`, on v2 tokens only; changelog.css is gone.
 
 export type ChangeType = 'feature' | 'enhancement' | 'bug-fix' | 'security';
 export interface Change {
@@ -24,28 +29,21 @@ export interface Changelog {
   versions: Version[];
 }
 
-// §2 chip color table. Backgrounds are semi-transparent rgba so they read against
-// both the white (light) and neutral-900 (dark) dialog surface with no override.
-// Text color is applied via the per-type CSS class (light + .dark) in index.css.
-const CHIP_BG: Record<string, string> = {
-  feature: 'rgba(34, 197, 94, 0.14)',
-  enhancement: 'rgba(58, 142, 232, 0.15)',
-  'bug-fix': 'rgba(217, 164, 65, 0.15)',
-  security: 'rgba(248, 113, 113, 0.14)',
+// §2 chip colours, now the v2 status families: each type is its family's
+// subtle tint, 1px rim and -subtle-foreground text (≥4.5:1 in both themes).
+// The word is always the chip's text, so the colour is never the only cue.
+// Any unknown type falls back to a neutral chip, so an entry never crashes or
+// hides.
+const CHIP: Record<string, string> = {
+  feature: 'border-success-border bg-success-subtle text-success-subtle-foreground',
+  enhancement: 'border-info-border bg-info-subtle text-info-subtle-foreground',
+  'bug-fix': 'border-warning-border bg-warning-subtle text-warning-subtle-foreground',
+  security: 'border-danger-border bg-danger-subtle text-danger-subtle-foreground',
 };
-const CHIP_FG: Record<string, string> = {
-  feature: '#16a34a',
-  enhancement: '#2563eb',
-  'bug-fix': '#b45309',
-  security: '#dc2626',
-};
-const NEUTRAL_BG = 'rgba(138, 143, 152, 0.15)';
-const NEUTRAL_FG = '#6b7280';
+const NEUTRAL_CHIP = 'border-border bg-secondary text-secondary-foreground';
 
-// Helper (§6): canonical inline style for a chip type, neutral fallback for any
-// unknown type so an entry never crashes or hides.
-export function chipStyle(type: string): { background: string; color: string } {
-  return { background: CHIP_BG[type] ?? NEUTRAL_BG, color: CHIP_FG[type] ?? NEUTRAL_FG };
+export function chipClass(type: string): string {
+  return CHIP[type] ?? NEUTRAL_CHIP;
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -59,14 +57,10 @@ function formatDate(iso: string): string {
 }
 
 function Chip({ type }: { type: Change['type'] }) {
-  const known = type in CHIP_BG;
   return (
-    <span
-      className={`changelog-chip changelog-chip--${known ? type : 'unknown'}`}
-      style={{ background: chipStyle(type).background }}
-    >
+    <Badge variant="outline" data-type={type in CHIP ? type : 'unknown'} className={cn('h-5 max-w-full truncate px-2 font-medium', chipClass(type))}>
       {type}
-    </span>
+    </Badge>
   );
 }
 
@@ -74,16 +68,25 @@ function ChangeRows({ changes }: { changes: Change[] }) {
   return (
     <>
       {changes.map((c, i) => (
-        <div className="changelog-row" key={i}>
-          <span className="changelog-chip-cell">
+        // B+ grid — a 104px chip gutter, right-aligned, so every description
+        // starts at the same x.
+        <div className="grid grid-cols-[6.5rem_1fr] items-baseline gap-2 py-1" key={i}>
+          <span className="flex justify-end">
             <Chip type={c.type} />
           </span>
-          <span className="changelog-row-text">{c.text}</span>
+          <span className="text-sm leading-5 text-popover-foreground">{c.text}</span>
         </div>
       ))}
     </>
   );
 }
+
+// One shape per control: the selected version recolours as a whole (--primary,
+// like a checked segment) and keeps its weight, so nothing moves.
+const VERSION_BTN = cn(
+  'shrink-0 cursor-pointer rounded-md px-2.5 py-1.5 pointer-coarse:min-h-11 text-left text-sm whitespace-nowrap text-foreground hover:bg-accent hover:text-accent-foreground',
+  'aria-[current=true]:bg-primary aria-[current=true]:font-medium aria-[current=true]:text-primary-foreground',
+);
 
 export default function ChangelogOverlay({
   open,
@@ -106,58 +109,66 @@ export default function ChangelogOverlay({
   };
   const [selected, setSelected] = useState<string | null>(defaultSelection);
   const closeRef = useRef<HTMLButtonElement>(null);
-
+  // AC-009 — focus returns to the trigger (the footer button): whatever held
+  // focus when the overlay first rendered. Base UI owns the trap, the scroll
+  // lock, Escape and the outside press.
+  const [opener] = useState(() => document.activeElement as HTMLElement | null);
   useEffect(() => {
     if (!open) return;
-    const opener = document.activeElement as HTMLElement | null;
-    closeRef.current?.focus();
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prev;
-      // AC-009 — focus returns to the trigger (the footer button).
-      opener?.focus?.();
-    };
-  }, [open]);
+    return () => opener?.focus?.();
+  }, [open, opener]);
 
   if (!open) return null;
 
   const activeVersion = selected === null ? null : data.versions.find((v) => v.version === selected);
 
-  // Scrim + Escape live in Modal; focus/scroll stay in the open-keyed effect
-  // above. App unmounts this component on close, which runs that cleanup; the
-  // open=false path (renders null, cleanup on the prop change) is kept so a
-  // caller that leaves it mounted still restores focus and scroll.
+  // App unmounts this component on close; the open=false path (renders null,
+  // focus restored on the prop change) is kept for a caller that leaves it
+  // mounted.
   return (
-    <Modal
-      onDismiss={onClose}
-      overlayClassName="changelog-overlay"
-      overlayTestId="changelog-overlay"
+    <Dialog
+      open
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
     >
-      <div
-        role="dialog"
+      <DialogContent
+        data-testid="changelog-overlay"
+        initialFocus={closeRef}
+        finalFocus={false}
+        showCloseButton={false}
         aria-modal="true"
         aria-label="Changelog"
-        className="changelog-dialog"
+        className={cn(
+          // phone: the whole screen, panels stacked
+          'flex h-dvh max-h-dvh w-full max-w-none flex-col gap-0 overflow-hidden rounded-none border-0 p-0',
+          // 640px and up: the centred two-panel dialog
+          'sm:h-auto sm:max-h-[clamp(400px,85vh,680px)] sm:w-[min(720px,calc(100vw-2rem))] sm:max-w-none sm:rounded-xl sm:border',
+        )}
       >
-        <header className="changelog-head">
-          <h2 className="changelog-title">Changelog</h2>
-          <button
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border py-2 pr-2 pl-4">
+          <DialogTitle className="text-base leading-6">Changelog</DialogTitle>
+          <Button
             ref={closeRef}
             type="button"
+            variant="ghost"
+            size="icon"
             aria-label="Close changelog"
-            className="changelog-close"
+            className="text-muted-foreground"
             onClick={onClose}
           >
-            ✕
-          </button>
+            <XIcon aria-hidden="true" />
+          </Button>
         </header>
 
-        <div className="changelog-body">
-          <nav className="changelog-versions" aria-label="Versions">
+        <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
+          <nav
+            className="flex shrink-0 gap-1 overflow-x-auto border-b border-border p-2.5 sm:w-46 sm:flex-col sm:overflow-x-visible sm:overflow-y-auto sm:border-r sm:border-b-0"
+            aria-label="Versions"
+          >
             <button
               type="button"
-              className={`changelog-version-btn${selected === null ? ' is-selected' : ''}`}
+              className={VERSION_BTN}
               aria-current={selected === null ? 'true' : undefined}
               onClick={() => setSelected(null)}
             >
@@ -167,7 +178,7 @@ export default function ChangelogOverlay({
               <button
                 key={v.version}
                 type="button"
-                className={`changelog-version-btn${selected === v.version ? ' is-selected' : ''}`}
+                className={VERSION_BTN}
                 aria-current={selected === v.version ? 'true' : undefined}
                 onClick={() => setSelected(v.version)}
               >
@@ -176,25 +187,25 @@ export default function ChangelogOverlay({
             ))}
           </nav>
 
-          <section className="changelog-detail">
+          <section className="min-w-0 flex-1 overflow-y-auto p-4">
             {selected === null ? (
               data.pending.length === 0 ? (
-                <p className="changelog-empty">Nothing queued yet.</p>
+                <p className="text-sm text-muted-foreground">Nothing queued yet.</p>
               ) : (
                 <ChangeRows changes={data.pending} />
               )
             ) : activeVersion ? (
               <>
-                <div className="changelog-detail-head">
-                  <span className="changelog-detail-version">v{activeVersion.version}</span>
-                  <span className="changelog-detail-date">{formatDate(activeVersion.date)}</span>
+                <div className="mb-2.5 flex items-baseline gap-2.5 border-b border-border pb-2">
+                  <span className="text-base font-semibold text-link">v{activeVersion.version}</span>
+                  <span className="text-xs text-muted-foreground">{formatDate(activeVersion.date)}</span>
                 </div>
                 <ChangeRows changes={activeVersion.changes} />
               </>
             ) : null}
           </section>
         </div>
-      </div>
-    </Modal>
+      </DialogContent>
+    </Dialog>
   );
 }

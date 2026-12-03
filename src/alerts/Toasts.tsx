@@ -13,7 +13,10 @@
 // the alert history panel (decided §7 Q2). The 4s time and the 3-toast cap are
 // unchanged.
 import { useEffect, useRef, useState } from 'react';
+import { XIcon } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { useServicesContext, type StatusChange } from '../services';
+import { TOAST_SURFACE, ToastGlyph } from './toastSurface';
 
 type Toast = { key: string; change: StatusChange };
 
@@ -109,9 +112,6 @@ export default function ToastContainer({ onView }: { onView?: () => void } = {})
   );
 }
 
-const BUTTON =
-  'inline-flex min-h-6 min-w-6 items-center justify-center rounded text-neutral-600 outline-hidden hover:bg-neutral-100 hover:text-neutral-900 focus-visible:ring-2 focus-visible:ring-(--accent-ui) dark:text-neutral-300 dark:hover:bg-neutral-700 dark:hover:text-white';
-
 function ToastItem({
   toast,
   onDismiss,
@@ -160,12 +160,14 @@ function ToastItem({
     };
   }, [paused]);
 
-  // AC-009 — red accent for trouble, green for recovery; readable in both themes.
+  // AC-009 — the --danger glyph for trouble, the --success glyph for recovery
+  // (shape and colour, readable in both themes; see toastSurface).
   // AC-010 — assertive for DOWN/DEGRADED, polite for recoveries. The live
   // region holds the message alone, so the button names are not read with it.
-  // AC-011 — the `.toast-item` slide/fade is disabled under prefers-reduced-motion
-  // (see index.css), so reduced-motion users get an instant appear.
-  const accent = isDown ? 'border-red-500' : 'border-emerald-500';
+  // AC-011 — the enter transition is cut to nothing under prefers-reduced-motion
+  // (theme-base), so reduced-motion users get an instant appear.
+  // One shape per control (R10): View and Dismiss are plain registry buttons
+  // inside the card, and nothing in the card moves when it pauses.
   return (
     <div
       ref={ref}
@@ -178,29 +180,30 @@ function ToastItem({
         // Focus moving between this toast's own buttons is not a blur of the toast.
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false);
       }}
-      className={`toast-item pointer-events-auto flex min-w-56 max-w-xs items-center gap-2 rounded border-l-4 ${accent} bg-white py-2 pl-4 pr-2 text-sm font-medium text-neutral-900 shadow-lg dark:bg-neutral-800 dark:text-neutral-100`}
+      className={`${TOAST_SURFACE} py-1.5 pr-1.5 pl-3`}
     >
-      <span role="status" aria-live={isDown ? 'assertive' : 'polite'} className="flex-1 py-1">
+      <ToastGlyph tone={isDown ? 'danger' : 'success'} />
+      <span role="status" aria-live={isDown ? 'assertive' : 'polite'} className="flex-1 py-1 font-medium">
         {label}
       </span>
       {onView && (
-        <button type="button" data-testid="toast-view" onClick={onView} className={`${BUTTON} px-2 underline`}>
+        <Button type="button" variant="link" size="sm" data-testid="toast-view" onClick={onView} className="h-8 px-2">
           View
-        </button>
+        </Button>
       )}
-      <button
+      <Button
         type="button"
+        variant="ghost"
+        size="icon"
         data-testid="toast-dismiss"
         aria-label="Dismiss"
         title="Dismiss"
         // A keyboard press fires a click with detail 0; a pointer click has 1+.
         onClick={(e) => onDismiss(e.detail === 0)}
-        className={BUTTON}
+        className="size-8 text-muted-foreground"
       >
-        <svg aria-hidden="true" viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2}>
-          <path strokeLinecap="round" d="M4 4l8 8M12 4l-8 8" />
-        </svg>
-      </button>
+        <XIcon aria-hidden="true" />
+      </Button>
     </div>
   );
 }

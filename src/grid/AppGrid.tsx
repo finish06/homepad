@@ -74,6 +74,7 @@ import { type TileDensity } from './tileDensity';
 import { tileStatusParts } from './tileStatus';
 import { widgetLine, type WidgetLine } from '../widgets/format';
 import { ShowWidgetsContext } from '../widgets/context';
+import { TOAST_SURFACE, ToastGlyph } from '../alerts/toastSurface';
 
 // v14.0.1 optimize — both overlays mount only on a user action (open a tile's
 // Edit modal, or open a clickAction='iframe' tile), never during the grid's
@@ -122,9 +123,9 @@ const COLLAPSE_NOT_LOADED = "Couldn't load your saved groups, so folds won't be 
 // fold message (SPEC-group-header-collapse §3.5, AC-008), so it is not read
 // twice and never cuts in.
 const TOAST_KINDS = {
-  success: { live: 'polite', border: 'border-emerald-500' },
-  error: { live: 'assertive', border: 'border-red-500' },
-  notice: { live: 'off', border: 'border-amber-500' },
+  success: { live: 'polite', tone: 'success' },
+  error: { live: 'assertive', tone: 'danger' },
+  notice: { live: 'off', tone: 'warning' },
 } as const;
 type ToastKind = keyof typeof TOAST_KINDS;
 
@@ -1052,11 +1053,10 @@ export default function AppGrid({
             role={TOAST_KINDS[toast.kind].live === 'off' ? undefined : 'status'}
             aria-live={TOAST_KINDS[toast.kind].live}
             data-testid="tile-toast"
-            className={`toast-item pointer-events-auto min-w-56 max-w-xs rounded border-l-4 ${
-              TOAST_KINDS[toast.kind].border
-            } bg-white px-4 py-3 text-sm font-medium text-neutral-900 shadow-lg dark:bg-neutral-800 dark:text-neutral-100`}
+            className={`${TOAST_SURFACE} px-4 py-3 font-medium`}
           >
-            {toast.msg}
+            <ToastGlyph tone={TOAST_KINDS[toast.kind].tone} />
+            <span>{toast.msg}</span>
           </div>
         </div>
       )}

@@ -181,8 +181,12 @@ describe('ToastContainer — pause, dismiss, View (SPEC-ui-quick-wins)', () => {
     render(<ToastContainer />);
     const buttons = screen.getAllByRole('button', { name: 'Dismiss' });
     expect(buttons).toHaveLength(2);
-    // ≥24×24 (WCAG 2.5.8). jsdom has no layout; the browser gate measures it.
-    buttons.forEach((b) => expect(b).toHaveClass('min-h-6', 'min-w-6'));
+    // ≥24×24 (WCAG 2.5.8): R10 — a registry ghost icon button at 32×32
+    // (`size-8`). jsdom has no layout; the browser gate measures it.
+    buttons.forEach((b) => {
+      expect(b).toHaveAttribute('data-slot', 'button');
+      expect(b).toHaveClass('size-8');
+    });
     fireEvent.click(within(toastOf('App a went DOWN')).getByTestId('toast-dismiss'));
     expect(screen.queryByText('App a went DOWN')).not.toBeInTheDocument();
     expect(screen.getByText('App b is back UP')).toBeInTheDocument();

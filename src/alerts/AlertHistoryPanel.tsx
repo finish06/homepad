@@ -1,11 +1,14 @@
-// v17 §4 — the Alert History overlay. Reuses the launcher overlay/panel chrome
-// (scrim + 14px panel shell) and the status-dot colour system. Lists captured
-// status transitions newest-first with a from→to dot pair, a timestamp, and a
-// new-tab Visit link. In-memory only; the event list is passed in from
-// AlertHistoryProvider via Home.
-import { useEffect, useRef } from 'react';
+// v17 §4 — the Alert History overlay. Lists captured status transitions
+// newest-first with a from→to dot pair, a timestamp, and a new-tab Visit link.
+// In-memory only; the event list is passed in from AlertHistoryProvider via Home.
+// SPEC-design-system-v2-migration R10 — the registry `dialog` (Base UI: focus
+// trap, scroll lock, Escape and outside press) with the `empty` state.
+import { useRef } from 'react';
+import { XIcon } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Empty, EmptyDescription } from '@/components/ui/empty';
 import { safeHref } from '../lib/safeUrl';
-import Modal from '../ui/Modal';
 import type { AlertEvent } from './alerts';
 import { statusDotClass } from './alerts';
 import type { ServiceStatus } from '../api';
@@ -28,7 +31,7 @@ function StatusDot({ status }: { status: ServiceStatus }) {
       data-testid="alert-dot"
       data-status={status}
       aria-hidden="true"
-      className={`status-dot ${statusDotClass(status)}`}
+      className={statusDotClass(status)}
     />
   );
 }
@@ -37,12 +40,12 @@ function AlertRow({ event }: { event: AlertEvent }) {
   const now = Date.now();
   const abs = new Date(event.ts).toLocaleTimeString();
   return (
-    <li data-testid="alert-row" className="alert-row">
-      <div className="alert-row-main">
-        <span className="alert-row-name">{event.serviceName}</span>
-        <span className="alert-row-transition" aria-hidden="true">
+    <li data-testid="alert-row" className="flex min-h-12 items-center justify-between gap-3 rounded-md px-2.5 py-2">
+      <div className="flex min-w-0 items-center gap-2.5">
+        <span className="max-w-[42vw] truncate font-medium text-popover-foreground sm:max-w-none">{event.serviceName}</span>
+        <span className="inline-flex shrink-0 items-center gap-1.5" aria-hidden="true">
           <StatusDot status={event.prevStatus} />
-          <span className="alert-row-arrow">→</span>
+          <span className="text-xs text-muted-foreground">→</span>
           <StatusDot status={event.newStatus} />
         </span>
         {/* Status folded into accessible text — never colour alone. */}
@@ -50,12 +53,17 @@ function AlertRow({ event }: { event: AlertEvent }) {
           {event.serviceName}: {event.prevStatus.toLowerCase()} to {event.newStatus.toLowerCase()}
         </span>
       </div>
-      <div className="alert-row-meta">
-        <time data-testid="alert-time" className="alert-row-time" dateTime={new Date(event.ts).toISOString()} title={abs}>
+      <div className="flex shrink-0 items-center gap-3">
+        <time
+          data-testid="alert-time"
+          className="text-xs whitespace-nowrap text-muted-foreground"
+          dateTime={new Date(event.ts).toISOString()}
+          title={abs}
+        >
           {relativeTime(event.ts, now)}
         </time>
         <a
-          className="alert-row-visit"
+          className="text-xs font-medium whitespace-nowrap text-link underline-offset-4 hover:underline"
           href={safeHref(event.serviceUrl)}
           target="_blank"
           rel="noopener noreferrer"
@@ -79,49 +87,63 @@ export default function AlertHistoryPanel({
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
 
-  // AC-009 — move focus into the panel on open so keyboard users land inside
-  // and Tab cycles its controls. Escape + scrim dismiss live in Modal (AC-006).
-  useEffect(() => {
-    if (open) panelRef.current?.focus();
-  }, [open]);
-
   if (!open) return null;
 
+  // App unmounts the dialog on close (open=false renders nothing), so there is
+  // no exit transition to wait for and the caller's onClose owns where focus
+  // goes (the bell, AC-009).
   return (
-    <Modal onDismiss={onClose} overlayClassName="launcher-overlay" overlayTestId="alert-overlay">
-      <div
+    <Dialog
+      open
+      onOpenChange={(next, details) => {
+        if (next) return;
+        // The bell toggles the panel itself (AC-006): a press on it is not an
+        // outside press, or the panel would close and the bell reopen it.
+        const target = details.event?.target;
+        if (target instanceof Element && target.closest('[data-testid="alert-bell"]')) return;
+        onClose();
+      }}
+    >
+      <DialogContent
         ref={panelRef}
-        tabIndex={-1}
-        role="dialog"
+        // AC-009 — focus lands on the panel itself, so keyboard users start
+        // inside and Tab cycles its controls.
+        initialFocus={panelRef}
+        finalFocus={false}
+        showCloseButton={false}
         aria-modal="true"
         aria-label="Alert History"
-        className="launcher-panel alert-history-panel"
+        className="flex max-h-[clamp(320px,75vh,560px)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[640px]"
       >
-        <header className="alert-history-header">
-          <h2 className="alert-history-title">Alert History</h2>
-          <button
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border py-2 pr-2 pl-4">
+          <DialogTitle className="text-base leading-6">Alert History</DialogTitle>
+          <Button
             type="button"
+            variant="ghost"
+            size="icon"
             data-testid="alert-panel-close"
             aria-label="Close alert history"
-            className="alert-history-close"
+            className="text-muted-foreground"
             onClick={onClose}
           >
-            ✕
-          </button>
+            <XIcon aria-hidden="true" />
+          </Button>
         </header>
 
         {events.length === 0 ? (
-          <p data-testid="alert-empty" className="alert-history-empty">
-            No alerts yet. Status changes will appear here while this page is open.
-          </p>
+          <Empty className="p-8 md:p-9">
+            <EmptyDescription data-testid="alert-empty">
+              No alerts yet. Status changes will appear here while this page is open.
+            </EmptyDescription>
+          </Empty>
         ) : (
-          <ul role="list" className="alert-history-list">
+          <ul role="list" className="m-0 list-none overflow-y-auto p-1.5">
             {events.map((e) => (
               <AlertRow key={e.id} event={e} />
             ))}
           </ul>
         )}
-      </div>
-    </Modal>
+      </DialogContent>
+    </Dialog>
   );
 }

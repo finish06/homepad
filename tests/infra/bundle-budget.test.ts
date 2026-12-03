@@ -252,6 +252,9 @@ const LAZY_CHUNKS = [
   // The changelog overlay and its data (src/changelog.json) load only when the
   // footer version badge is clicked.
   'ChangelogOverlay',
+  // SPEC-design-system-v2-migration R10 — the alert history is the registry
+  // dialog; it loads on the first bell press.
+  'AlertHistoryPanel',
   // SPEC-household-manage-adults UX §1 — the remove and role confirms load
   // from the adult row menu, inside the lazy Admin Panel.
   'AdultConfirm',

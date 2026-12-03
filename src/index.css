@@ -20,7 +20,7 @@
 
 /* v7 ux-redesign (specs/v7-ux-redesign.md §2–5). The gradients, soft shadows,
    status glow and accent chip are expressed as @layer component classes so the
-   JSX keeps a single readable hook each (.status-dot, .app-surface). Values
+   JSX keeps a single readable hook each (.app-surface). Values
    are copied verbatim from the spec tokens. (The v7 tile and category-header
    rules were retired with the v14 layout; #724 removed the dead selectors.) */
 @layer components {
@@ -52,63 +52,6 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .app-spinner {
-      animation: none;
-    }
-  }
-
-  /* §4 Status dot — 9×9. Shared by the ⌘K launcher rows and the alert history
-     (the App Grid's status mark is .app-grid-tool-status, SPEC-242).
-     SPEC-ui-cleanup-18.3.0 AC-001 (#262): every filled state carries a 1px
-     definition ring, the same as SPEC-242 D-2. Emerald, amber and the grey
-     UNKNOWN fill fail 3:1 on a white surface; the ring composites to ≈#7b7f88,
-     ≈4.0:1, so the dot's edge clears WCAG 1.4.11 whatever the fill.
-     AC-002 (#263): the glow follows the state (SPEC-242 D-3). UNKNOWN is infra
-     noise, not a failure, so it gets the ring only. NOT_MONITORED is an absence
-     of monitoring: its dashed border is its shape, with no ring and no glow. */
-  .status-dot {
-    width: 9px;
-    height: 9px;
-    border-radius: 9999px;
-    --status-dot-ring: rgba(15, 23, 42, 0.55);
-  }
-  .dark .status-dot {
-    --status-dot-ring: rgba(255, 255, 255, 0.28);
-  }
-  .status-dot[data-status='UP'] {
-    box-shadow:
-      0 0 0 1px var(--status-dot-ring),
-      0 0 0 3px rgba(16, 185, 129, 0.16),
-      0 0 9px rgba(16, 185, 129, 0.55);
-  }
-  .status-dot[data-status='DOWN'] {
-    box-shadow:
-      0 0 0 1px var(--status-dot-ring),
-      0 0 0 3px rgba(244, 63, 94, 0.16),
-      0 0 9px rgba(244, 63, 94, 0.5);
-  }
-  .status-dot[data-status='DEGRADED'] {
-    box-shadow:
-      0 0 0 1px var(--status-dot-ring),
-      0 0 0 3px rgba(251, 191, 36, 0.16),
-      0 0 9px rgba(251, 191, 36, 0.5);
-  }
-  .status-dot[data-status='UNKNOWN'] {
-    box-shadow: 0 0 0 1px var(--status-dot-ring);
-  }
-  .status-dot[data-status='NOT_MONITORED'] {
-    box-shadow: none;
-  }
-  /* cap5 — toast slide/fade-in (AC-011 disables it under reduced motion, so the
-     toast appears instantly). Independent of the tile pulse (AC-013). */
-  @keyframes toast-in {
-    from { opacity: 0; transform: translateY(0.5rem); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-  .toast-item {
-    animation: toast-in 0.15s ease-out;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .toast-item {
       animation: none;
     }
   }
@@ -657,36 +600,6 @@
 
   /* v11 §4.1 D4 — non-admin "your dashboard is your settings" note. */
 
-  /* v11 §4.4 D6 — edit-mode contextual banner; #149 adds inline exit button. */
-  .edit-mode-banner {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px;
-    padding: 6px 12px;
-    margin-bottom: 12px;
-    font-size: 11px;
-    font-weight: 600;
-    color: #4f46e5;
-    background: rgba(99, 102, 241, 0.07);
-    border: 1px solid rgba(99, 102, 241, 0.15);
-    border-radius: 8px;
-  }
-  .dark .edit-mode-banner {
-    background: rgba(99, 102, 241, 0.12);
-    border-color: rgba(99, 102, 241, 0.25);
-    /* #163 — the light-mode label (indigo-600 #4f46e5) measured only 2.86:1 on
-       the dark banner ground (fails AA for 11px bold text). Lift to indigo-300,
-       matching the exit button's dark treatment — ~9:1 on the near-black glass. */
-    color: #a5b4fc;
-  }
-
-  .edit-mode-banner-label {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
   /* SPEC-health-triage §4.4 — the bar above a filtered grid, in the edit
      banner's place and family. Its button is a 44px target (AC-028). */
   .attention-filter-banner {
@@ -719,9 +632,12 @@
     }
   }
 
-  /* v8 §2/§5 — command launcher. Built entirely from reused v7 tokens (accent
-     gradient, menu radius/shadow, hairline, faint/muted/strong text). Dark
-     variants, responsive trigger and reduced-motion land in slice 3. */
+  /* v8 §2/§5 — command launcher. SPEC-design-system-v2-migration R10: the
+     launcher's rows, input, footer and states are v2 utilities in
+     CommandLauncher.tsx now. What is left here is the shared overlay shell
+     (.launcher-overlay / .launcher-panel, on v2 tokens, light and dark alike)
+     and the input/results/no-results parts the Library and account dialogs
+     still borrow; they go with those views. */
   .launcher-overlay {
     position: fixed;
     inset: 0;
@@ -777,12 +693,6 @@
     padding: 14px 16px;
     border-bottom: 1px solid rgba(15, 23, 42, 0.07);
   }
-  .launcher-search-glyph {
-    flex: none;
-    width: 18px;
-    height: 18px;
-    color: #9aa3b8;
-  }
   .launcher-input {
     flex: 1;
     min-width: 0;
@@ -815,42 +725,6 @@
     overflow-y: auto;
     padding: 6px;
   }
-  .launcher-group-label {
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: #9aa3b8;
-    padding: 10px 10px 4px;
-  }
-
-  .launcher-row {
-    display: flex;
-    align-items: center;
-    gap: 11px;
-    min-height: 44px;
-    padding: 7px 10px;
-    border-radius: 9px;
-    text-decoration: none;
-    position: relative;
-  }
-  .launcher-row:hover {
-    background: #f4f5fb;
-  }
-  .launcher-row[data-selected='true'] {
-    background: color-mix(in srgb, var(--accent-3) 12%, transparent);
-  }
-  /* §2/§8 — selection is signalled by a leading accent bar (NOT colour alone). */
-  .launcher-row[data-selected='true']::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 8px;
-    bottom: 8px;
-    width: 2px;
-    border-radius: 2px;
-    background: linear-gradient(135deg, var(--accent-mid), var(--accent-3));
-  }
   .launcher-row-icon {
     flex: none;
     width: 28px;
@@ -860,35 +734,6 @@
     object-fit: contain;
     background: linear-gradient(135deg, #f2f4fc, #e9edf9);
     box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.05);
-  }
-  .launcher-row-name {
-    flex: 1;
-    min-width: 0;
-    font-weight: 650;
-    color: #0f172a;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .launcher-row-category {
-    flex: none;
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: #475069;
-  }
-  .launcher-row-enter {
-    flex: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 22px;
-    height: 22px;
-    border-radius: 6px;
-    color: var(--accent-ui-ink);
-    font-size: 12px;
-    background: var(--accent-ui);
   }
 
   .launcher-no-results {
@@ -905,30 +750,6 @@
   .launcher-no-results-title {
     color: #475069;
     font-size: 14px;
-  }
-  .launcher-no-results-hint {
-    margin-top: 4px;
-    color: #9aa3b8;
-    font-size: 12px;
-  }
-
-  .launcher-footer {
-    display: flex;
-    gap: 16px;
-    justify-content: center;
-    padding: 9px 16px;
-    border-top: 1px solid rgba(15, 23, 42, 0.07);
-    font-size: 11px;
-    color: #9aa3b8;
-  }
-
-  /* OQ3 — per-row status dot. Sits between the category and the ⏎ chip; the
-     bg-* colour comes from the JSX (shared with the tile), glow from .status-dot. */
-  .launcher-row-status {
-    flex: none;
-    width: 8px;
-    height: 8px;
-    border-radius: 9999px;
   }
 
   /* §4.2 — the header trigger. Pill on desktop (glyph + "Search…" + chord hint),
@@ -969,11 +790,6 @@
       display: inline;
     }
   }
-  /* #97 — a keycap, not a category chip. Neutral surface + a full hairline
-     border whose thicker bottom edge (and faint drop shadow) give the key its
-     raised, physical depth — no accent tint, so it no longer reads as a chip. */
-
-  /* §2 — dark theme. Reuses the v7 dark surfaces/tokens; no new palette. */
   .dark .launcher-input-row {
     border-bottom-color: rgba(255, 255, 255, 0.07);
   }
@@ -984,32 +800,9 @@
     background: rgba(255, 255, 255, 0.06);
     color: #c7ccda;
   }
-  .dark .launcher-row:hover {
-    background: rgba(255, 255, 255, 0.05);
-  }
-  .dark .launcher-row[data-selected='true'] {
-    background: color-mix(in srgb, var(--accent-3) 18%, transparent);
-  }
-  .dark .launcher-row-name {
-    color: #e6e9f2;
-  }
-  .dark .launcher-row-category {
-    color: #aab2c5;
-  }
   .dark .launcher-no-results-title {
     color: #aab2c5;
   }
-  .dark .launcher-footer {
-    border-top-color: rgba(255, 255, 255, 0.07);
-  }
-  /* #97 — keycap on dark surfaces: faint raised key, no accent tint. */
-
-  /* #127 — mobile tap targets. On phones (<640px) the search trigger collapses
-     to an icon-only ~34px button and the avatar is 34px — both below the 44px
-     WCAG-2.5.5/Apple-HIG minimum. Pad the interactive area (flex-centred, so the
-     glyph stays put) without touching desktop, where the trigger is a wide pill
-     and bumping the avatar would visibly resize it. */
-
   /* §2 Motion — reduced-motion disables the launcher open transforms, keeping
      the opacity fades only (same rule as the v7 menu/tiles). */
   @media (prefers-reduced-motion: reduce) {
@@ -1018,137 +811,6 @@
     }
     .launcher-panel {
       animation: launcher-scrim-in 0.14s ease;
-    }
-  }
-
-  /* ── v17 Alert History — header bell + unread badge and the history overlay.
-     The panel reuses .launcher-overlay/.launcher-panel chrome; only the bell,
-     badge, header bar and event rows are new. ── */
-
-  /* AC-011 — fixed header, internally-scrolling body, clamped height. */
-  .alert-history-panel {
-    max-height: clamp(320px, 75vh, 560px);
-  }
-  .alert-history-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex: none;
-    padding: 14px 16px;
-    border-bottom: 1px solid rgba(15, 23, 42, 0.07);
-  }
-  .dark .alert-history-header {
-    border-bottom-color: rgba(255, 255, 255, 0.07);
-  }
-  .alert-history-title {
-    font-size: 15px;
-    font-weight: 650;
-    color: #0f172a;
-  }
-  .dark .alert-history-title {
-    color: #e6e9f2;
-  }
-  .alert-history-close {
-    flex: none;
-    width: 28px;
-    height: 28px;
-    border-radius: 9999px;
-    color: #9aa3b8;
-    font-size: 13px;
-    line-height: 1;
-  }
-  .alert-history-close:hover {
-    background: #f4f5fb;
-    color: #475069;
-  }
-  .dark .alert-history-close:hover {
-    background: rgba(255, 255, 255, 0.06);
-    color: #c7ccda;
-  }
-  .alert-history-empty {
-    padding: 36px 24px;
-    text-align: center;
-    color: #9aa3b8;
-    font-size: 14px;
-  }
-  .alert-history-list {
-    overflow-y: auto;
-    padding: 6px;
-    margin: 0;
-    list-style: none;
-  }
-  .alert-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    min-height: 48px;
-    padding: 8px 10px;
-    border-radius: 9px;
-  }
-  .alert-row:hover {
-    background: #f4f5fb;
-  }
-  .dark .alert-row:hover {
-    background: rgba(255, 255, 255, 0.05);
-  }
-  .alert-row-main {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
-  }
-  .alert-row-name {
-    font-weight: 650;
-    color: #0f172a;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .dark .alert-row-name {
-    color: #e6e9f2;
-  }
-  .alert-row-transition {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    flex: none;
-  }
-  .alert-row-arrow {
-    color: #9aa3b8;
-    font-size: 12px;
-  }
-  .alert-row-meta {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    flex: none;
-  }
-  .alert-row-time {
-    font-size: 11px;
-    color: #9aa3b8;
-    white-space: nowrap;
-  }
-  .alert-row-visit {
-    font-size: 12px;
-    font-weight: 600;
-    color: #4f46e5;
-    text-decoration: none;
-    white-space: nowrap;
-  }
-  .alert-row-visit:hover {
-    text-decoration: underline;
-  }
-  .dark .alert-row-visit {
-    color: #a5b4fc;
-  }
-  /* AC-012 — near-full-screen panel on phones; rows stay readable at 390px. */
-  @media (max-width: 639px) {
-    .alert-history-panel {
-      width: calc(100vw - 24px);
-    }
-    .alert-row-name {
-      max-width: 42vw;
     }
   }
 
@@ -1650,17 +1312,8 @@
   }
 
   /* SPEC-kid-accounts UX §5 — the kid shell: "◉ Maya ▾" as the menu trigger,
-     the dot in the menu identity, and the empty state. */
-  .kid-empty {
-    padding: 15vh 16px;
-    text-align: center;
-    font-size: 18px;
-    font-weight: 600;
-    color: #475069;
-  }
-  .dark .kid-empty {
-    color: #aab2c5;
-  }
+     the dot in the menu identity. (The empty state is the registry `empty`
+     since R10.) */
 
   /* The kid editor's old card, head/foot and confirm classes. The Accounts
      dialogs moved to v2 utilities (src/accounts/layers.ts, design-system v2
@@ -2646,9 +2299,6 @@
     width: 100%;
     min-height: 14px;
     margin-top: -4px;
-  }
-  .launcher-web-glyph {
-    color: var(--v-muted);
   }
   .app-grid-tool-statusline[data-widget] {
     display: flex;

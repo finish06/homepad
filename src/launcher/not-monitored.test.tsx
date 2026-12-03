@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { statusDotClass } from '../alerts/alerts';
 import CommandLauncher from './CommandLauncher';
 import { LauncherProvider } from './launcher';
 import type { Service } from '../api';
@@ -58,59 +59,36 @@ describe('AC-005 — Command Launcher: NOT_MONITORED row shows the dashed ring',
   });
 });
 
-// Board finding (release-board PAT): the §4 danger-glow rule was written as
-// `.status-dot:not([data-status='UP'])`, so it painted the rose-red danger halo
-// on EVERY non-UP dot — including the NOT_MONITORED ring. "Not monitored" is an
-// ABSENCE of monitoring, not a failure, so it must read neutral (dashed ring,
-// NO glow). Since 18.3.0 (#263) UNKNOWN has no rose glow either; see below.
-// jsdom can't compute the whole index.css (cssom bails on some modern rules), but
-// it DOES resolve a single extracted rule via getComputedStyle — so we pull just
-// the real `.status-dot` rules from index.css and assert the painted box-shadow.
-describe('board finding — NOT_MONITORED carries no danger glow (neutral, not error)', () => {
-  const ROSE = '244, 63, 94'; // the rose-red danger-glow color
-  const EMERALD = '16, 185, 129'; // the UP green-glow color
+// Board finding (release-board PAT): the §4 danger glow once painted on EVERY
+// non-UP dot, including the NOT_MONITORED ring. "Not monitored" is an ABSENCE
+// of monitoring, not a failure, so it must read neutral. SPEC-design-system-
+// v2-migration R10 moved the launcher and alert-history dots onto v2 tokens
+// (statusDotClass) and dropped the .status-dot glow rules: no state glows now,
+// and NOT_MONITORED is the only hollow, dashed shape.
+describe('board finding — NOT_MONITORED reads neutral (no fill, no glow)', () => {
+  it('no state carries a glow or a danger colour except DOWN', () => {
+    for (const status of ['UP', 'DOWN', 'DEGRADED', 'UNKNOWN', 'NOT_MONITORED'] as const) {
+      const cls = statusDotClass(status);
+      expect(cls, status).not.toMatch(/shadow/);
+      expect(cls.includes('danger'), status).toBe(status === 'DOWN');
+    }
+  });
 
-  function boxShadowFor(status: string): string {
+  it('NOT_MONITORED is a dashed rim with no fill', () => {
+    expect(statusDotClass('NOT_MONITORED')).toMatch(/\bborder-dashed\b/);
+    expect(statusDotClass('NOT_MONITORED')).toMatch(/\bbg-transparent\b/);
+  });
+
+  it('the .status-dot glow rules are gone from index.css', () => {
     const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
-    const rules = css.match(/\.status-dot[^{}]*\{[^{}]*\}/g) ?? [];
-    expect(rules.length).toBeGreaterThan(0);
-    const style = document.createElement('style');
-    style.textContent = rules.join('\n');
-    document.head.appendChild(style);
-    const dot = document.createElement('span');
-    dot.className = 'status-dot';
-    dot.setAttribute('data-status', status);
-    document.body.appendChild(dot);
-    const shadow = getComputedStyle(dot).boxShadow;
-    style.remove();
-    dot.remove();
-    return shadow;
-  }
-
-  it('paints NO rose danger glow on a NOT_MONITORED dot', () => {
-    expect(boxShadowFor('NOT_MONITORED')).not.toContain(ROSE);
-  });
-
-  // SPEC-ui-cleanup-18.3.0 AC-002 (#263) reverses the old UNKNOWN case here:
-  // SPEC-242 §4/D-3 defines UNKNOWN as infra noise (Gatus down, key unresolved),
-  // not a service failure, so it carries the definition ring and no rose glow.
-  it('paints NO rose danger glow on UNKNOWN (infra noise, not a failure)', () => {
-    expect(boxShadowFor('UNKNOWN')).not.toContain(ROSE);
-  });
-
-  it('still paints the rose danger glow on DOWN', () => {
-    expect(boxShadowFor('DOWN')).toContain(ROSE);
-  });
-
-  it('keeps the emerald glow on UP unchanged', () => {
-    expect(boxShadowFor('UP')).toContain(EMERALD);
+    expect(css).not.toMatch(/\.status-dot\b/);
   });
 });
 
 // #80 (Walt's 2026-06-19 live UI review): the dashed neutral-300 ring read as a
-// faint ambiguous gray smudge at 9px. Raise the ring to neutral-400 (light) /
-// neutral-500 (dark) so the hollow ring is legibly an INTENTIONAL "not
-// monitored" marker, while staying neutral (no fill, no glow).
+// faint ambiguous gray smudge at 9px. R10: the ring is --muted-foreground, the
+// AA text grey of both themes (≥4.5:1 on --popover), so the hollow ring is
+// legibly an INTENTIONAL "not monitored" marker while staying neutral.
 describe('#80 — NOT_MONITORED ring is legibly muted, not a faint near-invisible dot', () => {
   it('Command Launcher row uses the higher-contrast ring', () => {
     const catalog = [svc({ id: 'proxmox', name: 'Proxmox', status: 'NOT_MONITORED' })];
@@ -121,8 +99,7 @@ describe('#80 — NOT_MONITORED ring is legibly muted, not a faint near-invisibl
     );
     fireEvent.keyDown(document, { key: 'k', metaKey: true });
     const status = screen.getByTestId('launcher-result-status');
-    expect(status.className).toContain('border-neutral-400');
-    expect(status.className).toContain('dark:border-neutral-500');
-    expect(status.className).not.toContain('border-neutral-300');
+    expect(status.className).toContain('border-muted-foreground');
+    expect(status.className).not.toMatch(/neutral-\d/);
   });
 });

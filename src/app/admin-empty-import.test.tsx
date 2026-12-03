@@ -146,7 +146,9 @@ describe('Empty dashboard — member-empty and the dashboardEmpty prop', () => {
     render(<App />);
     const empty = await screen.findByTestId('member-empty');
     expect(empty).toHaveTextContent(/^No apps yet\. Ask an admin to add some\.$/);
-    expect(empty).toHaveClass('kid-empty');
+    // R10 — the kid-empty look is the registry `empty` (one class string for
+    // all three, tests/infra/retired-css.test.ts).
+    expect(empty).toHaveAttribute('data-slot', 'empty');
     expect(empty.querySelector('button, a')).toBeNull();
     expect(screen.queryByTestId('admin-empty')).toBeNull();
     expect(screen.getByTestId('app-grid-stub')).toHaveAttribute('data-dashboard-empty', 'true');

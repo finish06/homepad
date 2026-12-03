@@ -107,6 +107,48 @@ const SCREENS: Screen[] = [
       await expect(page.getByTestId('kid-checklist')).toBeVisible();
     },
   },
+  {
+    // SPEC-design-system-v2-migration R10 — the ⌘K launcher, second row selected.
+    name: 'launcher',
+    who: 'admin',
+    fullPage: false,
+    open: async (page) => {
+      await page.getByTestId('launcher-trigger').click();
+      await expect(page.getByTestId('launcher-input')).toBeFocused();
+      await page.keyboard.press('ArrowDown');
+      await expect(page.getByTestId('launcher-result').nth(1)).toHaveAttribute('aria-selected', 'true');
+    },
+  },
+  {
+    // R10 — the alert history (empty) and the changelog, both registry dialogs.
+    name: 'alert-history',
+    who: 'admin',
+    fullPage: false,
+    open: async (page) => {
+      await page.getByTestId('alert-bell').click();
+      await expect(page.getByRole('dialog', { name: 'Alert History' })).toBeVisible();
+    },
+  },
+  {
+    name: 'changelog',
+    who: 'admin',
+    fullPage: false,
+    open: async (page) => {
+      await page.getByTestId('changelog-open').click();
+      await expect(page.getByRole('dialog', { name: 'Changelog' })).toBeVisible();
+    },
+  },
+  {
+    // R10 — the edit-mode banner (the registry alert) above the grid.
+    name: 'edit-mode',
+    who: 'admin',
+    fullPage: false,
+    open: async (page) => {
+      await page.getByTestId('settings-gear').click();
+      await page.getByTestId('gear-edit-dashboard').click();
+      await expect(page.getByTestId('edit-mode-banner')).toBeVisible();
+    },
+  },
   { name: 'kid-board', who: 'kid', fullPage: true },
   { name: 'sign-in', who: 'signed-out', fullPage: false },
 ];
