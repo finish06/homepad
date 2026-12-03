@@ -2,13 +2,16 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-// v21 — Tile Edit Modal a11y MEASUREMENT gate (spec §8.6, Kare — every value
-// measured @ iPad 768). jsdom has no layout, but it resolves a single extracted
-// rule's computed style (the v20 trick), so we pull the real .tile-edit-* rules
-// out of src/index.css and assert the touch-target floors and the three forced
-// dark-mode token decisions. The rendered-DOM contrast/geometry is re-measured
-// in the CDP browser gate.
+// v21 — Tile Edit Modal a11y MEASUREMENT gate (spec §8.6, Kare), carried into
+// SPEC-design-system-v2-migration R6. The dialog shell, its header, footer,
+// buttons and its own fields are registry components now (FormDialog, Button,
+// Field, Input): their 44px coarse floor and their tokens come from theme-base
+// and are measured in the browser gate. What is left in index.css is the icon
+// panel and the field / button classes the widget editor inside the dialog
+// still uses; this pins those to the registry's sizes and tokens. jsdom has no
+// layout, but it resolves a single extracted rule's computed style.
 const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+const strip = (c: string) => c.replace(/\/\*[\s\S]*?\*\//g, '');
 
 function ruleBody(selector: string): string {
   const idx = css.indexOf(selector);
@@ -31,28 +34,36 @@ function computed(body: string, prop: string): string {
   return value;
 }
 
-describe('v21 — Tile Edit Modal touch targets (§8.6, all ≥44)', () => {
-  it('the scrim backdrop is rgba(0,0,0,.5)', () => {
-    expect(computed(ruleBody('.tile-edit-overlay {'), 'background-color')).toBe('rgba(0, 0, 0, 0.5)');
+// The coarse-pointer block that lifts a class to 44px.
+function coarseMinHeight(cls: string): string | undefined {
+  for (const m of css.matchAll(/@media \(pointer: coarse\) \{([\s\S]*?)\n {2}\}/g)) {
+    const rule = m[1].match(new RegExp(`\\.${cls}[^{]*\\{([^}]*)\\}`));
+    if (rule) return rule[1].match(/min-height:\s*([^;]+);/)?.[1];
+  }
+  return undefined;
+}
+
+describe('R6 — the dialog shell is the registry dialog', () => {
+  it('no legacy scrim, card, header, close or footer rule is left', () => {
+    for (const sel of ['.tile-edit-overlay', '.tile-edit-modal', '.tile-edit-header', '.tile-edit-close', '.tile-edit-body', '.tile-edit-actions', '.tile-edit-btn-primary', '.tile-edit-btn-ghost', '.tile-edit-btn-danger-outline']) {
+      expect(strip(css), sel).not.toMatch(new RegExp(`\\${sel}\\s*[{,:]`));
+    }
+  });
+});
+
+describe('v21 §8.6 — the widget editor fields and buttons match the registry sizes', () => {
+  it('inputs are 16px (no iOS zoom), 36px on a fine pointer and 44px on a coarse one', () => {
+    const body = ruleBody('.tile-edit-input {');
+    expect(computed(body, 'font-size')).toBe('16px');
+    expect(computed(body, 'min-height')).toBe('36px');
+    expect(coarseMinHeight('tile-edit-input')).toBe('44px');
   });
 
-  it('inputs / select are ≥44px tall (fixes the DS §3.3 38px input miss)', () => {
-    expect(computed(ruleBody('.tile-edit-input {'), 'min-height')).toBe('44px');
-  });
-
-  it('the description textarea is ≥76px tall', () => {
-    expect(computed(ruleBody('.tile-edit-textarea {'), 'min-height')).toBe('76px');
-  });
-
-  it('every button is ≥44px tall (fixes the DS §3.2 36px miss)', () => {
-    expect(computed(ruleBody('.tile-edit-btn {'), 'min-height')).toBe('44px');
-    expect(computed(ruleBody('.tile-edit-btn-text {'), 'min-height')).toBe('44px');
-  });
-
-  it('the ✕ close button is a 44×44 box', () => {
-    const body = ruleBody('.tile-edit-close {');
-    expect(computed(body, 'width')).toBe('44px');
-    expect(computed(body, 'height')).toBe('44px');
+  it('buttons are 36px on a fine pointer and 44px on a coarse one', () => {
+    expect(computed(ruleBody('.tile-edit-btn {'), 'min-height')).toBe('36px');
+    expect(computed(ruleBody('.tile-edit-btn-text {'), 'min-height')).toBe('36px');
+    expect(coarseMinHeight('tile-edit-btn')).toBe('44px');
+    expect(coarseMinHeight('tile-edit-btn-text')).toBe('44px');
   });
 
   it('the icon preview is 64×64 (exceeds the ≥48 floor)', () => {
@@ -62,24 +73,25 @@ describe('v21 — Tile Edit Modal touch targets (§8.6, all ≥44)', () => {
   });
 });
 
-describe('v21 — forced dark-mode token decisions (§8.6)', () => {
-  it('decision 1 (superseded by SPEC-accent-ui) — primary CTA is the accent fill + its ink', () => {
-    // Ink >=4.5:1 on the fill for every accent and mode is measured in
-    // tests/infra/accent-ui-contrast.test.ts; the tokens carry the dark value.
-    expect(ruleBody('.tile-edit-btn-primary {')).toMatch(/background:\s*var\(--accent-ui\)/);
-    expect(ruleBody('.tile-edit-btn-primary {')).toMatch(/color:\s*var\(--accent-ui-ink\)/);
-    expect(css).not.toMatch(/\.dark \.tile-edit-btn-primary \{/);
+describe('v21 §8.6 decisions, now design system tokens', () => {
+  it('a field boundary is --input (3:1 on every surface, DS §2.1.2), never a literal grey', () => {
+    expect(ruleBody('.tile-edit-input {')).toMatch(/border:\s*1px solid var\(--input\)/);
+    expect(css).not.toMatch(/\.dark \.tile-edit-input \{/);
   });
 
-  it('decision 2 (superseded by SPEC-accent-ui, then SPEC-design-system-v2-migration R2) — the ghost label is --link', () => {
-    // Text, so --link: >=4.5:1 on every ground, both modes (DS §2.1.2).
-    expect(ruleBody('.tile-edit-btn-ghost {')).toMatch(/color:\s*var\(--link\)/);
-    expect(ruleBody('.dark .tile-edit-btn-ghost {')).not.toMatch(/(^|[^-])color:/);
+  it('the icon tabs: selected recolours the whole tab, no border, no weight change (spec §3.1)', () => {
+    const tab = ruleBody('.tile-icon-tab {');
+    const active = ruleBody('.tile-icon-tab.is-active {');
+    expect(tab).toMatch(/border:\s*0;/);
+    expect(tab).toMatch(/font-weight:\s*600;/);
+    expect(active).toMatch(/background:\s*var\(--primary\);/);
+    expect(active).toMatch(/color:\s*var\(--primary-foreground\);/);
+    expect(active).not.toMatch(/font-weight|border|padding/);
   });
 
-  it('decision 3 — control border is theme-aware #8c8c8c light / #808080 dark (never #a3a3a3)', () => {
-    expect(ruleBody('.tile-edit-input {')).toMatch(/#8c8c8c/);
-    expect(ruleBody('.dark .tile-edit-input {')).toMatch(/#808080/);
-    expect(css).not.toMatch(/\.tile-edit-input\s*\{[^}]*#a3a3a3/);
+  it('no colour literal is left in the tile-edit and tile-icon rules (DS AC-R7)', () => {
+    for (const m of strip(css).matchAll(/\n {2}((?:\.dark )?\.tile-(?:edit|icon)[^{]*)\{([^}]*)\}/g)) {
+      expect(m[2], m[1]).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i);
+    }
   });
 });

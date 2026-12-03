@@ -81,3 +81,27 @@ afterEach(() => {
 
 // findBy / waitFor wait up to 3s, not 1s (#828). Why: src/test/asyncTimeout.ts.
 configure({ asyncUtilTimeout: ASYNC_UTIL_TIMEOUT_MS });
+
+// ---------------------------------------------------------------------------
+// PointerEvent for jsdom (SPEC-design-system-v2-migration R6).
+//
+// jsdom has no `PointerEvent`. Base UI (the registry components' primitives)
+// activates a radio by dispatching `new PointerEvent('click')` on its hidden
+// input, the way a browser does; under jsdom that constructor is undefined, so
+// a click on a radio silently does nothing. A MouseEvent subclass carrying the
+// pointer fields is what the browser's own PointerEvent is to that code.
+// ---------------------------------------------------------------------------
+if (typeof window !== 'undefined' && typeof window.PointerEvent === 'undefined') {
+  class PointerEventShim extends MouseEvent {
+    readonly pointerId: number;
+    readonly pointerType: string;
+    readonly isPrimary: boolean;
+    constructor(type: string, init: PointerEventInit = {}) {
+      super(type, init);
+      this.pointerId = init.pointerId ?? 0;
+      this.pointerType = init.pointerType ?? '';
+      this.isPrimary = init.isPrimary ?? false;
+    }
+  }
+  window.PointerEvent = PointerEventShim as unknown as typeof PointerEvent;
+}

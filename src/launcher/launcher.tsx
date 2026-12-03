@@ -63,6 +63,10 @@ export function LauncherProvider({ children }: { children: ReactNode }) {
   // the dialog) is the close affordance.
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
+      // A registry (Base UI) modal dialog is open: it traps focus and hides
+      // everything outside it, so a launcher opened over it couldn't be used,
+      // and its Escape would land on the dialog (#874 review).
+      if (document.querySelector('[data-slot="dialog-content"][aria-modal="true"]')) return;
       const isChord = (e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K');
       if (isChord) {
         e.preventDefault();

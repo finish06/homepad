@@ -47,6 +47,20 @@ const SCREENS: Screen[] = [
     },
   },
   {
+    // SPEC-design-system-v2-migration R6 — the tile editor (Media's Plex: slow,
+    // monitored), opened from Edit tiles.
+    name: 'tile-edit',
+    who: 'admin',
+    fullPage: false,
+    open: async (page) => {
+      await page.getByTestId('settings-gear').click();
+      await page.getByTestId('gear-edit-dashboard').click();
+      await page.getByRole('button', { name: 'Edit Plex' }).click();
+      await expect(page.getByTestId('tile-edit-modal')).toBeVisible();
+      await expect(page.getByTestId('tile-field-title')).toBeFocused();
+    },
+  },
+  {
     name: 'settings',
     who: 'admin',
     fullPage: false,

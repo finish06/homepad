@@ -339,3 +339,25 @@ describe('A18 — launcher is now personal (search my dashboard)', () => {
     expect(screen.getByTestId('launcher-no-results')).toBeInTheDocument();
   });
 });
+
+// SPEC-design-system-v2-migration R6 (#874 review) — over a registry modal
+// dialog (Add app, the tile editor) the shortcuts do nothing: the dialog traps
+// focus and hides the rest of the page, so a launcher there couldn't be used.
+describe('shortcuts over a registry modal dialog', () => {
+  it('⌘K and / do not open the launcher while a modal dialog is open', () => {
+    const modal = document.createElement('div');
+    modal.setAttribute('data-slot', 'dialog-content');
+    modal.setAttribute('aria-modal', 'true');
+    document.body.append(modal);
+    try {
+      setup();
+      fireEvent.keyDown(document, { key: 'k', metaKey: true });
+      fireEvent.keyDown(document, { key: '/' });
+      expect(screen.queryByTestId('launcher-input')).toBeNull();
+    } finally {
+      modal.remove();
+    }
+    fireEvent.keyDown(document, { key: 'k', metaKey: true });
+    expect(screen.getByTestId('launcher-input')).toBeInTheDocument();
+  });
+});

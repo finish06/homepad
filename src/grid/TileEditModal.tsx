@@ -1,5 +1,12 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import Modal from '../ui/Modal';
+import { DownloadIcon, XIcon } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import { DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { Field, FieldError, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { FormDialog, FormDialogBody, FormDialogFooter, FormDialogHeader, NATIVE_FIELD, type DismissReason } from '@/components/local/form-dialog';
+import { RadioGroup } from '@/components/local/radio-group';
 import {
   deleteIcon,
   fetchIcon,
@@ -13,13 +20,17 @@ import {
 import { iconSrc, initialBadge, validateIconFile } from '../lib/icons';
 import { addressKind, type AddressKind } from '../lib/sandbox';
 import WidgetSection, { useWidgetEditor } from '../widgets/WidgetSection';
-import './tile-remove.css';
 
-// v23 §4.2 — the per-option hint shown under the click-action selector.
-// Kare §8.1.2 — copy is "exact". The "(default)" marker lives in the description,
-// never in the segment label; the Inline overlay line carries the block-embedding
-// caveat itself rather than a separate paragraph.
-const CLICK_ACTION_SEGMENTS: { value: ClickAction; label: string }[] = [
+// The danger ghost button: red words, a danger tint on hover (one copy, #874 review).
+const DANGER_GHOST = 'text-danger-text hover:bg-danger-subtle hover:text-danger-subtle-foreground';
+
+// v23 §4.2 — each click action's description. Kare §8.1.2 — copy is "exact".
+// The "(default)" marker lives in the description, never in the label; the
+// Inline overlay line carries the block-embedding caveat itself.
+// SPEC-design-system-v2-migration R6: the choice is a radio group (DS §2.7.4:
+// "options with a description, or a choice that is submitted with a form"), so
+// every option shows its description, not only the selected one.
+const CLICK_ACTIONS: { value: ClickAction; label: string }[] = [
   { value: 'new_tab', label: 'New tab' },
   { value: 'same_tab', label: 'Same tab' },
   { value: 'iframe', label: 'Inline overlay' },
@@ -50,6 +61,10 @@ const SIGNIN_LINE: Record<AddressKind, string> = {
 // not on Save. Full WAI-ARIA dialog: role=dialog, focus trap, focus-on-Title,
 // Esc/backdrop close, inline (never native) discard confirm. The pointer/paint/
 // focus-trap behavior jsdom can't see is verified in the CDP browser gate.
+// SPEC-design-system-v2-migration R6: the registry dialog (FormDialog: a bottom
+// sheet below 640px, a centred dialog from 640px) owns the focus trap, focus
+// return and scroll lock; Escape and the scrim still go through this
+// component's stateful dismiss.
 export default function TileEditModal({
   service,
   categories,
@@ -125,7 +140,6 @@ export default function TileEditModal({
   const iconPanelId = useId();
 
   const titleRef = useRef<HTMLInputElement>(null);
-  const modalRef = useRef<HTMLFormElement>(null);
   // One hidden file input, retargeted to the active tab's variant (§5.2).
   const iconInputRef = useRef<HTMLInputElement>(null);
   const lightTabRef = useRef<HTMLButtonElement>(null);
@@ -139,10 +153,7 @@ export default function TileEditModal({
   const refocusTileRemove = useRef(false);
 
   // §8.2 note — open focus lands on Title (the field most often edited), not the
-  // literal first focusable node (the ✕).
-  useEffect(() => {
-    titleRef.current?.focus();
-  }, []);
+  // literal first focusable node (the ✕): FormDialog's initialFocus.
 
   // #321 (§8.4) — when the discard strip appears, focus its safe default ("Keep
   // editing") imperatively rather than via declarative autoFocus. The distinct
@@ -231,10 +242,11 @@ export default function TileEditModal({
     onClose();
   }
 
-  function onKeyDown(e: React.KeyboardEvent) {
-    if (e.key === 'Escape') {
-      e.stopPropagation();
-      // Esc while the discard strip is up = "Keep editing" (the safe default).
+  // Escape is STATEFUL here: with the discard strip up it means "keep editing",
+  // with the remove strip up it means Keep, otherwise it is a dismiss. The
+  // scrim is always a dismiss. (The focus trap, AC-012, is Base UI's.)
+  function onDismiss(reason: DismissReason) {
+    if (reason === 'escape') {
       if (confirmDiscard) {
         setConfirmDiscard(false);
         return;
@@ -244,29 +256,8 @@ export default function TileEditModal({
         keepTile();
         return;
       }
-      attemptDismiss();
-      return;
     }
-    if (e.key === 'Tab') trapTab(e);
-  }
-
-  // Focus trap (AC-012): Tab / Shift+Tab cycle within the modal only.
-  function trapTab(e: React.KeyboardEvent) {
-    const root = modalRef.current;
-    if (!root) return;
-    const nodes = root.querySelectorAll<HTMLElement>(
-      'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])',
-    );
-    if (nodes.length === 0) return;
-    const first = nodes[0];
-    const last = nodes[nodes.length - 1];
-    if (e.shiftKey && document.activeElement === first) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault();
-      first.focus();
-    }
+    attemptDismiss();
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -419,133 +410,85 @@ export default function TileEditModal({
     (next === 'light' ? lightTabRef : darkTabRef).current?.focus();
   }
 
-  // Modal owns the scrim (mousedown so a drag ending on the scrim isn't a
-  // click-away). escapeDismisses=false: Escape stays in onKeyDown above because
-  // it is STATEFUL here — with the discard strip up it means "keep editing",
-  // not dismiss — and the same handler runs the Tab trap.
+
   return (
-    <Modal
-      onDismiss={attemptDismiss}
-      overlayClassName="tile-edit-overlay"
-      overlayTestId="tile-edit-overlay"
-      dismissOn="mousedown"
-      escapeDismisses={false}
-      overlayKeyDown={onKeyDown}
+    <FormDialog
+      onDismiss={onDismiss}
+      initialFocus={titleRef}
+      data-testid="tile-edit-modal"
+      aria-labelledby={headingId}
     >
-      <form
-        ref={modalRef}
-        className="tile-edit-modal"
-        data-testid="tile-edit-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={headingId}
-        onSubmit={handleSubmit}
-      >
-        <header className="tile-edit-header">
-          <div className="tile-edit-heading-group">
-            <h2 id={headingId} className="tile-edit-title-h">
-              Edit tile
-            </h2>
-            <p className="tile-edit-subtitle" data-testid="tile-edit-subtitle">
-              {service.name} · shared catalog
-            </p>
+      <form className="tile-edit-form flex min-h-0 flex-1 flex-col" onSubmit={handleSubmit}>
+        <FormDialogHeader>
+          <div className="flex min-w-0 flex-col gap-1">
+            <DialogTitle id={headingId}>Edit tile</DialogTitle>
+            <DialogDescription data-testid="tile-edit-subtitle">{service.name} · shared catalog</DialogDescription>
           </div>
-          <button
+          <Button
             type="button"
-            className="tile-edit-close"
+            variant="ghost"
+            size="icon"
+            className="-mt-1 -mr-2 rounded-full"
             data-testid="tile-edit-close"
             aria-label="Close edit tile"
             onClick={attemptDismiss}
           >
-            ✕
-          </button>
-        </header>
+            <XIcon aria-hidden="true" />
+          </Button>
+        </FormDialogHeader>
 
-        <div className="tile-edit-body">
-          <div className="tile-edit-field">
-            <label className="tile-edit-label" htmlFor={titleId}>
-              Title
-            </label>
-            <input
+        <FormDialogBody>
+          <Field>
+            <FieldLabel htmlFor={titleId}>Title</FieldLabel>
+            <Input
               id={titleId}
               ref={titleRef}
               data-testid="tile-field-title"
-              className="tile-edit-input"
               type="text"
               value={title}
               aria-required="true"
               onChange={(e) => setTitle(e.target.value)}
             />
-          </div>
+          </Field>
 
-          <div className="tile-edit-field">
-            <label className="tile-edit-label" htmlFor={urlId}>
-              URL
-            </label>
-            <input
+          <Field>
+            <FieldLabel htmlFor={urlId}>URL</FieldLabel>
+            <Input
               id={urlId}
               data-testid="tile-field-url"
-              className="tile-edit-input"
               type="url"
               value={url}
               aria-required="true"
               onChange={(e) => setUrl(e.target.value)}
             />
-          </div>
+          </Field>
 
-          {/* v23 §4 / #428 — click-action selector, URL-adjacent because it controls
-              how the URL is navigated. Built to Kare §8.1 in place of the <select>
-              placeholder: a three-segment control reusing ThemeControl's classes verbatim
-              (§8.1.4), so all three behaviours stay visible and each is a ≥44px tap target
-              — a native <select> on iPad opens a system wheel and its trigger renders
-              easily under 44px (#183/#185).
-
-              Selection is LOCAL state only (§8.1.5): nothing is sent until Save, and Save
-              includes click_action only when it changed (handleSave).
-
-              One live description line (§8.1.2) — the Inline overlay caveat IS that
-              option's description, so it is on screen the moment it is chosen rather than
-              in a separate paragraph. */}
-          <div className="tile-edit-field">
-            <span className="tile-edit-label" id={clickActionId}>
+          {/* v23 §4 / #428 — the click action, URL-adjacent because it controls
+              how the URL is navigated. R6: a radio group, one row per option
+              with its description (Kare §8.1.2 copy), each row a ≥44px target.
+              Selection is LOCAL state only (§8.1.5): nothing is sent until Save,
+              and Save includes click_action only when it changed. */}
+          <div className="flex flex-col gap-2" data-testid="tile-click-action-field">
+            <span className="text-sm leading-5 font-medium text-foreground" id={clickActionId}>
               Click action
             </span>
-            <div
-              role="group"
+            <RadioGroup
               aria-labelledby={clickActionId}
-              className="inline-flex w-full items-center rounded-lg border border-neutral-200 p-0.5 dark:border-neutral-700"
-            >
-              {CLICK_ACTION_SEGMENTS.map((seg) => {
-                const active = clickAction === seg.value;
-                return (
-                  <button
-                    key={seg.value}
-                    type="button"
-                    data-testid={`tile-click-action-${seg.value}`}
-                    aria-pressed={active}
-                    onClick={() => setClickAction(seg.value)}
-                    className={`inline-flex min-h-[44px] flex-1 min-[375px]:min-w-0 items-center justify-center whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition ${
-                      active
-                        ? 'bg-(--accent-ui) text-(--accent-ui-ink)'
-                        : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800'
-                    }`}
-                  >
-                    {seg.label}
-                  </button>
-                );
-              })}
-            </div>
-            <p className="tile-edit-help tile-click-action-hint" data-testid="tile-click-action-hint" aria-live="polite">
-              {CLICK_ACTION_HINT[clickAction]}
-            </p>
+              value={clickAction}
+              onValueChange={setClickAction}
+              options={CLICK_ACTIONS.map((a) => ({
+                value: a.value,
+                label: a.label,
+                description: CLICK_ACTION_HINT[a.value],
+                testId: `tile-click-action-${a.value}`,
+              }))}
+            />
             {/* SPEC-iframe-sandbox-optin UX §2, §4 — the My settings switch markup.
                 Greyed out uses aria-disabled, not disabled, so it stays in the tab
                 order and a screen reader hears why. Clicks and Space do nothing
                 then; Enter never toggles it (Enter in this form is Save). */}
             {showSignIn && (
               <>
-                {/* Layout from utilities the entry stylesheet already has, and the
-                    dimming inline, so this row adds no CSS to any chunk (UX §1). */}
                 <div className="flex min-h-[44px] justify-between gap-3">
                   <span id={signInLabelId} className="tile-edit-label pt-3">
                     {SIGNIN_LABEL}
@@ -579,14 +522,13 @@ export default function TileEditModal({
             )}
           </div>
 
-          <div className="tile-edit-field">
-            <label className="tile-edit-label" htmlFor={catId}>
-              Category
-            </label>
+          <Field>
+            <FieldLabel htmlFor={catId}>Category</FieldLabel>
             <select
               id={catId}
+              data-slot="native-select"
               data-testid="tile-field-category"
-              className="tile-edit-input tile-edit-select"
+              className={`${NATIVE_FIELD} h-9`}
               value={categoryId}
               onChange={(e) => setCategoryId(e.target.value)}
             >
@@ -597,12 +539,11 @@ export default function TileEditModal({
                 </option>
               ))}
             </select>
-          </div>
+          </Field>
 
-          {/* Icon compound panel (v22 §8). The flat v21 panel is reorganised into
-              a two-tab ARIA tablist (Light/Dark) → per-variant tabpanel → shared
-              URL fallback below a divider. Same variant-specific endpoints, no
-              schema change. Layout/44px/paint are re-verified in the CDP gate. */}
+          {/* Icon compound panel (v22 §8). A two-tab ARIA tablist (Light/Dark) →
+              per-variant tabpanel → shared URL fallback below a divider. Same
+              variant-specific endpoints, no schema change. */}
           <div className="tile-icon-panel" data-testid="tile-icon-panel">
             {/* §8.1 — a segmented control that is still a WAI-ARIA tablist: the
                 roles are independent of the visual treatment (automatic-activation,
@@ -688,26 +629,28 @@ export default function TileEditModal({
                 )}
 
                 <div className="tile-icon-controls">
-                  <button
+                  <Button
                     type="button"
-                    className="tile-edit-btn tile-edit-btn-secondary"
+                    variant="secondary"
                     data-testid="tile-icon-upload"
                     disabled={iconBusy !== null}
                     onClick={() => iconInputRef.current?.click()}
                   >
                     Upload PNG
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
-                    className="tile-edit-btn tile-edit-btn-ghost"
+                    variant="outline"
                     data-testid="tile-icon-fetch"
                     disabled={!url.trim() || iconBusy !== null}
                     aria-disabled={!url.trim() || undefined}
                     title={!url.trim() ? 'Enter a URL first' : undefined}
                     onClick={() => doFetch(activeTab)}
                   >
-                    ⭳ Fetch from URL
-                  </button>
+                    {/* R6: the ⭳ glyph isn't in Inter; the icon set's arrow is. */}
+                    <DownloadIcon aria-hidden="true" />
+                    Fetch from URL
+                  </Button>
                   {confirmRemove ? (
                     // §8.5 — inline, variant-specific confirm; Keep is the focused
                     // safe default. Never native confirm().
@@ -717,28 +660,30 @@ export default function TileEditModal({
                       data-testid="tile-icon-remove-confirm"
                     >
                       <span className="tile-edit-help">Remove {activeTab} icon?</span>
-                      <button
+                      <Button
                         ref={removeKeepRef}
                         type="button"
-                        className="tile-edit-btn-text"
+                        variant="ghost"
                         data-testid="tile-icon-remove-no"
                         onClick={() => setConfirmRemove(false)}
                       >
                         Keep
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         type="button"
-                        className="tile-edit-btn-text is-danger"
+                        variant="ghost"
+                        className={DANGER_GHOST}
                         data-testid="tile-icon-remove-yes"
                         onClick={() => doRemove(activeTab)}
                       >
                         Remove
-                      </button>
+                      </Button>
                     </div>
                   ) : (
-                    <button
+                    <Button
                       type="button"
-                      className="tile-edit-btn-text is-danger"
+                      variant="ghost"
+                      className={cn('self-start', DANGER_GHOST)}
                       data-testid="tile-icon-remove"
                       disabled={iconBusy !== null}
                       onClick={() => {
@@ -748,7 +693,7 @@ export default function TileEditModal({
                       }}
                     >
                       Remove {activeTab} icon
-                    </button>
+                    </Button>
                   )}
                 </div>
 
@@ -785,54 +730,48 @@ export default function TileEditModal({
             </div>
 
             {/* §8.4 — the shared services.icon URL, OUTSIDE the tabpanel and below
-                a divider so it reads as applying to BOTH modes, not to the tab. */}
-            <div className="tile-edit-field tile-icon-url-field">
-              <div className="tile-icon-url-labelrow">
-                <label className="tile-edit-label" htmlFor={iconUrlId}>
-                  URL fallback
-                </label>
-                <span className="tile-icon-scope-pill">both modes</span>
+                a divider so it reads as applying to BOTH modes, not to the tab.
+                "both modes" is plain text beside the label (one shape per
+                control, spec §3.1: no pill). */}
+            <Field className="tile-icon-url-field">
+              <div className="flex items-baseline gap-2">
+                <FieldLabel htmlFor={iconUrlId}>URL fallback</FieldLabel>
+                <span className="text-xs leading-4 font-medium text-muted-foreground">both modes</span>
               </div>
-              <input
+              <Input
                 id={iconUrlId}
                 data-testid="tile-field-icon-url"
-                className="tile-edit-input"
                 type="url"
                 value={iconUrl}
                 placeholder="https://cdn.example.com/icon.png"
                 onChange={(e) => setIconUrl(e.target.value)}
               />
               <p className="tile-edit-help">Used when no PNG is uploaded for a mode.</p>
-            </div>
+            </Field>
           </div>
 
-          <div className="tile-edit-field">
-            <label className="tile-edit-label" htmlFor={descId}>
-              Description
-            </label>
+          <Field>
+            <FieldLabel htmlFor={descId}>Description</FieldLabel>
             <textarea
               id={descId}
+              data-slot="native-textarea"
               data-testid="tile-field-description"
-              className="tile-edit-input tile-edit-textarea"
+              className={`${NATIVE_FIELD} min-h-[76px] resize-y py-2 leading-6`}
               value={description}
               rows={3}
               onChange={(e) => setDescription(e.target.value)}
             />
-          </div>
+          </Field>
 
           {/* v25 §8 — the Gatus endpoint key (slug). Last field in the body, below
               Description. Plain text input (NOT type=url — the value is a slug, not
               a URL; §8.8). No format validation, no modal error: a wrong key
-              resolves to UNKNOWN on the tile, never here (§8.5). Reuses the shared
-              modal input tokens (no new CSS beyond the §8.4 ::placeholder AA rule). */}
-          <div className="tile-edit-field">
-            <label className="tile-edit-label" htmlFor={gatusKeyId}>
-              Gatus endpoint key
-            </label>
-            <input
+              resolves to UNKNOWN on the tile, never here (§8.5). */}
+          <Field>
+            <FieldLabel htmlFor={gatusKeyId}>Gatus endpoint key</FieldLabel>
+            <Input
               id={gatusKeyId}
               data-testid="tile-field-gatus-key"
-              className="tile-edit-input"
               type="text"
               value={gatusKey}
               placeholder="e.g. kube_plex"
@@ -842,109 +781,109 @@ export default function TileEditModal({
               The endpoint key from your Gatus config — its group_name (e.g. kube_plex). Leave blank to disable
               health monitoring.
             </p>
-          </div>
+          </Field>
 
           <WidgetSection editor={widget} tileUrl={service.url} />
 
+          {/* role="alert": while this modal is open the toast region behind it
+              is hidden from screen readers, so the error is announced here
+              (#874 review). */}
           {error && (
-            <p className="tile-edit-error" role="alert" data-testid="tile-edit-error">
+            <FieldError data-testid="tile-edit-error" role="alert">
               {error}
-            </p>
+            </FieldError>
           )}
-        </div>
+        </FormDialogBody>
 
         {/* Three footer rows with distinct keys, so React remounts rather than
-            morphs the pressed button into Save (#322, SPEC-remove-tile AC-007). */}
-        {confirmTileRemove && onRemove ? (
-          <div
-            key="remove"
-            className="tile-edit-actions tile-remove-confirm"
-            data-testid="tile-remove-confirm"
-            role="alertdialog"
-            aria-label={`Remove ${service.name}`}
-          >
-            <p className="tile-remove-confirm-text">
-              <strong>Remove {service.name}?</strong> It goes from every dashboard in the household.
-            </p>
-            <div className="tile-remove-confirm-actions">
-              <button
-                type="button"
-                ref={tileRemoveKeepRef}
-                className="tile-edit-btn tile-edit-btn-secondary"
-                data-testid="tile-remove-keep"
-                onClick={keepTile}
-              >
-                Keep
-              </button>
-              <button
-                type="button"
-                className="tile-edit-btn tile-edit-btn-danger-outline"
-                data-testid="tile-remove-yes"
-                disabled={busy || iconBusy !== null}
-                onClick={() => onRemove(service)}
-              >
-                Remove app
-              </button>
+            morphs the pressed button into Save (#322, SPEC-remove-tile AC-007).
+            The footer itself is pinned (FormDialogFooter). */}
+        <FormDialogFooter>
+          {confirmTileRemove && onRemove ? (
+            <div
+              key="remove"
+              className="tile-edit-actions tile-remove-confirm flex w-full flex-wrap items-center justify-between gap-3"
+              data-testid="tile-remove-confirm"
+              role="alertdialog"
+              aria-label={`Remove ${service.name}`}
+            >
+              <p className="m-0 flex-[1_1_16rem] text-sm leading-5 text-foreground">
+                <strong>Remove {service.name}?</strong> It goes from every dashboard in the household.
+              </p>
+              <div className="ml-auto flex gap-3">
+                <Button type="button" ref={tileRemoveKeepRef} variant="outline" data-testid="tile-remove-keep" onClick={keepTile}>
+                  Keep
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  data-testid="tile-remove-yes"
+                  disabled={busy || iconBusy !== null}
+                  onClick={() => onRemove(service)}
+                >
+                  Remove app
+                </Button>
+              </div>
             </div>
-          </div>
-        ) : confirmDiscard ? (
-          <div key="discard" className="tile-edit-actions tile-edit-discard" data-testid="tile-discard-confirm" role="alert">
-            <span className="tile-edit-discard-text">Discard changes?</span>
-            <button
-              type="button"
-              className="tile-edit-btn tile-edit-btn-secondary"
-              data-testid="tile-discard-keep"
-              ref={keepEditingRef}
-              onClick={() => setConfirmDiscard(false)}
+          ) : confirmDiscard ? (
+            <div
+              key="discard"
+              className="tile-edit-actions tile-edit-discard flex w-full flex-wrap items-center justify-between gap-3"
+              data-testid="tile-discard-confirm"
+              role="alert"
             >
-              Keep editing
-            </button>
-            <button
-              type="button"
-              className="tile-edit-btn tile-edit-btn-danger-outline"
-              data-testid="tile-discard-yes"
-              onClick={onClose}
-            >
-              Discard
-            </button>
-          </div>
-        ) : (
-          <div key="actions" className="tile-edit-actions">
-            {onRemove && (
-              <button
-                type="button"
-                ref={tileRemoveRef}
-                className="tile-edit-btn-text is-danger tile-edit-remove"
-                data-testid="tile-remove"
-                disabled={busy || iconBusy !== null}
-                onClick={() => {
-                  // One question at a time: the icon's own remove confirm closes.
-                  setConfirmRemove(false);
-                  setConfirmTileRemove(true);
-                }}
-              >
-                Remove app
-              </button>
-            )}
-            <button
-              type="button"
-              className="tile-edit-btn tile-edit-btn-secondary"
-              data-testid="tile-edit-cancel"
-              onClick={attemptDismiss}
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="tile-edit-btn tile-edit-btn-primary"
-              data-testid="tile-edit-save"
-              disabled={busy}
-            >
-              {busy ? 'Saving…' : 'Save'}
-            </button>
-          </div>
-        )}
+              <span className="text-sm leading-5 font-semibold text-foreground">Discard changes?</span>
+              <div className="ml-auto flex gap-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  data-testid="tile-discard-keep"
+                  ref={keepEditingRef}
+                  onClick={() => setConfirmDiscard(false)}
+                >
+                  Keep editing
+                </Button>
+                <Button type="button" variant="destructive" data-testid="tile-discard-yes" onClick={onClose}>
+                  Discard
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div key="actions" className="tile-edit-actions flex w-full flex-wrap items-center justify-end gap-3">
+              {onRemove && (
+                <Button
+                  type="button"
+                  ref={tileRemoveRef}
+                  variant="ghost"
+                  className={cn('tile-edit-remove mr-auto', DANGER_GHOST)}
+                  data-testid="tile-remove"
+                  disabled={busy || iconBusy !== null}
+                  onClick={() => {
+                    // One question at a time: the icon's own remove confirm closes.
+                    setConfirmRemove(false);
+                    setConfirmTileRemove(true);
+                  }}
+                >
+                  Remove app
+                </Button>
+              )}
+              <Button type="button" variant="outline" data-testid="tile-edit-cancel" onClick={attemptDismiss}>
+                Cancel
+              </Button>
+              <Button type="submit" data-testid="tile-edit-save" disabled={busy}>
+                {/* Both labels share one grid cell; the hidden one holds the
+                    width, so Save → Saving… moves nothing (spec §3.1). */}
+                <span className="grid">
+                  <span className="col-start-1 row-start-1">{busy ? 'Saving…' : 'Save'}</span>
+                  <span className="invisible col-start-1 row-start-1" aria-hidden="true">
+                    {busy ? 'Save' : 'Saving…'}
+                  </span>
+                </span>
+              </Button>
+            </div>
+          )}
+        </FormDialogFooter>
       </form>
-    </Modal>
+    </FormDialog>
   );
 }

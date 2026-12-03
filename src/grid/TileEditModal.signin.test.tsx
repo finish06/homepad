@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe, toHaveNoViolations } from 'jest-axe';
 import TileEditModal from './TileEditModal';
@@ -62,8 +62,12 @@ function renderModal(service: Service = svc()) {
 
 const theSwitch = () => screen.getByRole('switch', { name: LABEL });
 const querySwitch = () => screen.queryByRole('switch', { name: LABEL });
+// SPEC-design-system-v2-migration R6 — the click action is a radio group.
 const segment = (label: string) =>
-  within(screen.getByRole('group', { name: 'Click action' })).getByRole('button', { name: label });
+  within(screen.getByRole('radiogroup', { name: 'Click action' })).getByRole('radio', { name: label });
+// The dialog puts focus on Title once it has opened (R6, Base UI); a test that
+// moves focus itself starts after that.
+const opened = () => waitFor(() => expect(screen.getByTestId('tile-field-title')).toHaveFocus());
 const setUrl = (value: string) => fireEvent.change(screen.getByTestId('tile-field-url'), { target: { value } });
 const lastPatch = () => mUpdate.mock.calls[mUpdate.mock.calls.length - 1][1];
 
@@ -105,6 +109,7 @@ describe('SPEC-iframe-sandbox-optin — the switch (AC-005, UX §2)', () => {
   it('Space toggles it; Enter does nothing', async () => {
     const u = userEvent.setup();
     renderModal();
+    await opened();
     theSwitch().focus();
     await u.keyboard(' ');
     expect(theSwitch()).toHaveAttribute('aria-checked', 'true');
@@ -160,15 +165,18 @@ describe('SPEC-iframe-sandbox-optin — the switch (AC-005, UX §2)', () => {
     expect(theSwitch()).toHaveAttribute('aria-checked', 'true');
   });
 
-  it('announces the help or reason politely, under the hint, and comes right after the segments in tab order', async () => {
+  // R6: was "under the hint"; the click action is now a radio group whose
+  // options carry their descriptions, and the switch row follows the group.
+  it('announces the help or reason politely, right under the click action, and comes right after it in tab order', async () => {
     const u = userEvent.setup();
     renderModal();
-    const hint = screen.getByTestId('tile-click-action-hint');
+    await opened();
+    const group = screen.getByRole('radiogroup', { name: 'Click action' });
     const line = screen.getByTestId('tile-signin-help');
     expect(line).toHaveAttribute('aria-live', 'polite');
     expect(line).toHaveTextContent(HELP);
-    expect(hint.parentElement).toContainElement(line);
-    expect(hint.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(group.parentElement).toContainElement(line);
+    expect(group.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     setUrl('g');
     expect(screen.getByTestId('tile-signin-help')).toHaveTextContent(UNREAD);
     setUrl('https://grafana.home.example');

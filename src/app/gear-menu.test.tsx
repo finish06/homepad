@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe, toHaveNoViolations } from 'jest-axe';
 import AppHeader from './AppHeader';
@@ -50,7 +50,10 @@ async function openGear(user: ReturnType<typeof userEvent.setup>) {
 async function openGearByKeyboard(user: ReturnType<typeof userEvent.setup>) {
   (await screen.findByTestId('settings-gear')).focus();
   await user.keyboard('{Enter}');
-  await screen.findByTestId('gear-menu');
+  const menu = await screen.findByTestId('gear-menu');
+  // Base UI moves focus into the menu a moment after it mounts (R6's
+  // PointerEvent in jsdom made that moment later); the key tests start there.
+  await waitFor(() => expect(menu.contains(document.activeElement)).toBe(true));
 }
 
 afterEach(() => {
@@ -261,10 +264,13 @@ describe('AC-010 — Gear arrow keys', () => {
     const user = userEvent.setup();
     renderHeader(ADMIN);
     await openGear(user);
+    // A pointer open focuses the menu a moment after it mounts (Base UI);
+    // Home/End act on the focused menu, so wait for it first.
+    await waitFor(() => expect(ids()).toBe('gear-menu'));
     await user.keyboard('{End}');
-    expect(ids()).toBe('gear-add-custom-app');
+    await waitFor(() => expect(ids()).toBe('gear-add-custom-app'));
     await user.keyboard('{Home}');
-    expect(ids()).toBe('gear-add-apps');
+    await waitFor(() => expect(ids()).toBe('gear-add-apps'));
   });
 
   it('member: focus lands on Arrange apps (now the first item) and arrows stay on it', async () => {
