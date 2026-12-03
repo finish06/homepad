@@ -174,7 +174,17 @@ import { describe, expect, inject, it } from 'vitest';
 //              prop; DS spec §2.5.1), so the bytes are intended.
 //   entry CSS   20,334 →  20,334 B gzip (+0)
 // JS budget 105,000 → 128,500, keeping the 3,083 B of headroom it had before.
-const ENTRY_JS_GZIP_BUDGET = 128_500;
+// SPEC-design-system-v2-migration R3 (top bar and menus), re-measured
+// 2026-12-03 on feat/dsv2-r3-topbar, same method:
+//   entry JS   124,923 → 136,258 B gzip (+11,335): the design system's runtime
+//              reaches the entry with the top bar, its first entry-chunk user:
+//              tailwind-merge (cn), Base UI's Button and the shared Base UI
+//              internals, cva, and the local Avatar / Kbd. The two menus
+//              (registry dropdown-menu: Base UI Menu and its positioning,
+//              47 kB gzip) are lazy chunks, fetched as the header mounts
+//              (AppHeader.tsx), so they stay out of the entry.
+// JS budget 128,500 → 139,500, keeping about the headroom it had.
+const ENTRY_JS_GZIP_BUDGET = 139_500;
 // SPEC-design-system-v2-migration R1 (Tailwind 4, the @homelab theme), re-measured
 // 2026-12-03 on feat/dsv2-r1-foundation, same method:
 //   entry JS   125,245 → 125,243 B gzip (−2): no runtime code; lib/utils.ts is
@@ -193,7 +203,18 @@ const ENTRY_JS_GZIP_BUDGET = 128_500;
 //              Tailwind 3 dropped when no source named the class.
 // CSS budget 20,500 → 24,500. R2 deletes the eight accent blocks and the
 // backdrop, and R11 deletes the dead legacy rules; each lowers this again.
-const ENTRY_CSS_GZIP_BUDGET = 24_500;
+// SPEC-design-system-v2-migration R2 (the colour round plus the registry
+// components), re-measured 2026-12-03 on feat/dsv2-r2-colour, same method:
+//   entry JS   125,243 → 124,923 B gzip (−320): AccentControl and the accent
+//              boot code are gone; nothing imports a registry component yet
+//   entry CSS   23,704 → 25,399 B gzip (+1,695): the colour round itself is
+//              −1,830 (the blobs, grain, glass and the eight accent blocks go:
+//              21,874 before the components); Tailwind then emits the
+//              utilities the 17 registry components name, which every view
+//              round from R3 uses (+3,525)
+// CSS budget 24,500 → 26,000. Each view round deletes its legacy rules and
+// R11 sets the budget from what is left.
+const ENTRY_CSS_GZIP_BUDGET = 26_000;
 
 // Every overlay that must stay OUT of the entry chunk. Same list as
 // code-splitting.test.ts, asserted against the build instead of the source.

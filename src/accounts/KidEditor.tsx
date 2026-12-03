@@ -19,7 +19,7 @@ import {
 import { iconSrc } from '../lib/icons';
 import { useResolvedTheme } from '../theme/theme';
 import { ACCENTS, type AccentId } from '../theme/accent';
-import { avatarColorId } from '../lib/avatarColor';
+import { avatarColorId, avatarSwatch } from '../lib/avatarColor';
 import Modal from '../ui/Modal';
 import { accountLimitMessage, isAccountLimit } from '../lib/accountLimit';
 import { trapTab } from '../ui/trapTab';
@@ -36,10 +36,12 @@ import SignInHereConfirm from './SignInHereConfirm';
 
 const MAX_NAME = 40; // characters, matching the server's rune count
 
-// UX §3 — "six swatches from the existing accent tokens". Yellow and red are
-// left out: yellow is the weakest dot on a light surface, and red reads as an
-// error state next to a name. The server accepts all eight, so a kid already
-// set to one of those keeps it (see colorChoices).
+// UX §3 — six swatches. Since SPEC-design-system-v2-migration R3 each id paints
+// its identity hue (hp-identity.css), so "yellow" and "red" are lime and plum
+// now, not status colours; the picker keeps UX §3's six, and the server still
+// accepts all eight, so a kid already set to one of the other two keeps it
+// (see colorChoices). The ids are storage keys; what a person sees and hears
+// is the label (ACCENTS), which names the hue.
 const SWATCHES: AccentId[] = ['blue', 'teal', 'green', 'orange', 'pink', 'purple'];
 
 type Section = { key: string; name: string; apps: Service[] };
@@ -438,7 +440,7 @@ export default function KidEditor({
                           onChange={() => setColor(id)}
                           className="sr-only"
                         />
-                        <span className="kid-swatch-dot" style={{ backgroundColor: a.swatch }} aria-hidden="true" />
+                        <span className="kid-swatch-dot" style={{ backgroundColor: avatarSwatch(id) }} aria-hidden="true" />
                         <span className="sr-only">{a.label}</span>
                       </label>
                     );

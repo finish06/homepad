@@ -50,7 +50,9 @@ test.beforeEach(async ({ page }) => {
 test('mouse: the open UserMenu dropdown sits above App Grid content', async ({ page }) => {
   // Open the dropdown.
   await page.getByTestId('user-menu-trigger').click();
-  await expect(page.getByRole('menu')).toBeVisible();
+  // R3: the Gear menu used in beforeEach may still be finishing its exit
+  // transition, so name the menu this test is about.
+  await expect(page.getByTestId('user-menu')).toBeVisible();
 
   // Find every interactive App Grid element (tool link or width button) that
   // overlaps the dropdown box and, at the CENTRE of each overlap, ask the browser

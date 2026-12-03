@@ -81,7 +81,8 @@ describe('/#signin-error= (AC-003)', () => {
     window.history.replaceState(null, '', '/#signin-error=not_invited');
     render(<App />);
     await screen.findByTestId('app-grid-stub');
-    await user.click(screen.getByTestId('user-menu-trigger'));
+    await user.click((await screen.findByTestId('user-menu-trigger')));
+    await screen.findByTestId('user-menu');
     await user.click(screen.getByTestId('menu-logout'));
     expect(await screen.findByRole('button', { name: 'Log in with PocketID' })).toBeInTheDocument();
     await new Promise((r) => setTimeout(r, 20));

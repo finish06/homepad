@@ -1,0 +1,69 @@
+import { Menu as MenuPrimitive } from '@base-ui/react/menu';
+import { cn } from '@/lib/utils';
+
+// SPEC-design-system-v2-migration §5 — a local stand-in for the registry's v2.1
+// segment, menu variant (DS spec AC-SG05, SG06, SG09; design-system #20).
+// Inside a `dropdown-menu` a segment is not a radiogroup of radios (role=menu
+// may only own menu items): it is a row of `menuitemradio` items in a Base UI
+// Menu.RadioGroup. The menu keeps its own keyboard (Up/Down walk every item,
+// Enter/Space select) and stays open on select. Items set aria-posinset /
+// aria-setsize, so a screen reader says "Light, 2 of 3".
+//
+// One shape per control (spec §3.1): the selected item's whole box is the
+// --primary fill with --primary-foreground text at 600, on a --muted track;
+// nothing else lights up inside it. No movement: every item reserves its bold
+// width (an invisible bold copy in the same grid cell), so the row never
+// re-lays out when the selection moves. 36px on a fine pointer (`h-9`: a
+// height, not a min-height, so theme-base's coarse floor, a min-height, can
+// still lift each role=menuitemradio to 44px on touch).
+
+export type SegmentOption<V extends string> = { value: V; label: string; testId?: string };
+
+export function MenuSegment<V extends string>({
+  label,
+  value,
+  options,
+  onValueChange,
+  className,
+}: {
+  label: string;
+  value: V;
+  options: SegmentOption<V>[];
+  onValueChange: (next: V) => void;
+  className?: string;
+}) {
+  return (
+    <MenuPrimitive.RadioGroup
+      data-slot="segment"
+      data-variant="menu"
+      aria-label={label}
+      value={value}
+      onValueChange={(v) => onValueChange(v as V)}
+      className={cn('flex w-full items-stretch gap-1 rounded-lg bg-muted p-1', className)}
+    >
+      {options.map((o, i) => (
+        <MenuPrimitive.RadioItem
+          key={o.value}
+          value={o.value}
+          closeOnClick={false}
+          label={o.label}
+          data-slot="segment-item"
+          data-testid={o.testId}
+          aria-posinset={i + 1}
+          aria-setsize={options.length}
+          className={cn(
+            'grid h-9 flex-1 cursor-pointer place-items-center rounded-md px-2 text-sm font-medium text-muted-foreground outline-none select-none',
+            'data-highlighted:bg-accent data-highlighted:text-accent-foreground',
+            'data-checked:bg-primary data-checked:font-semibold data-checked:text-primary-foreground',
+            'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+          )}
+        >
+          <span className="col-start-1 row-start-1">{o.label}</span>
+          <span aria-hidden="true" className="invisible col-start-1 row-start-1 font-semibold">
+            {o.label}
+          </span>
+        </MenuPrimitive.RadioItem>
+      ))}
+    </MenuPrimitive.RadioGroup>
+  );
+}

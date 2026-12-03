@@ -78,9 +78,13 @@ describe('flat ground, glass on the top bar only (decisions 1 and 2)', () => {
       const blurs = [...rules.matchAll(/backdrop-filter:\s*([^;]+);/g)].map((m) => m[1].trim()).filter((v) => v !== 'none');
       expect(blurs, f).toEqual([]);
     }
-    const header = read('src/app/AppHeader.tsx').match(/<header className="([^"]+)"/)![1];
-    expect(header).toMatch(/\bbackdrop-blur-\(--glass-blur\)/);
-    expect(header).toMatch(/\bbg-\(--glass-bg\)/);
+    // R3: the bar inside the sticky header is theme-base's `.glass` (the
+    // --glass-* tokens, blur and saturate); the header itself is transparent.
+    const header = read('src/app/AppHeader.tsx');
+    // The header lets clicks through around the bar; the bar takes them.
+    expect(header).toMatch(/<header data-testid="app-header" className="pointer-events-none sticky top-0 z-20 [^"]*">/);
+    expect(header).toMatch(/className=\{`\$\{CONTENT_WIDTH\} glass pointer-events-auto flex /);
+    expect(read('src/styles/homelab-base.css')).toMatch(/\.glass \{[\s\S]*?backdrop-filter: blur\(var\(--glass-blur\)\) saturate\(var\(--glass-saturate\)\);/);
   });
 
   it('the widget slots, group panels and sign-in card are solid cards', () => {

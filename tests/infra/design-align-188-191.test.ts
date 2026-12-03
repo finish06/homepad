@@ -42,33 +42,31 @@ describe('#189 — quick-launcher placeholder contrast + bar height', () => {
     expect(rule![1]).toMatch(/color:\s*var\(--v-muted\)/);
   });
 
+  // SPEC-design-system-v2-migration R3: a registry outline button, 44px tall.
   it('A189 — launcher trigger bar is >=44px tall', () => {
-    const rule = css.match(/\.launcher-trigger\s*\{([^}]*)\}/);
-    expect(rule, '.launcher-trigger rule not found').not.toBeNull();
-    expect(rule![1]).toMatch(/min-height:\s*44px/);
+    expect(read('src/launcher/LauncherTrigger.tsx')).toMatch(/className="launcher-trigger h-11 min-w-\[44px\]/);
   });
 });
 
 describe('#190 — settings gear touch target', () => {
   // Measured: 36x36 (h-9 w-9); the bell beside it is 44. Match the bell + "...".
-  it('A190 — settings gear is >=44px (h-11 w-11, no h-9 w-9)', () => {
-    const cls = classesFor(appHeader, 'settings-gear');
-    expect(cls).toContain('h-11');
-    expect(cls).toContain('w-11');
-    expect(cls).not.toContain('h-9');
-    expect(cls).not.toContain('w-9');
+  // SPEC-design-system-v2-migration R3: the gear is a registry ghost icon
+  // button (size-9 by default) made 44×44 with size-11; it lives in GearMenu.
+  it('A190 — settings gear is >=44px (size-11, not the default size-9)', () => {
+    const gear = read('src/app/GearMenu.tsx');
+    expect(gear).toMatch(/data-testid="settings-gear"[\s\S]*?<Button\s+variant="ghost"\s+size="icon"\s+className="size-11 /);
   });
 });
 
 describe('#191 — header status captions contrast (light)', () => {
   // Measured: "Updated just now" neutral-400 @12px on white = 2.52:1.
-  it('A191 — "Updated X ago" caption drops the failing neutral-400 light color', () => {
+  // SPEC-design-system-v2-migration R3: the one muted text token, which the
+  // registry lint holds to 4.5:1 on every ground in both modes (it flips with
+  // .dark, so there is no dark: override).
+  it('A191 — "Updated X ago" caption reads --muted-foreground, not a neutral grey', () => {
     const cls = classesFor(appHeader, 'status-last-updated');
-    expect(cls).not.toMatch(/(?<!dark:)text-neutral-400/);
-    expect(cls).toContain('text-neutral-500'); // light now 4.74:1
-    // dark unified onto neutral-400 (matches the "N not monitored" caption,
-    // ~7.7:1) — neutral-500 measured a borderline ~4.1:1 on the dark header.
-    expect(cls).toContain('dark:text-neutral-400');
+    expect(cls).not.toMatch(/text-neutral-\d/);
+    expect(cls).toContain('text-muted-foreground');
   });
 
   it('A191 — the not-monitored count is a token-driven health chip (AA), not a resting neutral caption', () => {

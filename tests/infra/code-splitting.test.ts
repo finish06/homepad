@@ -46,6 +46,17 @@ describe('code-splitting — on-demand overlays are lazy chunks', () => {
   // The changelog overlay opens only from the footer version badge, and it
   // carries src/changelog.json (~47 kB raw, every release ever shipped). Static,
   // that data rode in the entry chunk for every dashboard load.
+  // SPEC-design-system-v2-migration R3 — the header menus (Base UI Menu,
+  // ~47 kB gzip) are lazy chunks too, fetched as the header mounts.
+  it('AppHeader.tsx lazy-loads the account and Gear menus', () => {
+    const src = readFileSync(resolve(process.cwd(), 'src/app/AppHeader.tsx'), 'utf8');
+    expect(src).toMatch(/const loadUserMenu = \(\) => import\('\.\/UserMenu'\);/);
+    expect(src).toMatch(/const loadGearMenu = \(\) => import\('\.\/GearMenu'\);/);
+    expect(src).toMatch(/const UserMenu = lazy\(loadUserMenu\);/);
+    expect(src).toMatch(/const GearMenu = lazy\(loadGearMenu\);/);
+    expect(src).not.toMatch(/^import (UserMenu|GearMenu) from/m);
+  });
+
   it('App.tsx lazy-loads the changelog overlay', () => {
     const src = read('app/App.tsx');
     expect(src).toMatch(/lazy\(\s*\(\)\s*=>\s*import\(['"][./a-z]*\/ChangelogOverlay['"]\)\s*\)/i);

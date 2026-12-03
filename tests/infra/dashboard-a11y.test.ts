@@ -46,19 +46,16 @@ describe('#181 — footer "Open changelog" link contrast', () => {
 
 describe('#182 — header bell + avatar touch targets', () => {
   // Measured: bell 36x36, avatar 34x34 at iPad — both below the 44x44 minimum.
+  // SPEC-design-system-v2-migration R3: both are registry ghost icon buttons
+  // sized 44×44 (`size-11`); the avatar sits inside, decorative.
+  const header = read('src/app/AppHeader.tsx');
   it('A182 — alert bell has a >=44px hit box', () => {
-    const rule = css.match(/\.alert-bell\s*\{([^}]*)\}/);
-    expect(rule).not.toBeNull();
-    expect(rule![1]).toMatch(/width:\s*44px/);
-    expect(rule![1]).toMatch(/height:\s*44px/);
+    expect(header).toMatch(/data-testid="alert-bell"[\s\S]*?className="alert-bell relative size-11 /);
   });
 
-  it('A182 — account avatar trigger has a >=44px hit box while keeping the 34px disc', () => {
-    const cls = classesFor(userMenu, 'user-menu-trigger');
-    expect(cls).toMatch(/min-h-\[44px\]/);
-    expect(cls).toMatch(/min-w-\[44px\]/);
-    // §6.2 disc preserved on an inner element so the visual token is unchanged.
-    expect(userMenu).toContain('user-avatar-disc');
+  it('A182 — account avatar trigger has a >=44px hit box around a 32px avatar', () => {
+    expect(userMenu).toMatch(/<Button variant="ghost" size="icon" className="size-11 rounded-full p-0" \/>/);
+    expect(userMenu).toMatch(/<Avatar initials=\{userInitials\(user\)\} color=\{user\.avatarColor\} size=\{32\} decorative \/>/);
   });
 });
 
@@ -80,15 +77,19 @@ describe('#184 — dashboard loading state', () => {
 
 describe('#185 — interactive menu rows >=44px', () => {
   // Measured: chips 24, Favorite 32, Log out 38 — all under 44.
-  it('A185 — .menu-item rows (UserMenu + v18 gear menu) are >=44px tall', () => {
-    const rule = css.match(/\.menu-item\s*\{([^}]*)\}/);
-    expect(rule).not.toBeNull();
-    expect(rule![1]).toMatch(/min-height:\s*44px/);
+  // SPEC-design-system-v2-migration R3: the menus are the registry
+  // dropdown-menu, whose items are role=menuitem*; theme-base's coarse-pointer
+  // floor makes every one of them 44px tall (the floor's selector lists those
+  // roles, and the legacy-floor exception never applies to a data-slot part).
+  const base = read('src/styles/homelab-base.css');
+  it('A185 — menu rows and theme segments get the 44px coarse floor', () => {
+    expect(base).toMatch(/@media \(pointer: coarse\)[\s\S]*\[role="menuitem"\][\s\S]*\[role="menuitemradio"\][\s\S]*min-height: 44px;/);
+    expect(read('src/components/ui/dropdown-menu.tsx')).toContain('data-slot="dropdown-menu-item"');
+    expect(read('src/components/local/segment.tsx')).toContain('data-slot="segment-item"');
   });
 
-  it('A185 — theme segment chips are >=44px tall', () => {
-    // testid is a template literal (`theme-${value}`), so guard the single
-    // segment button className directly.
-    expect(themeControl).toMatch(/min-h-\[44px\]/);
+  it('A185 — theme segments are 36px on a fine pointer', () => {
+    expect(themeControl).toContain('MenuSegment');
+    expect(read('src/components/local/segment.tsx')).toMatch(/\bh-9\b/);
   });
 });

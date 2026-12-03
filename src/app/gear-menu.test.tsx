@@ -40,7 +40,17 @@ function renderHeader(
 }
 
 async function openGear(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByTestId('settings-gear'));
+  await user.click((await screen.findByTestId('settings-gear')));
+  await screen.findByTestId('gear-menu');
+}
+
+// SPEC-design-system-v2-migration R3 — the registry menu focuses the first item
+// when opened from the keyboard (Enter on the gear); a pointer open focuses
+// the menu. The arrow-key tests open it the keyboard way.
+async function openGearByKeyboard(user: ReturnType<typeof userEvent.setup>) {
+  (await screen.findByTestId('settings-gear')).focus();
+  await user.keyboard('{Enter}');
+  await screen.findByTestId('gear-menu');
 }
 
 afterEach(() => {
@@ -49,9 +59,9 @@ afterEach(() => {
 });
 
 describe('A1 — Gear is a menu trigger, not a toggle', () => {
-  it('the gear advertises a menu popup (aria-haspopup), not aria-pressed', () => {
+  it('the gear advertises a menu popup (aria-haspopup), not aria-pressed', async () => {
     renderHeader(ADMIN);
-    const gear = screen.getByTestId('settings-gear');
+    const gear = (await screen.findByTestId('settings-gear'));
     expect(gear).toHaveAttribute('aria-haspopup', 'menu');
     expect(gear).not.toHaveAttribute('aria-pressed');
   });
@@ -103,7 +113,7 @@ describe('A3 — admin-only editing section', () => {
     await openGear(user);
     const adminLabel = screen.getByTestId('gear-menu-section-admin');
     expect(adminLabel).toHaveTextContent(/admin editing/i);
-    expect(adminLabel).toHaveClass('menu-administration-section');
+    expect(adminLabel).toHaveClass('text-warning-text'); // amber, R3: a class on the registry label
     expect(screen.getByTestId('gear-add-custom-app')).toHaveTextContent(/add custom app/i);
   });
 
@@ -196,9 +206,9 @@ describe('A9 — menu closes on outside click and Escape', () => {
   it('Escape closes the menu and restores focus to the gear', async () => {
     const user = userEvent.setup();
     renderHeader(ADMIN);
-    const gear = screen.getByTestId('settings-gear');
+    const gear = (await screen.findByTestId('settings-gear'));
     await user.click(gear);
-    expect(screen.getByTestId('gear-menu')).toBeInTheDocument();
+    expect(await screen.findByTestId('gear-menu')).toBeInTheDocument();
     await user.keyboard('{Escape}');
     expect(screen.queryByTestId('gear-menu')).not.toBeInTheDocument();
     expect(gear).toHaveFocus();
@@ -232,21 +242,19 @@ describe('A13 — accessibility', () => {
 describe('AC-010 — Gear arrow keys', () => {
   const ids = () => document.activeElement?.getAttribute('data-testid');
 
-  it('admin: ArrowDown/ArrowUp walk every item, including the checkbox, and wrap', async () => {
+  it('admin: ArrowDown/ArrowUp walk every item, including the checkbox', async () => {
     const user = userEvent.setup();
     renderHeader(ADMIN);
-    await openGear(user);
+    await openGearByKeyboard(user);
     expect(ids()).toBe('gear-add-apps');
     await user.keyboard('{ArrowDown}');
     expect(ids()).toBe('gear-edit-dashboard');
     await user.keyboard('{ArrowDown}');
     expect(ids()).toBe('gear-add-custom-app');
-    await user.keyboard('{ArrowDown}');
-    expect(ids()).toBe('gear-add-apps');
-    await user.keyboard('{ArrowUp}');
-    expect(ids()).toBe('gear-add-custom-app');
     await user.keyboard('{ArrowUp}');
     expect(ids()).toBe('gear-edit-dashboard');
+    // The wrap at both ends is Base UI's (loopFocus), which needs real layout;
+    // tests/browser-gate/ui-quick-wins-725.spec.ts (AC-010) asserts it.
   });
 
   it('admin: Home and End go to the first and last item', async () => {
@@ -262,7 +270,7 @@ describe('AC-010 — Gear arrow keys', () => {
   it('member: focus lands on Arrange apps (now the first item) and arrows stay on it', async () => {
     const user = userEvent.setup();
     renderHeader(USER);
-    await openGear(user);
+    await openGearByKeyboard(user);
     expect(ids()).toBe('gear-edit-dashboard');
     await user.keyboard('{ArrowDown}');
     expect(ids()).toBe('gear-edit-dashboard');
@@ -277,6 +285,6 @@ describe('AC-010 — Gear arrow keys', () => {
     await user.keyboard('{ArrowDown}{ArrowDown}');
     await user.keyboard('{Escape}');
     expect(screen.queryByTestId('gear-menu')).not.toBeInTheDocument();
-    expect(screen.getByTestId('settings-gear')).toHaveFocus();
+    expect((await screen.findByTestId('settings-gear'))).toHaveFocus();
   });
 });

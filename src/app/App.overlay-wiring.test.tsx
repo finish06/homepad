@@ -159,10 +159,15 @@ async function boot(who: User) {
   await screen.findByTestId('app-grid-stub');
 }
 
-const openGear = async (u: ReturnType<typeof userEvent.setup>) =>
-  u.click(await screen.findByTestId('settings-gear'));
-const openUserMenu = async (u: ReturnType<typeof userEvent.setup>) =>
-  u.click(await screen.findByTestId('user-menu-trigger'));
+// Base UI's menu mounts its popup a tick after the press.
+const openGear = async (u: ReturnType<typeof userEvent.setup>) => {
+  await u.click(await screen.findByTestId('settings-gear'));
+  await screen.findByTestId('gear-menu');
+};
+const openUserMenu = async (u: ReturnType<typeof userEvent.setup>) => {
+  await u.click(await screen.findByTestId('user-menu-trigger'));
+  await screen.findByTestId('user-menu');
+};
 
 describe('App overlay wiring — the library browser', () => {
   // SPEC-ui-quick-wins AC-017 — adding from the Library is admin-only on the
@@ -403,6 +408,6 @@ describe('App overlay wiring — the Library from an empty box', () => {
     await u.click(await screen.findByTestId('lib-added'));
     await u.click(screen.getByTestId('lib-close'));
     expect(document.activeElement).not.toBe(document.body);
-    expect(screen.getByTestId('settings-gear')).toHaveFocus();
+    expect((await screen.findByTestId('settings-gear'))).toHaveFocus();
   });
 });

@@ -31,7 +31,8 @@ afterEach(() => vi.clearAllMocks());
 describe('Administration → Accounts', () => {
   it('sits under the Administration label, after Admin settings, and fires onOpenAccounts', async () => {
     const onOpen = renderMenu(ADMIN);
-    await userEvent.click(screen.getByTestId('user-menu-trigger'));
+    await userEvent.click((await screen.findByTestId('user-menu-trigger')));
+    await screen.findByTestId('user-menu');
     const item = screen.getByTestId('menu-accounts');
     expect(item).toHaveAttribute('role', 'menuitem');
     expect(item).toHaveTextContent('Accounts');
@@ -47,7 +48,8 @@ describe('Administration → Accounts', () => {
 
   it('is not offered to a non-admin', async () => {
     renderMenu(USER);
-    await userEvent.click(screen.getByTestId('user-menu-trigger'));
+    await userEvent.click((await screen.findByTestId('user-menu-trigger')));
+    await screen.findByTestId('user-menu');
     expect(screen.queryByTestId('menu-accounts')).toBeNull();
   });
 });

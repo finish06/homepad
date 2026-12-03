@@ -19,15 +19,18 @@ export type AccentId =
   | 'pink'
   | 'purple';
 
-// The eight ids in their spec order, with the swatch an avatar paints.
-export const ACCENTS: { id: AccentId; label: string; swatch: string }[] = [
-  { id: 'blue', label: 'Blue', swatch: '#4a90ff' },
-  { id: 'teal', label: 'Teal', swatch: '#22c4bc' },
-  { id: 'green', label: 'Green', swatch: '#22c67d' },
-  { id: 'yellow', label: 'Yellow', swatch: '#ffc72e' },
-  { id: 'orange', label: 'Orange', swatch: '#ff8a3d' },
-  { id: 'red', label: 'Red', swatch: '#ff5a5c' },
-  { id: 'pink', label: 'Pink', swatch: '#ff5ca0' },
-  { id: 'purple', label: 'Purple', swatch: '#9b7cff' },
+// The eight ids in their spec order. Since SPEC-design-system-v2-migration R3
+// a person's colour is the identity hue each id maps to (src/styles/
+// hp-identity.css, painted through avatarSwatch / the Avatar), so the label
+// names that hue. The ids stay: they are what accounts store.
+export const ACCENTS: { id: AccentId; label: string }[] = [
+  { id: 'blue', label: 'Blue' },
+  { id: 'teal', label: 'Cyan' },
+  { id: 'green', label: 'Teal' },
+  { id: 'yellow', label: 'Lime' },
+  { id: 'orange', label: 'Brown' },
+  { id: 'red', label: 'Plum' },
+  { id: 'pink', label: 'Pink' },
+  { id: 'purple', label: 'Violet' },
 ];
 

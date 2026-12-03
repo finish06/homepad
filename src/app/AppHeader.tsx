@@ -1,11 +1,69 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import type { User } from '../api';
 import LauncherTrigger from '../launcher/LauncherTrigger';
 import { useServicesContext } from '../services';
-import UserMenu from './UserMenu';
 import { CONTENT_WIDTH } from '../lib/layout';
-import { focusFirstMenuItem, useMenuKeys } from '../ui/useMenuKeys';
 import type { RefreshOutcome } from '../services';
+import { Button } from '@/components/ui/button';
+import ChunkErrorBoundary from '../ui/ChunkErrorBoundary';
+import { reloadPage } from '../lib/reload';
+import { KidTriggerFace } from './KidTriggerFace';
+import { GearIcon } from './menuIcons';
+import { Avatar } from '@/components/local/avatar';
+import { userInitials } from '../lib/initials';
+
+// SPEC-design-system-v2-migration R3 — the two header menus are the registry
+// `dropdown-menu` (Base UI Menu and its positioning), about 60 kB gzip. They
+// load as their own chunk, fetched as soon as the header mounts, so the entry
+// bundle doesn't carry them; until it lands, each slot shows its trigger's
+// look (same size, so nothing moves).
+const loadUserMenu = () => import('./UserMenu');
+const loadGearMenu = () => import('./GearMenu');
+const UserMenu = lazy(loadUserMenu);
+const GearMenu = lazy(loadGearMenu);
+
+// Until a menu's chunk lands, its slot shows the trigger's own face at the
+// same size, so nothing moves or pops in: the gear glyph, the avatar, or a
+// kid's dot, name and caret (#869 review). It can't be pressed yet.
+function TriggerPlaceholder({ label, children, kid = false }: { label: string; children: ReactNode; kid?: boolean }) {
+  return (
+    <Button
+      variant="ghost"
+      size={kid ? 'default' : 'icon'}
+      aria-label={label}
+      aria-disabled
+      tabIndex={-1}
+      className={kid ? 'kid-menu-trigger h-11 rounded-full px-3' : 'size-11 rounded-full p-0 text-muted-foreground'}
+    >
+      {children}
+    </Button>
+  );
+}
+
+// If a menu's chunk can't load (a deploy swapped the asset names, the network
+// dropped), only that control fails, and what it must still offer stays:
+// reload (the retry React.lazy needs) and, for the account menu, Sign out.
+function MenuLoadFailed({ label, onLogout }: { label: string; onLogout?: () => void }) {
+  return (
+    <span className="flex items-center gap-1" data-testid="menu-load-failed">
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={`${label} didn't load. Reload the page`}
+        title={`${label} didn't load. Reload the page`}
+        onClick={() => reloadPage()}
+        className="size-11 rounded-full text-warning-text"
+      >
+        <span aria-hidden="true">↻</span>
+      </Button>
+      {onLogout && (
+        <Button variant="ghost" className="h-11 rounded-full px-3" onClick={onLogout}>
+          Sign out
+        </Button>
+      )}
+    </span>
+  );
+}
 
 // v13 — render the elapsed-since-last-refresh label. Seconds for the first
 // minute, then whole minutes, capped at "5m+" so the text can never grow without
@@ -95,7 +153,7 @@ function LastUpdated() {
         aria-disabled={busy || undefined}
         title="Refresh status"
         onClick={() => void onRefresh()}
-        className="hidden min-h-[44px] whitespace-nowrap rounded-md px-1.5 text-xs text-neutral-500 outline-hidden transition hover:text-neutral-800 hover:underline focus-visible:ring-2 focus-visible:ring-(--accent-ui) aria-disabled:cursor-progress aria-disabled:no-underline sm:inline dark:text-neutral-400 dark:hover:text-neutral-100"
+        className="hidden min-h-[44px] cursor-pointer whitespace-nowrap rounded-md px-1.5 text-xs text-muted-foreground transition hover:text-foreground hover:underline aria-disabled:cursor-progress aria-disabled:no-underline sm:inline"
       >
         {busy ? 'Refreshing…' : `Updated ${ago}`}
       </button>
@@ -125,253 +183,36 @@ function AlertBell({
   bellRef?: React.Ref<HTMLButtonElement>;
 }) {
   const label = count > 0 ? `Alert history, ${count} unread` : 'Alert history';
+  // SPEC-design-system-v2-migration R3 — a ghost icon button. One shape per
+  // control (spec §3.1): the unread count is a number in the button's corner,
+  // not a pill inside it, and it is placed absolutely so the button never
+  // changes size when a count appears (AC-D03).
   return (
-    <button
+    <Button
       ref={bellRef}
-      type="button"
+      variant="ghost"
+      size="icon"
       data-testid="alert-bell"
       aria-label={label}
       onClick={onClick}
-      className="alert-bell"
+      className="alert-bell relative size-11 rounded-full text-muted-foreground hover:text-foreground"
     >
-      <svg aria-hidden="true" viewBox="0 0 20 20" className="alert-bell-glyph">
+      <svg aria-hidden="true" viewBox="0 0 20 20" className="alert-bell-glyph size-5">
         <path
           d="M10 2a5 5 0 00-5 5v2.6l-1.1 2.2A1 1 0 004.8 14h10.4a1 1 0 00.9-1.4L15 9.6V7a5 5 0 00-5-5zm0 16a2.5 2.5 0 002.45-2h-4.9A2.5 2.5 0 0010 18z"
           fill="currentColor"
         />
       </svg>
       {count > 0 && (
-        <span data-testid="alert-bell-badge" aria-hidden="true" className="alert-bell-badge">
+        <span
+          data-testid="alert-bell-badge"
+          aria-hidden="true"
+          className="alert-bell-badge pointer-events-none absolute right-1 top-1 text-xs font-bold leading-none text-danger-text"
+        >
           {count > 99 ? '99+' : count}
         </span>
       )}
-    </button>
-  );
-}
-
-// v18 — the Gear menu trigger. Opens a dropdown with all edit-dashboard actions
-// for the current user's role (replacing #166's bare Arrange toggle). The icon
-// highlights whenever any edit mode is active (arrange OR editMode), so the
-// ambient "editing is on" signal survives the menu being closed (D7). The
-// `aria-haspopup="menu"` here replaces the old `aria-pressed` toggle (D1).
-function GearMenuTrigger({
-  anyModeActive,
-  open,
-  triggerRef,
-  onClick,
-}: {
-  anyModeActive: boolean;
-  open: boolean;
-  triggerRef: React.Ref<HTMLButtonElement>;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      ref={triggerRef}
-      type="button"
-      data-testid="settings-gear"
-      aria-label="Dashboard menu"
-      aria-haspopup="menu"
-      aria-expanded={open}
-      onClick={onClick}
-      className={`flex h-11 w-11 items-center justify-center rounded-full outline-hidden transition hover:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-(--accent-ui) dark:hover:bg-neutral-800 ${
-        anyModeActive
-          ? 'gear-active'
-          : 'text-neutral-500 hover:text-neutral-700 dark:text-neutral-400 dark:hover:text-neutral-200'
-      }`}
-    >
-      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="h-5 w-5">
-        <circle cx="12" cy="12" r="3" />
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"
-        />
-      </svg>
-    </button>
-  );
-}
-
-// v18 — the Gear dropdown. Carries every edit-dashboard action, grouped into an
-// unlabeled personal section (all users) and an amber "Admin editing" section
-// (admins only), reusing the UserMenu shield/amber visual language (D2). Toggle
-// items (Arrange tiles, Edit tiles) show a trailing checkmark when active and,
-// like the direct actions, close the menu on click (D9 revised). `onClose` fires
-// on outside click and Escape.
-function GearMenu({
-  isAdmin,
-  editMode,
-  triggerRef,
-  onAddApps,
-  onAddCustomApp,
-  onToggleEdit,
-  onClose,
-}: {
-  isAdmin: boolean;
-  editMode: boolean;
-  triggerRef: React.RefObject<HTMLButtonElement | null>;
-  onAddApps: () => void;
-  onAddCustomApp: () => void;
-  onToggleEdit: () => void;
-  onClose: () => void;
-}) {
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  // Close on outside click + Escape (same pattern as UserMenu). The trigger is
-  // excluded from the outside-click check so a click on the gear to dismiss the
-  // menu doesn't close-then-immediately-reopen via the trigger's own toggle.
-  // Escape additionally restores focus to the gear (A9); an outside click does
-  // not steal focus from wherever the user clicked.
-  useEffect(() => {
-    function onDocPointer(e: MouseEvent) {
-      const t = e.target as Node;
-      if (!menuRef.current?.contains(t) && !triggerRef.current?.contains(t)) onClose();
-    }
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        onClose();
-        triggerRef.current?.focus();
-      }
-    }
-    document.addEventListener('mousedown', onDocPointer);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDocPointer);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [onClose, triggerRef]);
-
-  // On open, move focus into the menu (first item) so keyboard users land inside
-  // the popup — standard menu pattern, mirrors UserMenu.
-  //
-  // SPEC-ui-quick-wins AC-010 — arrows, Home and End come from the hook the user
-  // menu uses, which walks the "Arrange apps" menuitemcheckbox too. For a
-  // member that checkbox is now the first item (AC-017), so "first" must count
-  // it: a menuitem-only query would leave focus on the gear.
-  useEffect(() => {
-    focusFirstMenuItem(menuRef.current);
-  }, []);
-  const onMenuKeyDown = useMenuKeys(menuRef);
-
-  function act(fn: () => void) {
-    fn();
-    onClose();
-  }
-
-  return (
-    <div
-      ref={menuRef}
-      data-testid="gear-menu"
-      role="menu"
-      aria-label="Dashboard menu"
-      onKeyDown={onMenuKeyDown}
-      className="gear-menu"
-    >
-      {/* Personal section — all users. */}
-      <div data-testid="gear-menu-section-personal" className="menu-section-label">
-        My Dashboard
-      </div>
-
-      {/* SPEC-ui-quick-wins AC-017 (decided §7 Q3) — admins only. Adding from
-          the Library is admin-only on the server since 18.0.0, so a member's
-          every Add got a 403 and the UI said nothing. A member keeps "Arrange
-          apps" below (v29 AC-005). Supersedes v18-gear-edit-menu A2 and D4 for
-          members; kids have no Gear at all. */}
-      {isAdmin && (
-        <button
-          type="button"
-          role="menuitem"
-          data-testid="gear-add-apps"
-          onClick={() => act(onAddApps)}
-          className="menu-item"
-        >
-          <PlusIcon />
-          Add apps
-        </button>
-      )}
-
-      {/* SPEC-density-to-my-settings AC-007 / OQ-3 — "Arrange apps" (was "Edit
-          dashboard") sits directly under "Add apps", with no section header
-          between them. Caleb's call 2026-09-23: group by the TASK, not by the
-          permission, so the two things an admin does to their grid are
-          adjacent.
-
-          v29 / SPEC-v29-favorite-star-arrange-only AC-005 — this is now visible
-          to EVERY user, which reverses SPEC-density-to-my-settings AC-008 and
-          TC-006 ("admin-only"). Deliberate: v29 makes the favorite ★ selectable
-          only in arrange mode, and favoriting is per-user, so leaving the mode
-          admin-only would have removed favoriting from every non-admin.
-
-          What the mode GRANTS is still split by role inside AppGrid — a
-          non-admin gets the ★ and nothing else, because box drag, category CRUD
-          and tile edit are `requireAdmin` server-side. The personal/admin
-          boundary moved from "who can open the mode" to "what the mode
-          contains", which is the OQ-3 question. */}
-      <button
-        type="button"
-        role="menuitemcheckbox"
-        aria-checked={editMode}
-        data-testid="gear-edit-dashboard"
-        onClick={() => act(onToggleEdit)}
-        className="menu-item"
-      >
-        <ArrangeIcon />
-        Arrange apps
-        {editMode && <span className="menu-check" aria-hidden="true">✓</span>}
-      </button>
-
-      {/* Admin editing section — admins only, amber/shield (D2/D5/D6). */}
-      {isAdmin && (
-        <>
-          <div className="menu-sep" />
-          <div data-testid="gear-menu-section-admin" className="menu-administration-section">
-            <ShieldIcon />
-            Admin editing
-          </div>
-
-          <button
-            type="button"
-            role="menuitem"
-            data-testid="gear-add-custom-app"
-            onClick={() => act(onAddCustomApp)}
-            className="menu-item"
-          >
-            <PlusIcon />
-            Add custom app
-          </button>
-
-        </>
-      )}
-    </div>
-  );
-}
-
-// v18 menu icons — inline SVGs, aria-hidden; the item text carries the meaning.
-function PlusIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="menu-icon">
-      <circle cx="12" cy="12" r="9" />
-      <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v8M8 12h8" />
-    </svg>
-  );
-}
-
-function ShieldIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="menu-icon" style={{ opacity: 1 }}>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
-    </svg>
-  );
-}
-
-// Edit-dashboard (rearrange) icon — a 4-arrow move glyph, signalling drag-to-
-// reorder, aria-hidden; the item text carries the meaning.
-function ArrangeIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="menu-icon">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v18M3 12h18M8 7l4-4 4 4M8 17l4 4 4-4M7 8l-4 4 4 4M17 8l4 4-4 4" />
-    </svg>
+    </Button>
   );
 }
 
@@ -382,24 +223,24 @@ function ArrangeIcon() {
 // else (AppGrid: `editing` stays admin-only), so it can't offer a write that
 // would 403.
 function KidFavoritesToggle({ on, onClick }: { on: boolean; onClick: () => void }) {
+  // SPEC-design-system-v2-migration R3 — pressed recolours the whole button
+  // (the favourites amber, fill and glyph) and the star fills; same box either
+  // way (spec §3.1).
   return (
-    <button
-      type="button"
+    <Button
+      variant="ghost"
+      size="icon"
       data-testid="kid-favorites-toggle"
       aria-pressed={on}
       aria-label="Pick favorites"
       title={on ? 'Done picking favorites' : 'Pick favorites'}
       onClick={onClick}
-      className={`kid-fav-toggle flex h-11 w-11 items-center justify-center rounded-full outline-hidden transition focus-visible:ring-2 focus-visible:ring-(--accent-ui) ${
-        on
-          ? 'bg-amber-100 text-amber-700 dark:bg-amber-400/20 dark:text-amber-300'
-          : 'text-neutral-500 hover:bg-neutral-100 hover:text-neutral-700 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-200'
-      }`}
+      className="kid-fav-toggle size-11 rounded-full text-muted-foreground hover:text-foreground aria-pressed:bg-warning aria-pressed:text-warning-foreground aria-pressed:hover:bg-warning aria-pressed:hover:text-warning-foreground"
     >
-      <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill={on ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={1.8}>
+      <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill={on ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={1.8}>
         <path strokeLinejoin="round" d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" />
       </svg>
-    </button>
+    </Button>
   );
 }
 
@@ -407,6 +248,7 @@ export default function AppHeader({
   user,
   editMode = false,
   onToggleEdit = () => {},
+  onGearArrange,
   onOpenLibrary = () => {},
   onOpenCustomAppForm = () => {},
   onOpenAdminSettings,
@@ -421,6 +263,9 @@ export default function AppHeader({
   user: User;
   editMode?: boolean;
   onToggleEdit?: () => void;
+  // The Gear's "Arrange apps": the same toggle, marked as coming from the
+  // menu so App can hand focus to the arrange controls (defaults to onToggleEdit).
+  onGearArrange?: () => void;
   onOpenLibrary?: () => void;
   onOpenCustomAppForm?: () => void;
   onOpenAdminSettings: () => void;
@@ -432,10 +277,6 @@ export default function AppHeader({
   onAlertClick: () => void;
   bellRef?: React.Ref<HTMLButtonElement>;
 }) {
-  // v18 — the Gear owns its own dropdown open-state here. Escape restores focus
-  // to the trigger (gearRef); every action closes the menu via onClose.
-  const [gearOpen, setGearOpen] = useState(false);
-  const gearRef = useRef<HTMLButtonElement>(null);
   const isAdmin = user.role === 'admin';
   // SPEC-kid-accounts UX §5 — the kid header is the wordmark, ⌘K and the kid's
   // menu. No Gear (edit mode, Add apps, Add custom app), no alert bell and no
@@ -443,72 +284,82 @@ export default function AppHeader({
   // write a kid has, favorites (D3), gets its own toggle.
   const isKid = user.role === 'kid';
 
-  // Escape's focus-restore is handled inside GearMenu; closing here just drops
-  // the open-state so an outside click doesn't yank focus back to the gear.
-  function closeGear() {
-    setGearOpen(false);
-  }
+  // Start fetching the menus' chunk now, in parallel with the dashboard's data.
+  useEffect(() => {
+    // A failed prefetch is not an error here: the slot's own boundary shows it
+    // when the menu renders.
+    loadUserMenu().catch(() => undefined);
+    if (!isKid) loadGearMenu().catch(() => undefined);
+  }, [isKid]);
 
-  // R2 — the one glass surface. The light glass rim is faint on the light
-  // ground, so a small elevation shadow marks the edge; with "reduce
-  // transparency" the bar is solid.
   return (
-    <header className="sticky top-0 z-20 border-b border-(--glass-border) bg-(--glass-bg) shadow-(--elevation-sm) backdrop-blur-(--glass-blur) backdrop-saturate-(--glass-saturate) [@media(prefers-reduced-transparency:reduce)]:border-border [@media(prefers-reduced-transparency:reduce)]:bg-card [@media(prefers-reduced-transparency:reduce)]:backdrop-filter-none">
-      {/* 16.5.1 — the search trigger must sit on the row's true centre line.
-          This was `justify-between` with three children, which distributes the
-          GAPS evenly and only centres the middle child when the flanking items
-          happen to be equal width. They never are: a short wordmark on the left
-          against LastUpdated + gear + bell + avatar on the right pushed the
-          trigger 91px left at every width. Giving both sides `flex-1` makes
-          them claim equal space regardless of content, so the middle child
-          lands on centre. min-w-0 lets them shrink rather than shove it.
-
-          #774 — but from 640 up, a side never shrinks below its content: at
-          768 with web search on, the right cluster outgrew its half and slid
-          under the pill. Now the pill moves off centre only when a side needs
-          the room, and shrinks (its label truncates) only when both do.
-          Phones keep min-w-0 (#405); there the pill is icon-only. */}
-      <div className={`${CONTENT_WIDTH} flex items-center gap-3 py-3`}>
+    // SPEC-design-system-v2-migration R3 (U-6) — the top bar floats 16px in
+    // (8px on a phone) with a rounded rim: the one glass surface (Caleb's
+    // decision 1; theme-base's `.glass`: --glass-bg, its border, blur and
+    // saturate, elevation; solid under reduced transparency, index.css). The
+    // sticky header itself is transparent so the page shows
+    // around the bar.
+    <header data-testid="app-header" className="pointer-events-none sticky top-0 z-20 px-2 pt-2 sm:px-4 sm:pt-4">
+      {/* 16.5.1 / #774 — the search trigger sits on the row's true centre:
+          both sides are flex-1 so they claim equal space; from 640 up a side
+          never shrinks below its content, so the pill moves off centre only
+          when a side needs the room. Phones keep min-w-0 (#405); there the
+          pill is icon-only. */}
+      {/* The header around the bar is see-through and passes clicks through
+          to what scrolls under it; only the bar takes them (#869 review). */}
+      <div className={`${CONTENT_WIDTH} glass pointer-events-auto flex items-center gap-2 rounded-2xl px-3 py-1.5 sm:gap-3 sm:px-4`}>
         <div className="flex min-w-0 flex-1 items-center sm:min-w-fit">
           <span className="wordmark">homepad</span>
         </div>
         <LauncherTrigger />
-        <div className="flex min-w-0 flex-1 items-center justify-end gap-3 sm:min-w-fit">
+        <div className="flex min-w-0 flex-1 items-center justify-end gap-1 sm:min-w-fit sm:gap-2">
           {isKid ? (
             <KidFavoritesToggle on={editMode} onClick={onToggleEdit} />
           ) : (
             <>
               <LastUpdated />
-              <div className="relative">
-                <GearMenuTrigger
-                  anyModeActive={editMode}
-                  open={gearOpen}
-                  triggerRef={gearRef}
-                  onClick={() => setGearOpen((o) => !o)}
-                />
-                {gearOpen && (
+              <ChunkErrorBoundary fallback={<MenuLoadFailed label="Dashboard menu" />}>
+                <Suspense
+                  fallback={
+                    <TriggerPlaceholder label="Dashboard menu">
+                      <GearIcon />
+                    </TriggerPlaceholder>
+                  }
+                >
                   <GearMenu
                     isAdmin={isAdmin}
                     editMode={editMode}
-                    triggerRef={gearRef}
                     onAddApps={onOpenLibrary}
                     onAddCustomApp={onOpenCustomAppForm}
-                    onToggleEdit={onToggleEdit}
-                    onClose={closeGear}
+                    onToggleEdit={onGearArrange ?? onToggleEdit}
                   />
-                )}
-              </div>
+                </Suspense>
+              </ChunkErrorBoundary>
               <AlertBell count={alertCount} onClick={onAlertClick} bellRef={bellRef} />
             </>
           )}
-          <UserMenu
-            user={user}
-            onOpenAdminSettings={onOpenAdminSettings}
-            onOpenMySettings={onOpenMySettings}
-            onOpenAccounts={onOpenAccounts}
-            onGoToDashboard={onGoToDashboard}
-            onLogout={onLogout}
-          />
+          <ChunkErrorBoundary fallback={<MenuLoadFailed label="Account menu" onLogout={onLogout} />}>
+            <Suspense
+              fallback={
+                <TriggerPlaceholder label="Account menu" kid={isKid}>
+                  {isKid ? (
+                    <KidTriggerFace user={user} />
+                  ) : (
+                    <Avatar initials={userInitials(user)} color={user.avatarColor} size={32} decorative />
+                  )}
+                </TriggerPlaceholder>
+              }
+            >
+              <UserMenu
+                user={user}
+                onOpenAdminSettings={onOpenAdminSettings}
+                onOpenMySettings={onOpenMySettings}
+                onOpenAccounts={onOpenAccounts}
+                onGoToDashboard={onGoToDashboard}
+                onLogout={onLogout}
+              />
+            </Suspense>
+          </ChunkErrorBoundary>
         </div>
       </div>
     </header>

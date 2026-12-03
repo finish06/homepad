@@ -17,7 +17,6 @@ import CommandLauncher from './CommandLauncher';
 import { LauncherProvider } from './launcher';
 import type { Service } from '../api';
 
-const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
 
 function svc(over: Partial<Service> = {}): Service {
   return {
@@ -66,21 +65,22 @@ describe('#127 AC1/AC2 — keyboard-hint footer is phone-hidden, desktop-visible
   });
 });
 
-describe('#127 AC3/AC4 — header tap targets reach 44px on mobile only', () => {
-  // Mobile-scoped so desktop (avatar 34px, trigger 36px-tall pill) is untouched
-  // — an unconditional min-size would regress the desktop chrome (AC2 spirit).
-  const mobileBlock = css.match(/@media\s*\(max-width:\s*639px\)\s*\{([\s\S]*?)\n\s*\}\s*\n/);
+// SPEC-design-system-v2-migration R3 — the trigger and the account button are
+// registry buttons sized 44×44 (`h-11` / `size-11`) at every width, so the old
+// phone-only bump is gone; theme-base's coarse-pointer floor backs them up.
+// The 44px boxes are measured in the browser (a11y-touch-v19, the capture's
+// touch gate at 390 and 768).
+describe('#127 AC3/AC4 — header tap targets reach 44px (R3: at every width)', () => {
+  const trigger = readFileSync(resolve(process.cwd(), 'src/launcher/LauncherTrigger.tsx'), 'utf8');
+  const account = readFileSync(resolve(process.cwd(), 'src/app/UserMenu.tsx'), 'utf8');
 
-  it('has a max-width:639px block raising .launcher-trigger to 44px', () => {
-    expect(mobileBlock).not.toBeNull();
-    const rule = css.match(/\.launcher-trigger\s*\{([^}]*)\}/g) ?? [];
-    const mobileRule = rule.find((r) => /min-height:\s*44px/.test(r) && /min-width:\s*44px/.test(r));
-    expect(mobileRule, '.launcher-trigger needs 44px min-height & min-width on mobile').toBeTruthy();
+  it('the search trigger is a 44px-tall, at least 44px-wide registry button', () => {
+    expect(trigger).toMatch(/<Button\s[\s\S]*?data-testid="launcher-trigger"/);
+    expect(trigger).toMatch(/className="launcher-trigger h-11 min-w-\[44px\]/);
   });
 
-  it('raises .user-avatar to 44px min-height & min-width on mobile', () => {
-    const rule = css.match(/\.user-avatar\s*\{([^}]*)\}/g) ?? [];
-    const mobileRule = rule.find((r) => /min-height:\s*44px/.test(r) && /min-width:\s*44px/.test(r));
-    expect(mobileRule, '.user-avatar needs 44px min-height & min-width on mobile').toBeTruthy();
+  it('the account button is a 44×44 registry button the avatar sits in', () => {
+    expect(account).toMatch(/<Button variant="ghost" size="icon" className="size-11 rounded-full p-0" \/>/);
+    expect(account).toMatch(/<Avatar initials=\{userInitials\(user\)\}[^>]*decorative \/>/);
   });
 });

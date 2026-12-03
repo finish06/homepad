@@ -208,23 +208,36 @@ test('AC-010: Gear menu arrows walk every item including Arrange apps; Home/End;
   await expect(gear).toBeFocused();
 });
 
-test('AC-010 / AC-017: a member\'s Gear has Arrange apps (focused on open) and no Add apps', async ({ page }) => {
+// SPEC-design-system-v2-migration R3 — the registry menu (Base UI) puts focus
+// on the first item when it is opened from the keyboard; a pointer open
+// focuses the menu itself. So these open it the keyboard way.
+test('AC-010 / AC-017: a member\'s Gear has Arrange apps (focused on a keyboard open) and no Add apps', async ({ page }) => {
   await mockApi(page, undefined, [], 'member');
   await page.goto('/');
-  await page.getByTestId('settings-gear').click();
+  await page.getByTestId('settings-gear').focus();
+  await page.keyboard.press('Enter');
   await expect(page.getByTestId('gear-edit-dashboard')).toBeFocused();
   await expect(page.getByTestId('gear-add-apps')).toHaveCount(0);
 });
 
-test('AC-010: the user menu arrows wrap and skip the theme group', async ({ page }) => {
+// R3: the theme segment is a row of menuitemradio items (DS AC-SG09), so the
+// arrows walk it too; it comes first.
+test('AC-010: the user menu arrows wrap, through the theme segment', async ({ page }) => {
   await mockApi(page, undefined, [], 'admin');
   await page.goto('/');
-  await page.getByTestId('user-menu-trigger').click();
-  await expect(page.getByTestId('menu-go-dashboard')).toBeFocused();
+  await page.getByTestId('user-menu-trigger').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('theme-system')).toBeFocused();
   await page.keyboard.press('ArrowUp');
   await expect(page.getByTestId('menu-logout')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByTestId('theme-system')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByTestId('theme-light')).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(page.getByTestId('menu-logout')).toBeFocused();
   await page.keyboard.press('Home');
-  await expect(page.getByTestId('menu-go-dashboard')).toBeFocused();
+  await expect(page.getByTestId('theme-system')).toBeFocused();
 });
 
 // ── Item 5: pip shapes ─────────────────────────────────────────────────────

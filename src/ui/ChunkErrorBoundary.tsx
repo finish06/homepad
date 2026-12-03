@@ -18,19 +18,32 @@ import { reloadPage } from '../lib/reload';
 //   onClose  — an overlay: the dialog offers Close (the overlay's own exit) and Reload.
 //   (none)   — a full screen (Join, reset link): the message and Reload only.
 //   silent   — decoration (the glance strip): render nothing.
+//   fallback — a control in place (the header menus): render this instead,
+//              for a chunk that failed to load only; any other error goes on
+//              to the next boundary up, as it would without this one.
 
-type Props = { children: ReactNode; onClose?: () => void; silent?: boolean };
+type Props = { children: ReactNode; onClose?: () => void; silent?: boolean; fallback?: ReactNode };
 
-export default class ChunkErrorBoundary extends Component<Props, { failed: boolean }> {
-  state = { failed: false };
+// A dynamic import() that failed, as Chromium, Firefox and Safari word it.
+export function isChunkLoadError(e: unknown): boolean {
+  const m = e instanceof Error ? `${e.name} ${e.message}` : String(e);
+  return /dynamically imported module|Importing a module script failed|ChunkLoadError|Loading chunk/i.test(m);
+}
 
-  static getDerivedStateFromError() {
-    return { failed: true };
+export default class ChunkErrorBoundary extends Component<Props, { failed: boolean; error?: unknown }> {
+  state: { failed: boolean; error?: unknown } = { failed: false };
+
+  static getDerivedStateFromError(error: unknown) {
+    return { failed: true, error };
   }
 
   render() {
     if (!this.state.failed) return this.props.children;
     if (this.props.silent) return null;
+    if (this.props.fallback !== undefined) {
+      if (!isChunkLoadError(this.state.error)) throw this.state.error;
+      return this.props.fallback;
+    }
     if (this.props.onClose) return <LoadFailedDialog onClose={this.props.onClose} />;
     return (
       <main className="app-surface auth-main font-sans">

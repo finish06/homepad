@@ -1,0 +1,40 @@
+/* SPEC-design-system-v2-migration §5 — a person's colour (identity), not the
+   accent. The registry doesn't generate the identity palette yet (DS spec
+   AC-AV06; design-system #21, #29), so homepad carries the eight DS spec §2.7.5
+   picks here, the only colour literals this migration adds, and deletes this
+   file when a registry tag ships --identity-1…8. Each fill has initials ≥4.5:1
+   on it and is ≥3:1 on --background, --card, --popover and --muted, in light and
+   dark, measured on the shipped tokens by tests/infra/identity-colours.test.ts.
+   Two DS picks measured under 3:1 on dark --popover (brown 2.74, violet 2.95),
+   so their lightness is raised just enough (3.22 / 3.20, initials still
+   4.94 / 4.98); noted on design-system #21.
+
+   The eight stored ids (accounts' `avatarColor`, validated by homepad-api) map
+   to the nearest identity hue. Green, yellow and red are status hues, so they
+   map away from them (the DS palette leaves status hues out). */
+:root {
+  --identity-blue: oklch(0.556 0.162 252.2);      /* blue */
+  --identity-blue-fg: oklch(1 0 0);
+  --identity-teal: oklch(0.547 0.097 220.8);      /* cyan */
+  --identity-teal-fg: oklch(1 0 0);
+  --identity-green: oklch(0.552 0.101 178.8);     /* teal */
+  --identity-green-fg: oklch(1 0 0);
+  --identity-yellow: oklch(0.544 0.111 128.6);    /* lime */
+  --identity-yellow-fg: oklch(1 0 0);
+  --identity-orange: oklch(0.55 0.058 55.5);      /* brown, L 0.512 → 0.55 */
+  --identity-orange-fg: oklch(1 0 0);
+  --identity-red: oklch(0.579 0.188 322.1);       /* plum */
+  --identity-red-fg: oklch(1 0 0);
+  --identity-pink: oklch(0.558 0.207 347.3);      /* pink */
+  --identity-pink-fg: oklch(1 0 0);
+  --identity-purple: oklch(0.56 0.179 288);       /* violet, L 0.542 → 0.56 */
+  --identity-purple-fg: oklch(1 0 0);
+}
+.dark {
+  --identity-yellow: oklch(0.887 0.175 126.1);    /* lime 9, ink initials */
+  --identity-yellow-fg: oklch(0.178 0 0);
+  --identity-orange: oklch(0.633 0.078 61);       /* brown 9, ink initials */
+  --identity-orange-fg: oklch(0.178 0 0);
+  --identity-purple: oklch(0.778 0.125 293.2);    /* violet 11, ink initials */
+  --identity-purple-fg: oklch(0.178 0 0);
+}

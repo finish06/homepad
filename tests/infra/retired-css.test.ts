@@ -37,6 +37,10 @@ const RETIRED = [
   'tile-field',
   'category-panel',
   'panel-tiles',
+  // SPEC-design-system-v2-migration R3 — the v15 avatar disc; the account
+  // button is a registry button holding the local Avatar now.
+  'user-avatar',
+  'user-avatar-disc',
 ];
 
 // `.name` as a whole class token in a selector: not followed by more of a
@@ -94,7 +98,6 @@ describe('the live rules that share those prefixes stay (AC-015)', () => {
   it.each([
     'cat-count',
     'app-spinner',
-    'user-avatar',
   ])('.%s keeps its rule', (name) => {
     expect(sels.some((s) => selectorRe(name).test(s))).toBe(true);
   });

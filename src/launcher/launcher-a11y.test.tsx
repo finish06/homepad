@@ -193,12 +193,24 @@ describe('#97 — the ⌘K/Ctrl K chord hint reads as a keycap, not a category c
     expect(kbd).toHaveClass('launcher-trigger-kbd');
   });
 
-  it('styles the keycap with a full border and a raised bottom edge', () => {
-    // a keycap has a full border plus a thicker bottom edge giving the key its depth
-    expect(kbdRule).toMatch(/border:/);
-    expect(kbdRule).toMatch(/border-bottom-width:\s*2px/);
-    // ...and a subtle drop shadow, unlike a flat chip
-    expect(kbdRule).toMatch(/box-shadow:/);
+  // SPEC-design-system-v2-migration R3 — the keycap is the design system's
+  // `kbd` (local stand-in for v2.1's, DS AC-KB01–KB03): a neutral --muted key
+  // with --muted-foreground text, decorative (aria-hidden group; the trigger
+  // carries aria-keyshortcuts) and hidden on a coarse pointer. Not a chip: no
+  // accent fill.
+  it('is the design system kbd: a neutral key, decorative, hidden on touch', () => {
+    render(
+      <LauncherProvider>
+        <LauncherTrigger />
+      </LauncherProvider>,
+    );
+    const kbd = within(screen.getByTestId('launcher-trigger-hint')).getByText(/⌘K|Ctrl K/);
+    expect(kbd).toHaveAttribute('data-slot', 'kbd');
+    expect(kbd).toHaveClass('bg-muted', 'text-muted-foreground');
+    const group = kbd.closest('[data-slot="kbd-group"]');
+    expect(group).toHaveAttribute('aria-hidden', 'true');
+    expect(group).toHaveClass('pointer-coarse:hidden');
+    expect(screen.getByTestId('launcher-trigger')).toHaveAttribute('aria-keyshortcuts', 'Meta+K Control+K');
   });
 
   it('drops the category-chip accent tint that caused #97', () => {
