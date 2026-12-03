@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe, toHaveNoViolations } from 'jest-axe';
 import TileEditModal from './TileEditModal';
@@ -106,6 +106,8 @@ describe('SPEC-remove-tile — Remove app in the edit dialog', () => {
   it('keyboard only: Tab reaches Remove, Enter asks, Enter on Keep keeps', async () => {
     const u = userEvent.setup();
     const { onRemove } = renderModal();
+    // R6: the dialog puts focus on Title once it has opened; start after that.
+    await waitFor(() => expect(screen.getByTestId('tile-field-title')).toHaveFocus());
     screen.getByRole('button', { name: 'Remove app' }).focus();
     await u.keyboard('{Enter}');
     expect(screen.getByTestId('tile-remove-keep')).toHaveFocus();

@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useId, useRef, useState } from 'react';
+import { XIcon } from 'lucide-react';
 import {
   assignCategory,
   createService,
@@ -8,7 +9,12 @@ import {
   type ServiceInput,
 } from '../api';
 import { isSafeUrl } from '../lib/safeUrl';
-import Modal from '../ui/Modal';
+import { Button } from '@/components/ui/button';
+import { Field, FieldError, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { Spinner } from '@/components/ui/spinner';
+import { DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { FormDialog, FormDialogBody, FormDialogFooter, FormDialogHeader, NATIVE_FIELD } from '@/components/local/form-dialog';
 
 // Mirror of the backend slugify (homepad-api internal/storage/library.go):
 // lowercase, runs of non-alphanumeric collapse to a single dash, no leading or
@@ -22,10 +28,12 @@ function slugify(name: string): string {
 
 // Admin add/edit form for a catalog entry (A6). Passing a `service` puts it in
 // edit mode (fields prefilled, PATCH on submit); omitting it is add mode (POST).
-// Reuses the shared launcher/library modal chrome (#94) so it reads as one
-// family with the App Library and Settings dialogs. Server errors — 409 slug
-// collision, 403 forbidden, 422/400 validation — surface inline via the Result
-// `error` text, the same way AuthForm shows a failed login.
+// SPEC-design-system-v2-migration R6 (U-4): the registry dialog as a bottom
+// sheet below 640px and a centred dialog from 640px (FormDialog), the fields in
+// Kare's order built from `field` + `input`, 16px text, the footer pinned.
+// Server errors — 409 slug collision, 403 forbidden, 422/400 validation —
+// surface inline via the Result `error` text, the same way AuthForm shows a
+// failed login.
 export default function ServiceForm({
   service,
   categories = [],
@@ -137,87 +145,87 @@ export default function ServiceForm({
   }
 
   const title = editing ? 'Edit app' : 'Add app';
+  const ids = useId();
+  const id = (f: string) => `${ids}-${f}`;
+  const nameRef = useRef<HTMLInputElement>(null);
 
-  // Modal adds what this form always lacked: Escape now dismisses like every
-  // other overlay (it previously only closed via ✕ / scrim / Cancel).
+  // Base UI's dialog owns Escape, outside press, the focus trap and focus
+  // return; this form has no draft to protect, so both just close it.
   return (
-    <Modal onDismiss={onClose} overlayClassName="launcher-overlay" overlayTestId="service-form-overlay">
-      <form
-        data-testid="service-form"
-        onSubmit={handleSubmit}
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        className="launcher-panel library-panel service-form-panel"
-      >
-        <div className="library-head">
-          <h2 className="library-title">{title}</h2>
-          <button
+    <FormDialog
+      onDismiss={onClose}
+      initialFocus={nameRef}
+      data-testid="service-form-dialog"
+      aria-labelledby={id('title')}
+      aria-describedby={id('desc')}
+    >
+      {/* The dialog is named by its title; the form needs no second name (#874 review). */}
+      <form data-testid="service-form" onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+        <FormDialogHeader>
+          <div className="flex flex-col gap-1">
+            <DialogTitle id={id('title')}>{title}</DialogTitle>
+            <DialogDescription id={id('desc')}>
+              {editing ? 'Changes this app in the shared library.' : 'Adds a new app to the shared library.'}
+            </DialogDescription>
+          </div>
+          <Button
             type="button"
+            variant="ghost"
+            size="icon"
             data-testid="form-close"
             aria-label={`Close ${title}`}
             onClick={onClose}
-            className="launcher-clear library-close"
+            className="-mt-1 -mr-2 rounded-full"
           >
-            ✕
-          </button>
-        </div>
+            <XIcon aria-hidden="true" />
+          </Button>
+        </FormDialogHeader>
 
-        <div className="service-form-body">
-          <label className="service-form-field">
-            Name
-            <input
+        <FormDialogBody>
+          <Field>
+            <FieldLabel htmlFor={id('name')}>Name</FieldLabel>
+            <Input
+              id={id('name')}
+              ref={nameRef}
               data-testid="field-name"
               value={name}
+              aria-required="true"
               onChange={(e) => {
                 setName(e.target.value);
                 if (!slugEdited) setSlug(slugify(e.target.value));
               }}
-              className="settings-input"
             />
-          </label>
+          </Field>
 
-          <label className="service-form-field">
-            Slug
-            <input
+          <Field>
+            <FieldLabel htmlFor={id('slug')}>Slug</FieldLabel>
+            <Input
+              id={id('slug')}
               data-testid="field-slug"
               value={slug}
+              aria-required="true"
               onChange={(e) => {
                 setSlugEdited(true);
                 setSlug(e.target.value);
               }}
               placeholder="e.g. plex-media-server"
-              className="settings-input"
             />
-          </label>
+          </Field>
 
-          <label className="service-form-field">
-            URL
-            <input
-              data-testid="field-url"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              className="settings-input"
-            />
-          </label>
+          <Field>
+            <FieldLabel htmlFor={id('url')}>URL</FieldLabel>
+            <Input id={id('url')} data-testid="field-url" value={url} aria-required="true" onChange={(e) => setUrl(e.target.value)} />
+          </Field>
 
-          <label className="service-form-field">
-            Description
-            <input
-              data-testid="field-description"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="settings-input"
-            />
-          </label>
-
-          <label className="service-form-field">
-            Category
+          <Field>
+            <FieldLabel htmlFor={id('category')}>Category</FieldLabel>
             <select
+              id={id('category')}
+              data-slot="native-select"
               data-testid="field-category"
               value={categoryId ?? ''}
               onChange={(e) => setCategoryId(e.target.value)}
-              className="settings-input"
+              className={`${NATIVE_FIELD} h-9`}
             >
               <option value="">Uncategorized</option>
               {categories.map((c) => (
@@ -226,56 +234,62 @@ export default function ServiceForm({
                 </option>
               ))}
             </select>
-          </label>
+          </Field>
 
-          <label className="service-form-field">
-            Icon URL
-            <input
+          <Field>
+            <FieldLabel htmlFor={id('description')}>Description</FieldLabel>
+            <Input
+              id={id('description')}
+              data-testid="field-description"
+              value={description}
+              placeholder="Optional"
+              onChange={(e) => setDescription(e.target.value)}
+            />
+          </Field>
+
+          <Field>
+            <FieldLabel htmlFor={id('icon')}>Icon URL</FieldLabel>
+            <Input
+              id={id('icon')}
               data-testid="field-icon"
               value={icon}
               onChange={(e) => setIcon(e.target.value)}
               placeholder="e.g. https://cdn.example.com/plex.png"
-              className="settings-input"
             />
-          </label>
+          </Field>
 
-          <label className="service-form-field">
-            Gatus key
-            <input
+          <Field>
+            <FieldLabel htmlFor={id('gatus')}>Gatus key</FieldLabel>
+            <Input
+              id={id('gatus')}
               data-testid="field-gatus_key"
               value={gatusKey}
               onChange={(e) => setGatusKey(e.target.value)}
               placeholder={editing ? 'leave blank to keep current' : 'e.g. plex — its Gatus monitor key'}
-              className="settings-input"
             />
-          </label>
+          </Field>
 
+          {/* Announced: the toast region behind this modal is hidden (#874 review). */}
           {error && (
-            <p data-testid="form-error" className="settings-error">
+            <FieldError data-testid="form-error" role="alert">
               {error}
-            </p>
+            </FieldError>
           )}
-        </div>
+        </FormDialogBody>
 
-        <div className="service-form-actions">
-          <button
-            type="submit"
-            data-testid="form-submit"
-            disabled={busy}
-            className="library-add service-form-submit"
-          >
-            {busy ? '…' : editing ? 'Save' : 'Add'}
-          </button>
-          <button
-            type="button"
-            data-testid="form-cancel"
-            onClick={onClose}
-            className="settings-ghost-btn"
-          >
+        <FormDialogFooter>
+          <Button type="button" variant="outline" data-testid="form-cancel" onClick={onClose}>
             Cancel
-          </button>
-        </div>
+          </Button>
+          <Button type="submit" data-testid="form-submit" disabled={busy} aria-busy={busy || undefined} className="relative">
+            {/* Busy: the spinner sits over the label, which keeps its width
+                (transparent, still the name), so nothing moves (spec §3.1). */}
+            <span className={busy ? 'opacity-0' : undefined}>{editing ? 'Save' : 'Add app'}</span>
+            {/* aria-busy on the button says it; the spinner is a picture, not a second name or a live region inside the button. */}
+            {busy && <Spinner aria-hidden="true" className="absolute inset-0 m-auto" />}
+          </Button>
+        </FormDialogFooter>
       </form>
-    </Modal>
+    </FormDialog>
   );
 }

@@ -23,7 +23,10 @@ async function openEditor(page: import('@playwright/test').Page) {
   await page.getByTestId('settings-gear').click();
   await page.getByTestId('gear-edit-dashboard').click();
   await page.getByTestId('tile-edit').first().click();
-  await expect(page.getByRole('group', { name: 'Click action' })).toBeVisible();
+  // SPEC-design-system-v2-migration R6: the click action is a radio group, and
+  // the dialog puts focus on Title once it has opened.
+  await expect(page.getByRole('radiogroup', { name: 'Click action' })).toBeVisible();
+  await expect(page.getByTestId('tile-field-title')).toBeFocused();
 }
 
 const LABEL = 'Let this app keep its sign-in';
@@ -44,7 +47,7 @@ for (const width of [390, 1440]) {
     await settled(page.getByTestId('tile-edit-modal'));
     const s = (await sw.boundingBox())!;
     const label = (await page.getByText(LABEL, { exact: true }).boundingBox())!;
-    const group = (await page.getByRole('group', { name: 'Click action' }).boundingBox())!;
+    const group = (await page.getByTestId('tile-click-action-field').boundingBox())!;
     expect(s.height, 'a 44px target').toBeGreaterThanOrEqual(44);
     expect(s.width).toBeGreaterThanOrEqual(44);
     expect(s.x + s.width, 'the switch ends at the field edge').toBeLessThanOrEqual(group.x + group.width + 1);
@@ -61,7 +64,9 @@ for (const width of [390, 1440]) {
 test('UX §4 — greyed out dims only the switch; the reason keeps the help colour', async ({ page }) => {
   await boot(page, 1440);
   await openEditor(page);
-  const helpColor = await page.getByTestId('tile-click-action-hint').evaluate((el) => getComputedStyle(el).color);
+  // R6: the click action's own description line is gone (each option carries
+  // it); the form's other help lines share the class and colour.
+  const helpColor = await page.getByTestId('tile-gatus-key-help').evaluate((el) => getComputedStyle(el).color);
   // The page's own origin, whatever port this run serves on.
   await page.getByTestId('tile-field-url').fill(`${new URL(page.url()).origin}/grafana/`);
   const sw = page.getByRole('switch', { name: LABEL });

@@ -162,17 +162,21 @@ describe('v21 TileEditModal — Save (AC-004..AC-007, AC-014)', () => {
 // place of the <select> placeholder. These tests keep every behaviour the
 // <select>-era tests protected (AC-010/011, #342, the no-op PATCH) and drive the
 // segments instead. §8.1's own requirements are in the describe block below.
-const clickActionGroup = () => screen.getByRole('group', { name: 'Click action' });
-const segment = (label: string) => within(clickActionGroup()).getByRole('button', { name: label });
+// SPEC-design-system-v2-migration R6 — the click action is a radio group
+// (DS §2.7.4: options with a description, submitted with a form): a named
+// radiogroup of radios, each named by its label and described by its line.
+const clickActionGroup = () => screen.getByRole('radiogroup', { name: 'Click action' });
+const segment = (label: string) => within(clickActionGroup()).getByRole('radio', { name: label });
+const radioName = (r: HTMLElement) => document.getElementById(r.getAttribute('aria-labelledby')!)?.textContent;
 const pressed = () =>
   within(clickActionGroup())
-    .getAllByRole('button')
-    .filter((b) => b.getAttribute('aria-pressed') === 'true')
-    .map((b) => b.textContent);
+    .getAllByRole('radio')
+    .filter((b) => b.getAttribute('aria-checked') === 'true')
+    .map(radioName);
 describe('v23 TileEditModal — Click action selector (AC-010/011)', () => {
   it('shows a Click action selector with the three options, in order (AC-010)', () => {
     renderModal();
-    const labels = within(clickActionGroup()).getAllByRole('button').map((b) => b.textContent);
+    const labels = within(clickActionGroup()).getAllByRole('radio').map(radioName);
     expect(labels).toEqual(['New tab', 'Same tab', 'Inline overlay']);
   });
 
@@ -186,14 +190,13 @@ describe('v23 TileEditModal — Click action selector (AC-010/011)', () => {
     expect(pressed()).toEqual(['Inline overlay']);
   });
 
-  it('surfaces the embed caveat only when Inline overlay is chosen (§4.2)', async () => {
-    // §8.1.2: the caveat IS Inline overlay's description line — still on screen the
-    // moment it is chosen, never hidden, but no longer a separate paragraph.
-    const u = userEvent.setup();
+  it('the embed caveat is Inline overlay\'s own description, and only its (§4.2)', () => {
+    // §8.1.2: the caveat IS Inline overlay's description. R6: every option's
+    // description is on screen (a radio group), so it is read before choosing.
     renderModal();
-    expect(screen.getByTestId('tile-click-action-hint')).not.toHaveTextContent(/block embedding/i);
-    await u.click(segment('Inline overlay'));
-    expect(screen.getByTestId('tile-click-action-hint')).toHaveTextContent(/Some sites block embedding/);
+    expect(segment('Inline overlay')).toHaveAccessibleDescription(/Some sites block embedding/);
+    expect(segment('New tab')).not.toHaveAccessibleDescription(/block embedding/i);
+    expect(segment('Same tab')).not.toHaveAccessibleDescription(/block embedding/i);
   });
 
   it('PATCHes the changed click_action on Save (AC-011)', async () => {
@@ -244,15 +247,14 @@ describe('v23 TileEditModal — Click action selector (AC-010/011)', () => {
   });
 });
 
-// #428 — Kare §8.1: the three-segment control itself. Copy is "exact" per §8.1.2,
-// and the classes are ThemeControl's "verbatim" per §8.1.4, so both are asserted
-// literally rather than approximately.
-describe('#428 TileEditModal — click action is a three-segment control (Kare §8.1)', () => {
-  it('§8.1.1 — it is a segmented control, not a <select>', () => {
+// #428 — Kare §8.1 copy, carried into the R6 radio group (SPEC-design-system-
+// v2-migration R6; DS §2.7.4 and AC-RG01–RG03, AC-SG02–SG04). Was a three-segment
+// button control with one live description line; the copy is still "exact".
+describe('#428 / R6 TileEditModal — click action is a radio group', () => {
+  it('§8.1.1 — a named radiogroup, not a <select>', () => {
     renderModal();
     expect(clickActionGroup()).toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: /click action/i })).toBeNull();
-    expect(document.querySelector('select#' + CSS.escape(clickActionGroup().id || 'none'))).toBeNull();
   });
 
   it.each([
@@ -261,23 +263,12 @@ describe('#428 TileEditModal — click action is a three-segment control (Kare �
     // SPEC-ui-cleanup-18.3.0 AC-003 (#335) — a blocked site shows its error page in
     // the frame (onLoad still fires); the new-tab link only appears when nothing loads.
     ['Inline overlay', "Embeds the service in an overlay panel. Some sites block embedding and show an error instead. If nothing loads, you get a link to open it in a new tab."],
-  ])('§8.1.2 — selecting "%s" shows its exact description line', async (label, copy) => {
-    const u = userEvent.setup();
-    renderModal({ service: svc({ clickAction: label === 'New tab' ? 'same_tab' : 'new_tab' }) });
-    await u.click(segment(label));
-    expect(screen.getByTestId('tile-click-action-hint')).toHaveTextContent(copy, { normalizeWhitespace: true });
-    expect(screen.getByTestId('tile-click-action-hint').textContent?.trim()).toBe(copy);
-  });
-
-  it('§8.1.2 — exactly ONE live description line; no separate caveat paragraph', async () => {
-    const u = userEvent.setup();
+  ])('§8.1.2 — "%s" carries its exact description', (label, copy) => {
     renderModal();
-    await u.click(segment('Inline overlay'));
-    expect(screen.queryByTestId('tile-click-action-caveat')).toBeNull();
-    expect(screen.getByTestId('tile-click-action-hint')).toHaveAttribute('aria-live', 'polite');
+    expect(segment(label)).toHaveAccessibleDescription(copy);
   });
 
-  it('§8.1.5 — selecting a segment is local state only: no PATCH until Save', async () => {
+  it('§8.1.5 — selecting is local state only: no PATCH until Save', async () => {
     const u = userEvent.setup();
     renderModal();
     await u.click(segment('Inline overlay'));
@@ -286,39 +277,49 @@ describe('#428 TileEditModal — click action is a three-segment control (Kare �
     expect(pressed()).toEqual(['Same tab']);
   });
 
-  it('§8.1.5 — every segment is a real button, a Tab stop, with aria-pressed', () => {
-    renderModal();
-    for (const b of within(clickActionGroup()).getAllByRole('button')) {
-      expect(b.tagName).toBe('BUTTON');
-      expect(b).toHaveAttribute('type', 'button');
-      expect(b).toHaveAttribute('aria-pressed');
-      expect(b.tabIndex).not.toBe(-1);
-    }
-  });
-
-  it('§8.1.5 — Enter and Space select the focused segment', async () => {
+  it('AC-SG03 — one Tab stop; arrows move AND select, wrapping', async () => {
     const u = userEvent.setup();
     renderModal();
-    segment('Same tab').focus();
-    await u.keyboard('{Enter}');
+    const radios = within(clickActionGroup()).getAllByRole('radio');
+    expect(radios.map((r) => r.tabIndex)).toEqual([0, -1, -1]);
+    // The dialog puts focus on Title once it has opened; start after that.
+    await waitFor(() => expect(screen.getByTestId('tile-field-title')).toHaveFocus());
+    radios[0].focus();
+    await u.keyboard('{ArrowDown}');
     expect(pressed()).toEqual(['Same tab']);
-    segment('Inline overlay').focus();
-    await u.keyboard(' ');
+    expect(segment('Same tab')).toHaveFocus();
+    await u.keyboard('{ArrowDown}{ArrowDown}');
+    expect(pressed()).toEqual(['New tab']);
+    await u.keyboard('{ArrowUp}');
     expect(pressed()).toEqual(['Inline overlay']);
   });
 
-  it("§8.1.4 — reuses ThemeControl's classes verbatim (light/dark and AA come for free)", () => {
+  it('AC-SG04 — each item states its position: aria-posinset / aria-setsize', () => {
     renderModal();
-    const g = clickActionGroup();
-    for (const c of ['inline-flex', 'items-center', 'rounded-lg', 'border', 'border-neutral-200', 'p-0.5', 'dark:border-neutral-700', 'w-full'])
-      expect(g).toHaveClass(c);
-    for (const b of within(g).getAllByRole('button')) {
-      for (const c of ['flex-1', 'min-h-[44px]', 'rounded-md', 'px-2.5', 'py-1', 'text-xs', 'font-medium', 'whitespace-nowrap'])
-        expect(b).toHaveClass(c);
+    const radios = within(clickActionGroup()).getAllByRole('radio');
+    expect(radios.map((r) => [r.getAttribute('aria-posinset'), r.getAttribute('aria-setsize')])).toEqual([
+      ['1', '3'],
+      ['2', '3'],
+      ['3', '3'],
+    ]);
+  });
+
+  it('Space selects the focused option', async () => {
+    const u = userEvent.setup();
+    renderModal();
+    await waitFor(() => expect(screen.getByTestId('tile-field-title')).toHaveFocus());
+    segment('Same tab').focus();
+    await u.keyboard(' ');
+    expect(pressed()).toEqual(['Same tab']);
+  });
+
+  it('spec §3.1 — selected recolours the whole row; the weight never changes', () => {
+    renderModal();
+    for (const r of within(clickActionGroup()).getAllByRole('radio')) {
+      // Fill, rim and text change together, on the row itself; the rim keeps its width.
+      expect(r).toHaveClass('data-[checked]:bg-primary', 'data-[checked]:border-primary', 'data-[checked]:text-primary-foreground', 'min-h-11');
+      expect(r.querySelector('[id$="-label"]')).toHaveClass('font-semibold');
     }
-    expect(segment('New tab')).toHaveClass('bg-(--accent-ui)', 'text-(--accent-ui-ink)'); // SPEC-accent-ui
-    for (const c of ['text-neutral-600', 'hover:bg-neutral-100', 'dark:text-neutral-300', 'dark:hover:bg-neutral-800'])
-      expect(segment('Same tab')).toHaveClass(c);
   });
 });
 
@@ -400,7 +401,8 @@ describe('v21 TileEditModal — dismiss & discard (AC-011)', () => {
   it('backdrop click dismisses (clean → close)', async () => {
     const u = userEvent.setup();
     const { onClose } = renderModal();
-    await u.click(screen.getByTestId('tile-edit-overlay'));
+    // R6: the scrim is the registry dialog's overlay.
+    await u.click(document.querySelector<HTMLElement>('[data-slot="dialog-overlay"]')!);
     expect(onClose).toHaveBeenCalled();
   });
 });
@@ -548,6 +550,8 @@ describe('v22 TileEditModal — icon Light/Dark tabs (AC-001..AC-013)', () => {
     renderModal();
     const light = screen.getByRole('tab', { name: 'Light Mode' });
     const dark = screen.getByRole('tab', { name: 'Dark Mode' });
+    // R6: the dialog puts focus on Title once it has opened; start after that.
+    await waitFor(() => expect(screen.getByTestId('tile-field-title')).toHaveFocus());
     light.focus();
     await u.keyboard('{ArrowRight}');
     expect(dark).toHaveAttribute('aria-selected', 'true');

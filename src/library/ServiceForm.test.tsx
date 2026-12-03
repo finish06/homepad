@@ -43,20 +43,62 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe('ServiceForm modal card style (#94)', () => {
-  it('uses the shared launcher-panel modal chrome like Library/Settings', () => {
+// SPEC-design-system-v2-migration R6 (U-4) — was the shared launcher-panel
+// chrome (#94). Add app is now the registry dialog (FormDialog): a bottom sheet
+// below 640px, a centred dialog from 640px, with the fields scrolling and the
+// footer pinned, the same shell as the tile editor.
+describe('ServiceForm is the registry dialog (#94 → R6)', () => {
+  it('a labelled modal dialog on the registry dialog, the form inside', () => {
     renderForm();
-    // The dialog surface reuses the same card classes as the Library and
-    // Settings modals (launcher-panel + library-panel) instead of a bespoke
-    // Tailwind card, so the three modals read as one family.
-    const panel = screen.getByTestId('service-form');
-    expect(panel).toHaveClass('launcher-panel');
-    expect(panel).toHaveClass('library-panel');
-    // The scrim is the shared launcher-overlay (z-60, blur), not the old z-20 one.
-    const overlay = screen.getByTestId('service-form-overlay');
-    expect(overlay).toHaveClass('launcher-overlay');
-    // Header uses the shared library title treatment.
-    expect(panel.querySelector('.library-title')).not.toBeNull();
+    const dialog = screen.getByRole('dialog', { name: 'Add app' });
+    expect(dialog).toHaveAttribute('data-slot', 'dialog-content');
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    expect(dialog).toHaveAccessibleDescription('Adds a new app to the shared library.');
+    expect(dialog).toContainElement(screen.getByTestId('service-form'));
+    // The registry overlay veils the page.
+    expect(document.querySelector('[data-slot="dialog-overlay"]')).not.toBeNull();
+  });
+
+  it('a bottom sheet below 640px, a centred dialog from 640px', () => {
+    renderForm();
+    const dialog = screen.getByRole('dialog', { name: 'Add app' });
+    expect(dialog).toHaveClass('bottom-0', 'rounded-t-xl', 'sm:top-1/2', 'sm:-translate-y-1/2', 'sm:max-w-lg');
+  });
+
+  it('only the fields scroll; the footer with Add app is pinned', () => {
+    renderForm();
+    const body = document.querySelector('[data-slot="form-dialog-body"]')!;
+    const footer = document.querySelector('[data-slot="form-dialog-footer"]')!;
+    expect(body).toHaveClass('min-h-0', 'flex-1', 'overflow-y-auto');
+    expect(footer).toHaveClass('shrink-0');
+    expect(footer).toContainElement(screen.getByTestId('form-submit'));
+    expect(screen.getByTestId('form-submit')).toHaveTextContent('Add app');
+  });
+
+  it('all seven fields, in Kare\'s order, each labelled, 16px inputs', () => {
+    renderForm(undefined, cats);
+    const order = ['Name', 'Slug', 'URL', 'Category', 'Description', 'Icon URL', 'Gatus key'];
+    const fields = order.map((l) => screen.getByLabelText(l));
+    for (let i = 1; i < fields.length; i++) {
+      expect(fields[i - 1].compareDocumentPosition(fields[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    for (const f of fields) expect(f).toHaveClass('text-base');
+  });
+
+  it('focus starts in Name', async () => {
+    renderForm();
+    await waitFor(() => expect(screen.getByTestId('field-name')).toHaveFocus());
+  });
+
+  it('Escape and the ✕ close it', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(<ServiceForm onClose={onClose} onSaved={noop} />);
+    await waitFor(() => expect(screen.getByTestId('field-name')).toHaveFocus());
+    await user.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByTestId('form-close'));
+    expect(onClose).toHaveBeenCalledTimes(2);
   });
 });
 

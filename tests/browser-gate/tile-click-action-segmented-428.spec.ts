@@ -1,22 +1,22 @@
 import { test, expect } from './fixtures';
 import { mockApi, makeStatusTiles } from './mockApi';
 
-// #428 — Kare §8.1: the click-action control is three ≥44px segments that fill the
-// field at every width. That is GEOMETRY, which jsdom cannot see: the unit suite can
-// assert `min-h-[44px]` and `flex-1` are present and still be green while the
-// segments render 32px tall or "Inline overlay" wraps to two lines. So it is measured
-// here, in a real browser, at the two widths §8.1.3 names.
+// #428 — Kare §8.1: the click action as ≥44px targets that fill the field at every
+// width. SPEC-design-system-v2-migration R6 made it a radio group (DS §2.7.4: a
+// choice with descriptions that is submitted with a form), so this measures the
+// radio rows in a real browser: their geometry (jsdom has none), the keyboard
+// model a radio group has (one Tab stop; arrows move and select), that choosing
+// moves and resizes nothing (Caleb's control rule, spec §3.1), and the contrast
+// of the selected row.
 
-// Headless Chromium draws OVERLAY scrollbars, which take no width. In a browser with
-// classic scrollbars (QA's, #518), on a real dashboard where both the page and the
-// modal body scroll, each takes 15px: the group shrinks from 303px to 273px at a 375
-// viewport. Styling ::-webkit-scrollbar makes Chromium's scrollbars classic, and
-// overflow-y:scroll reserves them even though the mocked page is short. Playwright's
+// Headless Chromium draws OVERLAY scrollbars, which take no width; a browser with
+// classic scrollbars (QA's, #518) gives each 15px. Styling ::-webkit-scrollbar makes
+// Chromium's scrollbars classic, and overflow-y:scroll reserves them; Playwright's
 // default --hide-scrollbars suppresses all of that, so this file opts out of it.
 test.use({ launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } });
 const CLASSIC_SCROLLBARS =
   '::-webkit-scrollbar{width:15px;height:15px}::-webkit-scrollbar-thumb{background:#999}' +
-  'html,.tile-edit-body{overflow-y:scroll}';
+  'html,[data-slot="form-dialog-body"]{overflow-y:scroll}';
 
 async function openTileEditor(page: import('@playwright/test').Page, width: number, height: number, classicScrollbars = false) {
   const { services, categories } = makeStatusTiles(['UP']);
@@ -27,110 +27,107 @@ async function openTileEditor(page: import('@playwright/test').Page, width: numb
   await page.getByTestId('settings-gear').click();
   await page.getByTestId('gear-edit-dashboard').click();
   await page.getByTestId('tile-edit').first().click();
-  await expect(page.getByRole('group', { name: 'Click action' })).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: 'Click action' })).toBeVisible();
+  // The dialog puts focus on Title once it has opened.
+  await expect(page.getByTestId('tile-field-title')).toBeFocused();
 }
 
-const SEGMENTS = ['tile-click-action-new_tab', 'tile-click-action-same_tab', 'tile-click-action-iframe'];
+const OPTIONS = ['tile-click-action-new_tab', 'tile-click-action-same_tab', 'tile-click-action-iframe'];
 
-// iPad portrait (the primary device), the phone width §8.1.3 calls out, and 320px —
-// the narrowest width this app supports (the #405 header guard tests it too).
-//
-// The narrow cases give the `whitespace-nowrap` assertion teeth: testing at 375 and
-// 768 alone — this file's first draft — passed with nowrap removed.
-//
-// 'phone 375, classic scrollbars' is #518: QA's browser, where the group is 273px, not
-// 303. With px-2.5 "Inline overlay" needs ~96px of a ~90px share; flex-1 alone gave it
-// the extra (82.9/83.0/101.2 on staging). min-w-0 from 375 is what holds it equal.
 for (const [label, w, h, classic] of [
   ['iPad 768', 768, 1024, false],
   ['phone 375', 375, 812, false],
   ['phone 375, classic scrollbars', 375, 812, true],
   ['smallest phone 320', 320, 640, false],
-  // The narrowest real case: classic scrollbars at the smallest supported width.
   ['smallest phone 320, classic scrollbars', 320, 640, true],
 ] as const) {
-  test(`§8.1.3/8.1.5 — segments are ≥44px tall, fill the field, and never wrap — ${label}`, async ({ page }) => {
+  test(`§8.1.3 — each option is a ≥44px row that fills the field, label on one line — ${label}`, async ({ page }) => {
     await openTileEditor(page, w, h, classic);
-    const boxes = [];
-    for (const id of SEGMENTS) boxes.push((await page.getByTestId(id).boundingBox())!);
-
-    for (const b of boxes) expect(b.height, `segment height ${b.height}`).toBeGreaterThanOrEqual(44);
-
-    // Equal widths hold from 375 up — the widths §8.1.3 sizes for (~108px a segment).
-    // At 320 each equal share is ~79px and "Inline overlay" needs ~96px; with nowrap,
-    // flex-1 cannot shrink it below that, so it takes 96 and the others ~72. Readable
-    // on one line beats equal on two — nowrap wins there, and the PR flags it to Kare.
-    const widths = boxes.map((b) => b.width);
-    if (w >= 375) expect(Math.max(...widths) - Math.min(...widths), `widths ${widths}`).toBeLessThanOrEqual(1.5);
-
-    // §8.1.3: white-space: nowrap so "Inline overlay" never wraps mid-word. Measured
-    // as the label's own line count, not inferred from the class.
-    const lines = await page.getByTestId('tile-click-action-iframe').evaluate((el) => {
-      const r = document.createRange(); r.selectNodeContents(el);
-      return new Set(Array.from(r.getClientRects()).map((x) => Math.round(x.top))).size;
-    });
-    expect(lines, '"Inline overlay" must sit on one line').toBe(1);
-    // And the label must not be clipped by its own segment.
-    const fits = await page.getByTestId('tile-click-action-iframe').evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
-    expect(fits, '"Inline overlay" overflows its segment').toBe(true);
-
-    // The control spans the field column (flex-1 ×3 inside w-full).
-    const group = (await page.getByRole('group', { name: 'Click action' }).boundingBox())!;
-    const sum = widths.reduce((a, b) => a + b, 0);
-    expect(group.width - sum, 'segments should fill the group (only the 2px border/padding left)').toBeLessThanOrEqual(8);
-    // ...and never pushes past the viewport, which an unshrinkable label could do.
-    expect(group.x + group.width, 'group overflows the viewport').toBeLessThanOrEqual(w);
+    const group = (await page.getByRole('radiogroup', { name: 'Click action' }).boundingBox())!;
+    for (const id of OPTIONS) {
+      const row = page.getByTestId(id);
+      const b = (await row.boundingBox())!;
+      expect(b.height, `${id} height ${b.height}`).toBeGreaterThanOrEqual(44);
+      expect(Math.abs(b.width - group.width), `${id} fills the field`).toBeLessThanOrEqual(1);
+      // The label never wraps or overflows (the description may wrap).
+      const title = row.locator('[id$="-label"]');
+      const t = await title.evaluate((el) => ({ lines: Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)), over: el.scrollWidth > el.clientWidth }));
+      expect(t, id).toEqual({ lines: 1, over: false });
+    }
+    // Nothing leaves the viewport sideways.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(w);
   });
 }
 
-test('§8.1.5 — Tab walks the three segments in order; Enter selects without saving', async ({ page }) => {
+test('AC-SG03 — one Tab stop, arrows select without saving, Space selects', async ({ page }) => {
   let patched = 0;
   await page.route('**/api/services/**', (route) => {
     if (route.request().method() === 'PATCH') patched += 1;
     return route.fallback();
   });
   await openTileEditor(page, 768, 1024);
-  await page.getByTestId(SEGMENTS[0]).focus();
+  const checked = () =>
+    page.locator('[data-slot="radio-group-item"][aria-checked="true"]').getAttribute('data-testid');
+  await page.getByTestId(OPTIONS[0]).focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByTestId(OPTIONS[1])).toBeFocused();
+  expect(await checked()).toBe(OPTIONS[1]);
+  await page.keyboard.press('ArrowDown');
+  expect(await checked()).toBe(OPTIONS[2]);
+  await expect(page.getByTestId('tile-signin-switch')).toBeVisible();
+  await page.keyboard.press('ArrowDown'); // wraps
+  expect(await checked()).toBe(OPTIONS[0]);
+  // One Tab stop: Tab leaves the group for the next field.
   await page.keyboard.press('Tab');
-  await expect(page.getByTestId(SEGMENTS[1])).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(page.getByTestId(SEGMENTS[2])).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(page.getByTestId(SEGMENTS[2])).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('tile-click-action-hint')).toContainText('Some sites block embedding');
-  expect(patched, 'selecting a segment must not PATCH — only Save does').toBe(0);
+  await expect(page.getByTestId('tile-field-category')).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.getByTestId(OPTIONS[0])).toBeFocused();
+  expect(patched, 'choosing must not PATCH — only Save does').toBe(0);
 });
 
-test('§8.1.4 — the active segment is white on indigo (≥4.5:1), in light and dark', async ({ page }) => {
+test('spec §3.1 — choosing an option moves and resizes nothing', async ({ page }) => {
+  await openTileEditor(page, 768, 1024);
+  const boxes = () =>
+    Promise.all(OPTIONS.slice(0, 2).map(async (id) => (await page.getByTestId(id).boundingBox())!));
+  const before = await boxes();
+  await page.getByTestId(OPTIONS[1]).click();
+  await expect(page.getByTestId(OPTIONS[1])).toHaveAttribute('aria-checked', 'true');
+  expect(await boxes()).toEqual(before);
+});
+
+test('the selected row and its text pass contrast, in light and dark', async ({ page }) => {
   await openTileEditor(page, 768, 1024);
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
-    // Read once the theme has switched and the segment's colour transition has
-    // finished; a read mid-fade measured grey on indigo under load (#867).
-    await expect(page.locator('html')).toHaveClass(scheme === 'dark' ? /\bdark\b/ : /^(?!.*\bdark\b)/);
-    // Design system colours compute as oklch(); read both through a 1px canvas
-    // as rgb() (SPEC-design-system-v2-migration R2).
-    const [fg, bg] = await page.getByTestId(SEGMENTS[0]).evaluate(async (el) => {
+    await page.evaluate(async (d) => {
+      document.documentElement.classList.toggle('dark', d);
+      // The rows fade their colours (--duration-fast): measure once settled.
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-      await Promise.all(el.getAnimations().map((a) => a.finished.catch(() => undefined)));
-      const s = getComputedStyle(el);
+      await Promise.all(document.getAnimations().filter((a) => a instanceof CSSTransition).map((a) => a.finished.catch(() => undefined)));
+    }, scheme === 'dark');
+    const r = await page.getByTestId(OPTIONS[0]).evaluate((row) => {
       const rgb = (c: string) => {
         const x = document.createElement('canvas').getContext('2d')!;
         x.fillStyle = c;
         x.fillRect(0, 0, 1, 1);
         const d = x.getImageData(0, 0, 1, 1).data;
-        return `rgb(${d[0]}, ${d[1]}, ${d[2]})`;
+        return [d[0], d[1], d[2]];
       };
-      return [rgb(s.color), rgb(s.backgroundColor)];
+      const lum = ([r, g, b]: number[]) =>
+        [r, g, b].map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
+      const ratio = (a: number[], b: number[]) => {
+        const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+        return (x + 0.05) / (y + 0.05);
+      };
+      const bg = rgb(getComputedStyle(row).backgroundColor);
+      const title = rgb(getComputedStyle(row.querySelector('[id$="-label"]')!).color);
+      const desc = rgb(getComputedStyle(row.querySelector('[id$="-desc"]')!).color);
+      // The selected fill against the dialog surface it sits on (1.4.11).
+      const surface = rgb(getComputedStyle(row.closest('[data-slot="dialog-content"]')!).backgroundColor);
+      return { title: ratio(title, bg), desc: ratio(desc, bg), ring: ratio(bg, surface) };
     });
-    const lum = (c: string) => {
-      const [r, g, b] = c.match(/\d+(\.\d+)?/g)!.slice(0, 3).map(Number).map((v) => {
-        const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
-      });
-      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    };
-    const [L1, L2] = [lum(fg), lum(bg)].sort((a, b) => b - a);
-    const ratio = (L1 + 0.05) / (L2 + 0.05);
-    expect(ratio, `${scheme}: ${fg} on ${bg} = ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5);
+    expect(r.title, `${scheme} label`).toBeGreaterThanOrEqual(4.5);
+    expect(r.desc, `${scheme} description`).toBeGreaterThanOrEqual(4.5);
+    expect(r.ring, `${scheme} selected fill on the dialog`).toBeGreaterThanOrEqual(3);
   }
 });

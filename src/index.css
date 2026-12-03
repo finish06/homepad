@@ -1916,44 +1916,6 @@
     background: rgba(255, 255, 255, 0.05);
   }
 
-  /* #94 — admin Add/Edit-app form. Rides the shared launcher/library modal
-     chrome (overlay scrim, panel surface, header) so it matches the App
-     Library and Settings dialogs; only the form body/footer are scoped here,
-     reusing the settings input/button tokens (dark variants included). */
-  .service-form-body {
-    overflow-y: auto;
-    padding: 4px 16px 8px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-  .service-form-field {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    font-size: 13px;
-    font-weight: 600;
-    color: #475069;
-  }
-  .dark .service-form-field {
-    color: #aab2c5;
-  }
-  .service-form-field .settings-input {
-    flex: none;
-    width: 100%;
-    font-size: 14px;
-    padding: 8px 10px;
-  }
-  .service-form-actions {
-    display: flex;
-    gap: 8px;
-    padding: 8px 16px 16px;
-  }
-  .service-form-submit {
-    flex: 1;
-    min-height: 38px;
-  }
-
   /* SPEC-kid-accounts UX §5 — the kid shell: "◉ Maya ▾" as the menu trigger,
      the dot in the menu identity, and the empty state. */
   .kid-empty {
@@ -3910,35 +3872,295 @@
      auto-fill track already wraps 190px tiles natively at 768 (§6.7). */
 
   /* ============================================================
-     v21 — Tile Edit Modal (spec §8.2–8.6, Kare; every value measured @ iPad 768
-     light+dark). Scrim + centered card, sticky header/footer with only the field
-     region scrolling so Save is always reachable. Every input/button ≥44px
-     (§8.6). Three forced dark-mode token decisions were baked in; only 3 still applies:
-       1. (superseded by SPEC-accent-ui) the primary CTA is --accent-ui with
-          --accent-ui-ink; ink >=4.5:1 for every accent and mode is tested.
-       2. (superseded by SPEC-accent-ui) the accent (ghost label, tab, focus
-          ring, edit ring, pencil) is --accent-ui, which is mode-aware.
-       3. control border is theme-aware #8c8c8c light / #808080 dark (never the
-          2.52:1 neutral-400 #a3a3a3).
+     v21 — Tile Edit Modal (spec §8.2–8.6, Kare). SPEC-design-system-v2-migration
+     R6: the dialog shell, its header, footer, buttons and its own fields are
+     registry components (FormDialog, Button, Field, Input); what is left here
+     is the icon panel and the field classes the widget editor inside the dialog
+     still uses (WidgetSection), on v2 tokens so they read as the same form.
      ============================================================ */
-  .tile-edit-overlay {
-    position: fixed;
+  .tile-edit-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .tile-edit-label {
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 500;
+    color: var(--foreground);
+  }
+  /* The registry `input`, for the widget editor's fields (WidgetSection):
+     16px text (no iOS focus zoom), the --input boundary (3:1, DS §2.1.2),
+     36px on a fine pointer and 44px on a coarse one, the theme-base ring. */
+  .tile-edit-input {
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 36px;
+    padding: 6px 12px;
+    font-size: 16px;
+    line-height: 24px;
+    color: var(--foreground);
+    background: var(--card);
+    border: 1px solid var(--input);
+    border-radius: var(--radius-md);
+  }
+  @media (pointer: coarse) {
+    .tile-edit-input {
+      min-height: 44px;
+    }
+  }
+  .tile-edit-input::placeholder {
+    color: var(--muted-foreground);
+    opacity: 1; /* Firefox lowers placeholder opacity by default */
+  }
+  .tile-edit-help {
+    margin: 0;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--muted-foreground);
+  }
+  /* Icon compound panel (§8.3). */
+  .tile-icon-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+  }
+  /* v22 §8.1 — the Light / Dark tablist, drawn as a segment (still a WAI-ARIA
+     tablist). Spec §3.1: the selected tab's whole box recolours (the --primary
+     fill and its foreground), on a --muted track; the weight never changes and
+     there is no border to add, so selecting moves nothing (DS AC-SG05). */
+  .tile-icon-tabs {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    background: var(--muted);
+    border-radius: var(--radius-lg);
+  }
+  .tile-icon-tab {
+    flex: 1 1 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 36px;
+    padding: 0 12px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--muted-foreground);
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  @media (pointer: coarse) {
+    .tile-icon-tab {
+      min-height: 44px;
+    }
+  }
+  .tile-icon-tab.is-active {
+    background: var(--primary);
+    color: var(--primary-foreground);
+  }
+  /* Leading dot — a filled secondary cue in the tab's own colour. */
+  .tile-icon-tab-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: currentColor;
+    flex: none;
+  }
+  .tile-icon-tabpanel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  /* §8.3 state 2 — inheriting a fallback: render it at reduced emphasis. */
+  .tile-icon-preview.is-inherited img {
+    opacity: 0.7;
+  }
+  .tile-icon-inherit {
+    margin: 0;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--muted-foreground);
+  }
+  /* §8.3 state 3 — explicit empty state: a dashed box + "No icon set". */
+  .tile-icon-preview.is-empty {
+    flex-direction: column;
+    gap: 4px;
+    border-style: dashed;
+    background: transparent;
+  }
+  .tile-icon-empty-glyph {
+    font-size: 20px;
+    line-height: 1;
+    color: var(--muted-foreground);
+  }
+  .tile-icon-empty-label {
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 600;
+    text-align: center;
+    color: var(--muted-foreground);
+  }
+  .tile-icon-empty-hint {
+    margin: 0;
+  }
+  /* §8.4 — the shared URL fallback, set OUTSIDE the tabpanel by a full-width
+     divider so it visibly applies to both modes, not to the active tab. */
+  .tile-icon-url-field {
+    border-top: 1px solid var(--border);
+    padding-top: 16px;
+  }
+  .tile-icon-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .tile-icon-preview {
+    position: relative;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 64px; /* exceeds the ≥48 floor (§8.3) */
+    height: 64px;
+    border-radius: var(--radius-lg);
+    background: var(--muted);
+    border: 1px solid var(--input); /* definition ring, 3:1 (DS --input) */
+    overflow: hidden;
+  }
+  .tile-icon-preview img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .tile-icon-preview.is-busy img {
+    opacity: 0.35;
+  }
+  .tile-icon-spinner {
+    position: absolute;
     inset: 0;
-    z-index: 60;
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 16px;
-    background: rgba(0, 0, 0, 0.5); /* scrim token */
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--foreground);
+    background: color-mix(in oklch, var(--background) 80%, transparent);
+    text-align: center;
   }
-  @media (prefers-reduced-motion: no-preference) {
-    .tile-edit-overlay {
-      animation: tile-edit-scrim 160ms ease-out;
-    }
-    .tile-edit-modal {
-      animation: tile-edit-rise 160ms ease-out;
+  .tile-icon-controls {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    flex: 1 1 auto;
+    min-width: 140px;
+  }
+  .tile-icon-remove-confirm {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  /* The widget editor's buttons (WidgetSection), drawn like the registry
+     `button` secondary / ghost; 36px fine, 44px coarse. Disabled is --muted,
+     never opacity (DS AC-C03). */
+  .tile-edit-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 36px;
+    padding: 0 16px;
+    font-size: 14px;
+    font-weight: 500;
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .tile-edit-btn-secondary {
+    background: var(--secondary);
+    color: var(--secondary-foreground);
+  }
+  .tile-edit-btn:disabled {
+    background: var(--muted);
+    color: var(--muted-foreground);
+    cursor: not-allowed;
+  }
+  .tile-edit-btn-text {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    padding: 0 8px;
+    font-size: 14px;
+    font-weight: 500;
+    background: transparent;
+    border: none;
+    border-radius: var(--radius-md);
+    color: var(--foreground);
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .tile-edit-btn-text:hover {
+    background: var(--v-hover); /* v2 --accent, the neutral hover fill */
+  }
+  .tile-edit-btn-text.is-danger {
+    color: var(--danger-text);
+  }
+  .tile-edit-btn-text.is-danger:hover {
+    background: var(--danger-subtle);
+    color: var(--danger-subtle-foreground);
+  }
+  .tile-edit-btn-text:disabled {
+    color: var(--muted-foreground);
+    cursor: not-allowed;
+  }
+  @media (pointer: coarse) {
+    .tile-edit-btn,
+    .tile-edit-btn-text {
+      min-height: 44px;
     }
   }
+  .tile-edit-icon-error,
+  .tile-edit-error {
+    margin: 0;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--danger-text);
+  }
+  @media (max-width: 640px) {
+    /* Guardrail AC-G1 (unchanged behavior) — below 640px boxes stack full-width.
+       The Phase-1 grow model sets an explicit flex-basis (--floor), which wins over
+       `width`, so the basis itself is reset to 100% here (not just `width`) to force
+       the full-width stack; the 2-column tile shrink is untouched. */
+    .app-grid-box {
+      flex: 1 1 100%;
+      max-width: 100%;
+    }
+    .app-grid-tools {
+      grid-template-columns: repeat(2, minmax(0, 190px));
+    }
+  }
+
+  /* ============================================================
+     v23 — IframeOverlay (SPEC-tile-click-action §5.4-5.5). Same scrim + centered
+     panel + sticky ✕ header as the tile-edit modal family, but a "host" container
+     for an embedded service: the panel fills ≥90% of the viewport so the embed
+     gets maximum real estate, and goes edge-to-edge below 640px. Kare §8 was not
+     yet recorded when this was built, so values follow the launcher/tile-edit
+     tokens already in this layer; a Kare pass can retune spacing/opacity without
+     touching the component contract.
+     ============================================================ */
+  /* The overlay's enter motion (the tile-edit modal it was copied from is the
+     registry dialog since R6, so the keyframes live here now). */
   @keyframes tile-edit-scrim {
     from {
       opacity: 0;
@@ -3957,511 +4179,6 @@
       transform: none;
     }
   }
-  .tile-edit-modal {
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    max-width: 480px;
-    max-height: 90vh;
-    background: #ffffff;
-    color: #171717;
-    border-radius: 16px;
-    box-shadow: 0 24px 60px -12px rgba(16, 24, 40, 0.35), 0 0 0 1px rgba(16, 24, 40, 0.05);
-    overflow: hidden;
-  }
-  .dark .tile-edit-modal {
-    background: #1c1c1e;
-    color: #f5f5f5;
-    box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.06);
-  }
-  /* Sticky header (title + scope subtitle + ✕) — never scrolls away. */
-  .tile-edit-header {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 20px 20px 12px;
-    background: inherit;
-  }
-  .tile-edit-title-h {
-    margin: 0;
-    font-size: 20px;
-    font-weight: 600;
-    line-height: 1.2;
-    color: #171717;
-  }
-  .dark .tile-edit-title-h {
-    color: #f5f5f5;
-  }
-  .tile-edit-subtitle {
-    margin: 2px 0 0;
-    font-size: 14px;
-    line-height: 1.3;
-    color: #616161; /* secondary — 4.74:1 on white */
-  }
-  .dark .tile-edit-subtitle {
-    color: #b3b3b3; /* 6.75:1 on #1c1c1e */
-  }
-  .tile-edit-close {
-    flex: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    border: none;
-    border-radius: 10px;
-    background: transparent;
-    color: #404040; /* label token — 10.37:1 */
-    font-size: 18px;
-    line-height: 1;
-    cursor: pointer;
-    touch-action: manipulation;
-  }
-  .dark .tile-edit-close {
-    color: #e5e5e5; /* 13.51:1 */
-  }
-  .tile-edit-close:hover {
-    background: rgba(15, 23, 42, 0.06);
-  }
-  .dark .tile-edit-close:hover {
-    background: rgba(255, 255, 255, 0.08);
-  }
-  .tile-edit-close:focus-visible {
-    outline: 2px solid var(--accent-ui);
-    outline-offset: 2px;
-  }
-  /* Only the field region scrolls (§8.2). */
-  .tile-edit-body {
-    flex: 1 1 auto;
-    overflow-y: auto;
-    padding: 8px 20px 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
-  .tile-edit-field {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-  .tile-edit-label {
-    font-size: 14px;
-    font-weight: 600;
-    color: #404040; /* 10.37:1 */
-  }
-  .dark .tile-edit-label {
-    color: #e5e5e5; /* 13.51:1 */
-  }
-  .tile-edit-input {
-    width: 100%;
-    box-sizing: border-box;
-    min-height: 44px; /* §8.6 — fixes the DS §3.3 38px input miss */
-    padding: 10px 12px;
-    font-size: 15px;
-    color: #171717;
-    background: #ffffff;
-    border: 1px solid #8c8c8c; /* control-border light — 3.36:1 */
-    border-radius: 8px;
-  }
-  .dark .tile-edit-input {
-    color: #f5f5f5;
-    background: #141416;
-    border-color: #808080; /* control-border dark — 4.31:1 */
-  }
-  .tile-edit-input:focus-visible {
-    outline: 2px solid var(--accent-ui);
-    outline-offset: 1px;
-    border-color: var(--accent-ui);
-  }
-  /* v25 §8.4 — the UA-default placeholder (~3.4:1) misses AA; pin the modal input
-     token so the new Gatus-key placeholder AND the pre-existing URL-fallback
-     placeholder both clear 4.5:1. Documented modal-input token evolution. */
-  .tile-edit-input::placeholder {
-    color: #525252; /* 7.81:1 on #fff */
-    opacity: 1; /* Firefox lowers placeholder opacity by default */
-  }
-  .dark .tile-edit-input::placeholder {
-    color: #a3a3a3; /* ≥4.5:1 on #141416 */
-  }
-  .tile-edit-textarea {
-    min-height: 76px; /* §8.6 — the one multi-line field */
-    resize: vertical;
-    font-family: inherit;
-    line-height: 1.4;
-  }
-  .tile-edit-help {
-    margin: 2px 0 0;
-    font-size: 13px;
-    line-height: 1.35;
-    color: #525252; /* helper — 7.81:1 */
-  }
-  .dark .tile-edit-help {
-    color: #d4d4d4; /* 11.48:1 */
-  }
-  /* Icon compound panel (§8.3). */
-  .tile-icon-panel {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    padding: 14px;
-    border: 1px solid rgba(15, 23, 42, 0.1);
-    border-radius: 12px;
-  }
-  .dark .tile-icon-panel {
-    border-color: rgba(255, 255, 255, 0.12);
-  }
-  /* v22 §8.1 — segmented control (a WAI-ARIA tablist styled as a segment). The
-     `--seg-track` well holds two equal 50% segments; the active one is a raised
-     thumb with an accent border + accent label (the ≥3:1 indicator per §6.4),
-     never color alone. Both segments carry a 1.5px transparent border so the
-     active↔inactive swap causes zero layout shift. */
-  .tile-icon-tabs {
-    display: flex;
-    gap: 4px;
-    padding: 4px;
-    background: #e5e5e5; /* --seg-track light */
-    border-radius: 12px;
-  }
-  .dark .tile-icon-tabs {
-    background: #101012; /* --seg-track dark */
-  }
-  .tile-icon-tab {
-    flex: 1 1 0;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: 48px; /* §8.8 — 179×48 each on the iPad-768 panel */
-    padding: 0 12px;
-    font-size: 15px;
-    font-weight: 500;
-    color: #525252; /* inactive: helper — 6.20:1 */
-    background: transparent;
-    border: 1.5px solid transparent; /* zero-shift placeholder */
-    border-radius: 9px;
-    cursor: pointer;
-    touch-action: manipulation;
-  }
-  .dark .tile-icon-tab {
-    color: #d4d4d4; /* inactive: helper — 12.82:1 */
-  }
-  .tile-icon-tab.is-active {
-    background: #ffffff; /* raised thumb (elevation cue only) */
-    color: var(--link); /* R2: text and glyphs read --link (>=4.5:1 on every ground, DS §2.1.2); --accent-ui is for rings and fills */
-    font-weight: 600;
-    border-color: var(--accent-ui); /* accent indicator — SPEC-accent-ui, >=3:1 */
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
-  }
-  .dark .tile-icon-tab.is-active {
-    background: #26262a;
-  }
-  .tile-icon-tab:focus-visible {
-    outline: 2px solid var(--accent-ui);
-    outline-offset: 2px;
-  }
-  /* Leading status dot — a filled secondary cue; dimmed when inactive. */
-  .tile-icon-tab-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: currentColor;
-    opacity: 0.4;
-    flex: none;
-  }
-  .tile-icon-tab.is-active .tile-icon-tab-dot {
-    opacity: 1;
-  }
-  .tile-icon-tabpanel {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-  /* §8.3 state 2 — inheriting a fallback: render it at reduced emphasis. */
-  .tile-icon-preview.is-inherited img {
-    opacity: 0.7;
-  }
-  .tile-icon-inherit {
-    margin: 0;
-    font-size: 13px;
-    line-height: 1.35;
-    color: #666666; /* secondary — 5.74:1 (≥4.5) */
-  }
-  .dark .tile-icon-inherit {
-    color: #a3a3a3; /* secondary — 6.75:1 */
-  }
-  /* §8.3 state 3 — explicit empty state: a dashed box + "No icon set". */
-  .tile-icon-preview.is-empty {
-    flex-direction: column;
-    gap: 3px;
-    border-style: dashed;
-    border-width: 1.5px; /* dashed border — 3.36:1 light / 4.31:1 dark */
-    background: transparent;
-  }
-  .tile-icon-empty-glyph {
-    font-size: 20px;
-    line-height: 1;
-    color: #8c8c8c;
-  }
-  .dark .tile-icon-empty-glyph {
-    color: #808080;
-  }
-  .tile-icon-empty-label {
-    font-size: 11px;
-    font-weight: 600;
-    color: #525252; /* helper — 7.81:1 */
-  }
-  .dark .tile-icon-empty-label {
-    color: #d4d4d4; /* 11.48:1 */
-  }
-  .tile-icon-empty-hint {
-    margin: 0;
-  }
-  /* §8.4 — the shared URL fallback, set OUTSIDE the tabpanel by a full-width
-     divider so it visibly applies to both modes, not to the active tab. */
-  .tile-icon-url-field {
-    border-top: 1px solid rgba(15, 23, 42, 0.1);
-    padding-top: 16px;
-  }
-  .dark .tile-icon-url-field {
-    border-top-color: rgba(255, 255, 255, 0.12);
-  }
-  .tile-icon-url-labelrow {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  /* Scope badge — a lightweight accent-outline pill making the shared scope
-     legible at a glance (§8.4). */
-  .tile-icon-scope-pill {
-    display: inline-flex;
-    align-items: center;
-    padding: 1px 8px;
-    font-size: 11px;
-    font-weight: 600;
-    line-height: 1.5;
-    color: var(--link); /* R2: text and glyphs read --link (>=4.5:1 on every ground, DS §2.1.2); --accent-ui is for rings and fills */
-    border: 1px solid var(--accent-ui);
-    border-radius: 999px;
-  }
-  .tile-icon-row {
-    display: flex;
-    align-items: flex-start;
-    gap: 14px;
-    flex-wrap: wrap;
-  }
-  .tile-icon-preview {
-    position: relative;
-    flex: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 64px; /* exceeds the ≥48 floor (§8.3) */
-    height: 64px;
-    border-radius: 12px;
-    background: #f5f5f5; /* preview-bg light */
-    border: 1px solid #8c8c8c; /* definition ring — 3.08:1 */
-    overflow: hidden;
-  }
-  .dark .tile-icon-preview {
-    background: #2a2a2c; /* preview-bg dark */
-    border-color: #808080; /* 3.63:1 */
-  }
-  .tile-icon-preview img {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-  }
-  .tile-icon-preview.is-busy img {
-    opacity: 0.35;
-  }
-  .tile-icon-spinner {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 10px;
-    font-weight: 600;
-    color: #ffffff;
-    background: rgba(0, 0, 0, 0.35);
-    text-align: center;
-  }
-  .tile-icon-controls {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    flex: 1 1 auto;
-    min-width: 140px;
-  }
-  .tile-icon-url-field {
-    width: 100%;
-  }
-  .tile-icon-remove-confirm {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-  }
-  /* Buttons — all ≥44 (§8.6, fixing the DS §3.2 36px miss). */
-  .tile-edit-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 44px;
-    padding: 0 16px;
-    font-size: 14px;
-    font-weight: 600;
-    border: 1px solid transparent;
-    border-radius: 8px;
-    cursor: pointer;
-    touch-action: manipulation;
-  }
-  .tile-edit-btn:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
-  .tile-edit-btn:focus-visible {
-    outline: 2px solid var(--accent-ui);
-    outline-offset: 2px;
-  }
-  .tile-edit-btn-primary {
-    /* SPEC-accent-ui — ink >=4.5:1 on the fill for every accent, both modes
-       (supersedes decision 1: dark now lightens the fill and darkens the ink). */
-    background: var(--accent-ui);
-    color: var(--accent-ui-ink);
-  }
-  .tile-edit-btn-primary:hover:not(:disabled) {
-    background: var(--accent-ui-hover);
-  }
-  .tile-edit-btn-secondary {
-    background: #f0f0f0;
-    color: #171717; /* 16.44:1 */
-  }
-  .dark .tile-edit-btn-secondary {
-    background: #2f2f31;
-    color: #f5f5f5; /* 13.14:1 */
-  }
-  .tile-edit-btn-ghost {
-    background: transparent;
-    color: var(--link); /* R2: text and glyphs read --link (>=4.5:1 on every ground, DS §2.1.2); --accent-ui is for rings and fills */
-    border-color: #8c8c8c;
-  }
-  .dark .tile-edit-btn-ghost {
-    border-color: #808080;
-  }
-  .tile-edit-btn-danger-outline {
-    background: transparent;
-    color: #b42318; /* danger — 6.47:1 */
-    border-color: #b42318;
-  }
-  .dark .tile-edit-btn-danger-outline {
-    color: #f87171; /* 6.15:1 */
-    border-color: #f87171;
-  }
-  /* Low-emphasis text buttons (Remove / Keep). */
-  .tile-edit-btn-text {
-    align-self: flex-start;
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    padding: 0 4px;
-    font-size: 14px;
-    font-weight: 600;
-    background: transparent;
-    border: none;
-    color: #525252;
-    cursor: pointer;
-    touch-action: manipulation;
-  }
-  .tile-edit-btn-text.is-danger {
-    color: #b42318; /* 6.47:1 */
-  }
-  .dark .tile-edit-btn-text {
-    color: #d4d4d4;
-  }
-  .dark .tile-edit-btn-text.is-danger {
-    color: #f87171; /* 6.15:1 */
-  }
-  .tile-edit-btn-text:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
-  .tile-edit-icon-error,
-  .tile-edit-error {
-    margin: 0;
-    font-size: 13px;
-    font-weight: 500;
-    color: #b42318; /* danger — ≥4.5:1 both themes */
-  }
-  .dark .tile-edit-icon-error,
-  .dark .tile-edit-error {
-    color: #f87171;
-  }
-  /* Sticky action bar (§8.2) — always reachable; morphs into the discard strip. */
-  .tile-edit-actions {
-    position: sticky;
-    bottom: 0;
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 12px;
-    padding: 12px 20px 16px;
-    background: inherit;
-    border-top: 1px solid rgba(15, 23, 42, 0.08);
-  }
-  .dark .tile-edit-actions {
-    border-top-color: rgba(255, 255, 255, 0.08);
-  }
-  .tile-edit-discard {
-    justify-content: space-between;
-  }
-  .tile-edit-discard-text {
-    font-size: 14px;
-    font-weight: 600;
-    color: #171717;
-  }
-  .dark .tile-edit-discard-text {
-    color: #f5f5f5;
-  }
-  @media (max-width: 640px) {
-    /* Guardrail AC-G1 (unchanged behavior) — below 640px boxes stack full-width.
-       The Phase-1 grow model sets an explicit flex-basis (--floor), which wins over
-       `width`, so the basis itself is reset to 100% here (not just `width`) to force
-       the full-width stack; the 2-column tile shrink is untouched. */
-    .app-grid-box {
-      flex: 1 1 100%;
-      max-width: 100%;
-    }
-    .app-grid-tools {
-      grid-template-columns: repeat(2, minmax(0, 190px));
-    }
-  }
-
-  /* v23 §4.2 — the Inline-overlay embed caveat under the click-action selector.
-     A touch stronger than a plain help line so the "some sites block embedding"
-     honesty is not missed, without shouting like an error. */
-  /* #428 — Kare §8.1.3: control → description is 8px, against the form's usual 2px
-     help margin. The colour stays the form's help colour (#525252, 7.81:1) rather
-     than §8.1.3's annotated #475069, so this line matches the help text around it;
-     flagged to Kare. The separate italic caveat rule that lived here is gone — the
-     caveat is now part of the Inline overlay description. */
-  .tile-click-action-hint {
-    margin-top: 8px;
-  }
-
-  /* ============================================================
-     v23 — IframeOverlay (SPEC-tile-click-action §5.4-5.5). Same scrim + centered
-     panel + sticky ✕ header as the tile-edit modal family, but a "host" container
-     for an embedded service: the panel fills ≥90% of the viewport so the embed
-     gets maximum real estate, and goes edge-to-edge below 640px. Kare §8 was not
-     yet recorded when this was built, so values follow the launcher/tile-edit
-     tokens already in this layer; a Kare pass can retune spacing/opacity without
-     touching the component contract.
-     ============================================================ */
   .iframe-overlay {
     position: fixed;
     inset: 0;

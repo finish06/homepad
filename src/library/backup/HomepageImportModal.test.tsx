@@ -125,7 +125,9 @@ describe('Homepage — step 1, Add files (UX §4.1, AC-019)', () => {
     const box = servicesBox() as HTMLTextAreaElement;
     expect(box).toHaveAttribute('aria-invalid', 'true');
     expect(box.getAttribute('aria-describedby')).toBe(err.id);
-    expect(box).toHaveFocus();
+    // The focus move follows the async preview; React 19 can commit it after
+    // the error text appears (seen under a loaded full run).
+    await waitFor(() => expect(box).toHaveFocus());
     expect(box.value.slice(box.selectionStart, box.selectionEnd)).toBe('  web:');
     // TC-010 — Preview stays enabled for another try.
     expect(screen.getByRole('button', { name: 'Preview' })).toBeEnabled();
@@ -372,6 +374,21 @@ describe('Homepage — Copy without the Clipboard API (#584, #587)', () => {
     // The helper's own field is gone, and focus is back on Copy.
     expect(screen.getAllByRole('textbox', { name: 'Gatus endpoints' })).toHaveLength(1);
     expect(copy).toHaveFocus();
+  });
+
+  // #874 review: a copy outcome belongs to the visit to a step, so coming
+  // back to step 2 after Back starts clean (no hint, nothing selected).
+  it('coming back to step 2 after Back does not bring an old copy outcome back', async () => {
+    setup();
+    await toPreview(importPlan());
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+    });
+    await waitFor(() => expect(screen.getByTestId('copy-status')).toHaveTextContent('Press Ctrl+C to copy.'), { timeout: 5000 });
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    await screen.findByRole('heading', { name: 'Import from Homepage, step 2 of 3' });
+    expect(screen.getByTestId('copy-status')).toHaveTextContent('');
   });
 
   it('step 2: where nothing can copy, selects the snippet and says how', async () => {

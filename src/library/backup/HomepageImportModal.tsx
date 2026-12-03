@@ -75,12 +75,23 @@ export default function HomepageImportModal({ onClose, onApplied }: { onClose: (
   const [discarding, setDiscarding] = useState(false);
   // Copy: 'copied' reads "Copied" for 2 seconds; 'manual' means nothing could
   // copy (plain http), so the snippet is selected with how to copy it (#584).
-  const [copy, setCopy] = useState<CopyState>('idle');
+  // The copy state belongs to the visit to a step it was set on: every step
+  // change is a new visit, so a step starts at 'idle' in the same render (not
+  // one effect later, which undid a press in between: #872 CI), and coming
+  // back to a step later doesn't bring an old 'manual' or 'copied' back
+  // (#874 review).
+  const [visit, setVisit] = useState(0);
+  const goTo = (s: Step) => {
+    setStep(s);
+    setVisit((v) => v + 1);
+  };
+  const [copyAt, setCopyAt] = useState<{ visit: number; state: CopyState }>({ visit: 0, state: 'idle' });
+  const copy: CopyState = copyAt.visit === visit ? copyAt.state : 'idle';
+  const setCopy = (state: CopyState) => setCopyAt({ visit, state });
   const pendingSelect = useRef<FieldError | null>(null);
 
   useEffect(() => {
     headingRef.current?.focus();
-    setCopy('idle');
   }, [step]);
 
   // After a parse error renders (and an optional file has opened), select the line.
@@ -96,7 +107,7 @@ export default function HomepageImportModal({ onClose, onApplied }: { onClose: (
 
   useEffect(() => {
     if (copy !== 'copied') return;
-    const t = setTimeout(() => setCopy('idle'), 2000);
+    const t = setTimeout(() => setCopyAt((c) => ({ ...c, state: 'idle' })), 2000);
     return () => clearTimeout(t);
   }, [copy]);
 
@@ -139,7 +150,7 @@ export default function HomepageImportModal({ onClose, onApplied }: { onClose: (
       setPlan(p);
       setStale(false);
       setFailed(null);
-      setStep(2);
+      goTo(2);
     } catch (e) {
       showError(e);
     } finally {
@@ -154,7 +165,7 @@ export default function HomepageImportModal({ onClose, onApplied }: { onClose: (
     try {
       const r = await applyHomepageImport(texts(), plan.planHash);
       setResult(r);
-      setStep(3);
+      goTo(3);
       onApplied?.();
     } catch (e) {
       if (e instanceof TransferError && e.code === 'plan_changed') {
@@ -301,7 +312,7 @@ export default function HomepageImportModal({ onClose, onApplied }: { onClose: (
                       <p>{failed}</p>
                     </div>
                   )}
-                  <button type="button" className="settings-ghost-btn bi-btn" onClick={() => setStep(1)}>
+                  <button type="button" className="settings-ghost-btn bi-btn" onClick={() => goTo(1)}>
                     Back
                   </button>
                   <button type="button" className="library-add bi-btn" disabled={busy} onClick={() => void apply()}>
