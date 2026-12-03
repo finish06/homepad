@@ -72,7 +72,8 @@ describe('flat ground, glass on the top bar only (decisions 1 and 2)', () => {
   });
 
   it('no stylesheet rule blurs what is behind it: the header is the only glass', () => {
-    const sheets = ['src/index.css', 'src/app/changelog.css', 'src/app/glance.css', 'src/accounts/household.css', 'src/library/server-settings.css', 'src/widgets/widget-admin.css', 'src/library/library-dup.css', 'src/library/backup/backup-import.css'];
+    // R10 deleted src/app/changelog.css (the changelog is the registry dialog).
+    const sheets = ['src/index.css', 'src/app/glance.css', 'src/accounts/household.css', 'src/library/server-settings.css', 'src/widgets/widget-admin.css', 'src/library/library-dup.css', 'src/library/backup/backup-import.css'];
     for (const f of sheets) {
       const rules = strip(read(f)).split(/^@theme inline/m)[0];
       const blurs = [...rules.matchAll(/backdrop-filter:\s*([^;]+);/g)].map((m) => m[1].trim()).filter((v) => v !== 'none');

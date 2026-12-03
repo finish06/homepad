@@ -1,14 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import ChangelogOverlay, { chipStyle, type Changelog } from './ChangelogOverlay';
+import ChangelogOverlay, { chipClass, type Changelog } from './ChangelogOverlay';
 
-// v15 §2 chip color table — the canonical four types plus the unknown fallback.
-const CHIP_BG: Record<string, string> = {
-  feature: 'rgba(34, 197, 94, 0.14)',
-  enhancement: 'rgba(58, 142, 232, 0.15)',
-  'bug-fix': 'rgba(217, 164, 65, 0.15)',
-  security: 'rgba(248, 113, 113, 0.14)',
+// v15 §2 chip colour table — the canonical four types plus the unknown
+// fallback. SPEC-design-system-v2-migration R10: each type is a v2 status
+// family (was an rgba tint per type).
+const CHIP_FAMILY: Record<string, string> = {
+  feature: 'success',
+  enhancement: 'info',
+  'bug-fix': 'warning',
+  security: 'danger',
 };
 
 const DATA: Changelog = {
@@ -48,15 +50,14 @@ describe('ChangelogOverlay (v15)', () => {
   });
 
   // AC-021(b) / AC-016 — four canonical chip colors + neutral unknown fallback.
-  it('gives each of the four canonical types its spec rgba background', () => {
-    for (const [type, bg] of Object.entries(CHIP_BG)) {
-      expect(chipStyle(type).background).toBe(bg);
+  it('gives each of the four canonical types its own v2 status family', () => {
+    for (const [type, family] of Object.entries(CHIP_FAMILY)) {
+      expect(chipClass(type).split(' ')).toEqual([`border-${family}-border`, `bg-${family}-subtle`, `text-${family}-subtle-foreground`]);
     }
   });
 
   it('falls back to a neutral muted chip for an unknown type (no crash)', () => {
-    const style = chipStyle('totally-made-up');
-    expect(style.background).toBe('rgba(138, 143, 152, 0.15)');
+    expect(chipClass('totally-made-up')).toBe('border-border bg-secondary text-secondary-foreground');
     // and the unknown entry still renders rather than being hidden
     render(<ChangelogOverlay open onClose={() => {}} data={DATA} />);
     // select the released version so its rows (incl. the unknown) show

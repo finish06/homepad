@@ -26,7 +26,6 @@ import { LauncherProvider, useLauncher } from '../launcher/launcher';
 import { KID_POLL_MS, ServicesProvider, useServicesContext } from '../services';
 import AuthForm from './AuthForm';
 import { AlertHistoryProvider, useAlertHistory } from '../alerts/alerts';
-import AlertHistoryPanel from '../alerts/AlertHistoryPanel';
 import ToastContainer from '../alerts/Toasts';
 import UpdateBanner from './UpdateBanner';
 import { ThemeProvider } from '../theme/theme';
@@ -37,6 +36,8 @@ import { visibleWidgets } from '../widgets/visibleWidgets';
 import { useWidgetsInfo } from '../widgets/useWidgetsInfo';
 import { shouldOpenWhatsNew } from './whatsNew';
 import ChunkErrorBoundary from '../ui/ChunkErrorBoundary';
+import { Alert, AlertTitle } from '@/components/ui/alert';
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 
 // v14.0.1 optimize — these three surfaces only ever mount after a user action
 // (open the Library, open the custom-app form, open admin Settings), so they are
@@ -82,6 +83,15 @@ const HomepageImportModal = lazy(() => import('../library/backup/HomepageImportM
 // release ever shipped, ~47 kB raw). Lazy, so a dashboard load never downloads
 // it; it mounts only while open.
 const ChangelogOverlay = lazy(() => import('./ChangelogOverlay'));
+// R10 — the alert history is the registry dialog (Base UI), so it loads on the
+// first bell press, like the other overlays, and keeps the dialog's JS out of
+// the entry.
+const AlertHistoryPanel = lazy(() => import('../alerts/AlertHistoryPanel'));
+
+// SPEC-design-system-v2-migration R10 — the admin, member and kid empty
+// dashboards are one registry `empty`, given room to sit in the page's middle
+// third (the old .kid-empty padding).
+const DASHBOARD_EMPTY = 'py-[15vh]';
 
 export default function App() {
   const [loading, setLoading] = useState(true);
@@ -587,21 +597,27 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
               old point-of-use banner; restored here at the App level, above the
               grid, so the warning ships with the live surface. */}
           {isAdmin && editMode && (
-            <div data-testid="edit-mode-banner" className="edit-mode-banner" role="status">
-              <span className="edit-mode-banner-label">
-                Editing the shared catalog — changes affect all users
-              </span>
-              {/* R5b — a registry Button; no press nudge (§3.1 AC-D03). */}
+            // R10 — the registry `alert` (info). A status, not role="alert":
+            // it says what mode the page is in, it doesn't report an error.
+            <Alert
+              variant="info"
+              data-testid="edit-mode-banner"
+              role="status"
+              className="mb-3 flex items-center gap-3 py-1.5 pr-1.5 [&>svg]:translate-y-0"
+            >
+              <AlertTitle className="flex-1">Editing the shared catalog — changes affect all users</AlertTitle>
               <Button
                 type="button"
+                variant="outline"
                 size="sm"
                 data-testid="exit-edit-mode"
                 onClick={() => setEditMode(false)}
-                className="edit-mode-banner-exit active:translate-y-0"
+                // R5b — no press nudge (§3.1 AC-D03; design-system #61).
+                className="active:translate-y-0"
               >
                 Done
               </Button>
-            </div>
+            </Alert>
           )}
           {/* SPEC-health-triage §4.4 — where the edit-mode banner goes; the two
               never show together (arranging turns the filter off). */}
@@ -625,39 +641,43 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
           {isKid && dashboardEmpty ? (
             // UX §5 — the kid's empty state: plain words, no buttons. There is
             // nothing a child can do about it but ask.
-            <p data-testid="kid-empty" className="kid-empty">
-              No apps yet. Ask a grown-up to add some.
-            </p>
+            <Empty data-testid="kid-empty" className={DASHBOARD_EMPTY}>
+              <EmptyTitle>No apps yet. Ask a grown-up to add some.</EmptyTitle>
+            </Empty>
           ) : (
             <>
               {/* SPEC-backup-import UX §5 / B-2 — a new install's admin gets the
                   Homepage import one click from the empty dashboard. Users and
                   kids see no change (AC-032); the block goes once there is an app. */}
               {isAdmin && dashboardEmpty && (
-                <div data-testid="admin-empty" className="kid-empty">
-                  <p>No apps yet.</p>
-                  <div className="mt-4 flex flex-wrap justify-center gap-3">
-                    <button type="button" className="library-add" onClick={() => setCustomFormOpen(true)}>
-                      + Add an app
-                    </button>
-                    <button type="button" className="settings-ghost-btn" onClick={() => openBrowse(null)}>
-                      Browse the App Library
-                    </button>
-                  </div>
-                  <p className="settings-note mt-4">
-                    Coming from Homepage?{' '}
-                    <button type="button" className="library-manage-link" onClick={() => setImportOpen(true)}>
-                      Import your services.yaml
-                    </button>
-                  </p>
-                </div>
+                <Empty data-testid="admin-empty" className={DASHBOARD_EMPTY}>
+                  <EmptyHeader>
+                    <EmptyTitle>No apps yet.</EmptyTitle>
+                  </EmptyHeader>
+                  <EmptyContent>
+                    <div className="flex flex-wrap justify-center gap-3">
+                      <Button type="button" onClick={() => setCustomFormOpen(true)}>
+                        + Add an app
+                      </Button>
+                      <Button type="button" variant="outline" onClick={() => openBrowse(null)}>
+                        Browse the App Library
+                      </Button>
+                    </div>
+                    <EmptyDescription>
+                      Coming from Homepage?{' '}
+                      <Button type="button" variant="link" className="h-auto p-0" onClick={() => setImportOpen(true)}>
+                        Import your services.yaml
+                      </Button>
+                    </EmptyDescription>
+                  </EmptyContent>
+                </Empty>
               )}
               {/* SPEC-dashboard-empty-loading AC-012 — a member can't add apps,
                   so they get plain words and no button, in the same look. */}
               {!isAdmin && dashboardEmpty && (
-                <p data-testid="member-empty" className="kid-empty">
-                  No apps yet. Ask an admin to add some.
-                </p>
+                <Empty data-testid="member-empty" className={DASHBOARD_EMPTY}>
+                  <EmptyTitle>No apps yet. Ask an admin to add some.</EmptyTitle>
+                </Empty>
               )}
               <AppGrid
                 // AC-002 — the grid reads its sections once, on mount. When a
@@ -742,8 +762,12 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
             the way the bell does (badge cleared, launcher closed). It only
             opens: a second View while the panel is up must not close it. */}
         {!isKid && <ToastContainer onView={() => !alertOpen && toggleAlerts()} />}
-        {!isKid && (
-          <AlertHistoryPanel open={alertOpen} events={alerts?.events ?? []} onClose={closeAlerts} />
+        {!isKid && alertOpen && (
+          <ChunkErrorBoundary onClose={closeAlerts}>
+            <Suspense fallback={null}>
+              <AlertHistoryPanel open events={alerts?.events ?? []} onClose={closeAlerts} />
+            </Suspense>
+          </ChunkErrorBoundary>
         )}
 
         {settingsOpen && (
@@ -803,7 +827,8 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
           onClick={() => setChangelogOpen(true)}
           // #181 — was neutral-400 (#A3A3A3, 2.52:1, axe serious). neutral-500
           // (#737373) is 4.74:1 on white; dark uses neutral-400 on the dark canvas.
-          className="text-xs text-neutral-500 hover:text-neutral-700 hover:underline dark:text-neutral-400 dark:hover:text-neutral-200 bg-transparent border-none cursor-pointer"
+          // R10 — 44px tall on a coarse pointer (the capture's touch gate).
+          className="text-xs text-neutral-500 hover:text-neutral-700 hover:underline dark:text-neutral-400 dark:hover:text-neutral-200 bg-transparent border-none cursor-pointer pointer-coarse:min-h-11"
         >
           homepad v{__APP_VERSION__} ({__GIT_SHA__})
         </button>

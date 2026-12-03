@@ -5,7 +5,7 @@
 // theorised cause (retro lesson).
 import { useEffect, useRef, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import AppHeader from '../app/AppHeader';
 import AlertHistoryPanel from './AlertHistoryPanel';
@@ -209,6 +209,9 @@ describe('alert history wiring (Home)', () => {
   it('AC-009 — Escape closes and returns focus to the bell', async () => {
     renderHarness([ev(1)]);
     await userEvent.click(screen.getByTestId('alert-bell'));
+    // R10 — the registry dialog moves focus into itself a frame after it
+    // opens (Base UI); the user's Escape comes from there.
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus());
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByTestId('alert-bell')).toHaveFocus();

@@ -5,7 +5,12 @@
 // Dismissal is per-sha, so the banner stays gone for THIS release but returns
 // if yet another release ships while the tab is still open. Informational and
 // never blocking — the dashboard keeps working underneath.
+// SPEC-design-system-v2-migration R10 — the registry `alert` (info), floated
+// bottom-left. A polite status, not role="alert": it is news, not an error.
 import { useState } from 'react';
+import { XIcon } from 'lucide-react';
+import { Alert, AlertTitle } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import { useReleaseCheck } from './useReleaseCheck';
 
 export default function UpdateBanner({ currentSha = __GIT_SHA__ }: { currentSha?: string }) {
@@ -15,32 +20,28 @@ export default function UpdateBanner({ currentSha = __GIT_SHA__ }: { currentSha?
   if (!next || next.sha === dismissedSha) return null;
 
   return (
-    <div
+    <Alert
+      variant="info"
       role="status"
       aria-live="polite"
       data-testid="update-banner"
-      className="fixed bottom-4 left-4 z-50 flex items-center gap-3 rounded-xl border border-neutral-200 bg-white px-4 py-2.5 text-sm shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
+      className="fixed bottom-4 left-4 z-50 flex w-auto max-w-[calc(100vw-2rem)] items-center gap-3 py-2 pr-2 shadow-lg [&>svg]:translate-y-0"
     >
-      <span className="text-neutral-700 dark:text-neutral-200">
-        homepad v{next.version} is available.
-      </span>
-      <button
-        type="button"
-        data-testid="update-banner-refresh"
-        onClick={() => window.location.reload()}
-        className="min-h-[44px] rounded-lg bg-(--accent-ui) px-3 text-sm font-semibold text-(--accent-ui-ink) hover:bg-(--accent-ui-hover)"
-      >
+      <AlertTitle className="font-normal">homepad v{next.version} is available.</AlertTitle>
+      <Button type="button" size="sm" data-testid="update-banner-refresh" onClick={() => window.location.reload()}>
         Refresh
-      </button>
-      <button
+      </Button>
+      <Button
         type="button"
+        variant="ghost"
+        size="icon"
         aria-label="Dismiss update notice"
         data-testid="update-banner-dismiss"
         onClick={() => setDismissedSha(next.sha)}
-        className="min-h-[44px] min-w-[44px] rounded-lg text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-100"
+        className="size-8 text-current"
       >
-        ✕
-      </button>
-    </div>
+        <XIcon aria-hidden="true" />
+      </Button>
+    </Alert>
   );
 }

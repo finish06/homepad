@@ -34,19 +34,28 @@ export type AlertHistoryContextValue = {
 
 const AlertHistoryContext = createContext<AlertHistoryContextValue | null>(null);
 
-// §7 — the shared status→dot-class helper, reused by the panel's transition
-// dots. Mirrors the tile/launcher colour system (AC-008) and adds the soft glow
-// the spec calls for so a row reads identically to its tile.
+// §7 — the shared status→dot-class helper: the panel's transition dots and
+// (since R10) the ⌘K launcher row's status dot.
+// SPEC-design-system-v2-migration R10 — the status dot of the ⌘K launcher row
+// and the alert history, on v2 tokens: the --success / --danger / --warning
+// fills (3:1 graphics on --popover), --muted-foreground for "no check yet", and
+// a dashed --muted-foreground rim with no fill for "not monitored". No glow.
+// DOWN and DEGRADED differ by shape as well as colour, like the tile's pip
+// (SPEC-ui-quick-wins AC-012): DOWN a diamond, DEGRADED a rounded square.
+// Every state is the same 9px box with the same 1.5px border, so a row never
+// moves when a status changes.
 const DOT: Record<ServiceStatus, string> = {
-  UP: 'bg-emerald-500 shadow-[0_0_6px_#10b981]',
-  DOWN: 'bg-red-500 shadow-[0_0_6px_#ef4444]',
-  DEGRADED: 'bg-amber-400 shadow-[0_0_6px_#fbbf24]',
-  UNKNOWN: 'bg-neutral-300 dark:bg-neutral-500',
-  NOT_MONITORED: 'bg-transparent border-2 border-neutral-400 dark:border-neutral-500',
+  UP: 'rounded-full border-transparent bg-success',
+  DOWN: 'rotate-45 rounded-[1.5px] border-transparent bg-danger',
+  DEGRADED: 'rounded-[2px] border-transparent bg-warning',
+  UNKNOWN: 'rounded-full border-transparent bg-muted-foreground',
+  NOT_MONITORED: 'rounded-full border-dashed border-muted-foreground bg-transparent',
 };
 
+const DOT_BOX = 'inline-block size-[9px] shrink-0 border-[1.5px]';
+
 export function statusDotClass(status: ServiceStatus): string {
-  return DOT[status] ?? DOT.UNKNOWN;
+  return `${DOT_BOX} ${DOT[status] ?? DOT.UNKNOWN}`;
 }
 
 export function AlertHistoryProvider({ children }: { children: ReactNode }) {

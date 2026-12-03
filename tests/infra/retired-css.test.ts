@@ -124,12 +124,15 @@ describe('the live rules that share those prefixes stay (AC-015)', () => {
   });
 });
 
-describe('empty states share .kid-empty (AC-014)', () => {
-  it('the .kid-empty rule is there for kid-, admin- and member-empty', () => {
-    expect(selectors(css).some((s) => selectorRe('kid-empty').test(s))).toBe(true);
+// AC-014 — the three empty dashboards share one look. SPEC-design-system-v2-
+// migration R10: that look is the registry `empty` with one shared class
+// string (DASHBOARD_EMPTY), and the .kid-empty rule is retired.
+describe('empty states share one look (AC-014)', () => {
+  it('kid-, admin- and member-empty are the registry Empty with the same classes', () => {
+    expect(selectors(css).some((s) => selectorRe('kid-empty').test(s))).toBe(false);
     const app = readFileSync(resolve(root, 'src/app/App.tsx'), 'utf8');
     for (const id of ['kid-empty', 'admin-empty', 'member-empty']) {
-      expect(app).toMatch(new RegExp(`data-testid="${id}"[^>]*className="kid-empty"`));
+      expect(app).toMatch(new RegExp(`<Empty data-testid="${id}" className=\\{DASHBOARD_EMPTY\\}>`));
     }
   });
 });

@@ -255,7 +255,7 @@ test.describe('v19 dark @768 — #163 admin edit-mode chrome contrast', () => {
     // Banner label (indigo) on dark ground — must clear AA for its 11px bold text.
     const bannerRatio = await page.getByTestId('edit-mode-banner').evaluate((el) => {
       const w = window as unknown as { __parse: (s: string) => { r: number; g: number; b: number; a: number }; __resolveBg: (e: Element) => { r: number; g: number; b: number }; __ratio: (a: number[], b: number[]) => number; __composite: (f: { r: number; g: number; b: number; a: number }, b: { r: number; g: number; b: number }) => { r: number; g: number; b: number } };
-      const label = el.querySelector('.edit-mode-banner-label') as Element;
+      const label = el.querySelector('[data-slot="alert-title"]') as Element; // R10: the registry alert's title
       const cs = getComputedStyle(label);
       const c = w.__parse(cs.color)!;
       const bg = w.__resolveBg(el);

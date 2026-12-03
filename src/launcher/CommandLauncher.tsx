@@ -1,11 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { safeHref } from '../lib/safeUrl';
-import type { Service, ServiceStatus } from '../api';
+import type { Service } from '../api';
 import { iconSrc, initialBadge } from '../lib/icons';
 import { rankServices } from '../lib/ranker';
+import { XIcon } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Empty, EmptyDescription, EmptyTitle } from '@/components/ui/empty';
+import { Kbd, KbdGroup } from '@/components/local/kbd';
+import { cn } from '@/lib/utils';
 import Modal from '../ui/Modal';
 import { useLauncher } from './launcher';
 import { useResolvedTheme } from '../theme/theme';
+import { statusDotClass } from '../alerts/alerts';
 
 // v8 §5–6 — the command launcher dialog. CLIENT-SIDE ONLY: it filters the
 // `services` array it is handed (the catalog's already-loaded list) and never
@@ -16,18 +22,32 @@ import { useResolvedTheme } from '../theme/theme';
 // activate the selected anchor.
 const optionId = (id: string) => `launcher-option-${id}`;
 
-// OQ3 — per-row status dot, mirroring the tile's status-badge colours so a row
-// reads identically to its tile (UP green, DOWN red, DEGRADED amber, else gray).
-// The colour is never the only signal: an sr-only "status …" text rides along.
-const statusDot: Record<ServiceStatus, string> = {
-  UP: 'bg-emerald-500',
-  DOWN: 'bg-red-500',
-  DEGRADED: 'bg-amber-400',
-  UNKNOWN: 'bg-neutral-300',
-  // NOT_MONITORED (no gatus_key): outlined dashed ring, matching the tile (#80:
-  // neutral-400/500 so the ring is legible at 9px, not a faint ambiguous dot).
-  NOT_MONITORED: 'bg-transparent border-2 border-dashed border-neutral-400 dark:border-neutral-500',
-};
+// OQ3 — per-row status dot, the alert history's dot (statusDotClass): v2
+// status fills, DOWN a diamond and DEGRADED a rounded square, NOT_MONITORED a
+// dashed rim. The colour is never the only signal: an sr-only "status …" text
+// rides along.
+
+// SPEC-design-system-v2-migration R10 — a result row. One shape: the selected
+// row recolours as a whole (the registry menu's highlight, --accent with
+// --accent-foreground on every part of it), and the ⏎ key sits in a slot every
+// row reserves, so nothing moves when the selection does.
+const ROW = cn(
+  'group/row flex min-h-11 items-center gap-3 rounded-md px-2.5 py-1.5 text-sm text-popover-foreground no-underline outline-none',
+  'data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground',
+);
+const ROW_SECONDARY = 'shrink-0 text-xs text-muted-foreground group-data-[selected=true]/row:text-accent-foreground';
+
+function EnterSlot({ selected, testId }: { selected: boolean; testId?: string }) {
+  return (
+    <span className="flex h-5 w-6 shrink-0 justify-end">
+      {selected && (
+        <KbdGroup data-testid={testId}>
+          <Kbd>⏎</Kbd>
+        </KbdGroup>
+      )}
+    </span>
+  );
+}
 
 type Section = { label: string | null; items: Service[] };
 
@@ -206,6 +226,14 @@ export default function CommandLauncher({
     }
   }
 
+  // The highlight follows a moving pointer, as in the registry menus, so the
+  // row under the cursor and the keyboard's row are never two different rows.
+  // Only a real move counts: a row scrolled under a still cursor stays put.
+  function onRowPointerMove(e: React.PointerEvent, index: number) {
+    if (e.movementX === 0 && e.movementY === 0) return;
+    if (index !== selectedIndex) setSelected(index);
+  }
+
   // Running index across the flattened, visible result order so each row carries
   // its global 0-based data-rank (test ordering hook, §5.5).
   let globalIndex = -1;
@@ -227,8 +255,8 @@ export default function CommandLauncher({
         <div data-testid="launcher-live" aria-live="polite" role="status" className="sr-only">
           {liveMessage}
         </div>
-        <div className="launcher-input-row">
-          <SearchGlyph />
+        <div className="flex items-center gap-2.5 border-b border-border px-4 py-2">
+          <SearchGlyph className="size-[18px] shrink-0 text-muted-foreground" />
           <input
             ref={inputRef}
             data-testid="launcher-input"
@@ -245,21 +273,23 @@ export default function CommandLauncher({
             aria-controls="launcher-results"
             aria-autocomplete="list"
             aria-activedescendant={activeId}
-            className="launcher-input"
+            className="h-10 pointer-coarse:h-11 min-w-0 flex-1 bg-transparent text-base text-popover-foreground caret-primary outline-none placeholder:text-muted-foreground"
           />
           {query !== '' && (
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon"
               data-testid="launcher-clear"
               aria-label="Clear search"
               onClick={() => {
                 onQueryChange('');
                 inputRef.current?.focus();
               }}
-              className="launcher-clear"
+              className="size-8 rounded-full text-muted-foreground"
             >
-              ✕
-            </button>
+              <XIcon aria-hidden="true" />
+            </Button>
           )}
         </div>
 
@@ -269,31 +299,32 @@ export default function CommandLauncher({
           data-testid="launcher-results"
           role="listbox"
           aria-label="Services"
-          className="launcher-results"
+          className="overflow-y-auto p-1.5"
         >
           {noMatches ? (
-            <div data-testid="launcher-no-results" className="launcher-no-results">
-              <p className="launcher-no-results-title">No services match “{query.trim()}”.</p>
-              <p className="launcher-no-results-hint">Try a name, category, or keyword.</p>
-            </div>
+            <Empty data-testid="launcher-no-results" className="gap-1 p-6 md:p-7">
+              <EmptyTitle className="text-sm leading-5">No services match “{query.trim()}”.</EmptyTitle>
+              <EmptyDescription className="text-xs">Try a name, category, or keyword.</EmptyDescription>
+            </Empty>
           ) : (
             sections.map((section) => (
               <div key={section.label ?? '__ranked__'} role="group" aria-label={section.label ?? undefined}>
                 {section.label && (
-                  <div className="launcher-group-label" aria-hidden="true">
+                  <div className="px-2.5 pt-2.5 pb-1 text-xs font-medium text-muted-foreground" aria-hidden="true">
                     {section.label}
                   </div>
                 )}
                 {section.items.map((s) => {
                   globalIndex += 1;
-                  const isSelected = globalIndex === selectedIndex;
+                  const rank = globalIndex;
                   return (
                     <ResultRow
                       key={s.id}
                       service={s}
                       theme={theme}
-                      rank={globalIndex}
-                      selected={isSelected}
+                      rank={rank}
+                      selected={rank === selectedIndex}
+                      onPointerMove={(e) => onRowPointerMove(e, rank)}
                     />
                   );
                 })}
@@ -310,24 +341,37 @@ export default function CommandLauncher({
               href={safeHref(web.url.replace('{query}', encodeURIComponent(q)))}
               target="_blank"
               rel="noreferrer noopener"
-              className="launcher-row"
+              onPointerMove={(e) => onRowPointerMove(e, flat.length)}
+              className={ROW}
             >
-              <SearchGlyph className="launcher-row-icon launcher-web-glyph" />
-              <span className="launcher-row-name">Search the web for “{q}”</span>
-              <span className="launcher-row-category">{web.name} ↗</span>
-              {selectedIndex === flat.length && (
-                <span aria-hidden="true" className="launcher-row-enter">
-                  ⏎
-                </span>
-              )}
+              <SearchGlyph className="size-7 shrink-0 rounded-md bg-muted p-1.5 text-muted-foreground" />
+              <span className="min-w-0 flex-1 truncate font-medium">Search the web for “{q}”</span>
+              <span className={ROW_SECONDARY}>{web.name} ↗</span>
+              <EnterSlot selected={selectedIndex === flat.length} />
             </a>
           )}
         </div>
 
-        <div className="launcher-footer hidden sm:flex" data-testid="launcher-footer" aria-hidden="true">
-          <span>↑↓ to move</span>
-          <span>⏎ to open</span>
-          <span>Esc to close</span>
+        {/* #127 — hidden on phones; R10 — and on any coarse pointer, where
+            there is no keyboard to press them on. */}
+        <div
+          className="hidden sm:flex pointer-coarse:hidden items-center justify-center gap-4 border-t border-border px-4 py-2 text-xs text-muted-foreground"
+          data-testid="launcher-footer"
+          aria-hidden="true"
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <Kbd>↑</Kbd>
+            <Kbd>↓</Kbd>
+            to move
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <Kbd>⏎</Kbd>
+            to open
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <Kbd>Esc</Kbd>
+            to close
+          </span>
         </div>
       </div>
     </Modal>
@@ -339,11 +383,13 @@ function ResultRow({
   theme,
   rank,
   selected,
+  onPointerMove,
 }: {
   service: Service;
   theme: 'light' | 'dark';
   rank: number;
   selected: boolean;
+  onPointerMove: (e: React.PointerEvent) => void;
 }) {
   const category = service.categoryName ?? 'Uncategorized';
   return (
@@ -358,7 +404,8 @@ function ResultRow({
       href={safeHref(service.url)}
       target="_blank"
       rel="noreferrer noopener"
-      className="launcher-row"
+      onPointerMove={onPointerMove}
+      className={ROW}
     >
       <img
         data-testid="launcher-result-icon"
@@ -369,33 +416,29 @@ function ResultRow({
           img.onerror = null;
           img.src = initialBadge(service.name);
         }}
-        className="launcher-row-icon"
+        className="size-7 shrink-0 rounded-md bg-muted object-contain p-1"
       />
-      <span data-testid="launcher-result-name" className="launcher-row-name">
+      <span data-testid="launcher-result-name" className="min-w-0 flex-1 truncate font-medium">
         {service.name}
       </span>
-      <span data-testid="launcher-result-category" className="launcher-row-category">
+      <span data-testid="launcher-result-category" className={ROW_SECONDARY}>
         {category}
       </span>
       <span
         data-testid="launcher-result-status"
         data-status={service.status}
         aria-hidden="true"
-        className={`launcher-row-status status-dot ${statusDot[service.status] ?? statusDot.UNKNOWN}`}
+        className={statusDotClass(service.status)}
       />
       {/* §8 — fold status into the option's accessible name (name, category,
           status …) without relying on the colour of the dot above. */}
       <span className="sr-only">status {service.status.toLowerCase()}</span>
-      {selected && (
-        <span data-testid="launcher-enter-hint" aria-hidden="true" className="launcher-row-enter">
-          ⏎
-        </span>
-      )}
+      <EnterSlot selected={selected} testId="launcher-enter-hint" />
     </a>
   );
 }
 
-function SearchGlyph({ className = 'launcher-search-glyph' }: { className?: string }) {
+function SearchGlyph({ className }: { className: string }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 20 20" className={className}>
       <path

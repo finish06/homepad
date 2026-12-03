@@ -40,14 +40,6 @@ function declarations(text: string): { sel: string; prop: string; val: string }[
 const TEXT_LABELS = new Set([
   '.menu-check',
   '.dark .menu-check',
-  '.edit-mode-banner',
-  '.dark .edit-mode-banner',
-  '.edit-mode-banner-exit',
-  '.dark .edit-mode-banner-exit',
-  '.edit-mode-banner-exit:hover',
-  '.dark .edit-mode-banner-exit:hover',
-  '.alert-row-visit',
-  '.dark .alert-row-visit',
   '.library-manage-link',
   '.settings-save-flag',
   '.dark .settings-save-flag',
@@ -65,7 +57,6 @@ const TEXT_PROPS = new Set(['color', 'border', 'border-color', 'background']);
 const DECORATIVE_ACCENT_3 = [
   /^(\.dark )?\.wordmark\b/,
   /^(\.dark )?\.user-avatar\b/,
-  /^(\.dark )?\.launcher-row\[data-selected='true'\]/,
   /^(\.dark )?\.launcher-trigger:hover$/,
   /^\.app-grid-tool:hover$/,
 ];
