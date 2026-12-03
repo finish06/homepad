@@ -110,9 +110,14 @@ describe('SPEC-accent-ui — the chrome reads --accent-ui, not fixed indigo', ()
     const uses = (sel: string, prop: string) =>
       decl.some((d) => d.sel === sel && d.prop === prop && /var\(--accent-ui\)/.test(d.val));
     expect(uses('.app-grid-tool-wrap.is-located > .app-grid-tool', 'outline')).toBe(true);
-    expect(uses('.health-attention-only[aria-pressed=\'true\']', 'background')).toBe(true);
     expect(uses('.app-grid-tool:focus-visible', 'box-shadow')).toBe(true);
-    expect(uses('.health-chip:focus-visible', 'box-shadow')).toBe(true);
+    // SPEC-design-system-v2-migration R4: the health widget reads the design
+    // system's own names for the same indigo: the pressed fill is --primary and
+    // the rings are --ring outlines (--accent-ui aliases --primary since R2).
+    const v2 = (sel: string, prop: string, token: string) =>
+      decl.some((d) => d.sel === sel && d.prop === prop && d.val.includes(`var(${token})`));
+    expect(v2('.health-attention-only[aria-pressed=\'true\']', 'background', '--primary')).toBe(true);
+    expect(v2('.health-chip:focus-visible', 'outline', '--ring')).toBe(true);
   });
 
   // #838/#847 review: a ring on an --accent-ui fill vanishes unless a gap
@@ -121,10 +126,13 @@ describe('SPEC-accent-ui — the chrome reads --accent-ui, not fixed indigo', ()
   it('AC-007: rings on accent fills and selected states are outlines with a transparent gap', () => {
     const decl = declarations(readFileSync(resolve(root, 'src/index.css'), 'utf8'));
     const prop = (sel: string, p: string) => decl.filter((d) => d.sel === sel && d.prop === p).map((d) => d.val);
-    for (const sel of ['.health-attention-only:focus-visible', '.app-grid-width-btn:focus-visible::before', '.density-toggle-btn:focus-visible']) {
+    for (const sel of ['.app-grid-width-btn:focus-visible::before', '.density-toggle-btn:focus-visible']) {
       expect(prop(sel, 'outline'), sel).toContain('2px solid var(--accent-ui)');
       expect(prop(sel, 'box-shadow'), sel).toEqual([]);
     }
+    // R4 — the same outline ring in the design system's name (--ring).
+    expect(prop('.health-attention-only:focus-visible', 'outline')).toContain('2px solid var(--ring)');
+    expect(prop('.health-attention-only:focus-visible', 'box-shadow')).toEqual([]);
     expect(prop('.health-attention-only:focus-visible', 'outline-offset')).toContain('2px');
     expect(prop('.app-grid-width-btn:focus-visible::before', 'outline-offset')).toContain('2px');
     // No rule for the density button (any state, any mode) turns the outline off.

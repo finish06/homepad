@@ -89,11 +89,16 @@ test.describe('layout (AC-023)', () => {
       // Row 1 holds only its own content, not health's height.
       expect(c!.h, `${width}: clock is not stretched`).toBeLessThan(h!.h);
       expect(Math.abs(h!.h - oneRow), `${width}: health as tall as at 1440`).toBeLessThanOrEqual(1);
-      const cols = await page.evaluate(() => ({
-        verdictRight: document.querySelector('.health-verdict')!.getBoundingClientRect().right,
-        metricsLeft: document.querySelector('.health-metrics')!.getBoundingClientRect().left,
-      }));
-      expect(cols.metricsLeft, `${width}: metrics sit beside the verdict`).toBeGreaterThanOrEqual(cols.verdictRight);
+      // SPEC-design-system-v2-migration R4 (Kare's v2 mock, U-7): the meter
+      // runs full width under the verdict (it sat beside it in v15's two
+      // columns), and the counts sit at the right of the badge's row.
+      const cols = await page.evaluate(() => {
+        const r = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
+        return { verdict: r('.health-verdict'), metrics: r('.health-metrics'), chips: r('.health-chips'), badge: r('[data-testid="health-led"]') };
+      });
+      expect(cols.metrics.top, `${width}: the meter is under the verdict`).toBeGreaterThanOrEqual(cols.verdict.bottom);
+      expect(Math.abs(cols.metrics.width - cols.verdict.width), `${width}: as wide as the verdict`).toBeLessThanOrEqual(1);
+      expect(cols.chips.left, `${width}: the counts are right of the badge`).toBeGreaterThan(cols.badge.right);
       expect(await scrollWidth(page), `${width}: no horizontal scroll`).toBeLessThanOrEqual(width);
     }
   });
@@ -394,10 +399,12 @@ const phoneCard = (page: Page) =>
     const text = document.createRange();
     text.selectNodeContents(sub.querySelector('span')!.firstChild!);
     const lines = new Set(Array.from(text.getClientRects()).map((r) => Math.round(r.top))).size;
-    const metrics = document.querySelector('.health-metrics')!.getBoundingClientRect();
+    // R4: on a phone the counts are their own row under the subline (they sat
+    // in the details block before), loading and loaded.
+    const counts = document.querySelector('.health-chips')!.getBoundingClientRect();
     const s = sub.getBoundingClientRect();
     const oneLine = parseFloat(getComputedStyle(sub).lineHeight);
-    const led = document.querySelector('[data-testid="health-led"]')!.getBoundingClientRect();
+    const badge = document.querySelector('[data-testid="health-led"]')!.getBoundingClientRect();
     const range = document.createRange();
     range.selectNodeContents(document.querySelector('[data-testid="health-headline"] > span')!.firstChild!);
     const first = range.getClientRects()[0];
@@ -405,8 +412,9 @@ const phoneCard = (page: Page) =>
       lines,
       sublineH: s.height,
       oneLine,
-      gap: metrics.top - s.bottom,
-      ledOff: led.top + led.height / 2 - (first.top + first.height / 2),
+      gap: counts.top - s.bottom,
+      badgeTop: badge.top,
+      badgeAbove: first.top - badge.bottom,
     };
   });
 
@@ -423,12 +431,15 @@ test.describe('phone health card (#819)', () => {
     expect(loaded.lines).toBe(1);
     for (const [when, m] of [['loading', loading], ['loaded', loaded]] as const) {
       expect(Math.abs(m.sublineH - loaded.oneLine), `${when}: subline ${m.sublineH}px for one ${loaded.oneLine}px line`).toBeLessThanOrEqual(0.5);
-      expect(Math.abs(m.gap - 20), `${when}: subline → counts ${m.gap}px`).toBeLessThanOrEqual(1);
+      // R4: 4px row gap + 4px margin (was 20px to the old details block).
+      expect(Math.abs(m.gap - 8), `${when}: subline → counts ${m.gap}px`).toBeLessThanOrEqual(1);
     }
   });
 
   for (const width of [390, 480])
-    test(`${width}: the status light is centred on the headline's first line, loading and loaded`, async ({ page }) => {
+    // R4: the v15 status light is the verdict badge (DS AC-C04); it sits on its
+    // own row above the headline, in the same place loading and loaded.
+    test(`${width}: the verdict badge sits above the headline, in the same place loading and loaded`, async ({ page }) => {
       await open(page, width, { role: 'member', info: INFO_OFF, services: (list) => list.map((s, i) => (i === 2 ? { ...s, ...downFor(6) } : s)) });
       await expect(page.getByTestId('health-headline')).toHaveText('1 service needs attention');
       const h = await heldReload(page);
@@ -437,8 +448,10 @@ test.describe('phone health card (#819)', () => {
       h.release();
       await expect(page.getByTestId('health-headline')).toHaveText('1 service needs attention');
       const loaded = await phoneCard(page);
-      expect(Math.abs(loading.ledOff), `loading: ${loading.ledOff}px off`).toBeLessThanOrEqual(1);
-      expect(Math.abs(loaded.ledOff), `loaded: ${loaded.ledOff}px off`).toBeLessThanOrEqual(1);
+      for (const [when, m] of [['loading', loading], ['loaded', loaded]] as const) {
+        expect(m.badgeAbove, `${when}: badge above the headline`).toBeGreaterThanOrEqual(0);
+      }
+      expect(Math.abs(loading.badgeTop - loaded.badgeTop), 'the badge does not move').toBeLessThanOrEqual(1);
     });
 });
 

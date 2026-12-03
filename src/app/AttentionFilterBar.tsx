@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { useOnUnmountWithFocus } from '../lib/focusKeep';
+import { Button } from '@/components/ui/button';
 
 // SPEC-health-triage §4.4 — the bar above a filtered grid. No number in it, so
 // it can never disagree with the health headline. Not a live region: a region
@@ -20,9 +21,11 @@ export default function AttentionFilterBar({
   return (
     <div ref={ref} data-testid="attention-filter-banner" className="attention-filter-banner">
       <span className="attention-filter-banner-label">Showing only apps that need attention.</span>
-      <button type="button" className="attention-filter-banner-all" onClick={onShowAll}>
+      {/* SPEC-design-system-v2-migration R4 — the registry link button; 44px
+          tall at every pointer, like the bar it sits in. */}
+      <Button variant="link" className="attention-filter-banner-all min-h-11 shrink-0" onClick={onShowAll}>
         Show all apps
-      </button>
+      </Button>
     </div>
   );
 }

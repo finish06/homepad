@@ -1,8 +1,11 @@
-// #384 (v15 health summary) — Kare's live-measured design fix at 646px.
-// Three CSS-only corrections in the `.health-chips` / `.health-chip` block.
-// jsdom has no layout engine, so — like the sibling contrast guards
-// (library-chip-contrast, design-align-188-191) — we assert against the
-// stylesheet source directly, backed by real-browser CDP self-QA.
+// #384 (v15 health summary) — Kare's live-measured chip fixes, carried forward
+// by SPEC-design-system-v2-migration R4. Kare's v2 mock replaces the boxed
+// count chips with large counts beside the verdict (U-7, "26 up"), and Caleb's
+// control rule (spec §3.1) makes each one control one shape. What #384 asked
+// for survives in that form: the counts line up as a group, the UP number is
+// text-grade green, and the control has a visible state, now on the whole
+// button. jsdom has no layout engine, so this reads the stylesheet; the
+// rendered boxes are checked in the browser gate (widget-area, health-triage).
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
@@ -13,46 +16,43 @@ const rule = (sel: string) => {
   return m ? m[1] : null;
 };
 
-describe('#384 — health-chips alignment (equal-width grid, edge-flush with meter)', () => {
-  it('lays .health-chips out as an equal-column grid, not a flex row', () => {
-    const r = rule('.health-chips');
+describe('#384 / R4 — the counts sit as one group beside the verdict', () => {
+  it('is a right-aligned flex row beside the badge, left-aligned on its own row on a phone', () => {
+    // The base rule (the verdict grid also places .health-chips, by its own selector).
+    const r = rule('\n  .health-chips');
     expect(r).not.toBeNull();
-    expect(r!).toMatch(/display:\s*grid/);
-    expect(r!).toMatch(/grid-auto-flow:\s*column/);
-    // minmax(0, 1fr) is what makes both boxes equal-width and edge-flush.
-    expect(r!).toMatch(/grid-auto-columns:\s*minmax\(0,\s*1fr\)/);
-  });
-
-  it('drops the old flex-end row and its mobile flex-start override', () => {
-    const r = rule('.health-chips');
-    expect(r!).not.toMatch(/flex-wrap/);
-    expect(r!).not.toMatch(/justify-content/);
-    // the @media(max-width:720px){ .health-chips{ justify-content:flex-start } }
-    // override existed only to fight the flex layout; it must be gone.
-    expect(css).not.toMatch(/max-width:\s*720px\)\s*\{\s*\.health-chips/);
+    expect(r!).toMatch(/display:\s*flex/);
+    expect(r!).toMatch(/justify-content:\s*flex-end/);
+    expect(css).toMatch(/max-width:\s*480px\)\s*\{\s*\.health-chips\s*\{\s*justify-content:\s*flex-start/);
   });
 });
 
-describe('#384 — health-chip contrast (real edge + text-grade green in light)', () => {
-  it('gives the light chip a tinted (ink) hairline border, not the invisible white one', () => {
-    const r = rule(":root:not(.dark) .health-chip");
+describe('#384 / R4 — one shape per control (spec §3.1)', () => {
+  it('draws no box at rest: no fill, no border', () => {
+    const r = rule('\n  .health-chip');
     expect(r).not.toBeNull();
-    // an ink-tinted border (rgba with low-value channels) — not white-on-white.
-    expect(r!).toMatch(/border-color:\s*rgba\(20,\s*23,\s*30/);
-    expect(r!).toMatch(/box-shadow:/);
+    expect(r!).toMatch(/background:\s*transparent/);
+    expect(r!).toMatch(/border:\s*0/);
   });
 
-  it('lifts the dark chip fill so the box separates from the panel', () => {
-    const r = rule('.dark .health-chip');
-    expect(r).not.toBeNull();
-    expect(r!).toMatch(/background:\s*rgba\(255,\s*255,\s*255,\s*0\.10\)/);
+  it('hover and the open state recolour the whole button, with the design system hover fill', () => {
+    expect(css).toMatch(/\.health-chip:hover,\s*\.health-chip\[aria-expanded='true'\]\s*\{\s*background:\s*var\(--accent\);/);
   });
 
-  // R2 — the counts read the -text tokens in both modes (one unconditional rule;
-  // the light-only #384 override was a duplicate of it, #868 review).
-  it('colors the UP number with the text-grade token, not the fill-grade one', () => {
+  it('colors the UP number with the text-grade token, not the fill-grade one, in both modes', () => {
     const r = rule(".health-chip[data-sev='up'] .health-chip-n");
     expect(r).not.toBeNull();
     expect(r!).toMatch(/color:\s*var\(--v-up-strong\)/);
+  });
+});
+
+// R4 (#872 review): on a phone the counts sit right under the service line,
+// before the stale / not-monitored actions.
+describe('phone order of the verdict rows', () => {
+  it('puts the notice actions after the counts at 480px and below', () => {
+    const raw = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
+    const block = raw.match(/@media \(max-width: 480px\) \{\s*\.health-verdict > \.health-chips \{[\s\S]*?\n {2}\}/)?.[0] ?? '';
+    expect(block).toMatch(/\.health-verdict > \.health-chips \{[^}]*order: 1;/);
+    expect(block).toMatch(/\.health-verdict > \.health-notice-actions \{[^}]*order: 2;/);
   });
 });

@@ -1,9 +1,11 @@
 import type { ServiceStatus } from '../api';
 
-// The health meter's status banding, shared by the health panel's meter
-// (src/app/StatusBar.tsx) and each App Grid box header's status bar
-// (SPEC-group-header-collapse §3.2, AC-003). One module so the two can never
-// band a status differently.
+// Each App Grid box header's status bar banding (SPEC-group-header-collapse
+// §3.2, AC-003). SPEC-design-system-v2-migration R4 moved the health panel to
+// the design system's status meter (Down / Slow / Online / No status, slow in
+// amber), so this module now serves only the header bar, and R5 replaces that
+// bar with one status badge per group. Until R5 the bar still bands DEGRADED
+// red.
 //
 // Three bands only, healthy-first (SPEC-v24 §3.2, §8.B): 0 GREEN (UP), 1 GRAY
 // (NOT_MONITORED + UNKNOWN: unobservable, not known-down), 2 RED (DOWN +

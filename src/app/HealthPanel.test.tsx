@@ -112,13 +112,27 @@ describe('v15 health summary panel', () => {
     expect(screen.queryByTestId('health-meter')).toBeNull();
   });
 
-  // AC-V15-010 — the meter (one tick per service) renders in a populated panel and is aria-hidden.
-  it('renders an aria-hidden meter with one tick per service', () => {
+  // AC-V15-010, superseded by SPEC-design-system-v2-migration R4 (DS AC-SM01–
+  // SM06): the meter is the summary status meter. It is no longer aria-hidden
+  // with one tick per service: it is role="img", named with the counts, one
+  // part per state, and its legend carries symbol, word and count.
+  it('renders the summary status meter: the bar a picture, the legend the words', () => {
     setCtx([svc('UP', 'u1'), svc('DOWN', 'd1'), svc('NOT_MONITORED', 'n1')]);
     render(<StatusBar />);
     const meter = screen.getByTestId('health-meter');
-    expect(meter).toHaveAttribute('aria-hidden', 'true');
-    expect(meter.querySelectorAll('[data-tick]')).toHaveLength(3);
+    expect(meter).toHaveAttribute('data-slot', 'status-meter');
+    // #872 review: the chips already say these counts, so the bar is hidden
+    // from screen readers and the legend says them in words.
+    expect(meter.querySelector('[data-slot="status-meter-bar"]')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.queryByRole('img', { name: /^Services:/ })).toBeNull();
+    expect([...meter.querySelectorAll('[data-slot="status-meter-legend-item"]')].map((i) => i.textContent)).toEqual([
+      '✕︎Down1',
+      '▲︎Slow0',
+      '✓︎Online1',
+      '?︎No status1',
+    ]);
+    expect(meter.querySelectorAll('[data-slot="status-meter-part"]')).toHaveLength(3);
+    expect(meter.querySelectorAll('[data-slot="status-meter-legend-item"]')).toHaveLength(4);
   });
 
   // AC-V15-016 — freshness label present; turns amber >5 min, red >15 min stale.
@@ -134,19 +148,20 @@ describe('v15 health summary panel', () => {
 // UNKNOWN) → RED (DOWN + DEGRADED). Caleb's resolved decision: 3 bands, no amber
 // band (DEGRADED folds into RED). Within a band, ticks keep the user's layout
 // order. The strip is still aria-hidden decorative; the chips carry the numbers.
-describe('v24 health-meter status banding', () => {
-  const bandOf = (el: Element): 'green' | 'gray' | 'red' | 'other' => {
-    if (el.classList.contains('health-tick-up')) return 'green';
-    if (el.classList.contains('health-tick-idle')) return 'gray';
-    if (el.classList.contains('health-tick-down')) return 'red';
-    return 'other';
-  };
+// SPEC-v24 status banding, superseded by SPEC-design-system-v2-migration R4.
+// v24 drew one tick per service, healthy-first (GREEN → GRAY → RED). The design
+// system's summary meter (DS AC-SM02) draws one part per state, worst first:
+// Down, Slow, Online, Not monitored, each as wide as its count. DEGRADED is
+// "Slow" now, its own amber part (v24 folded it into red); UNKNOWN joins the
+// dashed not-monitored part, as it joined v24's gray band.
+describe('health meter: one part per state, worst first (DS AC-SM02)', () => {
+  const parts = () =>
+    [...screen.getByTestId('health-meter').querySelectorAll<HTMLElement>('[data-slot="status-meter-part"]')].map((e) => [
+      e.dataset.state,
+      e.dataset.count,
+    ]);
 
-  // AC-V24-001 — interleaved statuses render as three contiguous bands
-  // GREEN → GRAY → RED; ticks never interleave across bands. DEGRADED is red
-  // (3-band decision — no amber tick survives in the meter).
-  it('groups ticks into contiguous GREEN → GRAY → RED bands (no amber)', () => {
-    // Layout order deliberately interleaves all bands.
+  it('orders the parts Down, Slow, Online, Not monitored whatever the layout order', () => {
     setCtx([
       svc('UP', 'u1'),
       svc('DOWN', 'd1'),
@@ -156,36 +171,37 @@ describe('v24 health-meter status banding', () => {
       svc('UNKNOWN', 'k1'),
     ]);
     render(<StatusBar />);
-    const ticks = [...screen.getByTestId('health-meter').querySelectorAll('[data-tick]')];
-    expect(ticks.map(bandOf)).toEqual(['green', 'green', 'gray', 'gray', 'red', 'red']);
-    // No tick keeps the standalone amber degraded color — degraded folds into red.
-    expect(screen.getByTestId('health-meter').querySelector('.health-tick-degraded')).toBeNull();
+    expect(parts()).toEqual([
+      ['down', '1'],
+      ['slow', '1'],
+      ['ok', '2'],
+      ['unknown', '2'],
+    ]);
   });
 
-  // AC-V24-002 — within a band, ticks preserve the user's layout order. A
-  // NOT_MONITORED at layout index 1 precedes an UNKNOWN at index 2 inside the
-  // GRAY band (they are NOT sub-sorted by status within the band).
-  it('preserves layout order within a band, including UNKNOWN among NOT_MONITORED', () => {
+  // #872 review: the last part is "No status" (not monitored, no result yet,
+  // or a status this app doesn't know), so the parts add up to every service.
+  it('counts UNKNOWN and statuses it does not know in "no status", so the parts add up', () => {
     setCtx([
-      svc('UP', 'u1'), // idx 0 → green
-      svc('NOT_MONITORED', 'n1'), // idx 1 → gray
-      svc('UNKNOWN', 'k1'), // idx 2 → gray
-      svc('UP', 'u2'), // idx 3 → green
-      svc('DOWN', 'd1'), // idx 4 → red
+      svc('UP', 'u1'),
+      svc('NOT_MONITORED', 'n1'),
+      svc('UNKNOWN', 'k1'),
+      svc('UP', 'u2'),
+      svc('DOWN', 'd1'),
+      svc('MAINTENANCE' as never, 'm1'),
     ]);
     render(<StatusBar />);
-    const statuses = [...screen.getByTestId('health-meter').querySelectorAll('[data-tick]')].map(
-      (el) => el.getAttribute('data-status'),
-    );
-    expect(statuses).toEqual(['UP', 'UP', 'NOT_MONITORED', 'UNKNOWN', 'DOWN']);
+    expect(parts()).toEqual([
+      ['down', '1'],
+      ['ok', '2'],
+      ['unknown', '3'],
+    ]);
   });
 
-  // AC-V24-004 — an all-UP fleet is a single unbroken green strip.
-  it('renders an all-UP fleet as a single green band', () => {
+  it('renders an all-UP fleet as a single online part', () => {
     setCtx([svc('UP', 'u1'), svc('UP', 'u2'), svc('UP', 'u3')]);
     render(<StatusBar />);
-    const ticks = [...screen.getByTestId('health-meter').querySelectorAll('[data-tick]')];
-    expect(ticks.map(bandOf)).toEqual(['green', 'green', 'green']);
+    expect(parts()).toEqual([['ok', '3']]);
   });
 });
 
@@ -433,12 +449,13 @@ describe('SPEC-v24 §12.3 — STALE panel state', () => {
     expect(screen.getByTestId('health-headline')).toHaveTextContent('Status is 16 minutes old');
   });
 
-  it('AC-V24-ST3 — the meter is still rendered, marked dimmed, with the last-known ticks', () => {
+  it('AC-V24-ST3 — the meter is still rendered, marked dimmed, with the last-known parts', () => {
     setCtx([svc('UP', 'u1'), svc('DOWN', 'd1'), svc('NOT_MONITORED', 'n1')], Date.now() - 16 * MIN);
     render(<StatusBar />);
     const meter = screen.getByTestId('health-meter');
     expect(meter).toHaveAttribute('data-stale', 'true');
-    expect(meter.querySelectorAll('[data-tick]')).toHaveLength(3);
+    // R4: one part per state (down, online, not monitored), not one tick per service.
+    expect(meter.querySelectorAll('[data-slot="status-meter-part"]')).toHaveLength(3);
   });
 
   it('AC-V24-ST3 — the meter is not marked dimmed while the data is fresh', () => {

@@ -152,6 +152,7 @@ describe('StatusBar alignment (#196)', () => {
     render(<StatusBar />);
     const nmChip = screen.getByTestId('status-bar-not-monitored');
     expect(nmChip).toHaveTextContent('2');
-    expect(nmChip).toHaveTextContent('not monitored');
+    // R4: the third chip says "no status" (not monitored, or no result yet).
+    expect(nmChip).toHaveTextContent('no status');
   });
 });

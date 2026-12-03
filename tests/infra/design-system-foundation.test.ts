@@ -128,6 +128,9 @@ describe('R1 — the entry and the token line (AC-R1-4)', () => {
     // --hp-accent. Every .css under src/ (theme-base and the CLI-written
     // @theme block aside, where --accent is v2's own) and every .ts/.tsx, any
     // form: var(--accent), var(--accent, fallback), var( --accent ).
+    // R4 on: a rule swapped onto v2 tokens may read v2's --accent, and only as
+    // a fill (`background`), which is what v2's --accent is. Never as a colour
+    // for text, a rim or a ring, the jobs homepad's old accent did.
     const files = (dir: string): string[] =>
       readdirSync(resolve(root, dir), { withFileTypes: true }).flatMap((d) =>
         d.isDirectory() ? files(`${dir}/${d.name}`) : /\.(css|tsx?)$/.test(d.name) ? [`${dir}/${d.name}`] : [],
@@ -140,7 +143,8 @@ describe('R1 — the entry and the token line (AC-R1-4)', () => {
     expect(all.length).toBeGreaterThan(50);
     for (const f of all) {
       const legacy = read(f).replace(/\/\*[\s\S]*?\*\//g, '').split(/^@theme inline/m)[0];
-      expect(legacy, f).not.toMatch(/var\(\s*--accent\s*[,)]/);
+      const props = [...legacy.matchAll(/([\w-]+)\s*:\s*[^;{}]*var\(\s*--accent\s*[,)]/g)].map((x) => x[1]);
+      expect(props.filter((p) => p !== 'background' && p !== 'background-color'), f).toEqual([]);
     }
     // R2: the aliases read v2's --accent only where v15 meant a hover fill.
     const reads = [...read('src/styles/hp-aliases.css').matchAll(/(--[\w-]+): var\(--accent\);/g)].map((m) => m[1]);

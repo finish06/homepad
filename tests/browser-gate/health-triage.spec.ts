@@ -367,6 +367,17 @@ test.describe('"Show only these" has the chip pill\'s edge at rest (#818)', () =
         return c;
       }, rest.accent);
       expect(on).toBe(accent);
+      // Spec §3.1 AC-D03 (Caleb's control rule) — pressing it recolours the
+      // whole pill and moves nothing: the same box pressed and not.
+      const boxOf = () =>
+        page.evaluate(() => {
+          const r = document.querySelector('[data-testid="health-attention-only"]')!.getBoundingClientRect();
+          return [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 10) / 10);
+        });
+      const pressedBox = await boxOf();
+      await page.getByTestId('health-attention-only').click();
+      await page.mouse.move(0, 0);
+      expect(await boxOf()).toEqual(pressedBox);
     });
 });
 
