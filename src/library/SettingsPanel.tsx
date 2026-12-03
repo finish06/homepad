@@ -324,7 +324,7 @@ function PersonalSettings({
             is decorative here (aria-hidden) because TileDensityToggle already
             carries aria-label="Tile density" — labelling it twice would make a
             screen reader announce the group name and then repeat it. */}
-        <div className="settings-kv-row settings-kv-row--control">
+        <div className="settings-kv-row settings-kv-row--control settings-kv-row--segment">
           <dt aria-hidden="true">Tile density</dt>
           <dd>
             <TileDensityToggle density={density} onChange={onSetDensity} />
