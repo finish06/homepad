@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http/httptest"
 	"net/netip"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -476,9 +477,18 @@ func TestTrustedProxies_RunRefreshesUntilDone(t *testing.T) {
 //     the code does, not the median.
 //   - Paths alternate, and which goes first flips each round, so a burst of
 //     load lands on both.
-//   - The bound is set by the leak it must catch. The smallest real leak is a
-//     dummy hash one bcrypt cost step off, which doubles or halves the time;
-//     a skipped compare is about 100x. 1.5x sits between "the same" and that.
+//
+// Even so, bursts of load can push the two fastest runs over 1.5x apart
+// (#795: 3 of 162 runs under bursty load, the worst 1.73x). So by default
+// the bound is a sanity check that load can't trip: 3x, well clear of that.
+// It still catches a skipped compare (orders of magnitude) and a
+// dummy hash two cost steps off (4x). A dummy one cost step off (2x) is
+// caught by TestDummyPasswordHash_IsDefaultCost, which reads the cost.
+//
+// The strict bound, 1.5x, catches one cost step by the clock as well. It is
+// opt-in, for a quiet machine:
+//
+//	HOMEPAD_STRICT_TIMING=1 go test ./internal/api -run '^TestLogin_TimingMatches$' -count=1
 func TestLogin_TimingMatches(t *testing.T) {
 	if testing.Short() {
 		t.Skip("timing test")
@@ -490,16 +500,65 @@ func TestLogin_TimingMatches(t *testing.T) {
 	known := storage.User{ID: "u1", Role: "user", PasswordHash: string(hash)}
 	unknown, wrong := fastestLogins(&server{}, known, 15)
 	r := float64(unknown) / float64(wrong)
-	t.Logf("fastest unknown-email login %v, wrong-password login %v, ratio %.2f", unknown, wrong, r)
-	if r > maxLoginTimingRatio || r < 1/maxLoginTimingRatio {
+	bound := loginTimingBound(os.Getenv("HOMEPAD_STRICT_TIMING"))
+	t.Logf("fastest unknown-email login %v, wrong-password login %v, ratio %.2f, bound %.1fx", unknown, wrong, r, bound)
+	if r > bound || r < 1/bound {
 		t.Fatalf("fastest unknown-email login %v, fastest wrong-password login %v: ratio %.2f, want within %.1fx either way",
-			unknown, wrong, r, maxLoginTimingRatio)
+			unknown, wrong, r, bound)
 	}
 }
 
-// maxLoginTimingRatio is how far apart the two paths' fastest runs may be.
-// One bcrypt cost step is a factor of 2; see TestLogin_TimingMatches.
-const maxLoginTimingRatio = 1.5
+// How far apart the two paths' fastest runs may be. One bcrypt cost step is
+// a factor of 2; see TestLogin_TimingMatches.
+const (
+	sanityLoginTimingRatio = 3.0 // default: load can't trip it
+	strictLoginTimingRatio = 1.5 // HOMEPAD_STRICT_TIMING=1: catches one cost step
+)
+
+// loginTimingBound picks the bound from HOMEPAD_STRICT_TIMING. Any value
+// strconv.ParseBool reads as true (1, t, T, true, TRUE, True) is strict;
+// anything else, unset included, is the sanity bound.
+func loginTimingBound(strict string) float64 {
+	if b, err := strconv.ParseBool(strict); err == nil && b {
+		return strictLoginTimingRatio
+	}
+	return sanityLoginTimingRatio
+}
+
+func TestLoginTimingBound_StrictIsOptIn(t *testing.T) {
+	for in, want := range map[string]float64{
+		"": sanityLoginTimingRatio, "0": sanityLoginTimingRatio, "false": sanityLoginTimingRatio,
+		"yes": sanityLoginTimingRatio, "on": sanityLoginTimingRatio, "2": sanityLoginTimingRatio,
+		"1": strictLoginTimingRatio, "t": strictLoginTimingRatio, "T": strictLoginTimingRatio,
+		"true": strictLoginTimingRatio, "TRUE": strictLoginTimingRatio, "True": strictLoginTimingRatio,
+	} {
+		if got := loginTimingBound(in); got != want {
+			t.Errorf("loginTimingBound(%q) = %v, want %v", in, got, want)
+		}
+	}
+	// 1 < strict < 2 <= sanity < 4: both bounds allow equal paths, strict is
+	// the tighter one and catches one cost step (2x), and the sanity bound
+	// still catches two cost steps (4x) and a skipped compare.
+	if !loginTimingBoundsOK(strictLoginTimingRatio, sanityLoginTimingRatio) {
+		t.Fatalf("bounds strict %v, sanity %v: want 1 < strict < 2 <= sanity < 4", strictLoginTimingRatio, sanityLoginTimingRatio)
+	}
+}
+
+func loginTimingBoundsOK(strict, sanity float64) bool {
+	return 1 < strict && strict < 2 && 2 <= sanity && sanity < 4
+}
+
+// The relation check above refuses bounds that break it.
+func TestLoginTimingBoundsOK_RefusesBadBounds(t *testing.T) {
+	for _, b := range [][2]float64{{1.0, 3}, {0.9, 3}, {2, 3}, {1.5, 1.5}, {1.5, 1.0}, {1.5, 0.9}, {1.5, 4}, {1.5, 8}} {
+		if loginTimingBoundsOK(b[0], b[1]) {
+			t.Errorf("loginTimingBoundsOK(strict %v, sanity %v) = true, want false", b[0], b[1])
+		}
+	}
+	if !loginTimingBoundsOK(1.5, 3) {
+		t.Error("loginTimingBoundsOK(1.5, 3) = false, want true")
+	}
+}
 
 // fastestLogins times n rounds of an unknown-email login and a known-email
 // wrong-password login, alternating which goes first, and returns the

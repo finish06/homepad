@@ -246,6 +246,11 @@ is refused, and the error gives the one `COMMENT ON DATABASE` line that marks
 it. That happens once for a `make db-up` database made before 18.2.0.
 Without `DATABASE_URL`, the database tests skip.
 
+`TestLogin_TimingMatches` checks that an unknown email and a wrong password
+take about the same time to sign in. By default it allows 3x, so a busy
+machine can't fail it (#795). On a quiet machine, run the strict 1.5x check:
+`HOMEPAD_STRICT_TIMING=1 go test ./internal/api -run '^TestLogin_TimingMatches$' -count=1`.
+
 CI is the gate that decides a merge. [testing.md](testing.md) lists which checks
 CI runs and what QA reviews.
 
