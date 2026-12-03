@@ -1,7 +1,7 @@
 # Spec: homepad on the homelab design system v2
 
 **Spec ID:** SPEC-design-system-v2-migration
-**Version:** 0.2.3
+**Version:** 0.2.4
 **Created:** 2026-12-03
 **Author:** Claude (build agent). Caleb set the goal on 2026-12-03 and made the three open design calls himself (design-system #22, comment 23003).
 **Status:** APPROVED UX (Kare's mock + Caleb's decisions, §3). Rounds R0–R11 not started.
@@ -117,7 +117,7 @@ The DS spec's "Preflight off, legacy unlayered" recipe (§2.5.2) is for CSS-only
 
 The Tailwind upgrade tool (`npx @tailwindcss/upgrade`) is used for the class renames in TSX only. It would turn every rule in `@layer components` into an `@utility`, which can't express descendant selectors, so the CSS entry is migrated by hand.
 
-### 4.2.1 Browser baseline (from R1)
+### 4.2.1 Browser baseline (from R1; decided)
 
 Tailwind 4 needs **Safari 16.4+ (iOS/iPadOS 16.4+), Chrome/Edge 111+ and Firefox 128+**. Its output relies on native cascade layers (`@layer`), `@property` and `color-mix()`. Tailwind 3 compiled the first two away, and homepad didn't use the third.
 
@@ -125,7 +125,7 @@ On older browsers homepad 18.15.0 renders wrongly:
 - Before iOS 15.4, every layered rule is ignored, so the page is unstyled.
 - From iOS 15.4 to 16.3, opacity modifiers fall back to solid colours.
 
-This is the design system's own baseline (Tailwind 4), so the migration takes it as is. The release notes say so (§12).
+**Decided by Caleb, 2026-12-03:** homepad 18.15.0 supports iPadOS/Safari 16.4 and newer, Chrome/Edge 111 and newer, and Firefox 128 and newer. This is the design system's own baseline (Tailwind 4), and the release notes say so (§12).
 
 A colour mix in a component goes in a stylesheet, not a Tailwind arbitrary value: `bg-[color-mix(…)]` compiles with a solid fallback where color-mix is missing. `tests/infra/tailwind4-output.test.ts` holds that line.
 
@@ -362,3 +362,4 @@ Plain words, what users will notice in 18.15.0:
 | 0.2.1 | 2026-12-03 | AC-R1-7 lists the reduced-motion difference (theme-base's 0.01ms rule makes homepad's reduced-motion fades instant), found in #867 review. |
 | 0.2.2 | 2026-12-03 | §4.2.1 browser baseline (Tailwind 4: Safari 16.4, Chrome 111, Firefox 128) and its release note, found in #867 review. |
 | 0.2.3 | 2026-12-03 | AC-R1-7 lists Tailwind 4's hover-capable-only `hover:` (no sticky hover after a tap), found in #867 review. |
+| 0.2.4 | 2026-12-03 | §4.2.1: Caleb decided the browser baseline (iPadOS/Safari 16.4+, Chrome/Edge 111+, Firefox 128+); the §12 release note stays. |
