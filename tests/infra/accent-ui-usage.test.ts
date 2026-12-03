@@ -135,7 +135,9 @@ describe('SPEC-accent-ui — the chrome reads --accent-ui, not fixed indigo', ()
   it('AC-007: dark rest colours do not override the pressed accent', () => {
     const decl = declarations(readFileSync(resolve(root, 'src/index.css'), 'utf8'));
     const has = (sel: string, p: string) =>
-      decl.some((d) => d.sel === sel && d.prop === p && /var\(--accent-ui\)/.test(d.val));
+      // SPEC-design-system-v2-migration R2: a pressed glyph is text, so it reads
+      // --link (>=4.5:1 on every ground); --accent-ui stays for rings and fills.
+      decl.some((d) => d.sel === sel && d.prop === p && /var\(--link\)/.test(d.val));
     expect(has(".dark .app-grid-box-grip[aria-pressed='true']", 'color')).toBe(true);
     expect(has(".dark .app-grid-tool-grip[aria-pressed='true']", 'color')).toBe(true);
   });

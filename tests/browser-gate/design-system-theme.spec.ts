@@ -59,17 +59,25 @@ test('the shipped CSS has theme-base’s coarse 44px floor and its :focus-visibl
   expect(found).toEqual({ floor: true, ring: true });
 });
 
-test('R1 keeps Tailwind 3\'s placeholder colour and homepad\'s font smoothing (pins, deleted in R2)', async ({ page }) => {
+test('R2: placeholders are the muted text token; body text takes theme-base\'s antialiased smoothing', async ({ page }) => {
   await mockApi(page);
   await page.goto('/');
   const got = await page.evaluate(() => {
     const i = document.createElement('input');
     i.placeholder = 'x';
     document.body.append(i);
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--muted-foreground)';
+    document.body.append(probe);
     const ph = getComputedStyle(i, '::placeholder');
-    const out = { color: ph.color, opacity: ph.opacity, smoothing: getComputedStyle(document.body).getPropertyValue('-webkit-font-smoothing') };
+    const out = {
+      same: ph.color === getComputedStyle(probe).color,
+      opacity: ph.opacity,
+      smoothing: getComputedStyle(document.body).getPropertyValue('-webkit-font-smoothing'),
+    };
     i.remove();
+    probe.remove();
     return out;
   });
-  expect(got).toEqual({ color: 'rgb(156, 163, 175)', opacity: '1', smoothing: 'auto' });
+  expect(got).toEqual({ same: true, opacity: '1', smoothing: 'antialiased' });
 });

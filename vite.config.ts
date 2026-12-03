@@ -41,6 +41,30 @@ export default defineConfig({
     // SPEC-design-system-v2-migration R1 — Tailwind 4 through its Vite plugin
     // (no PostCSS config, no tailwind.config); src/index.css is the entry.
     tailwindcss(),
+    // SPEC-design-system-v2-migration R2 — preload the Inter Variable face the
+    // page sets its text in (latin, upright). The theme's @font-face says
+    // `font-display: swap`; without the preload the system font paints first
+    // and every line re-flows when Inter lands, which moves the widget row and
+    // the grid on load (#773, #843's no-shift rule). Same origin, so the CSP's
+    // font-src 'self' covers it; a <link>, not a script, so script-src too.
+    {
+      name: 'preload-inter',
+      apply: 'build',
+      transformIndexHtml: {
+        order: 'post',
+        handler(_html, ctx) {
+          const font = Object.keys(ctx.bundle ?? {}).find((f) => /\/inter-latin-wght-normal-[\w-]+\.woff2$/.test(f));
+          if (!font) return [];
+          return [
+            {
+              tag: 'link',
+              attrs: { rel: 'preload', href: `/${font}`, as: 'font', type: 'font/woff2', crossorigin: '' },
+              injectTo: 'head',
+            },
+          ];
+        },
+      },
+    },
     // Release awareness — emit /version.json alongside the bundle. It carries
     // the SAME version/sha pair baked into the JS via `define`, but as a
     // fetchable file nginx serves with no-store, so a long-lived tab can ask

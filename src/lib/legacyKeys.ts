@@ -4,7 +4,10 @@
 // in #412). Both are removed at start-up, once per page load. After the first
 // load of 18.12.0 they are gone, so later loads remove nothing. Nothing is
 // adopted or moved.
-export const LEGACY_KEYS = ['homepad.recentlyOpened', 'homepad.openLog'] as const;
+// SPEC-design-system-v2-migration §4.5 — `homepad.accent` held the accent
+// picker's choice (removed in 18.15.0; homepad is indigo for everyone). It was
+// only ever on the device, so deleting it is the whole migration.
+export const LEGACY_KEYS = ['homepad.recentlyOpened', 'homepad.openLog', 'homepad.accent'] as const;
 
 // removeLegacyKeys never throws: a storage call that fails (private mode,
 // storage disabled) is ignored, and the app loads as usual.

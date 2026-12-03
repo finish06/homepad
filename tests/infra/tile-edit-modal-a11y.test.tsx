@@ -71,9 +71,9 @@ describe('v21 — forced dark-mode token decisions (§8.6)', () => {
     expect(css).not.toMatch(/\.dark \.tile-edit-btn-primary \{/);
   });
 
-  it('decision 2 (superseded by SPEC-accent-ui) — the ghost label is the mode-aware --accent-ui', () => {
-    // >=4.5:1 on the modal for every accent and mode: tests/infra/accent-ui-contrast.
-    expect(ruleBody('.tile-edit-btn-ghost {')).toMatch(/color:\s*var\(--accent-ui\)/);
+  it('decision 2 (superseded by SPEC-accent-ui, then SPEC-design-system-v2-migration R2) — the ghost label is --link', () => {
+    // Text, so --link: >=4.5:1 on every ground, both modes (DS §2.1.2).
+    expect(ruleBody('.tile-edit-btn-ghost {')).toMatch(/color:\s*var\(--link\)/);
     expect(ruleBody('.dark .tile-edit-btn-ghost {')).not.toMatch(/(^|[^-])color:/);
   });
 

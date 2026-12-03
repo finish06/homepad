@@ -1,7 +1,11 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
+import { installRgba } from './colour';
 import { mockApi } from './mockApi';
 import { keyboardMoveBox } from './keyboardDrag';
+
+// Design system colours compute as oklch(): read them with window.__rgba (colour.ts).
+test.beforeEach(async ({ page }) => installRgba(page));
 
 // SPEC-group-header-collapse (#718) in a real browser: the box header's count
 // pill, status bar, "N down" badge and chevron. jsdom has no layout, colour or
@@ -393,7 +397,7 @@ test.describe('contrast (AC-017)', () => {
       const r = await page.evaluate(() => {
         type C = { r: number; g: number; b: number; a: number };
         const parse = (c: string): C => {
-          const m = c.match(/[\d.]+/g)!.map(Number);
+          const m = (window as unknown as { __rgba: (c: string) => number[] }).__rgba(c);
           return { r: m[0], g: m[1], b: m[2], a: m.length > 3 ? m[3] : 1 };
         };
         const over = (top: C, under: C): C => ({
@@ -414,19 +418,17 @@ test.describe('contrast (AC-017)', () => {
           return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
         };
         const root = getComputedStyle(document.documentElement);
-        const hex = (v: string): C => {
-          const h = root.getPropertyValue(v).trim().replace('#', '');
-          return { r: parseInt(h.slice(0, 2), 16), g: parseInt(h.slice(2, 4), 16), b: parseInt(h.slice(4, 6), 16), a: 1 };
-        };
         const boxEl = document.querySelector('[data-box-id="cat-1"]')!;
         const boxBg = parse(getComputedStyle(boxEl).backgroundColor);
         const pill = boxEl.querySelector('.app-grid-box-count')!;
         const badge = boxEl.querySelector('.app-grid-box-down')!;
         const segs = Array.from(boxEl.querySelectorAll('.app-grid-box-bar-seg'));
         const res: Record<string, number> = {};
-        // The box is translucent glass over the page gradient: check both ends.
-        for (const v of ['--bg-1', '--bg-2']) {
-          const box = over(boxBg, hex(v));
+        // The box sits on the page ground. SPEC-design-system-v2-migration R2:
+        // the ground is the flat --background (was a --bg-1 → --bg-2 gradient
+        // under translucent glass) and the box is a solid card.
+        for (const v of ['--background']) {
+          const box = over(boxBg, parse(root.getPropertyValue(v).trim()));
           for (const [name, el] of [
             ['pill', pill],
             ['badge', badge],

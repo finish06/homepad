@@ -9,8 +9,7 @@
 @source "./**/*.{ts,tsx}";
 @source "../index.html";
 @import "./styles/homelab-base.css";
-@import "./styles/hp-tokens.css";
-@import "./styles/hp-r1-pins.css";
+@import "./styles/hp-aliases.css";
 @import "./styles/hp-legacy-floor.css";
 @import "./styles/hp-compat.css";
 @import "@fontsource-variable/inter/wght-italic.css";
@@ -25,34 +24,11 @@
    rules were retired with the v14 layout; #724 removed the dead selectors.) */
 @layer components {
 
-  /* §3 Global surface, glass v2 — accent-hued ambient blobs over the base.
-     v1 anchored both blobs at the top corners, so everything below the first
-     screenful sat on a flat gradient and the boxes' backdrop-filter had nothing
-     to blur — the "glass reads as a solid slab" defect. v2 (a) drives the hues
-     from the user accent vars, (b) distributes two more blobs down the page so
-     scrolled rows still have atmosphere behind the glass, and (c) lays a tiled
-     SVG grain (feTurbulence, ~3% white) on top to stop the soft gradients
-     banding on large monitors. Blob alphas stay ≤0.12 over the same base
-     gradients, so text contrast floors are unchanged. */
+  /* SPEC-design-system-v2-migration R2 — the page ground is utility's flat
+     --background (Caleb's decisions 1 and 2): no accent blobs, no grain, no
+     gradient. It flips with .dark by itself. */
   .app-surface {
-    background:
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E")
-        repeat,
-      radial-gradient(1100px 560px at 12% -12%, rgb(var(--accent-1) / 0.12), transparent 60%),
-      radial-gradient(900px 520px at 102% -6%, rgb(var(--accent-2) / 0.1), transparent 55%),
-      radial-gradient(1000px 600px at 55% 42%, rgb(var(--accent-1) / 0.07), transparent 60%),
-      radial-gradient(900px 560px at 8% 96%, rgb(var(--accent-2) / 0.08), transparent 60%),
-      linear-gradient(180deg, var(--bg-1) 0%, var(--bg-2) 100%);
-  }
-  .dark .app-surface {
-    background:
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E")
-        repeat,
-      radial-gradient(1100px 560px at 12% -12%, rgb(var(--accent-1) / 0.14), transparent 60%),
-      radial-gradient(900px 520px at 102% -6%, rgb(var(--accent-2) / 0.12), transparent 55%),
-      radial-gradient(1000px 600px at 55% 42%, rgb(var(--accent-1) / 0.09), transparent 60%),
-      radial-gradient(900px 560px at 8% 96%, rgb(var(--accent-2) / 0.1), transparent 60%),
-      linear-gradient(180deg, var(--bg-1) 0%, var(--bg-2) 100%);
+    background: var(--background);
   }
 
   /* #184 — app/dashboard loading state. Replaces the bare low-contrast
@@ -171,14 +147,14 @@
     gap: 12px;
     padding-top: 12px;
   }
+  /* R2 — a solid card, not glass (Caleb's decision 1). */
   .widget {
     min-width: 0;
-    color: var(--v-txt);
-    background: var(--v-glass);
-    backdrop-filter: blur(30px) saturate(112%);
-    border: 1px solid var(--v-brd);
+    color: var(--card-foreground);
+    background: var(--card);
+    border: 1px solid var(--border);
     border-radius: var(--r-panel);
-    box-shadow: 0 10px 34px var(--v-shadow), inset 0 1px 0 var(--v-hi);
+    box-shadow: var(--elevation-sm);
   }
   /* #777 — the same left edge as the health card (32px; 20px at ≤720, set in
      glance.css since only the lazy bodies use it), on the 8pt grid. */
@@ -201,9 +177,9 @@
       min-height: 88.5px;
     }
   }
-  /* The frame's backdrop-filter makes it a stacking context, so the quick-peek
-     popover's z-30 counts only inside it. Lifting the card keeps the popover
-     over the grid below (and under the sticky header, z-20). */
+  /* The card is its own stacking context (position + z-index), so the
+     quick-peek popover's z-30 counts only inside it. Lifting the card keeps the
+     popover over the grid below (and under the sticky header, z-20). */
   .widget--health {
     position: relative;
     z-index: 1;
@@ -481,9 +457,11 @@
     /* #776 — dark sets --v-muted-chip (its --v-muted is too faint here). */
     color: var(--v-muted-chip, var(--v-muted));
   }
-  .health-chip[data-sev='up'] .health-chip-n { color: var(--v-up); }
-  .health-chip[data-sev='down'] .health-chip-n { color: var(--v-down); }
-  .health-chip[data-sev='degraded'] .health-chip-n { color: var(--v-degraded); }
+  /* R2 — the counts are words, so they read the -text colours (>=4.5:1 on
+     the card in both modes); the solid fills are for marks (DS §2.8.2). */
+  .health-chip[data-sev='up'] .health-chip-n { color: var(--v-up-strong); }
+  .health-chip[data-sev='down'] .health-chip-n { color: var(--v-down-text); }
+  .health-chip[data-sev='degraded'] .health-chip-n { color: var(--v-degraded-text); }
   /* #384 — the light chip fill was byte-identical to the panel (1.03:1); an
      ink hairline + soft lift give the box a real edge. Dark fill lifted so it
      separates from the panel too. */
@@ -496,9 +474,6 @@
     background: rgba(255, 255, 255, 0.10);
     border-color: rgba(255, 255, 255, 0.14);
   }
-  /* #384 — UP number is text, so use the text-grade green (5.35:1) not the
-     fill-grade --v-up (3.39:1). No-op in dark (--v-up-strong == --v-up). */
-  :root:not(.dark) .health-chip[data-sev='up'] .health-chip-n { color: var(--v-up-strong); }
 
   /* SPEC-health-triage §4.1, §4.2 — the attention row: the last row of the
      card, across both columns. One line (44px) above 720px; at 720px and below
@@ -784,17 +759,15 @@
     z-index: 50;
     width: 248px;
     padding: 6px;
-    background: #fff;
-    border: 1px solid rgba(15, 23, 42, 0.08);
+    /* R2 — the design system's popover surface; it flips with .dark. */
+    color: var(--popover-foreground);
+    background: var(--popover);
+    border: 1px solid var(--border);
     border-radius: 14px;
     box-shadow:
       0 18px 40px -12px rgba(16, 24, 40, 0.28),
       0 0 0 1px rgba(15, 23, 42, 0.03);
     animation: user-menu-in 0.14s ease;
-  }
-  .dark .user-menu {
-    background: #12161e;
-    border-color: rgba(255, 255, 255, 0.08);
   }
   @keyframes user-menu-in {
     from {
@@ -816,17 +789,15 @@
     z-index: 50;
     min-width: 200px;
     padding: 6px;
-    background: #fff;
-    border: 1px solid rgba(15, 23, 42, 0.08);
+    /* R2 — the design system's popover surface; it flips with .dark. */
+    color: var(--popover-foreground);
+    background: var(--popover);
+    border: 1px solid var(--border);
     border-radius: 14px;
     box-shadow:
       0 18px 40px -12px rgba(16, 24, 40, 0.28),
       0 0 0 1px rgba(15, 23, 42, 0.03);
     animation: user-menu-in 0.14s ease;
-  }
-  .dark .gear-menu {
-    background: #12161e;
-    border-color: rgba(255, 255, 255, 0.08);
   }
 
   /* v18 — trailing checkmark on an active toggle item (Arrange/Edit tiles). */
@@ -1065,7 +1036,7 @@
     padding: 0 14px;
     border: 0;
     background: none;
-    color: var(--accent-ui);
+    color: var(--link); /* R2: text and glyphs read --link (>=4.5:1 on every ground, DS §2.1.2); --accent-ui is for rings and fills */
     font: inherit;
     cursor: pointer;
     border-radius: 10px;
@@ -1105,8 +1076,8 @@
     justify-content: center;
     align-items: flex-start;
     padding: 12vh 16px 16px;
-    background: rgba(15, 23, 42, 0.45);
-    backdrop-filter: blur(2px);
+    /* R2 — the v2 veil: the page at 80%, no blur (glass is the top bar only). */
+    background: color-mix(in oklch, var(--background) 80%, transparent);
     animation: launcher-scrim-in 0.14s ease;
   }
   @keyframes launcher-scrim-in {
@@ -1126,14 +1097,11 @@
     flex-direction: column;
     width: min(640px, calc(100vw - 32px));
     max-height: min(60vh, 520px);
-    background: rgba(255, 255, 255, 0.86);
-    -webkit-backdrop-filter: blur(30px) saturate(130%);
-    backdrop-filter: blur(30px) saturate(130%);
-    border: 1px solid var(--v-brd);
+    color: var(--popover-foreground);
+    background: var(--popover);
+    border: 1px solid var(--border);
     border-radius: var(--r-panel);
-    box-shadow:
-      0 18px 40px -12px var(--v-shadow),
-      inset 0 1px 0 var(--v-hi);
+    box-shadow: var(--elevation-lg);
     overflow: hidden;
     animation: launcher-panel-in 0.14s ease;
   }
@@ -1278,7 +1246,7 @@
     width: 56px;
     height: 56px;
     margin: 0 auto 10px;
-    color: var(--accent-ui);
+    color: var(--link); /* R2: text and glyphs read --link (>=4.5:1 on every ground, DS §2.1.2); --accent-ui is for rings and fills */
   }
   .launcher-no-results-title {
     color: #475069;
@@ -1322,8 +1290,6 @@
     border: 1px solid var(--v-brd);
     border-radius: var(--r-pill);
     background: var(--v-glass2);
-    -webkit-backdrop-filter: blur(20px) saturate(112%);
-    backdrop-filter: blur(20px) saturate(112%);
     color: var(--v-muted);
     transition:
       border-color 0.18s ease,
@@ -1350,7 +1316,8 @@
     font-size: 13px;
   }
   .launcher-trigger-placeholder {
-    color: #6e6e6e;
+    /* R2 — the one muted text, linted on --muted (DS pair, 5.2:1 / 7.7:1) */
+    color: var(--v-muted);
   }
   /* #844 — with web search on, the short label below 700px, the long one
      from there (LauncherTrigger.tsx).
@@ -1390,13 +1357,6 @@
   }
 
   /* §2 — dark theme. Reuses the v7 dark surfaces/tokens; no new palette. */
-  .dark .launcher-overlay {
-    background: rgba(2, 4, 10, 0.6);
-  }
-  .dark .launcher-panel {
-    background: rgba(16, 19, 26, 0.9);
-    border-color: var(--v-brd);
-  }
   .dark .launcher-input-row {
     border-bottom-color: rgba(255, 255, 255, 0.07);
   }
@@ -1430,9 +1390,6 @@
     /* #189 light fix darkened the resting glyph/placeholder to #6e6e6e for AA on
        white; on the dark ground that reads too dim, so keep the original light
        gray (clean at ~7:1 on near-black) here. */
-    color: #9aa3b8;
-  }
-  .dark .launcher-trigger-placeholder {
     color: #9aa3b8;
   }
   .dark .launcher-trigger:hover {
@@ -1856,7 +1813,7 @@
   .settings-section-note {
     margin-top: 2px;
     font-size: 12px;
-    color: #9aa3b8;
+    color: var(--v-muted); /* R2 — #9aa3b8 was 2.4:1 on white; the one muted text */
   }
   .settings-error {
     margin-top: 8px;
@@ -2909,49 +2866,12 @@
        material effect. Worst-case composited text contrast stays above the
        shipped floors (blobs are ≤0.14 alpha over near-extreme bases; titles
        measure ≥12:1 both modes — spec §4). */
-    background: rgba(255, 255, 255, 0.65);
-    -webkit-backdrop-filter: blur(14px) saturate(1.5);
-    backdrop-filter: blur(14px) saturate(1.5);
-    /* The glass edge is an INSET box-shadow ring, not a `border`: a 1px border
-       (2px total) would shrink the content box to 806px, and auto-fill needs the
-       full 808px (4×190 + 3×16) to pack a width-4 box's 4th column — the border
-       silently dropped the last tile to a second row. The inset ring reads the
-       same but leaves the content width exactly N-tiles wide, so auto-fill packs
-       exactly --w columns (AC-004–008).
-       Glass v2 adds a second inset — a 1px TOP-EDGE bevel highlight (light
-       catches the top of real glass; a uniform ring reads flat). Still a
-       shadow, so the 808px content-box math above is untouched. */
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6),
-      inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 8px rgba(0, 0, 0, 0.06),
-      0 8px 24px rgba(0, 0, 0, 0.04);
-  }
-  .dark .app-grid-box {
-    background: rgba(30, 30, 40, 0.6);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08),
-      inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 2px 8px rgba(0, 0, 0, 0.32),
-      0 8px 24px rgba(0, 0, 0, 0.24);
-  }
-  /* Glass v2 a11y fallback — users who ask the OS to reduce transparency get
-     near-solid boxes and no backdrop-filter (the reduced-motion pattern applied
-     to the glass). The bevel/ring/elevation shadows stay. */
-  @media (prefers-reduced-transparency: reduce) {
-    .app-grid-box {
-      background: rgba(255, 255, 255, 0.96);
-      -webkit-backdrop-filter: none;
-      backdrop-filter: none;
-    }
-    .dark .app-grid-box {
-      background: rgba(30, 30, 40, 0.97);
-    }
-    /* SPEC-health-widget AC-026 — the widget frames, health included. */
-    .widget {
-      background: rgba(255, 255, 255, 0.96);
-      -webkit-backdrop-filter: none;
-      backdrop-filter: none;
-    }
-    .dark .widget {
-      background: rgba(30, 30, 40, 0.97);
-    }
+    /* R2 — a solid card (Caleb's decision 1). The edge stays an INSET ring,
+       not a border: a 1px border would shrink the content box below the
+       N-tiles-wide width auto-fill needs (AC-004–008), and drop the last tile
+       to a second row. */
+    background: var(--card);
+    box-shadow: inset 0 0 0 1px var(--border), var(--elevation-sm);
   }
   .app-grid-box-header {
     display: flex;
@@ -3191,7 +3111,7 @@
     box-shadow: 0 0 0 2px var(--accent-ui);
   }
   .app-grid-box-grip[aria-pressed='true'] {
-    color: var(--accent-ui);
+    color: var(--link); /* R2: text and glyphs read --link (>=4.5:1 on every ground, DS §2.1.2); --accent-ui is for rings and fills */
     cursor: grabbing;
   }
   .dark .app-grid-box-grip {
@@ -3202,7 +3122,7 @@
     background: rgba(255, 255, 255, 0.06);
   }
   .dark .app-grid-box-grip[aria-pressed='true'] {
-    color: var(--accent-ui); /* beats the .dark rest colour */
+    color: var(--link); /* R2: text and glyphs read --link (>=4.5:1 on every ground, DS §2.1.2); --accent-ui is for rings and fills */
   }
   /* The box being dragged lifts above its siblings + dims slightly. */
   .app-grid-box.is-grabbed {
@@ -3444,26 +3364,18 @@
     padding: 16px;
     border-radius: var(--r-tile);
     background: var(--v-tile);
-    -webkit-backdrop-filter: blur(20px) saturate(112%);
-    backdrop-filter: blur(20px) saturate(112%);
     border: 1px solid var(--v-tilebrd);
-    box-shadow: 0 6px 20px var(--v-shadow-tile), inset 0 1px 0 var(--v-tilehi);
+    box-shadow: var(--elevation-sm);
     text-decoration: none;
     text-align: center;
     transition: transform 0.18s ease, box-shadow 0.25s ease, border-color 0.25s ease;
-  }
-  .dark .app-grid-tool {
-    background: var(--v-tile);
-    border-color: var(--v-tilebrd);
-    box-shadow: 0 6px 20px var(--v-shadow-tile), inset 0 1px 0 var(--v-tilehi);
   }
   /* Hover lifts 2px and the edge picks up the accent (§4.3, AC-V15-024). */
   .app-grid-tool:hover {
     transform: translateY(-2px);
     border-color: color-mix(in srgb, var(--accent-3) 45%, var(--v-tilebrd));
-    box-shadow: 0 12px 30px var(--v-shadow),
-      0 0 0 1px color-mix(in srgb, var(--accent-3) 22%, transparent),
-      inset 0 1px 0 var(--v-tilehi);
+    box-shadow: var(--elevation-md),
+      0 0 0 1px color-mix(in srgb, var(--accent-3) 22%, transparent);
   }
   .app-grid-tool:active {
     transform: translateY(0);
@@ -3483,14 +3395,17 @@
      a status-tinted border; DOWN additionally tints its fill. Idle (not
      monitored) gets a dashed ring. Text stays at full token contrast — no blanket
      opacity (§9 correction #1). */
+  /* R2 — the down tile is the design system's danger tier: the -subtle tint
+     with its -border rim; text on it reads -subtle-foreground (a linted pair),
+     not the -text colour meant for the plain grounds. */
   .app-grid-tool[data-status='DOWN'] {
-    border-color: color-mix(in srgb, var(--v-down) 45%, var(--v-tilebrd));
-    background: color-mix(in srgb, var(--v-down) 10%, var(--v-tile));
-    box-shadow: inset 3px 0 0 var(--v-down), 0 6px 20px var(--v-shadow-tile);
+    border-color: var(--danger-border);
+    background: var(--danger-subtle);
+    box-shadow: inset 3px 0 0 var(--v-down), var(--elevation-sm);
   }
   .app-grid-tool[data-status='DEGRADED'] {
     border-color: color-mix(in srgb, var(--v-degraded) 42%, var(--v-tilebrd));
-    box-shadow: inset 3px 0 0 var(--v-degraded), 0 6px 20px var(--v-shadow-tile);
+    box-shadow: inset 3px 0 0 var(--v-degraded), var(--elevation-sm);
   }
   .app-grid-tool[data-status='NOT_MONITORED'] {
     border-style: dashed;
@@ -3742,7 +3657,7 @@
     border: none;
     border-radius: 999px;
     background: transparent;
-    color: var(--accent-ui);
+    color: var(--link); /* R2: text and glyphs read --link (>=4.5:1 on every ground, DS §2.1.2); --accent-ui is for rings and fills */
     font-size: 16px;
     line-height: 1;
     cursor: pointer;
@@ -3765,7 +3680,8 @@
   }
   .app-grid-tool-edit:hover {
     background: color-mix(in srgb, var(--accent-ui) 12%, transparent);
-    color: var(--accent-ui-hover);
+    /* A glyph is text: it stays --link (>=4.5:1); the tint marks the hover. */
+    color: var(--link);
   }
   .app-grid-tool-edit:focus-visible {
     outline: none;
@@ -3827,7 +3743,7 @@
     box-shadow: 0 0 0 2px var(--accent-ui);
   }
   .app-grid-tool-grip[aria-pressed='true'] {
-    color: var(--accent-ui);
+    color: var(--link); /* R2: text and glyphs read --link (>=4.5:1 on every ground, DS §2.1.2); --accent-ui is for rings and fills */
     cursor: grabbing;
   }
   .dark .app-grid-tool-grip {
@@ -3838,7 +3754,7 @@
     background: rgba(255, 255, 255, 0.08);
   }
   .dark .app-grid-tool-grip[aria-pressed='true'] {
-    color: var(--accent-ui); /* beats the .dark rest colour above */
+    color: var(--link); /* R2: text and glyphs read --link (>=4.5:1 on every ground, DS §2.1.2); --accent-ui is for rings and fills */
   }
   /* v28 §8.3 — lifted / dragging tile. The scale is on the inner .app-grid-tool
      (dnd-kit owns the wrapper's transform for translation, so scaling the child
@@ -3849,7 +3765,7 @@
   }
   .app-grid-tool-wrap.is-grabbed .app-grid-tool {
     transform: scale(1.03);
-    box-shadow: 0 14px 32px var(--v-shadow), inset 0 1px 0 var(--v-tilehi);
+    box-shadow: var(--elevation-lg);
     border-color: var(--accent-ui);
     cursor: grabbing;
   }
@@ -4128,7 +4044,7 @@
     text-overflow: ellipsis;
   }
   .app-grid-tool-statusline[data-status='DOWN'] {
-    color: var(--v-down-text);
+    color: var(--danger-subtle-foreground);
   }
   .app-grid-tool-statusline[data-status='DEGRADED'] {
     color: var(--v-degraded-text);
@@ -4671,7 +4587,7 @@
   }
   .tile-icon-tab.is-active {
     background: #ffffff; /* raised thumb (elevation cue only) */
-    color: var(--accent-ui); /* accent label — >=4.5:1 on #fff (accent-ui-contrast) */
+    color: var(--link); /* R2: text and glyphs read --link (>=4.5:1 on every ground, DS §2.1.2); --accent-ui is for rings and fills */
     font-weight: 600;
     border-color: var(--accent-ui); /* accent indicator — SPEC-accent-ui, >=3:1 */
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
@@ -4763,7 +4679,7 @@
     font-size: 11px;
     font-weight: 600;
     line-height: 1.5;
-    color: var(--accent-ui); /* >=4.5:1 on the modal (accent-ui-contrast) */
+    color: var(--link); /* R2: text and glyphs read --link (>=4.5:1 on every ground, DS §2.1.2); --accent-ui is for rings and fills */
     border: 1px solid var(--accent-ui);
     border-radius: 999px;
   }
@@ -4867,7 +4783,7 @@
   }
   .tile-edit-btn-ghost {
     background: transparent;
-    color: var(--accent-ui); /* >=4.5:1 on the modal, both modes (accent-ui-contrast) */
+    color: var(--link); /* R2: text and glyphs read --link (>=4.5:1 on every ground, DS §2.1.2); --accent-ui is for rings and fills */
     border-color: #8c8c8c;
   }
   .dark .tile-edit-btn-ghost {
@@ -5173,68 +5089,21 @@
     min-height: 100vh;
     min-height: 100dvh;
     padding: 24px;
-    /* Bloom alphas kept deliberately low so the tint behind the glass card never
-       drags the card's text contrast below AA (measured on the real surface, not
-       white). Restated fainter in light mode where a blue tint costs the most. */
-    --auth-bloom-size: 460px 380px;
-    --auth-bloom-1: 0.11;
-    --auth-bloom-2: 0.055;
-  }
-  html:not(.dark) .auth-main {
-    --auth-bloom-1: 0.055;
-    --auth-bloom-2: 0.028;
-  }
-  @media (min-width: 900px) {
-    .auth-main {
-      --auth-bloom-size: 720px 560px;
-    }
-  }
-  /* Decorative brand-gradient bloom behind the card. No text sits over it, so it
-     carries no contrast floor (§4) — but it DOES sit behind the glass card, so
-     its alpha is bounded by the card's contrast budget (above). */
-  .auth-main::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background: radial-gradient(
-      var(--auth-bloom-size) at 50% 40%,
-      rgb(var(--accent-1) / var(--auth-bloom-1)),
-      rgb(var(--accent-2) / var(--auth-bloom-2)) 46%,
-      transparent 72%
-    );
   }
 
+  /* R2 — the sign-in card is a solid card on the flat ground (Caleb's
+     decisions 1 and 2): no bloom behind it, no glass. */
   .auth-card {
     position: relative;
     z-index: 1;
     width: 100%;
     max-width: 400px;
     padding: 24px;
-    /* Dark uses the panel glass (--v-glass). Light needs a whiter frost than
-       --v-glass (.55 over the tinted surface lands as a blue-grey that pushes
-       --v-muted + the red error UNDER AA on the real card — measured, not
-       assumed): a 0.78 white keeps it clearly frosted while restoring AA. */
-    --auth-card-fill: var(--v-glass);
-    /* #8 iPad-first fallback: a solid card background FIRST, so engines without
-       backdrop-filter (older iOS Safari) render an opaque card, never an
-       invisible transparent pane. @supports swaps in the translucent glass when
-       the blur is available. */
-    background: var(--bg-1);
-    -webkit-backdrop-filter: blur(30px) saturate(112%);
-    backdrop-filter: blur(30px) saturate(112%);
-    border: 1px solid var(--v-brd);
+    background: var(--card);
+    border: 1px solid var(--border);
     border-radius: var(--r-panel);
-    box-shadow: 0 10px 34px var(--v-shadow), inset 0 1px 0 var(--v-hi);
-    color: var(--v-txt);
-  }
-  html:not(.dark) .auth-card {
-    --auth-card-fill: rgba(255, 255, 255, 0.83);
-  }
-  @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-    .auth-card {
-      background: var(--auth-card-fill);
-    }
+    box-shadow: var(--elevation-sm);
+    color: var(--card-foreground);
   }
 
   .auth-logo {
@@ -5243,7 +5112,7 @@
     border-radius: var(--r-chip);
     background: var(--v-glass);
     border: 1px solid var(--v-brd);
-    box-shadow: inset 0 1px 0 var(--v-hi), 0 0 26px rgb(var(--accent-1) / 0.25);
+    box-shadow: none;
   }
 
   .auth-title {
@@ -5412,23 +5281,18 @@
      R3 replaces the gear. */
   .gear-active {
     background-color: color-mix(in srgb, var(--accent-ui) 12%, transparent);
-    color: var(--accent-ui);
+    /* R2 — a glyph is text: --link (>=4.5:1 on every ground). */
+    color: var(--link);
   }
 }
 
 @theme inline {
-  --radius-sm:
-      calc(var(--radius) * 0.5);
-  --radius-md:
-      calc(var(--radius) * 0.75);
-  --radius-lg:
-      var(--radius);
-  --radius-xl:
-      calc(var(--radius) * 1.5);
-  --radius-2xl:
-      calc(var(--radius) * 2);
-  --font-inter:
-      'Inter Variable', sans-serif;
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: calc(var(--radius) * 0.75);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.5);
+  --radius-2xl: calc(var(--radius) * 2);
+  --font-inter: 'Inter Variable', sans-serif;
   --color-sidebar-ring:
       var(--sidebar-ring);
   --color-sidebar-border:
@@ -5566,265 +5430,137 @@
 }
 
 :root {
-  --radius:
-      0.75rem;
-  --theme-font-sans:
-      "Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --theme-font-display:
-      var(--theme-font-sans);
-  --theme-font-mono:
-      ui-monospace, "SF Mono", Menlo, monospace;
-  --background:
-      oklch(0.982 0 0);
-  --card:
-      oklch(1 0 0);
-  --popover:
-      oklch(1 0 0);
-  --secondary:
-      oklch(0.931 0 0);
-  --muted:
-      oklch(0.955 0 0);
-  --accent:
-      oklch(0.931 0 0);
-  --border:
-      oklch(0.885 0 0);
-  --foreground:
-      oklch(0.244 0 0);
-  --card-foreground:
-      oklch(0.244 0 0);
-  --popover-foreground:
-      oklch(0.244 0 0);
-  --secondary-foreground:
-      oklch(0.244 0 0);
-  --accent-foreground:
-      oklch(0.244 0 0);
-  --glass-bg:
-      oklch(1 0 0 / 0.72);
-  --glass-border:
-      oklch(1 0 0 / 0.55);
-  --glass-blur:
-      16px;
-  --glass-saturate:
-      1.6;
-  --glass-highlight:
-      inset 0 1px 0 oklch(1 0 0 / 0.45);
-  --muted-foreground:
-      oklch(0.503 0 0);
-  --input:
-      oklch(0.61 0 0);
-  --primary:
-      oklch(0.544 0.191 267);
-  --primary-foreground:
-      oklch(1 0 0);
-  --destructive:
-      oklch(0.557 0.197 25.2);
-  --destructive-foreground:
-      oklch(1 0 0);
-  --ring:
-      oklch(0.544 0.191 267);
-  --link:
-      oklch(0.509 0.172 267.2);
-  --success-subtle:
-      oklch(0.958 0.022 155.9);
-  --success-subtle-foreground:
-      oklch(0.322 0.048 164.5);
-  --success-border:
-      oklch(0.798 0.083 159.1);
-  --success:
-      oklch(0.543 0.112 159.5);
-  --success-foreground:
-      oklch(1 0 0);
-  --success-text:
-      oklch(0.322 0.048 164.5);
-  --warning-subtle:
-      oklch(0.97 0.068 100.4);
-  --warning-subtle-foreground:
-      oklch(0.352 0.049 54.2);
-  --warning-border:
-      oklch(0.827 0.122 86.7);
-  --warning:
-      oklch(0.571 0.129 63.9);
-  --warning-foreground:
-      oklch(1 0 0);
-  --warning-text:
-      oklch(0.352 0.049 54.2);
-  --danger-subtle:
-      oklch(0.955 0.021 13.9);
-  --danger-subtle-foreground:
-      oklch(0.339 0.109 16.6);
-  --danger-border:
-      oklch(0.807 0.089 18.3);
-  --danger:
-      oklch(0.557 0.197 25.2);
-  --danger-foreground:
-      oklch(1 0 0);
-  --danger-text:
-      oklch(0.557 0.197 25.2);
-  --info-subtle:
-      oklch(0.96 0.02 238.7);
-  --info-subtle-foreground:
-      oklch(0.324 0.096 258.8);
-  --info-border:
-      oklch(0.81 0.089 243.1);
-  --info:
-      oklch(0.556 0.162 252.2);
-  --info-foreground:
-      oklch(1 0 0);
-  --info-text:
-      oklch(0.556 0.162 252.2);
-  --chart-1:
-      oklch(0.544 0.191 267);
-  --chart-2:
-      oklch(0.619 0.109 181.3);
-  --chart-3:
-      oklch(0.571 0.129 63.9);
-  --chart-4:
-      oklch(0.556 0.183 305.9);
-  --chart-5:
-      oklch(0.627 0.194 33.3);
-  --sidebar:
-      oklch(1 0 0);
-  --sidebar-foreground:
-      oklch(0.244 0 0);
-  --sidebar-primary:
-      oklch(0.544 0.191 267);
-  --sidebar-primary-foreground:
-      oklch(1 0 0);
-  --sidebar-accent:
-      oklch(0.931 0 0);
-  --sidebar-accent-foreground:
-      oklch(0.244 0 0);
-  --sidebar-border:
-      oklch(0.885 0 0);
-  --sidebar-ring:
-      oklch(0.544 0.191 267);
+  --radius: 0.75rem;
+  --theme-font-sans: "Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --theme-font-display: var(--theme-font-sans);
+  --theme-font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --background: oklch(0.982 0 0);
+  --card: oklch(1 0 0);
+  --popover: oklch(1 0 0);
+  --secondary: oklch(0.931 0 0);
+  --muted: oklch(0.955 0 0);
+  --accent: oklch(0.931 0 0);
+  --border: oklch(0.885 0 0);
+  --foreground: oklch(0.244 0 0);
+  --card-foreground: oklch(0.244 0 0);
+  --popover-foreground: oklch(0.244 0 0);
+  --secondary-foreground: oklch(0.244 0 0);
+  --accent-foreground: oklch(0.244 0 0);
+  --glass-bg: oklch(1 0 0 / 0.72);
+  --glass-border: oklch(1 0 0 / 0.55);
+  --glass-blur: 16px;
+  --glass-saturate: 1.6;
+  --glass-highlight: inset 0 1px 0 oklch(1 0 0 / 0.45);
+  --muted-foreground: oklch(0.503 0 0);
+  --input: oklch(0.61 0 0);
+  --primary: oklch(0.544 0.191 267);
+  --primary-foreground: oklch(1 0 0);
+  --destructive: oklch(0.557 0.197 25.2);
+  --destructive-foreground: oklch(1 0 0);
+  --ring: oklch(0.544 0.191 267);
+  --link: oklch(0.509 0.172 267.2);
+  --success-subtle: oklch(0.958 0.022 155.9);
+  --success-subtle-foreground: oklch(0.322 0.048 164.5);
+  --success-border: oklch(0.798 0.083 159.1);
+  --success: oklch(0.543 0.112 159.5);
+  --success-foreground: oklch(1 0 0);
+  --success-text: oklch(0.322 0.048 164.5);
+  --warning-subtle: oklch(0.97 0.068 100.4);
+  --warning-subtle-foreground: oklch(0.352 0.049 54.2);
+  --warning-border: oklch(0.827 0.122 86.7);
+  --warning: oklch(0.571 0.129 63.9);
+  --warning-foreground: oklch(1 0 0);
+  --warning-text: oklch(0.352 0.049 54.2);
+  --danger-subtle: oklch(0.955 0.021 13.9);
+  --danger-subtle-foreground: oklch(0.339 0.109 16.6);
+  --danger-border: oklch(0.807 0.089 18.3);
+  --danger: oklch(0.557 0.197 25.2);
+  --danger-foreground: oklch(1 0 0);
+  --danger-text: oklch(0.557 0.197 25.2);
+  --info-subtle: oklch(0.96 0.02 238.7);
+  --info-subtle-foreground: oklch(0.324 0.096 258.8);
+  --info-border: oklch(0.81 0.089 243.1);
+  --info: oklch(0.556 0.162 252.2);
+  --info-foreground: oklch(1 0 0);
+  --info-text: oklch(0.556 0.162 252.2);
+  --chart-1: oklch(0.544 0.191 267);
+  --chart-2: oklch(0.619 0.109 181.3);
+  --chart-3: oklch(0.571 0.129 63.9);
+  --chart-4: oklch(0.556 0.183 305.9);
+  --chart-5: oklch(0.627 0.194 33.3);
+  --sidebar: oklch(1 0 0);
+  --sidebar-foreground: oklch(0.244 0 0);
+  --sidebar-primary: oklch(0.544 0.191 267);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.931 0 0);
+  --sidebar-accent-foreground: oklch(0.244 0 0);
+  --sidebar-border: oklch(0.885 0 0);
+  --sidebar-ring: oklch(0.544 0.191 267);
 }
 
 .dark {
-  --background:
-      oklch(0.178 0 0);
-  --card:
-      oklch(0.213 0 0);
-  --popover:
-      oklch(0.252 0 0);
-  --secondary:
-      oklch(0.285 0 0);
-  --muted:
-      oklch(0.252 0 0);
-  --accent:
-      oklch(0.285 0 0);
-  --border:
-      oklch(0.348 0 0);
-  --foreground:
-      oklch(0.949 0 0);
-  --card-foreground:
-      oklch(0.949 0 0);
-  --popover-foreground:
-      oklch(0.949 0 0);
-  --secondary-foreground:
-      oklch(0.949 0 0);
-  --accent-foreground:
-      oklch(0.949 0 0);
-  --glass-bg:
-      oklch(0.213 0 0 / 0.66);
-  --glass-border:
-      oklch(1 0 0 / 0.12);
-  --glass-blur:
-      16px;
-  --glass-saturate:
-      1.6;
-  --glass-highlight:
-      inset 0 1px 0 oklch(1 0 0 / 0.08);
-  --muted-foreground:
-      oklch(0.77 0 0);
-  --input:
-      oklch(0.538 0 0);
-  --primary:
-      oklch(0.544 0.191 267);
-  --primary-foreground:
-      oklch(1 0 0);
-  --destructive:
-      oklch(0.557 0.197 25.2);
-  --destructive-foreground:
-      oklch(1 0 0);
-  --ring:
-      oklch(0.544 0.191 267);
-  --link:
-      oklch(0.776 0.114 273);
-  --success-subtle:
-      oklch(0.272 0.04 162.2);
-  --success-subtle-foreground:
-      oklch(0.905 0.083 158.2);
-  --success-border:
-      oklch(0.467 0.082 160.2);
-  --success:
-      oklch(0.543 0.112 159.5);
-  --success-foreground:
-      oklch(1 0 0);
-  --success-text:
-      oklch(0.779 0.165 157.3);
-  --warning-subtle:
-      oklch(0.258 0.044 74.5);
-  --warning-subtle-foreground:
-      oklch(0.935 0.072 86.1);
-  --warning-border:
-      oklch(0.454 0.082 75);
-  --warning:
-      oklch(0.854 0.157 84.1);
-  --warning-foreground:
-      oklch(0.178 0 0);
-  --warning-text:
-      oklch(0.862 0.173 89);
-  --danger-subtle:
-      oklch(0.251 0.065 12.7);
-  --danger-subtle-foreground:
-      oklch(0.902 0.053 6.5);
-  --danger-border:
-      oklch(0.45 0.121 18.8);
-  --danger:
-      oklch(0.557 0.197 25.2);
-  --danger-foreground:
-      oklch(1 0 0);
-  --danger-text:
-      oklch(0.78 0.128 22.1);
-  --info-subtle:
-      oklch(0.274 0.066 253.9);
-  --info-subtle-foreground:
-      oklch(0.907 0.051 238.4);
-  --info-border:
-      oklch(0.474 0.122 253.1);
-  --info:
-      oklch(0.556 0.162 252.2);
-  --info-foreground:
-      oklch(1 0 0);
-  --info-text:
-      oklch(0.764 0.126 249.5);
-  --chart-1:
-      oklch(0.544 0.191 267);
-  --chart-2:
-      oklch(0.649 0.114 182);
-  --chart-3:
-      oklch(0.854 0.157 84.1);
-  --chart-4:
-      oklch(0.556 0.183 305.9);
-  --chart-5:
-      oklch(0.627 0.194 33.3);
-  --sidebar:
-      oklch(0.213 0 0);
-  --sidebar-foreground:
-      oklch(0.949 0 0);
-  --sidebar-primary:
-      oklch(0.544 0.191 267);
-  --sidebar-primary-foreground:
-      oklch(1 0 0);
-  --sidebar-accent:
-      oklch(0.285 0 0);
-  --sidebar-accent-foreground:
-      oklch(0.949 0 0);
-  --sidebar-border:
-      oklch(0.348 0 0);
-  --sidebar-ring:
-      oklch(0.544 0.191 267);
+  --background: oklch(0.178 0 0);
+  --card: oklch(0.213 0 0);
+  --popover: oklch(0.252 0 0);
+  --secondary: oklch(0.285 0 0);
+  --muted: oklch(0.252 0 0);
+  --accent: oklch(0.285 0 0);
+  --border: oklch(0.348 0 0);
+  --foreground: oklch(0.949 0 0);
+  --card-foreground: oklch(0.949 0 0);
+  --popover-foreground: oklch(0.949 0 0);
+  --secondary-foreground: oklch(0.949 0 0);
+  --accent-foreground: oklch(0.949 0 0);
+  --glass-bg: oklch(0.213 0 0 / 0.66);
+  --glass-border: oklch(1 0 0 / 0.12);
+  --glass-blur: 16px;
+  --glass-saturate: 1.6;
+  --glass-highlight: inset 0 1px 0 oklch(1 0 0 / 0.08);
+  --muted-foreground: oklch(0.77 0 0);
+  --input: oklch(0.538 0 0);
+  --primary: oklch(0.544 0.191 267);
+  --primary-foreground: oklch(1 0 0);
+  --destructive: oklch(0.557 0.197 25.2);
+  --destructive-foreground: oklch(1 0 0);
+  --ring: oklch(0.544 0.191 267);
+  --link: oklch(0.776 0.114 273);
+  --success-subtle: oklch(0.272 0.04 162.2);
+  --success-subtle-foreground: oklch(0.905 0.083 158.2);
+  --success-border: oklch(0.467 0.082 160.2);
+  --success: oklch(0.543 0.112 159.5);
+  --success-foreground: oklch(1 0 0);
+  --success-text: oklch(0.779 0.165 157.3);
+  --warning-subtle: oklch(0.258 0.044 74.5);
+  --warning-subtle-foreground: oklch(0.935 0.072 86.1);
+  --warning-border: oklch(0.454 0.082 75);
+  --warning: oklch(0.854 0.157 84.1);
+  --warning-foreground: oklch(0.178 0 0);
+  --warning-text: oklch(0.862 0.173 89);
+  --danger-subtle: oklch(0.251 0.065 12.7);
+  --danger-subtle-foreground: oklch(0.902 0.053 6.5);
+  --danger-border: oklch(0.45 0.121 18.8);
+  --danger: oklch(0.557 0.197 25.2);
+  --danger-foreground: oklch(1 0 0);
+  --danger-text: oklch(0.78 0.128 22.1);
+  --info-subtle: oklch(0.274 0.066 253.9);
+  --info-subtle-foreground: oklch(0.907 0.051 238.4);
+  --info-border: oklch(0.474 0.122 253.1);
+  --info: oklch(0.556 0.162 252.2);
+  --info-foreground: oklch(1 0 0);
+  --info-text: oklch(0.764 0.126 249.5);
+  --chart-1: oklch(0.544 0.191 267);
+  --chart-2: oklch(0.649 0.114 182);
+  --chart-3: oklch(0.854 0.157 84.1);
+  --chart-4: oklch(0.556 0.183 305.9);
+  --chart-5: oklch(0.627 0.194 33.3);
+  --sidebar: oklch(0.213 0 0);
+  --sidebar-foreground: oklch(0.949 0 0);
+  --sidebar-primary: oklch(0.544 0.191 267);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.285 0 0);
+  --sidebar-accent-foreground: oklch(0.949 0 0);
+  --sidebar-border: oklch(0.348 0 0);
+  --sidebar-ring: oklch(0.544 0.191 267);
 }
 
 @layer base;

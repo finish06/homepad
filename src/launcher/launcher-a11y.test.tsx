@@ -153,8 +153,12 @@ describe('A14 — dark theme, non-color selection markers, reduced-motion', () =
     expect(within(selected).getByTestId('launcher-enter-hint')).toBeInTheDocument();
   });
 
-  it('ships dark-theme launcher rules and a reduced-motion rule for the launcher', () => {
-    expect(launcherCss).toMatch(/\.dark .launcher-panel/);
+  // R2 — the panel and veil read v2 tokens that flip with .dark by themselves,
+  // so no dark override is left to fight them (#868 review: the old ones made
+  // the dark panel a 90%-opaque navy with no blur behind it).
+  it('the launcher reads v2 tokens with no dark override, and has a reduced-motion rule', () => {
+    expect(launcherCss).not.toMatch(/\.dark \.launcher-(panel|overlay)\b/);
+    expect(launcherCss).toMatch(/\.launcher-panel\s*\{[^}]*background:\s*var\(--popover\)/);
     expect(launcherCss).toMatch(/prefers-reduced-motion[\s\S]*launcher-/);
   });
 });

@@ -449,8 +449,11 @@ export default function AppHeader({
     setGearOpen(false);
   }
 
+  // R2 — the one glass surface. The light glass rim is faint on the light
+  // ground, so a small elevation shadow marks the edge; with "reduce
+  // transparency" the bar is solid.
   return (
-    <header className="sticky top-0 z-20 border-b border-neutral-200/70 bg-white/70 backdrop-blur-sm dark:border-neutral-800/70 dark:bg-neutral-900/70">
+    <header className="sticky top-0 z-20 border-b border-(--glass-border) bg-(--glass-bg) shadow-(--elevation-sm) backdrop-blur-(--glass-blur) backdrop-saturate-(--glass-saturate) [@media(prefers-reduced-transparency:reduce)]:border-border [@media(prefers-reduced-transparency:reduce)]:bg-card [@media(prefers-reduced-transparency:reduce)]:backdrop-filter-none">
       {/* 16.5.1 — the search trigger must sit on the row's true centre line.
           This was `justify-between` with three children, which distributes the
           GAPS evenly and only centres the middle child when the flanking items

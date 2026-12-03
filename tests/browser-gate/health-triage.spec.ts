@@ -2,7 +2,11 @@ import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { test, expect } from './fixtures';
+import { installRgba } from './colour';
 import { INFO_OFF, INFO_ON, downFor, mockWidgets, slowAt, type ServiceRow } from './widgetMocks';
+
+// Design system colours compute as oklch(): read them with window.__rgba (colour.ts).
+test.beforeEach(async ({ page }) => installRgba(page));
 
 // SPEC-health-triage — the attention row, locate and "Show only these" in a
 // real browser, where jsdom can't see layout, scrolling, focus order or
@@ -258,7 +262,7 @@ test.describe('chip state text contrast, pixel-sampled (#817)', () => {
           Array.from(document.querySelectorAll('[data-testid="health-attention-chip"]')).map((c) => {
             const pill = c.querySelector('.health-attention-pill')!.getBoundingClientRect();
             const state = c.querySelector('.health-attention-state')!;
-            const m = getComputedStyle(state).color.match(/[\d.]+/g)!.map(Number);
+            const m = (window as unknown as { __rgba: (c: string) => number[] }).__rgba(getComputedStyle(state).color);
             return {
               status: (c as HTMLElement).dataset.status!,
               color: [m[0], m[1], m[2]] as [number, number, number],
@@ -303,7 +307,7 @@ test.describe('tile status line contrast, pixel-sampled (#817)', () => {
         const lines = await page.evaluate(() =>
           Array.from(document.querySelectorAll('.app-grid-tool-statusline[data-status="DOWN"], .app-grid-tool-statusline[data-status="DEGRADED"]')).map((e) => {
             const r = e.getBoundingClientRect();
-            const m = getComputedStyle(e).color.match(/[\d.]+/g)!.map(Number);
+            const m = (window as unknown as { __rgba: (c: string) => number[] }).__rgba(getComputedStyle(e).color);
             return {
               status: (e as HTMLElement).dataset.status!,
               color: [m[0], m[1], m[2]] as [number, number, number],
@@ -492,7 +496,7 @@ test.describe('muted text clears AA with room, pixel-sampled (#776)', () => {
             const el = Array.from(document.querySelectorAll(sel)).find((e) => (e as HTMLElement).offsetParent !== null);
             if (!el) continue;
             const r = el.getBoundingClientRect();
-            const m = getComputedStyle(el).color.match(/[\d.]+/g)!.map(Number);
+            const m = (window as unknown as { __rgba: (c: string) => number[] }).__rgba(getComputedStyle(el).color);
             out.push({
               sel,
               rgba: [m[0], m[1], m[2], m.length > 3 ? m[3] : 1],
