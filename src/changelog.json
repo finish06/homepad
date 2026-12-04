@@ -2,6 +2,24 @@
   "pending": [],
   "versions": [
     {
+      "version": "18.15.0",
+      "date": "2026-12-04",
+      "changes": [
+        {
+          "type": "feature",
+          "text": "A new look, shared with the other household apps. Dark mode is gray, and only the top bar is see-through."
+        },
+        {
+          "type": "enhancement",
+          "text": "Each app shows a symbol and a word (✓ Online, ▲ Slow, ✕ Down, ? Not monitored), and controls no longer move when you tap them."
+        },
+        {
+          "type": "enhancement",
+          "text": "The accent colour picker is gone; homepad is indigo for everyone. Needs Safari/iPadOS 16.4+, Chrome/Edge 111+ or Firefox 128+."
+        }
+      ]
+    },
+    {
       "version": "18.14.0",
       "date": "2026-12-03",
       "changes": [

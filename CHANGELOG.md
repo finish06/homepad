@@ -7,6 +7,22 @@ is the canonical app version and the one the footer version badge renders. The
 "v7…v16" names are milestone/feature **codenames**, not version numbers; where a
 codename maps to a release it is noted in the heading.
 
+## [18.15.0] — 2026-12-04 — A new look
+
+**Upgrading.** No database or config changes. **Needs a recent browser:** Safari or iPadOS 16.4 or newer, Chrome or Edge 111 or newer, or Firefox 128 or newer. An older tablet will show the page without its styling.
+
+- **A new look.** homepad now uses the same design as the other household apps: cleaner cards, clearer type (Inter), and the same buttons, menus and dialogs everywhere (#865, #867, #868, #869).
+- **Dark mode is gray now, not navy.** Light mode is a plain light gray (#868).
+- **Status says what it means.** Each app shows a symbol and a word: ✓ Online, ▲ Slow, ✕ Down, or ? Not monitored, and a slow, down or unmonitored app's card has its own edge. You no longer have to tell colours apart (#872, #878).
+- **Controls stay still.** Picking an option recolours the whole button; nothing grows, shrinks or jumps when you tap it, and option labels are never cut off (#876, #884, #886).
+- **Groups are easier to scan.** Each group heading shows how many apps are up ("✓ 6 up"). Phones show two apps per row (#878).
+- **Clock, weather and Health are solid cards.** Only the top bar is see-through (#868).
+- **Adding an app** opens a panel from the bottom on a phone and a centred window on an iPad or computer, with the Add button always in reach (#874).
+- **Sign-in, settings, accounts, menus and messages** all moved to the new controls (#875, #876, #877, #880).
+- **The accent colour picker is gone.** homepad's colour is indigo for everyone. If you had picked another colour, homepad ignores it; nothing else changes (#868).
+- **Kids' board:** still big tiles and nothing to edit; a badge appears only when an app isn't working (#877).
+- **Known:** the red Discard and Replace buttons in backup restore no longer change on hover (#883).
+
 ## [18.14.0] — 2026-12-03 — Steadier first load
 
 **Upgrading.** No database or config changes. 18.14.0 includes 18.13.1.
