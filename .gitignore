@@ -25,3 +25,6 @@ coverage/
 # Convention: *.local.md is never committed — see docs/environments.local.md,
 # which records the production URL for whoever is operating this checkout.
 *.local.md
+
+# TypeScript incremental build cache (#863)
+*.tsbuildinfo

@@ -26,6 +26,10 @@ const TOAST_MS = 4_000;
 export default function ToastContainer({ onView }: { onView?: () => void } = {}) {
   const ctx = useServicesContext();
   const recentChanges = ctx?.recentChanges;
+  // The latest clearRecentChanges, read inside the enqueue effect without making
+  // the effect re-run each time the context value changes identity.
+  const clearRef = useRef(ctx?.clearRecentChanges);
+  clearRef.current = ctx?.clearRecentChanges;
   const [queue, setQueue] = useState<Toast[]>([]);
   // Dedup so a re-render with the same recentChanges reference can't double-enqueue.
   const seen = useRef(new Set<string>());
@@ -46,7 +50,7 @@ export default function ToastContainer({ onView }: { onView?: () => void } = {})
     if (incoming.length) setQueue((q) => [...q, ...incoming]);
     // AC-015 — drain the context queue now that we've taken ownership of these
     // changes, so a later ToastContainer mount can't replay them as ghost toasts.
-    ctx?.clearRecentChanges();
+    clearRef.current?.();
   }, [recentChanges]);
 
   // Where focus goes once a toast that held it has closed (set by dismiss/view,
