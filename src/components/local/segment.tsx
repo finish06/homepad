@@ -19,6 +19,10 @@ import { cn } from '@/lib/utils';
 // height, not a min-height, so theme-base's coarse floor, a min-height, can
 // still lift each role=menuitemradio to 44px on touch).
 
+// The label and its invisible bold copy share one cell and one class list, so
+// they can't drift apart: one line, centred, at least 40px wide.
+const LABEL = 'col-start-1 row-start-1 min-w-10 text-center whitespace-nowrap';
+
 export type SegmentOption<V extends string> = { value: V; label: string; testId?: string };
 
 export function MenuSegment<V extends string>({
@@ -60,8 +64,8 @@ export function MenuSegment<V extends string>({
             'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
           )}
         >
-          <span className="col-start-1 row-start-1">{o.label}</span>
-          <span aria-hidden="true" className="invisible col-start-1 row-start-1 font-semibold">
+          <span className={LABEL}>{o.label}</span>
+          <span aria-hidden="true" className={cn(LABEL, 'invisible font-semibold')}>
             {o.label}
           </span>
         </MenuPrimitive.RadioItem>
@@ -129,9 +133,11 @@ export function Segment<V extends string>({
             if (o.value !== value) onValueChange(o.value);
           }}
           className={cn(
-            // min-w-fit: an item never shrinks below its label (a flex item
-            // with a fixed min-width would, and cut "Compact" to "Compac" at
-            // 390px); the 40px label floor keeps the old 64px minimum.
+            // min-w-fit: an item is never narrower than its label plus its
+            // padding, so a label is never cut ("Compac" at 390px, #884). The
+            // flex default (min-width: auto) is not enough here: measured, it
+            // kept the text but squeezed the 12px padding to ~5px. LABEL's
+            // 40px floor keeps the 64px minimum item.
             'grid h-9 min-w-fit flex-1 cursor-pointer place-items-center rounded-md px-3 text-sm font-medium text-muted-foreground select-none',
             'transition-colors duration-(--duration-fast) ease-(--ease-standard)',
             'hover:bg-accent hover:text-accent-foreground',
@@ -139,8 +145,8 @@ export function Segment<V extends string>({
             'data-disabled:cursor-not-allowed data-disabled:hover:bg-transparent',
           )}
         >
-          <span className="col-start-1 row-start-1 min-w-10 text-center whitespace-nowrap">{o.label}</span>
-          <span aria-hidden="true" className="invisible col-start-1 row-start-1 min-w-10 font-semibold whitespace-nowrap">
+          <span className={LABEL}>{o.label}</span>
+          <span aria-hidden="true" className={cn(LABEL, 'invisible font-semibold')}>
             {o.label}
           </span>
         </RadioPrimitive.Root>
