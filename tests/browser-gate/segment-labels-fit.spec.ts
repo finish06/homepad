@@ -18,7 +18,14 @@ const ITEMS = '[data-slot="segment-item"], [data-slot="radio-group-item"]';
 async function setScheme(page: Page, width: number, scheme: 'light' | 'dark') {
   await page.setViewportSize({ width, height: 800 });
   await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
-  await page.addInitScript((s) => localStorage.setItem('homepad.theme', s), scheme);
+  // Seed the stored theme once, before the first load only, so a later
+  // choice in the account menu is never overwritten.
+  await page.addInitScript((s) => {
+    if (!sessionStorage.getItem('seeded-theme')) {
+      sessionStorage.setItem('seeded-theme', '1');
+      localStorage.setItem('homepad.theme', s);
+    }
+  }, scheme);
 }
 
 const isDark = (page: Page) => page.evaluate(() => document.documentElement.classList.contains('dark'));
@@ -56,14 +63,47 @@ async function expectLabelsFit(scope: Locator, what: string) {
         text: (e.textContent ?? '').trim(),
         scroll: e.scrollWidth,
         client: e.clientWidth,
+        vscroll: e.scrollHeight,
+        vclient: e.clientHeight,
         font: parseFloat(getComputedStyle(e).fontSize),
       }));
     });
+    // And the label keeps the item's padding: it sits inside the content box,
+    // not squeezed into the padding.
+    const pad = await item.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      const r = el.getBoundingClientRect();
+      const inner = { left: r.left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft), right: r.right - parseFloat(cs.borderRightWidth) - parseFloat(cs.paddingRight) };
+      const label = [...el.querySelectorAll<HTMLElement>('span')].find((x) => !x.getAttribute('aria-hidden') && x.textContent!.trim());
+      if (!label) return null;
+      const l = label.getBoundingClientRect();
+      return { text: label.textContent!.trim(), inLeft: l.left >= inner.left - 0.5, inRight: l.right <= inner.right + 0.5 };
+    });
+    if (pad) expect([pad.inLeft, pad.inRight], `${what}: "${pad.text}" runs into the item's padding`).toEqual([true, true]);
     for (const r of report) {
       expect(r.scroll, `${what}: "${r.text}" overflows its box (${r.scroll} > ${r.client})`).toBeLessThanOrEqual(r.client);
+      expect(r.vscroll, `${what}: "${r.text}" wraps or is cut vertically (${r.vscroll} > ${r.vclient})`).toBeLessThanOrEqual(r.vclient);
       expect(r.font, `${what}: "${r.text}" is under 14px`).toBeGreaterThanOrEqual(14);
     }
   }
+  // An item can't shrink below its label, so the whole group must fit too:
+  // inside the element that holds it, inside the viewport, and the page never
+  // scrolls sideways (#884 review).
+  const fit = await scope.evaluate((el, sel) => {
+    const group = (el.matches('[data-slot="segment"], [data-slot="radio-group"]') ? el : el.querySelector(sel)) as HTMLElement;
+    const g = group.getBoundingClientRect();
+    const p = group.parentElement!.getBoundingClientRect();
+    return {
+      left: g.left, right: g.right, parentLeft: p.left, parentRight: p.right,
+      viewport: document.documentElement.clientWidth,
+      pageScroll: document.documentElement.scrollWidth,
+    };
+  }, '[data-slot="segment"], [data-slot="radio-group"]');
+  expect(fit.left, `${what}: the group starts outside its container`).toBeGreaterThanOrEqual(fit.parentLeft - 0.5);
+  expect(fit.right, `${what}: the group runs past its container`).toBeLessThanOrEqual(fit.parentRight + 0.5);
+  expect(fit.left, `${what}: the group starts off-screen`).toBeGreaterThanOrEqual(0);
+  expect(fit.right, `${what}: the group runs past the viewport`).toBeLessThanOrEqual(fit.viewport + 0.5);
+  expect(fit.pageScroll, `${what}: the page scrolls sideways`).toBeLessThanOrEqual(fit.viewport);
 }
 
 for (const width of [360, 390]) {
@@ -138,7 +178,7 @@ for (const width of [360, 390]) {
         await expectScheme(page, scheme);
         await chooseFromAccountMenu(page, 'menu-accounts');
         await page.getByRole('button', { name: '+ Add an adult' }).click();
-        const group = page.getByRole('radiogroup').last();
+        const group = page.getByRole('radiogroup', { name: 'Role', exact: true });
         await expect(group).toBeVisible();
         await expectLabelsFit(group, 'Add an adult role');
       });
