@@ -123,7 +123,6 @@ async function measure(page: Page, selector: string): Promise<M> {
 
 function log(ac: string, label: string, m: M, verdict: string) {
   // Single-line, grep-friendly record for lifting into the AC-016 table.
-  // eslint-disable-next-line no-console
   console.log(`[v19-measure] ${ac} | ${label} | ${m ? `${m.w}×${m.h}px color=${m.color} bg=${m.bg} opacity=${m.opacity} ratio=${m.ratio}:1` : 'ELEMENT NOT FOUND'} | ${verdict}`);
 }
 
@@ -186,7 +185,6 @@ test.describe('v19 dashboard @768 — touch targets & contrast', () => {
       const painted = w.__composite({ ...c, a: c.a * parseFloat(cs.opacity) }, bg);
       return Math.round(w.__ratio([painted.r, painted.g, painted.b], [bg.r, bg.g, bg.b]) * 100) / 100;
     });
-    // eslint-disable-next-line no-console
     console.log(`[v19-measure] AC-008 | status "N not monitored" | ratio=${ratio}:1 | need ≥${AA_TEXT}:1`);
     expect(ratio).toBeGreaterThanOrEqual(AA_TEXT);
   });
@@ -224,7 +222,6 @@ test.describe('v19 dashboard @768 — touch targets & contrast', () => {
     const banner = page.getByTestId('edit-mode-banner');
     await expect(banner).toBeVisible();
     await expect(banner).toContainText('Editing the shared catalog — changes affect all users');
-    // eslint-disable-next-line no-console
     console.log('[v19-measure] AC-012 | edit-mode banner | present + exact copy | PASS');
   });
 
@@ -262,7 +259,6 @@ test.describe('v19 dark @768 — #163 admin edit-mode chrome contrast', () => {
       const painted = w.__composite({ ...c, a: c.a * parseFloat(cs.opacity) }, bg);
       return { color: cs.color, bg: `rgb(${Math.round(bg.r)},${Math.round(bg.g)},${Math.round(bg.b)})`, ratio: Math.round(w.__ratio([painted.r, painted.g, painted.b], [bg.r, bg.g, bg.b]) * 100) / 100 };
     });
-    // eslint-disable-next-line no-console
     console.log(`[v19-measure] AC-014/#163 | dark edit banner label | color=${bannerRatio.color} bg=${bannerRatio.bg} ratio=${bannerRatio.ratio}:1 | need ≥${AA_TEXT}:1`);
 
     // §4.6 — also record the rest of the admin edit chrome in dark for the PR
@@ -323,7 +319,6 @@ test.describe('v19 login @768 — touch targets & contrast', () => {
   test('AC-003 mode-toggle presents a ≥44×44 tappable zone', async ({ page }) => {
     const toggle = page.locator('button', { hasText: /create account/i });
     const box = await toggle.boundingBox();
-    // eslint-disable-next-line no-console
     console.log(`[v19-measure] AC-003 | mode-toggle | ${box ? `${Math.round(box.width)}×${Math.round(box.height)}px` : 'NOT FOUND'} | need ≥${TOUCH_MIN}px both axes`);
     expect(box!.height).toBeGreaterThanOrEqual(TOUCH_MIN);
     expect(box!.width).toBeGreaterThanOrEqual(TOUCH_MIN);
