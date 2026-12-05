@@ -1,7 +1,8 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { oklchToRgb, toHex, v2Token } from './v2-tokens';
+import { sourceFiles, stripComments, stripFileComments } from './sources';
 
 // SPEC-design-system-v2-migration R2 — the colour round's source contract:
 // the alias layer (§10, deleted in R11), the flat ground and one glass bar (Caleb's decisions
@@ -10,7 +11,7 @@ import { oklchToRgb, toHex, v2Token } from './v2-tokens';
 // the capture's axe run.
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), 'utf8');
-const strip = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
+const strip = (css: string) => stripComments(css, false);
 
 // SPEC-design-system-v2-migration R11 — R2's alias layer (src/styles/hp-aliases.css,
 // §10) is gone: every rule that read a v15 name reads the design system token
@@ -25,13 +26,6 @@ const V15 = [
   '--accent-ui', '--accent-ui-ink', '--accent-ui-hover', '--accent-mid', '--accent-3', '--hp-accent', '--on-accent',
 ];
 
-function sources(dir: string): string[] {
-  return readdirSync(dir).flatMap((n) => {
-    const p = join(dir, n);
-    return statSync(p).isDirectory() ? sources(p) : /\.(css|tsx?)$/.test(n) && !/\.(test|spec)\./.test(n) ? [p] : [];
-  });
-}
-
 describe('the alias layer is gone (§10, R11)', () => {
   it('hp-tokens.css, the R1 font pin and hp-aliases.css are all deleted, and nothing imports them', () => {
     for (const f of ['hp-tokens.css', 'hp-r1-pins.css', 'hp-aliases.css']) {
@@ -40,18 +34,28 @@ describe('the alias layer is gone (§10, R11)', () => {
     expect(read('src/index.css')).not.toMatch(/hp-tokens\.css|hp-r1-pins\.css|hp-aliases\.css/);
   });
 
-  it('no source declares or reads a v15 alias name', () => {
+  // The one scan for retired names (#883: accent-ui-contrast had a second
+  // copy with its own comment handling; the accent names live here now).
+  it('no source declares or reads a v15 alias name or a retired accent name', () => {
     const name = new RegExp(`(${V15.join('|')})(?![\\w-])`);
-    for (const f of sources(resolve(process.cwd(), 'src'))) {
-      const code = strip(read(f)).replace(/^\s*\/\/.*$/gm, '');
+    for (const f of sourceFiles(resolve(process.cwd(), 'src'))) {
+      const code = stripFileComments(f, read(f));
       expect(code.match(name)?.[0], f.slice(process.cwd().length + 1)).toBeUndefined();
     }
   });
 
-  it('color-scheme still flips with .dark (SPEC-ui-quick-wins AC-002), now in hp-compat.css', () => {
+  it('color-scheme still flips with .dark (SPEC-ui-quick-wins AC-002), now in hp-compat.css, outside any layer (#883)', () => {
     const compat = strip(read('src/styles/hp-compat.css'));
-    expect(compat).toMatch(/:root \{\s*color-scheme: light;\s*\}/);
-    expect(compat).toMatch(/\.dark \{\s*color-scheme: dark;\s*\}/);
+    expect(compat).toMatch(/^:root \{\s*color-scheme: light;\s*\}/m);
+    expect(compat).toMatch(/^\.dark \{\s*color-scheme: dark;\s*\}/m);
+    // Unlayered: not inside the @layer base block (its body ends at the first
+    // closing brace in column 0).
+    const layered = compat.match(/@layer base \{[\s\S]*?\n\}/)![0];
+    expect(layered).not.toMatch(/color-scheme/);
+    // And nothing else in src sets it, so the move ranks it without changing rendering.
+    const others = sourceFiles(resolve(process.cwd(), 'src'), /\.css$/)
+      .filter((f) => !f.endsWith('hp-compat.css') && /color-scheme\s*:/.test(strip(read(f))));
+    expect(others).toEqual([]);
   });
 
   it('status words read the -text tier, as the aliases mapped them', () => {

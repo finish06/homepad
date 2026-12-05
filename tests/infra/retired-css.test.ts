@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { sourceFiles, stripComments } from './sources';
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 // SPEC-dashboard-empty-loading AC-014, AC-015, AC-017 (#724) — the retired v7
 // and v14 selectors stay deleted. A rule for one of them in src/index.css, or a
@@ -78,21 +79,13 @@ const selectorRe = (name: string) => new RegExp(`\\.${name}(?![\\w-])`);
 
 // Selectors only — comments may still name a retired rule in prose.
 function selectors(text: string): string[] {
-  const noComments = text.replace(/\/\*[\s\S]*?\*\//g, '');
+  const noComments = stripComments(text, false);
   const out: string[] = [];
   for (const m of noComments.matchAll(/([^{}]+)\{/g)) out.push(m[1].trim());
   return out;
 }
 
-function sourceFiles(dir: string): string[] {
-  const out: string[] = [];
-  for (const name of readdirSync(dir)) {
-    const p = join(dir, name);
-    if (statSync(p).isDirectory()) out.push(...sourceFiles(p));
-    else if (/\.(tsx?|html)$/.test(name) && !/\.test\.tsx?$/.test(name)) out.push(p);
-  }
-  return out;
-}
+const appFiles = (dir: string) => sourceFiles(dir, /\.(tsx?|html)$/);
 
 // A class use: the name as a whole token inside a className / class string.
 function usesClass(text: string, name: string): boolean {
@@ -109,7 +102,7 @@ describe('retired CSS stays deleted (AC-015, AC-017)', () => {
   });
 
   it.each(RETIRED)('nothing in src/** or index.html uses the class %s', (name) => {
-    const files = [...sourceFiles(resolve(root, 'src')), resolve(root, 'index.html')];
+    const files = [...appFiles(resolve(root, 'src')), resolve(root, 'index.html')];
     const users = files.filter((f) => usesClass(readFileSync(f, 'utf8'), name));
     expect(users).toEqual([]);
   });
@@ -150,12 +143,12 @@ describe('the Recently opened row stays removed (SPEC-favorites-recents AC-018)'
   it('src/lib/recentlyOpened.ts is gone and no source imports it', () => {
     // legacyKeys.ts names the old storage KEY (homepad.recentlyOpened) to remove it; that is not an import.
     expect(existsSync(resolve(root, 'src/lib/recentlyOpened.ts'))).toBe(false);
-    const users = sourceFiles(resolve(root, 'src')).filter((f) => /from ['"][./]*lib\/recentlyOpened['"]|['"]\.\/recentlyOpened['"]/.test(readFileSync(f, 'utf8')));
+    const users = appFiles(resolve(root, 'src')).filter((f) => /from ['"][./]*lib\/recentlyOpened['"]|['"]\.\/recentlyOpened['"]/.test(readFileSync(f, 'utf8')));
     expect(users).toEqual([]);
   });
 
   it('no source draws its test ids', () => {
-    const users = sourceFiles(resolve(root, 'src')).filter((f) =>
+    const users = appFiles(resolve(root, 'src')).filter((f) =>
       /data-testid="(recently-opened|skeleton-recent)/.test(readFileSync(f, 'utf8')),
     );
     expect(users).toEqual([]);

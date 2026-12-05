@@ -1,6 +1,7 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { sourceFiles, stripComments } from './sources';
 
 // SPEC-accent-ui AC-006, AC-007, AC-009 (#724 Option B, Kare condition 2).
 // The chrome follows the accent through --accent-ui, so fixed indigo and the
@@ -14,20 +15,10 @@ const root = process.cwd();
 const INDIGO =
   /#(eef2ff|e0e7ff|c7d2fe|a5b4fc|818cf8|6366f1|4f46e5|4338ca|3730a3|312e81|eef0fe)\b|rgba?\(\s*(99[\s,]+102[\s,]+241|129[\s,]+140[\s,]+248|79[\s,]+70[\s,]+229)\b/i;
 
-function files(dir: string, re: RegExp): string[] {
-  const out: string[] = [];
-  for (const name of readdirSync(dir)) {
-    const p = join(dir, name);
-    if (statSync(p).isDirectory()) out.push(...files(p, re));
-    else if (re.test(name) && !/\.test\.tsx?$/.test(name)) out.push(p);
-  }
-  return out;
-}
-
 // [selector, property] declarations, comments stripped.
 function declarations(text: string): { sel: string; prop: string; val: string }[] {
   const out: { sel: string; prop: string; val: string }[] = [];
-  const src = text.replace(/\/\*[\s\S]*?\*\//g, '');
+  const src = stripComments(text, false);
   for (const m of src.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     const sel = m[1].trim().replace(/\s+/g, ' ');
     for (const d of m[2].matchAll(/([\w-]+)\s*:\s*([^;]+);?/g)) out.push({ sel, prop: d[1], val: d[2].trim() });
@@ -55,7 +46,6 @@ const TEXT_PROPS = new Set(['color', 'border', 'border-color', 'background']);
 // AC-009: the decorative accent keeps --accent-3 / --accent-mid. The sign-in
 // focus rings used --accent-mid (yellow 1.4:1 in light) and moved too.
 const DECORATIVE_ACCENT_3 = [
-  /^\.wordmark\b/,
   /^(\.dark )?\.user-avatar\b/,
   /^(\.dark )?\.launcher-trigger:hover$/,
   /^\.app-grid-tool:hover$/,
@@ -64,7 +54,7 @@ const DECORATIVE_ACCENT_3 = [
 describe('SPEC-accent-ui — the chrome reads --accent-ui, not fixed indigo', () => {
   it('AC-006: no indigo- class or indigo hex in src/**/*.tsx (Kare 2)', () => {
     const hits: string[] = [];
-    for (const f of files(resolve(root, 'src'), /\.tsx$/)) {
+    for (const f of sourceFiles(resolve(root, 'src'), /\.tsx$/)) {
       readFileSync(f, 'utf8')
         .split('\n')
         .forEach((line, i) => {
@@ -75,7 +65,7 @@ describe('SPEC-accent-ui — the chrome reads --accent-ui, not fixed indigo', ()
   });
 
   it('AC-007: indigo in src/**/*.css is only on the §3 text labels', () => {
-    const bad = files(resolve(root, 'src'), /\.css$/).flatMap((f) =>
+    const bad = sourceFiles(resolve(root, 'src'), /\.css$/).flatMap((f) =>
       declarations(readFileSync(f, 'utf8'))
         .filter((d) => INDIGO.test(d.val))
         .filter((d) => !(TEXT_LABELS.has(d.sel) && TEXT_PROPS.has(d.prop)))

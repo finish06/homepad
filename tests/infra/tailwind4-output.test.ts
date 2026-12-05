@@ -1,6 +1,7 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { sourcePaths } from './sources';
 
 // SPEC-design-system-v2-migration R1 (#867 review) — Tailwind 4 compiles an
 // arbitrary `…-[color-mix(…)]` value with a bare fallback outside
@@ -10,10 +11,7 @@ import { describe, expect, it } from 'vitest';
 // colour). A colour mix goes in a stylesheet instead, where a browser without
 // color-mix drops the declaration.
 const root = process.cwd();
-const files = (dir: string): string[] =>
-  readdirSync(resolve(root, dir), { withFileTypes: true }).flatMap((d) =>
-    d.isDirectory() ? files(`${dir}/${d.name}`) : /\.tsx?$/.test(d.name) ? [`${dir}/${d.name}`] : [],
-  );
+const files = (dir: string): string[] => sourcePaths(dir, /\.tsx?$/);
 
 // The bare form and the type-hinted one: -[color-mix(…)] and -[color:color-mix(…)].
 const COLOR_MIX = /-\[(?:color:)?color-mix\([^\]]*\]/g;

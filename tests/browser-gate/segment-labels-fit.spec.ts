@@ -133,10 +133,12 @@ async function expectLabelsFit(scope: Locator, what: string) {
   expect(page.scroll, `the page scrolls sideways (${page.scroll} > ${page.client}, checked with ${what} open)`).toBeLessThanOrEqual(page.client + 1);
 }
 
-// 320, 360 and 390px phones, and 200% zoom. Browser zoom halves the CSS
-// width with two device pixels per CSS pixel: an iPad (768) at 200% lays out
-// at 384 CSS px, a 1280px window at 640. 320 CSS px is the WCAG reflow floor
-// (1.4.10), so nothing narrower is held to this.
+// 320, 360 and 390px phones, and 200% zoom. What browser zoom changes for
+// layout is the CSS width: an iPad (768) at 200% lays out at 384 CSS px, a
+// 1280px window at 640, so those widths are what emulate it here. The device
+// scale factor of 2 only matches the pixel density, so text rasterises as it
+// would zoomed; layout does not depend on it. 320 CSS px is the WCAG reflow
+// floor (1.4.10), so nothing narrower is held to this.
 const SIZES = [
   { name: '320px', width: 320, scale: 1 },
   { name: '360px', width: 360, scale: 1 },

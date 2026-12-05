@@ -16,15 +16,19 @@
     opacity: 1;
     color: var(--muted-foreground);
   }
-  /* Native chrome (scrollbars, form controls) follows the theme
-     (SPEC-ui-quick-wins AC-002). Moved here from the alias layer when R11
-     deleted it. */
-  :root {
-    color-scheme: light;
-  }
-  .dark {
-    color-scheme: dark;
-  }
+}
+
+/* Native chrome (scrollbars, form controls) follows the theme
+   (SPEC-ui-quick-wins AC-002). Moved here from the alias layer when R11
+   deleted it. Unlayered on purpose (#883): the theme decides the scheme, so a
+   layered rule (a lazy component sheet, a scheme-* utility) must not override
+   it. Nothing else sets color-scheme, so this ranks the rule, it doesn't
+   change what renders. */
+:root {
+  color-scheme: light;
+}
+.dark {
+  color-scheme: dark;
 }
 
 /* The hover fills for homepad's legacy filled buttons, one place per mode:

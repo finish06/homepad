@@ -1,6 +1,7 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { sourcePaths, stripComments } from './sources';
 
 // SPEC-design-system-v2-migration R1 (#867 review) — Tailwind 4 puts homepad's
 // legacy rules in `@layer components` and the utilities in `@layer utilities`.
@@ -10,10 +11,7 @@ import { describe, expect, it } from 'vitest';
 // lazy `.settings-kv-value--warn` (0,1,0) and dark-mode values turned amber.
 // In the same layer, specificity and order decide again, as under Tailwind 3.
 const root = process.cwd();
-const css = (dir: string): string[] =>
-  readdirSync(resolve(root, dir), { withFileTypes: true }).flatMap((d) =>
-    d.isDirectory() ? css(`${dir}/${d.name}`) : d.name.endsWith('.css') ? [`${dir}/${d.name}`] : [],
-  );
+const css = (dir: string): string[] => sourcePaths(dir, /\.css$/);
 
 describe('component stylesheets', () => {
   // Imported by index.css (layered or token-only on purpose) or index.css itself.
@@ -25,7 +23,7 @@ describe('component stylesheets', () => {
   });
   for (const f of lazy) {
     it(`${f} is all inside one layer block (components)`, () => {
-      const body = readFileSync(resolve(root, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').trim();
+      const body = stripComments(readFileSync(resolve(root, f), 'utf8'), false).trim();
       // components, beside index.css's legacy rules; utilities only for a rule
       // that must beat a registry utility (household.css: the menu's z-50).
       expect(body.startsWith('@layer components {') || (f === 'src/accounts/household.css' && body.startsWith('@layer utilities {')), f).toBe(true);
@@ -54,7 +52,7 @@ describe('component stylesheets carry their own vendor prefixes', () => {
   const entry = new Set(['src/index.css', ...[...readFileSync(resolve(root, 'src/index.css'), 'utf8').matchAll(/^@import "\.\/(styles\/[^"]+)";/gm)].map((m) => `src/${m[1]}`)]);
   for (const f of css('src').filter((x) => !entry.has(x))) {
     it(`${f}: every property Safari 16.4 needs prefixed has its -webkit- form in the same rule`, () => {
-      const body = readFileSync(resolve(root, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+      const body = stripComments(readFileSync(resolve(root, f), 'utf8'), false);
       const missing: string[] = [];
       for (const rule of body.matchAll(/\{([^{}]*)\}/g)) {
         for (const p of NEEDS_WEBKIT) {

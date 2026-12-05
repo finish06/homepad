@@ -1,6 +1,7 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { dirname, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { sourceFiles } from './sources';
 
 // The web image builds (`npm run build`, which typechecks every file under
 // src/) from a context that .dockerignore strips of tests/ and specs/. A file
@@ -14,12 +15,8 @@ const ignored = readFileSync(resolve(root, '.dockerignore'), 'utf8')
   .map((l) => l.trim())
   .filter((l) => l && !l.startsWith('#'));
 
-function files(dir: string): string[] {
-  return readdirSync(dir).flatMap((n) => {
-    const p = join(dir, n);
-    return statSync(p).isDirectory() ? files(p) : /\.(ts|tsx|css)$/.test(n) ? [p] : [];
-  });
-}
+// Every file the image build typechecks, tests included.
+const files = (dir: string) => sourceFiles(dir, /\.(ts|tsx|css)$/, { all: true });
 
 const IMPORT = /(?:\bfrom\s+|\bimport\s*\(?\s*|@import\s+)['"](\.{1,2}\/[^'"]+)['"]/g;
 const scan = (src: string) => [...src.matchAll(IMPORT)].map((m) => m[1]);
