@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { stripComments } from './sources';
 
 // SPEC-design-system-v2-migration R9 — the signed-out screens are built from
 // the registry (card, label, input, button, alert, spinner) through one shared
@@ -31,7 +32,7 @@ describe('R9 — the signed-out screens on registry components', () => {
   it('no palette classes or colour literals in the screens (DS AC-R7)', () => {
     for (const f of [...SCREENS, 'src/app/authCard.tsx']) {
       // Comments cite issues (#341), which read like hex.
-      const src = read(f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+      const src = stripComments(read(f));
       expect(src, f).not.toMatch(/\b(?:bg|text|border|ring)-(?:neutral|gray|slate|zinc|indigo|red|green|amber|blue|sky|white|black)\b/);
       expect(src, f).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|oklch\(/i);
       expect(src, f).not.toMatch(/style=\{\{/);

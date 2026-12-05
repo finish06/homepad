@@ -1,6 +1,7 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { sourceFiles } from './sources';
 
 // SPEC-admin-server-settings AC-036, AC-038…AC-040 — the docs say each setting
 // can be set in Admin Panel → System, that the UI wins over env, and how to use
@@ -11,17 +12,11 @@ const root = process.cwd();
 const read = (f: string) => readFileSync(resolve(root, f), 'utf8');
 const FLAG = 'HOMEPAD_SETTINGS_FROM_ENV_ONLY';
 
-function sourceFiles(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    const p = join(dir, name);
-    if (statSync(p).isDirectory()) return sourceFiles(p);
-    return /\.(ts|tsx)$/.test(name) && !/\.test\.(ts|tsx)$/.test(name) ? [p] : [];
-  });
-}
+const scriptFiles = (dir: string) => sourceFiles(dir, /\.tsx?$/);
 
 describe('AC-036 — the web app no longer calls GET /api/admin/env-config', () => {
   it('no shipped source file names the route in a string', () => {
-    const files = sourceFiles(resolve(root, 'src'));
+    const files = scriptFiles(resolve(root, 'src'));
     expect(files.length).toBeGreaterThan(50);
     const offenders = files.filter((f) => /['"`]\/api\/admin\/env-config/.test(readFileSync(f, 'utf8')));
     expect(offenders).toEqual([]);

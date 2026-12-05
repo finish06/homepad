@@ -47,7 +47,14 @@ const toRgb = (page: Page, colour: string) =>
     const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
     return [r, g, b] as [number, number, number];
   }, colour);
-const luminance = ([r, g, b]: [number, number, number]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+// WCAG relative luminance (linearised sRGB), so "darker" means darker to the eye.
+const luminance = (rgb: [number, number, number]) => {
+  const [r, g, b] = rgb.map((v) => {
+    const c = v / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
 
 const look = (el: Locator) =>
   el.evaluate((n) => {
@@ -70,7 +77,8 @@ async function expectHoverDarkensInPlace(page: Page, button: Locator, what: stri
   // Darker, and still red (not the indigo of the shared .library-add hover).
   const [restRgb, hoverRgb] = [await toRgb(page, rest.bg), await toRgb(page, hover.bg)];
   expect(luminance(hoverRgb), `${what}: the hover fill is darker`).toBeLessThan(luminance(restRgb));
-  expect(hoverRgb[0], `${what}: the hover stays red`).toBeGreaterThan(hoverRgb[2]);
+  // Red: the red channel leads both others (not indigo, not magenta).
+  expect(hoverRgb[0], `${what}: the hover stays red`).toBeGreaterThan(Math.max(hoverRgb[1], hoverRgb[2]) * 1.5);
 }
 
 for (const scheme of ['light', 'dark'] as const) {

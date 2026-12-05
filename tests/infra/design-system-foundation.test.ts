@@ -1,6 +1,7 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { sourcePaths, stripFileComments } from './sources';
 
 // SPEC-design-system-v2-migration R1 (AC-R1-1 … AC-R1-5) — the foundation's
 // source contract: Tailwind 4 through Vite, the @homelab registry pinned by tag,
@@ -135,14 +136,10 @@ describe('R1 — the entry and the token line (AC-R1-4)', () => {
     // R4 on: a rule swapped onto v2 tokens may read v2's --accent, and only as
     // a fill (`background`), which is what v2's --accent is. Never as a colour
     // for text, a rim or a ring, the jobs homepad's old accent did.
-    const files = (dir: string): string[] =>
-      readdirSync(resolve(root, dir), { withFileTypes: true }).flatMap((d) =>
-        d.isDirectory() ? files(`${dir}/${d.name}`) : /\.(css|tsx?)$/.test(d.name) ? [`${dir}/${d.name}`] : [],
-      );
-    const all = files('src').filter((f) => f !== 'src/styles/homelab-base.css' && !f.startsWith('src/components/ui/'));
+    const all = sourcePaths('src').filter((f) => f !== 'src/styles/homelab-base.css' && !f.startsWith('src/components/ui/'));
     expect(all.length).toBeGreaterThan(50);
     for (const f of all) {
-      const legacy = read(f).replace(/\/\*[\s\S]*?\*\//g, '').split(/^@theme inline/m)[0];
+      const legacy = stripFileComments(f, read(f)).split(/^@theme inline/m)[0];
       const props = [...legacy.matchAll(/([\w-]+)\s*:\s*[^;{}]*var\(\s*--accent\s*[,)]/g)].map((x) => x[1]);
       expect(props.filter((p) => p !== 'background' && p !== 'background-color'), f).toEqual([]);
     }

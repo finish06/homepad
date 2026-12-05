@@ -1,5 +1,5 @@
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { contrast, oklchToRgb, v2Token, type Mode } from './v2-tokens';
 
@@ -17,20 +17,12 @@ import { contrast, oklchToRgb, v2Token, type Mode } from './v2-tokens';
 const rgb = (mode: Mode, name: string) => oklchToRgb(v2Token(mode, name));
 const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
 
-function sources(dir: string): string[] {
-  return readdirSync(dir).flatMap((n) => {
-    const p = join(dir, n);
-    return statSync(p).isDirectory() ? sources(p) : /\.(css|tsx?)$/.test(n) && !/\.(test|spec)\./.test(n) ? [p] : [];
-  });
-}
-
 describe('one accent: the chrome reads indigo --primary (§4.7)', () => {
-  it('nothing reads or declares the retired accent names; the alias file is gone (R11)', () => {
+  // The retired accent names (--accent-ui*, --accent-mid, --accent-3,
+  // --hp-accent, --on-accent) are scanned for in one place:
+  // design-system-colour.test.ts, "no source declares or reads a v15 alias name".
+  it('the alias file is gone (R11)', () => {
     expect(existsSync(resolve(process.cwd(), 'src/styles/hp-aliases.css'))).toBe(false);
-    for (const f of sources(resolve(process.cwd(), 'src'))) {
-      const code = readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-      expect(code, f).not.toMatch(/--accent-ui|--accent-mid|--accent-3\b|--hp-accent|--on-accent/);
-    }
   });
 
   // R11: the --accent-ui-hover alias became one homepad token, --hp-primary-hover
@@ -55,9 +47,13 @@ describe('one accent: the chrome reads indigo --primary (§4.7)', () => {
     return oklchToRgb(`oklch(${0.85 * L1 + 0.15 * L2} ${0.85 * C1 + 0.15 * C2} ${H})`);
   };
   // The token's value in one mode block (`:root` or `.dark`) of hp-compat.css.
+  // (hp-compat.css has more than one block per mode: color-scheme has its own.)
   const tokenIn = (block: ':root' | '.dark', name: string) => {
-    const body = compat.match(new RegExp(`^${block.replace('.', '\\.')} \\{([^}]*)\\}`, 'm'))![1];
-    return body.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1];
+    for (const m of compat.matchAll(new RegExp(`^${block.replace('.', '\\.')} \\{([^}]*)\\}`, 'gm'))) {
+      const v = m[1].match(new RegExp(`${name}:\\s*([^;]+);`))?.[1];
+      if (v) return v;
+    }
+    return undefined;
   };
   it('one hover token per fill, darker in both modes: toward --foreground in light, --background in dark', () => {
     expect(tokenIn(':root', '--hp-primary-hover')).toBe('color-mix(in oklch, var(--primary) 85%, var(--foreground))');

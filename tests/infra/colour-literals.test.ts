@@ -1,6 +1,7 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { sourceFiles, stripFileComments } from './sources';
 
 // SPEC-design-system-v2-migration R11 — DS spec AC-R7, "no colour without a
 // token": app code uses no hex, rgb()/hsl()/oklch() literal and no Tailwind
@@ -42,30 +43,27 @@ const HEX = String.raw`#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})`;
 const FN = String.raw`\b(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb)\(`;
 // CSS: any hex colour or colour function.
 const LITERAL_CSS = new RegExp(`${HEX}\\b|${FN}`, 'gi');
-// TS/TSX: a '#…' is only a colour where a colour can stand — a whole string
-// ('#fff', fill="#fff") that is not a link target, or a CSS value after a
-// colon or a border style. Issue numbers in strings ('see #123'), anchors
-// (href="#add") and ids are not colours (#881 review).
+// TS/TSX: a '#…' counts only in a colour context (#883), so issue numbers
+// ('see #123'), anchors (href: '#add', location.hash === '#add') and selectors
+// (querySelector('#fee')) never do:
+//   1. a string given to a colour-named key, attribute or variable
+//      (color, backgroundColor, fill, stroke, border*, boxShadow, stop-color,
+//      ink…): `fill="#fff"`, `color: '#fff'`, `boxShadow: '0 0 0 1px #fff'`;
+//   2. a CSS value inside a string: right after a colon (`'color: #333'`) or
+//      a border style (`'1px solid #e5e5e5'`);
+//   3. any colour function (rgb(), oklch()…).
+// A bare `const c = '#fff'` with no colour word is not caught; name it.
+const COLOUR_KEY = String.raw`(?<![\w-])[\w-]*(?:colou?r|background|bg|fill|stroke|border|outline|shadow|ink|tint)[\w-]*`;
 const LITERAL_TS = new RegExp(
-  String.raw`(?<!\b(?:href|to)=)(['"\x60])${HEX}\1|(?<=:\s*|\b(?:solid|dashed|dotted)\s+)${HEX}\b|${FN}`,
+  String.raw`${COLOUR_KEY}\s*[:=]\s*\{?\s*['"\x60][^'"\x60]*?${HEX}\b|(?<=:\s*|\b(?:solid|dashed|dotted|double)\s+)${HEX}\b|${FN}`,
   'gi',
 );
 const PALETTE =
   /(?<![\w-])(?:[\w-]+:)*(?:bg|text|border(?:-[trblxy])?|ring|ring-offset|fill|stroke|from|via|to|outline|divide|placeholder|accent|caret|decoration|shadow)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}(?:\/\d+)?\b|(?<![\w-])(?:[\w-]+:)*(?:bg|text|border|ring|fill|stroke|from|via|to|outline|divide)-(?:white|black)(?:\/\d+)?(?![\w-])/g;
 
-function sources(dir: string): string[] {
-  return readdirSync(dir).flatMap((n) => {
-    const p = join(dir, n);
-    if (statSync(p).isDirectory()) return n === 'test' ? [] : sources(p);
-    return /\.(css|tsx?)$/.test(n) && !/\.(test|spec)\.tsx?$/.test(n) && !n.endsWith('.d.ts') ? [p] : [];
-  });
-}
-
 // Comments cite issues (#341) and old values; only code counts.
-const code = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1');
-
 function count(file: string): number {
-  const text = code(readFileSync(file, 'utf8'));
+  const text = stripFileComments(file, readFileSync(file, 'utf8'));
   // The CLI-written theme blocks and @theme are the design system's own tokens.
   const own = file.endsWith('src/index.css') ? text.split(/^@theme inline/m)[0] : text;
   const ts = /\.tsx?$/.test(file);
@@ -73,21 +71,29 @@ function count(file: string): number {
 }
 
 const counts = Object.fromEntries(
-  sources(resolve(root, 'src'))
+  sourceFiles(resolve(root, 'src'))
     .map((f) => [relative(root, f), count(f)] as const)
     .filter(([f]) => !SANCTIONED.has(f)),
 );
 
 describe('DS AC-R7 — no colour without a token', () => {
-  it('in TS/TSX, counts colours and not issue numbers or anchors', () => {
+  it('in TS/TSX, counts colours and not issue numbers, anchors or selectors', () => {
     const n = (src: string) => src.match(LITERAL_TS)?.length ?? 0;
-    expect(n(`const c = '#fff';`)).toBe(1);
+    // Colours.
+    expect(n(`const color = '#fff';`)).toBe(1);
     expect(n('fill="#ffffff" stroke="#000"')).toBe(2);
     expect(n(`style={{ border: '1px solid #e5e5e5' }}`)).toBe(1);
+    expect(n(`style={{ backgroundColor: '#fafafa', boxShadow: '0 0 0 1px #ddd' }}`)).toBe(2);
     expect(n(`const s = 'color: #333';`)).toBe(1);
+    expect(n(`<stop stop-color="#abc" />`)).toBe(1);
     expect(n(`background: 'rgb(0 0 0)'`)).toBe(1);
+    // Not colours (#881 review, #883).
     expect(n(`title="see #123 for why"`)).toBe(0);
     expect(n(`<a href="#add">`)).toBe(0);
+    expect(n(`const link = { href: '#add' };`)).toBe(0);
+    expect(n(`if (location.hash === '#add') open();`)).toBe(0);
+    expect(n(`navigate('#bad');`)).toBe(0);
+    expect(n(`document.querySelector('#fee');`)).toBe(0);
     expect(n(`const label = 'Fixed in #881';`)).toBe(0);
   });
 
