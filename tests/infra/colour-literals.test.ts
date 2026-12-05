@@ -24,7 +24,7 @@ const SANCTIONED = new Set(['src/styles/hp-identity.css', 'src/styles/homelab-ba
 const LEGACY: Record<string, number> = {
   // The legacy rules still in the components layer (tile chrome, settings
   // shell, launcher panel, backup/import, the Modal shells).
-  'src/index.css': 141,
+  'src/index.css': 139,
   // Backup/import and the duplicate-app notice: not swapped yet.
   'src/library/backup/backup-import.css': 41,
   'src/library/library-dup.css': 2,

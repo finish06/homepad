@@ -164,7 +164,7 @@ function LastUpdated() {
   );
 }
 
-// v7 §6.1 — the decluttered top bar: a gradient "homepad" wordmark on the left
+// v7 §6.1 — the decluttered top bar: a "homepad" wordmark (--link text) on the left
 // and the single avatar UserMenu on the right. v8 §4.2 slots the launcher
 // trigger between them (wordmark · search · avatar). v13 adds a small "Updated X
 // ago" freshness label next to the avatar. The sticky/blur bar chrome is

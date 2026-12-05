@@ -55,7 +55,7 @@ const TEXT_PROPS = new Set(['color', 'border', 'border-color', 'background']);
 // AC-009: the decorative accent keeps --accent-3 / --accent-mid. The sign-in
 // focus rings used --accent-mid (yellow 1.4:1 in light) and moved too.
 const DECORATIVE_ACCENT_3 = [
-  /^(\.dark )?\.wordmark\b/,
+  /^\.wordmark\b/,
   /^(\.dark )?\.user-avatar\b/,
   /^(\.dark )?\.launcher-trigger:hover$/,
   /^\.app-grid-tool:hover$/,

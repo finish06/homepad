@@ -20,7 +20,16 @@ import { cn } from '@/lib/utils';
 // still lift each role=menuitemradio to 44px on touch).
 
 // The label and its invisible bold copy share one cell and one class list, so
-// they can't drift apart: one line, centred, at least 40px wide.
+// they can't drift apart: one line, centred, at least 40px wide. With the
+// item's side padding that makes the smallest item 64px in Segment (px-3)
+// and 56px in MenuSegment (px-2).
+//
+// Items never shrink below their label plus padding (min-w-fit; the flex
+// default, min-width: auto, squeezed the padding to ~5px, #884). When a row of
+// items can't fit (a 320px phone, 200% zoom), the group wraps (flex-wrap):
+// the items flow onto a second row, each row filling the width, and nothing
+// is cut (#883). Selecting still moves nothing: every item reserves its bold
+// width either way.
 const LABEL = 'col-start-1 row-start-1 min-w-10 text-center whitespace-nowrap';
 
 export type SegmentOption<V extends string> = { value: V; label: string; testId?: string };
@@ -45,7 +54,7 @@ export function MenuSegment<V extends string>({
       aria-label={label}
       value={value}
       onValueChange={(v) => onValueChange(v as V)}
-      className={cn('flex w-full items-stretch gap-1 rounded-lg bg-muted p-1', className)}
+      className={cn('flex w-full flex-wrap items-stretch gap-1 rounded-lg bg-muted p-1', className)}
     >
       {options.map((o, i) => (
         <MenuPrimitive.RadioItem
@@ -58,7 +67,7 @@ export function MenuSegment<V extends string>({
           aria-posinset={i + 1}
           aria-setsize={options.length}
           className={cn(
-            'grid h-9 flex-1 cursor-pointer place-items-center rounded-md px-2 text-sm font-medium text-muted-foreground outline-none select-none',
+            'grid h-9 min-w-fit flex-1 cursor-pointer place-items-center rounded-md px-2 text-sm font-medium text-muted-foreground outline-none select-none',
             'data-highlighted:bg-accent data-highlighted:text-accent-foreground',
             'data-checked:bg-primary data-checked:font-semibold data-checked:text-primary-foreground',
             'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
@@ -114,7 +123,7 @@ export function Segment<V extends string>({
       disabled={disabled}
       value={value}
       onValueChange={(v) => onValueChange(v as V)}
-      className={cn('inline-flex items-stretch gap-1 rounded-lg bg-muted p-1', className)}
+      className={cn('inline-flex max-w-full flex-wrap items-stretch gap-1 rounded-lg bg-muted p-1', className)}
     >
       {options.map((o, i) => (
         <RadioPrimitive.Root
@@ -133,11 +142,7 @@ export function Segment<V extends string>({
             if (o.value !== value) onValueChange(o.value);
           }}
           className={cn(
-            // min-w-fit: an item is never narrower than its label plus its
-            // padding, so a label is never cut ("Compac" at 390px, #884). The
-            // flex default (min-width: auto) is not enough here: measured, it
-            // kept the text but squeezed the 12px padding to ~5px. LABEL's
-            // 40px floor keeps the 64px minimum item.
+            // min-w-fit and the wrap: see LABEL above.
             'grid h-9 min-w-fit flex-1 cursor-pointer place-items-center rounded-md px-3 text-sm font-medium text-muted-foreground select-none',
             'transition-colors duration-(--duration-fast) ease-(--ease-standard)',
             'hover:bg-accent hover:text-accent-foreground',
