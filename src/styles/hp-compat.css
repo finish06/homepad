@@ -27,13 +27,17 @@
   }
 }
 
-/* The hover fill for homepad's legacy indigo buttons (.library-add, the
-   iframe fallback link): one definition, darker than --primary in both modes
-   so the white ink keeps >=4.5:1 (light mixes toward --foreground, dark toward
-   --background; tests/infra/accent-ui-contrast.test.ts AC-003). */
+/* The hover fills for homepad's legacy filled buttons, one place per mode:
+   --hp-primary-hover for the indigo ones (.library-add, the iframe fallback
+   link), --hp-destructive-hover for the danger variant (.settings-danger-btn:
+   Discard, Replace). Each is darker than its fill in both modes, so the white
+   ink keeps >=4.5:1: light mixes toward --foreground, dark toward
+   --background (tests/infra/accent-ui-contrast.test.ts measures them). */
 :root {
   --hp-primary-hover: color-mix(in oklch, var(--primary) 85%, var(--foreground));
+  --hp-destructive-hover: color-mix(in oklch, var(--destructive) 85%, var(--foreground));
 }
 .dark {
   --hp-primary-hover: color-mix(in oklch, var(--primary) 85%, var(--background));
+  --hp-destructive-hover: color-mix(in oklch, var(--destructive) 85%, var(--background));
 }

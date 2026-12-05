@@ -36,16 +36,44 @@ describe('one accent: the chrome reads indigo --primary (§4.7)', () => {
   // R11: the --accent-ui-hover alias became one homepad token, --hp-primary-hover
   // (hp-compat.css): light mixes toward --foreground, dark toward --background,
   // so the fill darkens in both and AC-003 below measures it. Every legacy
-  // indigo hover reads that token, and none of them paints over the danger
-  // variant (#881 review: Discard / Replace carry .library-add too).
+  // indigo hover reads that token. The danger variant (Discard / Replace,
+  // which carry .library-add too) has its own, --hp-destructive-hover, and
+  // outranks the indigo rules by specificity, not source order (#883).
   const compat = readFileSync(resolve(process.cwd(), 'src/styles/hp-compat.css'), 'utf8');
-  it('one hover token, darker in both modes: toward --foreground in light, --background in dark', () => {
-    expect(compat).toMatch(/:root \{\s*--hp-primary-hover: color-mix\(in oklch, var\(--primary\) 85%, var\(--foreground\)\);/);
-    expect(compat).toMatch(/\.dark \{\s*--hp-primary-hover: color-mix\(in oklch, var\(--primary\) 85%, var\(--background\)\);/);
-    const inline = [...css.matchAll(/:hover \{\s*background: color-mix\(in oklch, var\(--primary\)/g)];
-    expect(inline, 'hover fills read --hp-primary-hover, not their own mix').toEqual([]);
+  // A hover fill as hp-compat.css writes it: color-mix in oklch, 85% of the
+  // fill with 15% of the mode's mix target (--foreground light, --background dark).
+  const hoverFill = (mode: Mode, fill: string) => {
+    const parse = (v: string) => v.match(/^oklch\(\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)\s*\)$/)!.slice(1).map(Number);
+    const [L1, C1, H1] = parse(v2Token(mode, fill));
+    const [L2, C2, H2] = parse(v2Token(mode, mode === 'light' ? '--foreground' : '--background'));
+    // Hue as CSS mixes it: an achromatic end (C 0) has no hue, so the other
+    // end's is used; otherwise along the shorter arc.
+    let d = H2 - H1;
+    if (d > 180) d -= 360;
+    if (d < -180) d += 360;
+    const H = C2 === 0 ? H1 : C1 === 0 ? H2 : (H1 + 0.15 * d + 360) % 360;
+    return oklchToRgb(`oklch(${0.85 * L1 + 0.15 * L2} ${0.85 * C1 + 0.15 * C2} ${H})`);
+  };
+  // The token's value in one mode block (`:root` or `.dark`) of hp-compat.css.
+  const tokenIn = (block: ':root' | '.dark', name: string) => {
+    const body = compat.match(new RegExp(`^${block.replace('.', '\\.')} \\{([^}]*)\\}`, 'm'))![1];
+    return body.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1];
+  };
+  it('one hover token per fill, darker in both modes: toward --foreground in light, --background in dark', () => {
+    expect(tokenIn(':root', '--hp-primary-hover')).toBe('color-mix(in oklch, var(--primary) 85%, var(--foreground))');
+    expect(tokenIn('.dark', '--hp-primary-hover')).toBe('color-mix(in oklch, var(--primary) 85%, var(--background))');
+    expect(tokenIn(':root', '--hp-destructive-hover')).toBe('color-mix(in oklch, var(--destructive) 85%, var(--foreground))');
+    expect(tokenIn('.dark', '--hp-destructive-hover')).toBe('color-mix(in oklch, var(--destructive) 85%, var(--background))');
+    const inline = [...css.matchAll(/:hover \{\s*background: color-mix\(in oklch, var\(--(?:primary|destructive)\)/g)];
+    expect(inline, 'hover fills read the tokens, not their own mix').toEqual([]);
     const users = [...css.matchAll(/\n {2}([^\n{]+:hover) \{\s*background: var\(--hp-primary-hover\);/g)].map((m) => m[1]);
-    expect(users).toEqual(['.library-add:not(.settings-danger-btn):hover', '.iframe-overlay-fallback-open:hover']);
+    expect(users).toEqual(['.library-add:not(:disabled):hover', '.iframe-overlay-fallback-open:hover']);
+  });
+
+  it('the danger variant: --destructive, its own darker hover, never while disabled, by specificity (#883)', () => {
+    expect(css).toMatch(/\n {2}\.settings-danger-btn,\n {2}\.library-add\.settings-danger-btn \{\s*background: var\(--destructive\);\s*color: var\(--destructive-foreground\);\s*\}/);
+    expect(css).toMatch(/\n {2}\.library-add\.settings-danger-btn:not\(:disabled\):hover \{\s*background: var\(--hp-destructive-hover\);/);
+    expect(css, 'no shared hover excludes the danger variant').not.toMatch(/:not\(\.settings-danger-btn\)/);
   });
 
   it('--primary is indigo-9 in both modes (DS Appendix A, utility+homepad)', () => {
@@ -66,13 +94,23 @@ describe('one accent: the chrome reads indigo --primary (§4.7)', () => {
     // is ≥4.5:1 too. The hover fill is computed as the rules write it:
     // color-mix in oklch, 85% --primary with 15% of the mode's mix target.
     it(`AC-003 (${mode}): ink on the hover fill is ≥4.5:1`, () => {
-      const parse = (v: string) => v.match(/^oklch\(\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)\s*\)$/)!.slice(1).map(Number);
-      const [L1, C1, H1] = parse(v2Token(mode, '--primary'));
-      const [L2, C2, H2] = parse(v2Token(mode, mode === 'light' ? '--foreground' : '--background'));
-      // An achromatic end (C 0) has no hue: CSS takes the other end's hue.
-      const H = C2 === 0 ? H1 : 0.85 * H1 + 0.15 * H2;
-      const hover = oklchToRgb(`oklch(${0.85 * L1 + 0.15 * L2} ${0.85 * C1 + 0.15 * C2} ${H})`);
-      expect(contrast(rgb(mode, '--primary-foreground'), hover)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(rgb(mode, '--primary-foreground'), hoverFill(mode, '--primary'))).toBeGreaterThanOrEqual(4.5);
+    });
+    // #883: the danger variant's fill and hover, the same way.
+    it(`danger (${mode}): white ink on --destructive and on its hover fill is ≥4.5:1, and the hover is darker`, () => {
+      const ink = rgb(mode, '--destructive-foreground');
+      expect(contrast(ink, rgb(mode, '--destructive'))).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(ink, hoverFill(mode, '--destructive'))).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(ink, hoverFill(mode, '--destructive'))).toBeGreaterThan(contrast(ink, rgb(mode, '--destructive')));
+    });
+    // #883: the wordmark is text, so it reads --link and clears 4.5:1 on the
+    // page and on the top bar's solid fallback (--card).
+    it(`wordmark (${mode}): --link text is ≥4.5:1 on --background and --card`, () => {
+      expect(css).toMatch(/\n {2}\.wordmark \{[^}]*color: var\(--link\);/);
+      expect(css, 'one wordmark rule for both modes').not.toMatch(/\.dark \.wordmark/);
+      for (const ground of ['--background', '--card']) {
+        expect(contrast(rgb(mode, '--link'), rgb(mode, ground)), ground).toBeGreaterThanOrEqual(4.5);
+      }
     });
     it(`AC-004 (${mode}): status is not the accent (#352)`, () => {
       for (const status of ['--success', '--warning', '--danger']) {

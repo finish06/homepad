@@ -479,20 +479,15 @@
     .health-chip { transition: none; }
   }
 
-  /* §6.1 Wordmark — the indigo accent as text in light mode; dark mode keeps a
-     --link → --primary gradient (background-clip), lighter at the start so it
-     holds its contrast on the dark ground. */
+  /* §6.1 Wordmark — text in the link colour, the indigo the design system
+     keeps for text and glyphs (--primary is for fills and rings). Solid in
+     both modes; tests/infra/accent-ui-contrast.test.ts holds it to 4.5:1 on
+     the page and the bar in light and dark. */
   .wordmark {
     font-size: 1.25rem;
     font-weight: 700;
     letter-spacing: -0.02em;
-    color: var(--primary);
-  }
-  .dark .wordmark {
-    background: linear-gradient(135deg, var(--link), var(--primary));
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
+    color: var(--link);
   }
 
   /* §6.2 Avatar trigger — 34×34 gradient circle, white initials, auth ring. */
@@ -871,9 +866,9 @@
     background: var(--primary);
   }
   /* Hover darkens the indigo fill in both modes (--hp-primary-hover,
-     hp-compat.css), so the white ink keeps >=4.5:1. The danger variant
-     (.settings-danger-btn: Discard, Replace) keeps its own red on hover. */
-  .library-add:not(.settings-danger-btn):hover {
+     hp-compat.css), so the white ink keeps >=4.5:1; a disabled button does
+     not react. The danger variant has its own hover (below). */
+  .library-add:not(:disabled):hover {
     background: var(--hp-primary-hover);
   }
   .library-added {
@@ -1250,8 +1245,18 @@
   .settings-ghost-btn:hover {
     background: #f4f5fb;
   }
-  .settings-danger-btn {
-    background: linear-gradient(135deg, #e11d48, #f43f5e);
+  /* The danger variant of a filled button (Discard, Replace): the design
+     system's red, darker on hover (--hp-destructive-hover, hp-compat.css).
+     Colour only: no movement, no size change, and no hover while disabled.
+     Written as .library-add.settings-danger-btn (0,2,0 / 0,4,0 on hover) so it
+     outranks the indigo .library-add rules by specificity, not by order. */
+  .settings-danger-btn,
+  .library-add.settings-danger-btn {
+    background: var(--destructive);
+    color: var(--destructive-foreground);
+  }
+  .library-add.settings-danger-btn:not(:disabled):hover {
+    background: var(--hp-destructive-hover);
   }
   .dark .settings-input {
     background: #11151c;

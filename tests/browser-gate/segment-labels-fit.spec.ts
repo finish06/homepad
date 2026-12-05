@@ -8,22 +8,34 @@ import { chooseFromAccountMenu, chooseFromGearMenu } from './menus';
 
 // 18.15.0 regression (after the design-system v2 rounds): at 390px the Tile
 // density segment cut "Compact" to "Compac". Every segmented control and
-// radio group migrated in R4–R10 must show each label whole on the narrow
-// phones, light and dark: no item, and no text inside an item, is wider than
-// its own box (scrollWidth <= clientWidth). The text is never shrunk below the
-// design system's 14px (`text-sm`) to get there.
+// radio group migrated in R4–R10 must show each label whole on narrow phones
+// and at 200% zoom, light and dark:
+//   - no item, and no text inside an item, is wider than its own box
+//     (scrollWidth <= clientWidth), and each label stays on one line;
+//   - each label keeps its item's padding (it sits in the content box);
+//   - the text is never shrunk below the design system's 14px (`text-sm`);
+//   - every group fits inside its container and the viewport, and the page
+//     never scrolls sideways. Where a row of items can't fit, the group wraps
+//     (#883), and the test below checks the wrap happens and moves nothing.
 
 const ITEMS = '[data-slot="segment-item"], [data-slot="radio-group-item"]';
+const GROUPS = '[data-slot="segment"], [data-slot="radio-group"]';
 
 async function setScheme(page: Page, width: number, scheme: 'light' | 'dark') {
   await page.setViewportSize({ width, height: 800 });
   await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
   // Seed the stored theme once, before the first load only, so a later
-  // choice in the account menu is never overwritten.
+  // choice in the account menu is never overwritten. Storage can throw (an
+  // opaque-origin frame): then there is nothing to seed. The flag is set only
+  // after the theme is written, so a failed write is retried on the next load.
   await page.addInitScript((s) => {
-    if (!sessionStorage.getItem('seeded-theme')) {
-      sessionStorage.setItem('seeded-theme', '1');
-      localStorage.setItem('homepad.theme', s);
+    try {
+      if (!sessionStorage.getItem('seeded-theme')) {
+        localStorage.setItem('homepad.theme', s);
+        sessionStorage.setItem('seeded-theme', '1');
+      }
+    } catch {
+      /* no storage in this frame */
     }
   }, scheme);
 }
@@ -46,8 +58,6 @@ async function chooseScheme(page: Page, scheme: 'light' | 'dark') {
   await expectScheme(page, scheme);
 }
 
-// Every item in `scope`, and every element inside it that has text, keeps its
-// content inside its own box; the label text is at least 14px.
 async function expectLabelsFit(scope: Locator, what: string) {
   const items = scope.locator(ITEMS);
   const n = await items.count();
@@ -55,60 +65,91 @@ async function expectLabelsFit(scope: Locator, what: string) {
   for (let i = 0; i < n; i++) {
     const item = items.nth(i);
     await item.scrollIntoViewIfNeeded();
-    const report = await item.evaluate((el) => {
-      const boxes = [el, ...el.querySelectorAll<HTMLElement>('*')].filter(
-        (e) => e === el || [...e.childNodes].some((c) => c.nodeType === Node.TEXT_NODE && c.textContent!.trim()),
-      );
-      return boxes.map((e) => ({
-        text: (e.textContent ?? '').trim(),
-        scroll: e.scrollWidth,
-        client: e.clientWidth,
-        vscroll: e.scrollHeight,
-        vclient: e.clientHeight,
-        font: parseFloat(getComputedStyle(e).fontSize),
-      }));
-    });
-    // And the label keeps the item's padding: it sits inside the content box,
-    // not squeezed into the padding.
-    const pad = await item.evaluate((el) => {
+    const r = await item.evaluate((el) => {
       const cs = getComputedStyle(el);
-      const r = el.getBoundingClientRect();
-      const inner = { left: r.left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft), right: r.right - parseFloat(cs.borderRightWidth) - parseFloat(cs.paddingRight) };
-      const label = [...el.querySelectorAll<HTMLElement>('span')].find((x) => !x.getAttribute('aria-hidden') && x.textContent!.trim());
-      if (!label) return null;
+      const box = el.getBoundingClientRect();
+      const inner = {
+        left: box.left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft),
+        right: box.right - parseFloat(cs.borderRightWidth) - parseFloat(cs.paddingRight),
+      };
+      // The label: the first visible element that holds text itself (a
+      // segment's word; a radio row's title, not its wrapping description; a
+      // ReactNode label's own element, such as <strong>).
+      const ownText = (e: Element) => [...e.childNodes].some((c) => c.nodeType === Node.TEXT_NODE && c.textContent!.trim());
+      const label = [...el.querySelectorAll<HTMLElement>('*')].find((x) => !x.closest('[aria-hidden="true"]') && ownText(x));
+      const texts = [el, ...el.querySelectorAll<HTMLElement>('*')]
+        .filter((e) => e === el || [...e.childNodes].some((c) => c.nodeType === Node.TEXT_NODE && c.textContent!.trim()))
+        .map((e) => ({
+          text: (e.textContent ?? '').trim(),
+          scroll: e.scrollWidth,
+          client: e.clientWidth,
+          vscroll: e.scrollHeight,
+          vclient: e.clientHeight,
+          font: parseFloat(getComputedStyle(e).fontSize),
+        }));
+      if (!label) return { label: null, texts };
       const l = label.getBoundingClientRect();
-      return { text: label.textContent!.trim(), inLeft: l.left >= inner.left - 0.5, inRight: l.right <= inner.right + 0.5 };
+      // Lines the label's text is laid out on: one rect top per line.
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      const lines = new Set([...range.getClientRects()].map((q) => Math.round(q.top))).size;
+      return {
+        label: { text: label.textContent!.trim(), inLeft: l.left >= inner.left - 0.5, inRight: l.right <= inner.right + 0.5, lines },
+        texts,
+      };
     });
-    if (pad) expect([pad.inLeft, pad.inRight], `${what}: "${pad.text}" runs into the item's padding`).toEqual([true, true]);
-    for (const r of report) {
-      expect(r.scroll, `${what}: "${r.text}" overflows its box (${r.scroll} > ${r.client})`).toBeLessThanOrEqual(r.client);
-      expect(r.vscroll, `${what}: "${r.text}" wraps or is cut vertically (${r.vscroll} > ${r.vclient})`).toBeLessThanOrEqual(r.vclient);
-      expect(r.font, `${what}: "${r.text}" is under 14px`).toBeGreaterThanOrEqual(14);
+    expect(r.label, `${what}: item ${i + 1} has no visible label span`).not.toBeNull();
+    const label = r.label!;
+    expect([label.inLeft, label.inRight], `${what}: "${label.text}" runs into the item's padding`).toEqual([true, true]);
+    expect(label.lines, `${what}: "${label.text}" wraps onto ${label.lines} lines`).toBe(1);
+    for (const t of r.texts) {
+      expect(t.scroll, `${what}: "${t.text}" overflows its box (${t.scroll} > ${t.client})`).toBeLessThanOrEqual(t.client);
+      // Nothing is cut at the bottom by a fixed height (a wrapping description
+      // in an auto-height box grows, so it passes).
+      expect(t.vscroll, `${what}: "${t.text}" is cut vertically (${t.vscroll} > ${t.vclient})`).toBeLessThanOrEqual(t.vclient);
+      expect(t.font, `${what}: "${t.text}" is under 14px`).toBeGreaterThanOrEqual(14);
     }
   }
-  // An item can't shrink below its label, so the whole group must fit too:
-  // inside the element that holds it, inside the viewport, and the page never
-  // scrolls sideways (#884 review).
-  const fit = await scope.evaluate((el, sel) => {
-    const group = (el.matches('[data-slot="segment"], [data-slot="radio-group"]') ? el : el.querySelector(sel)) as HTMLElement;
-    const g = group.getBoundingClientRect();
-    const p = group.parentElement!.getBoundingClientRect();
-    return {
-      left: g.left, right: g.right, parentLeft: p.left, parentRight: p.right,
-      viewport: document.documentElement.clientWidth,
-      pageScroll: document.documentElement.scrollWidth,
-    };
-  }, '[data-slot="segment"], [data-slot="radio-group"]');
-  expect(fit.left, `${what}: the group starts outside its container`).toBeGreaterThanOrEqual(fit.parentLeft - 0.5);
-  expect(fit.right, `${what}: the group runs past its container`).toBeLessThanOrEqual(fit.parentRight + 0.5);
-  expect(fit.left, `${what}: the group starts off-screen`).toBeGreaterThanOrEqual(0);
-  expect(fit.right, `${what}: the group runs past the viewport`).toBeLessThanOrEqual(fit.viewport + 0.5);
-  expect(fit.pageScroll, `${what}: the page scrolls sideways`).toBeLessThanOrEqual(fit.viewport);
+  // An item can't shrink below its label, so every group must fit too: inside
+  // the element that holds it and inside the viewport (#884 review).
+  const groups = await scope.evaluate((el, sel) => {
+    const all = [...(el.matches(sel) ? [el] : []), ...el.querySelectorAll<HTMLElement>(sel)];
+    return all.map((g) => {
+      const b = g.getBoundingClientRect();
+      const p = g.parentElement!.getBoundingClientRect();
+      return { left: b.left, right: b.right, parentLeft: p.left, parentRight: p.right, viewport: document.documentElement.clientWidth };
+    });
+  }, GROUPS);
+  expect(groups.length, `${what}: no segment or radio group found`).toBeGreaterThan(0);
+  for (const [i, g] of groups.entries()) {
+    const which = `${what} (group ${i + 1})`;
+    expect(g.left, `${which}: starts outside its container`).toBeGreaterThanOrEqual(g.parentLeft - 0.5);
+    expect(g.right, `${which}: runs past its container`).toBeLessThanOrEqual(g.parentRight + 0.5);
+    expect(g.left, `${which}: starts off-screen`).toBeGreaterThanOrEqual(-0.5);
+    expect(g.right, `${which}: runs past the viewport`).toBeLessThanOrEqual(g.viewport + 0.5);
+  }
+  // The page as a whole, with a pixel for rounding.
+  const page = await scope.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
+  expect(page.scroll, `the page scrolls sideways (${page.scroll} > ${page.client}, checked with ${what} open)`).toBeLessThanOrEqual(page.client + 1);
 }
 
-for (const width of [360, 390]) {
+// 320, 360 and 390px phones, and 200% zoom. Browser zoom halves the CSS
+// width with two device pixels per CSS pixel: an iPad (768) at 200% lays out
+// at 384 CSS px, a 1280px window at 640. 320 CSS px is the WCAG reflow floor
+// (1.4.10), so nothing narrower is held to this.
+const SIZES = [
+  { name: '320px', width: 320, scale: 1 },
+  { name: '360px', width: 360, scale: 1 },
+  { name: '390px', width: 390, scale: 1 },
+  { name: '768px at 200% zoom', width: 384, scale: 2 },
+  { name: '1280px at 200% zoom', width: 640, scale: 2 },
+] as const;
+
+for (const { name, width, scale } of SIZES) {
   for (const scheme of ['light', 'dark'] as const) {
-    test.describe(`segment and radio labels fit — ${width}px ${scheme}`, () => {
+    test.describe(`segment and radio labels fit — ${name} ${scheme}`, () => {
+      test.use({ deviceScaleFactor: scale });
+
       test('My settings: Tile density', async ({ page }) => {
         await setScheme(page, width, scheme);
         await mockWidgets(page, { info: INFO_ON, hiddenWidgets: [] });
@@ -184,4 +225,40 @@ for (const width of [360, 390]) {
       });
     });
   }
+}
+
+// #883: the wrap fallback. When a segment's row of items can't fit its
+// container, the group wraps: the items flow onto more rows, each still whole
+// and padded, the group stays inside its container, and choosing an option
+// still moves nothing. No shipped segment needs it at 320px today, so the
+// test narrows Tile density's container to 150px to force it.
+for (const scheme of ['light', 'dark'] as const) {
+  test(`a segment that can't fit wraps, whole and still — 320px ${scheme}`, async ({ page }) => {
+    await setScheme(page, 320, scheme);
+    await mockWidgets(page, { info: INFO_ON, hiddenWidgets: [] });
+    await page.goto('/');
+    await expect(page.getByTestId('tool-link').first()).toBeVisible();
+    await chooseScheme(page, scheme);
+    await chooseFromAccountMenu(page, 'menu-my-settings');
+    const group = page.getByTestId('density-toggle');
+    await expect(group).toBeVisible();
+    await group.evaluate((g) => {
+      (g.parentElement as HTMLElement).style.width = '150px';
+    });
+    const rows = () =>
+      group.evaluate((g) => new Set([...g.querySelectorAll('[data-slot="segment-item"]')].map((i) => Math.round(i.getBoundingClientRect().top))).size);
+    expect(await rows(), 'the items wrap onto more than one row').toBeGreaterThan(1);
+    await expectLabelsFit(group, 'Tile density, wrapped');
+    const boxes = () =>
+      group.evaluate((g) =>
+        [g, ...g.querySelectorAll('[data-slot="segment-item"]')].map((e) => {
+          const r = e.getBoundingClientRect();
+          return [r.x, r.y, r.width, r.height];
+        }),
+      );
+    const before = await boxes();
+    await page.getByTestId('density-list').click();
+    await expect(page.getByTestId('density-list')).toHaveAttribute('aria-checked', 'true');
+    expect(await boxes(), 'choosing an option moves nothing').toEqual(before);
+  });
 }
