@@ -13,6 +13,15 @@ async function opened(menu: Locator) {
   return menu;
 }
 
+// Every running animation on the page has ended. An animation cancelled when
+// its element unmounts (a menu that finished closing) counts as ended: its
+// `finished` promise rejects, and that is not a failure.
+export async function animationsDone(page: Page) {
+  await page.evaluate(() =>
+    Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))).then(() => undefined),
+  );
+}
+
 // The account menu (R3), then one of its items by test id.
 export async function chooseFromAccountMenu(page: Page, itemTestId: string) {
   await page.getByTestId('user-menu-trigger').click();
