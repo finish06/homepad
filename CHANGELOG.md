@@ -7,6 +7,16 @@ is the canonical app version and the one the footer version badge renders. The
 "v7…v16" names are milestone/feature **codenames**, not version numbers; where a
 codename maps to a release it is noted in the heading.
 
+## [18.15.1] — 2026-12-05 — Design system follow-ups
+
+**Upgrading.** No database or config changes. 18.15.1 is 18.15.0 plus fixes.
+
+- **Discard and Replace darken on hover again.** The red backup and restore buttons now darken when you point at them. Nothing moves, and they don't react while disabled (#883, #892).
+- **The logo is easy to read** in light and dark mode. It now uses the link colour (#892).
+- **Option buttons wrap on very narrow screens.** Choices like Tile density flow onto a second row instead of running off the edge, and the Theme choice in the account menu never squeezes its labels (#892).
+- **Menus open reliably on a quick second tap.** Closing one Manage, account or gear menu and quickly opening another could snap the new one shut. A closing menu now returns focus only if nothing else has opened (#898).
+- **For developers:** the infra colour checks share one file walker and no longer mistake `'#add'`-style strings for colours, and `color-scheme` sits outside the CSS layers (#895). Remaining coverage gaps: #896.
+
 ## [18.15.0] — 2026-12-04 — A new look
 
 **Upgrading.** No database or config changes. **Needs a recent browser:** Safari or iPadOS 16.4 or newer, Chrome or Edge 111 or newer, or Firefox 128 or newer. An older tablet will show the page without its styling.
