@@ -90,7 +90,7 @@ export default function AdultRowMenu({
           />
         </DropdownMenuTrigger>
         <DropdownMenuContent
-          finalFocus={closeFocus.finalFocus}
+          {...closeFocus.contentProps}
           aria-label={`Manage ${account.name}`}
           data-layer="admin-panel"
           align="end"

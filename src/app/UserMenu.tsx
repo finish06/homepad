@@ -78,7 +78,7 @@ export default function UserMenu({
         )}
       </DropdownMenuTrigger>
 
-      <HeaderMenuContent finalFocus={closeFocus.finalFocus} data-testid="user-menu" aria-label="Account" className="w-64">
+      <HeaderMenuContent {...closeFocus.contentProps} data-testid="user-menu" aria-label="Account" className="w-64">
         {isKid ? (
           <>
             {/* K-2 — the kid's name and color dot. No role pill and no email:

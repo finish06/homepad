@@ -38,17 +38,18 @@ export default function GearMenu({
 }) {
   // Choosing an item leaves focus to the action: "Arrange apps" hands it to the
   // arrange controls in App (#831), the others to the overlay they open.
-  const closeFocus = useMenuCloseFocus();
   // Leaving arranging from the menu: Done (where focus would go) unmounts, so
   // focus comes back to the gear rather than dropping to <body> (#869 review).
-  // Turning it on hands focus to the arrange controls (App, #831).
+  // Turning it on hands focus to the arrange controls (App, #831). Like every
+  // close, only while the menu still owns focus (#898 review).
   const leftArrange = useRef(false);
-  const closeFinalFocus = closeFocus.finalFocus;
-  const finalFocus = useCallback(() => {
-    const back = closeFinalFocus() || leftArrange.current;
-    leftArrange.current = false;
-    return back;
-  }, [closeFinalFocus]);
+  const closeFocus = useMenuCloseFocus({
+    returnAlso: () => {
+      const back = leftArrange.current;
+      leftArrange.current = false;
+      return back;
+    },
+  });
   const closeOnOpenChange = closeFocus.onOpenChange;
   const onOpenChange = useCallback(
     (open: boolean, details?: { reason?: string }) => {
@@ -75,7 +76,7 @@ export default function GearMenu({
       >
         <GearIcon />
       </DropdownMenuTrigger>
-      <HeaderMenuContent finalFocus={finalFocus} data-testid="gear-menu" aria-label="Dashboard menu" className="w-56">
+      <HeaderMenuContent {...closeFocus.contentProps} data-testid="gear-menu" aria-label="Dashboard menu" className="w-56">
         <DropdownMenuGroup>
           <DropdownMenuLabel data-testid="gear-menu-section-personal">My Dashboard</DropdownMenuLabel>
           {/* SPEC-ui-quick-wins AC-017 — admins only (adding from the Library is
