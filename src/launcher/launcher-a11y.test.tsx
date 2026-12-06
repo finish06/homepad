@@ -108,7 +108,8 @@ describe('A13 — combobox/listbox aria wiring, focus trap, aria-live count, axe
       .find((o) => o.getAttribute('data-service-id') === 'jellyfin')!;
     expect(jelly).toHaveAccessibleName(/jellyfin/i);
     expect(jelly).toHaveAccessibleName(/media/i);
-    expect(jelly).toHaveAccessibleName(/up/i);
+    // SPEC-command-palette-actions D-7 / AC-008 — the tile's word, not the API value.
+    expect(jelly).toHaveAccessibleName(/online/i);
   });
 
   it('announces the result count via an aria-live polite region', () => {
@@ -119,7 +120,8 @@ describe('A13 — combobox/listbox aria wiring, focus trap, aria-live count, axe
     fireEvent.change(screen.getByTestId('launcher-input'), { target: { value: 'jelly' } });
     expect(live.textContent).toMatch(/2 results/i);
     fireEvent.change(screen.getByTestId('launcher-input'), { target: { value: 'zzzzz' } });
-    expect(live.textContent).toMatch(/no services match/i);
+    // §6.2 — the no-results title (was "No services match").
+    expect(live.textContent).toMatch(/no apps, groups or actions match/i);
   });
 
   it('traps Tab within the dialog (focus never lands on <body>)', () => {

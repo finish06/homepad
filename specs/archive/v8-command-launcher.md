@@ -1,6 +1,7 @@
 # homepad v8 — Command-K Quick Launcher Spec
 
 **Version:** 1.0  **Date:** 2026-06-13  **Status:** Draft, awaiting Caleb sign-off
+**Changed by SPEC-command-palette-actions (#721, M14, 18.16.0):** §6 still ranks apps; groups and actions are ranked the same way in their own sections. §7's empty box is unchanged. §8: the listbox is named "Results", the count gains the split ("7 results: 4 apps, 1 group, 2 actions"), and a row's status is the tile's word, not a dot. The footer gains "> actions".
 **Audience:** Frontend developer implementing in the homepad codebase
 **App:** homepad (custom service dashboard) — React + Vite + **Tailwind CSS**, Go backend. Light + Dark themes.
 **Methodology:** ADD (getadd.dev) — POC→Production dial. RED→GREEN→REFACTOR per AC.

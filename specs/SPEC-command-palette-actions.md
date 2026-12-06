@@ -5,6 +5,7 @@
 **Created:** 2026-12-05
 **Author:** Claude (spec agent for M14). Caleb picked this feature for M14 on 2026-12-05.
 **Status:** Approved (Caleb, 2026-12-05: no Recent; empty box as today; picking a group jumps to it; §11). UX approved the same day: [`ux/command-palette-actions-ux.md`](./ux/command-palette-actions-ux.md). Plan: [`docs/plans/command-palette-actions-plan.md`](../docs/plans/command-palette-actions-plan.md). Mock: [`docs/mocks/m14/command-palette.html`](../docs/mocks/m14/command-palette.html).
+**Built:** PR #902 (2026-12-06), for 18.16.0. Two notes from the build: the groups Ctrl-K offers are the boxes the page draws (so a rename, a reorder or "Show only these" is what it lists), and the entry JS budget rose by the palette's shell (+1,904 B gzip; the parser, filters, groups and actions are a lazy chunk, AC-036).
 **PRD reference:** `docs/prd.md`
 **Issue:** #721 (closed when it moved to the roadmap; the text is still readable). Its two dependencies have shipped: #717 (Favorites, 18.12.0) and #720 (health triage, 18.10.0).
 **Milestone:** M14, target 18.16.0

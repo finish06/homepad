@@ -23,12 +23,13 @@ import { arrangeFocusTarget, findTileWrap } from '../lib/focusKeep';
 import type { HealthVerdict } from './StatusBar';
 import CommandLauncher from '../launcher/CommandLauncher';
 import { LauncherProvider, useLauncher } from '../launcher/launcher';
+import type { AppActions } from '../launcher/actions';
 import { KID_POLL_MS, ServicesProvider, useServicesContext } from '../services';
 import AuthForm from './AuthForm';
 import { AlertHistoryProvider, useAlertHistory } from '../alerts/alerts';
 import ToastContainer from '../alerts/Toasts';
 import UpdateBanner from './UpdateBanner';
-import { ThemeProvider } from '../theme/theme';
+import { ThemeProvider, useTheme } from '../theme/theme';
 import { CONTENT_WIDTH } from '../lib/layout';
 import { ShowWidgetsContext, WidgetsInfoContext } from '../widgets/context';
 import { useHiddenWidgetsPref } from '../widgets/hiddenWidgetsPref';
@@ -346,6 +347,16 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
     if (at && at !== document.body && !at.closest('[data-slot="dropdown-menu-content"]')) return;
     arrangeFocusTarget(mainRef.current)?.focus();
   }, [editMode]);
+  // SPEC-command-palette-actions D-11 — the same for "Arrange apps" run from
+  // Ctrl-K: the palette has closed and given focus back to where it was, and
+  // the action's place is the arrange controls. Turning arranging off leaves
+  // focus where the palette put it.
+  const arrangeFromPalette = useRef(false);
+  useLayoutEffect(() => {
+    if (!arrangeFromPalette.current) return;
+    arrangeFromPalette.current = false;
+    if (editMode) arrangeFocusTarget(mainRef.current)?.focus();
+  }, [editMode]);
   // Library browse + add-custom-app remain (service management, not layout),
   // lifted here so the header Gear can trigger them and their result flows into
   // the shared services context that AppGrid renders from.
@@ -526,6 +537,53 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
     bellRef.current?.focus();
   }
 
+  // SPEC-command-palette-actions §5.2 — what the menus do, named once: the
+  // header's menus and the Ctrl-K actions run the same callbacks, so the
+  // palette can't drift from the menus (D-1). Built each render, so an action
+  // sees the page as it is when it runs.
+  const theme = useTheme();
+  const appActions: AppActions = {
+    role: user.role,
+    themePref: theme.pref,
+    editMode,
+    // §4.4 — "Show only these" exists while the health panel says something
+    // needs attention, for adults outside arranging (canFilter).
+    // Not while it is already on: then it can't do anything (§8).
+    attentionAvailable: canFilter && verdict?.variant === 'attention' && !filterOn,
+    setTheme: theme.setPref,
+    logout: () => void handleLogout(),
+    // D-11 — arranging from Ctrl-K hands focus to the arrange controls, as the
+    // Gear's item does (the effect below).
+    toggleArrange: () => {
+      arrangeFromPalette.current = true;
+      setEditMode((e) => !e);
+    },
+    goToDashboard: () => window.scrollTo({ top: 0, behavior: 'smooth' }),
+    openMySettings: () => {
+      setSettingsScope('personal');
+      setSettingsSection(undefined);
+      setSettingsOpen(true);
+    },
+    refresh: () => services?.refresh() ?? Promise.resolve('unreachable'),
+    openAlerts: () => {
+      if (!alertOpen) toggleAlerts();
+    },
+    openChangelog: () => setChangelogOpen(true),
+    showAttention: () => onAttentionOnly(true),
+    openLibrary: () => openBrowse(null),
+    openCustomApp: () => setCustomFormOpen(true),
+    openAdminSettings: () => {
+      setSettingsScope('admin');
+      setSettingsSection(undefined);
+      setSettingsOpen(true);
+    },
+    openAccounts: () => {
+      setSettingsScope('admin');
+      setSettingsSection('accounts');
+      setSettingsOpen(true);
+    },
+  };
+
   // v8: LauncherProvider owns launcher open-state + the global ⌘K / `/` hotkey;
   // ServicesProvider owns the single Service[] load shared by the grid and the
   // launcher (no second fetch, §3/A12). CommandLauncher renders the overlay when
@@ -542,24 +600,12 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
             arrangeFromGear.current = true;
             setEditMode((e) => !e);
           }}
-          onOpenLibrary={() => openBrowse(null)}
-          onOpenCustomAppForm={() => setCustomFormOpen(true)}
-          onOpenAdminSettings={() => {
-            setSettingsScope('admin');
-            setSettingsSection(undefined);
-            setSettingsOpen(true);
-          }}
-          onOpenMySettings={() => {
-            setSettingsScope('personal');
-            setSettingsSection(undefined);
-            setSettingsOpen(true);
-          }}
-          onOpenAccounts={() => {
-            setSettingsScope('admin');
-            setSettingsSection('accounts');
-            setSettingsOpen(true);
-          }}
-          onGoToDashboard={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          onOpenLibrary={appActions.openLibrary}
+          onOpenCustomAppForm={appActions.openCustomApp}
+          onOpenAdminSettings={appActions.openAdminSettings}
+          onOpenMySettings={appActions.openMySettings}
+          onOpenAccounts={appActions.openAccounts}
+          onGoToDashboard={appActions.goToDashboard}
           onLogout={handleLogout}
           alertCount={alerts?.unreadCount ?? 0}
           onAlertClick={toggleAlerts}
@@ -751,9 +797,14 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
         )}
 
         {/* Feeds the launcher the shared catalog array; while still loading it
-            simply has nothing to match (an empty list), never its own fetch. */}
+            simply has nothing to match (an empty list), never its own fetch.
+            SPEC-command-palette-actions — and the role and the actions it
+            may offer. Its groups are the boxes on the page. */}
         <CommandLauncher
           services={services?.items ?? []}
+          loading={services?.items == null}
+          role={user.role}
+          actions={appActions}
           webSearch={widgetsInfo?.search.enabled ? widgetsInfo.search : null}
         />
 

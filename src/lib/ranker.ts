@@ -9,8 +9,6 @@ import type { Service } from '../api';
 // its STRONGEST field hit; the field's weight sets the primary rank tier.
 const FIELD_WEIGHT = { name: 1.0, category: 0.6, description: 0.4 } as const;
 
-type FieldKey = keyof typeof FIELD_WEIGHT;
-
 // A field match: whether the query is a fuzzy subsequence of the field, plus a
 // 0..1 quality so prefix > contiguous > scattered, earlier position > later.
 type FieldMatch = { matched: boolean; quality: number };
@@ -63,53 +61,65 @@ function subsequence(query: string, text: string): {
   return { matched: qi === query.length, firstIndex, lastIndex };
 }
 
-// A service's resolved hit: the strongest field it matched on, with that field's
-// weight (the rank tier) and the in-field match quality.
-type Hit = { service: Service; weight: number; quality: number };
+// SPEC-command-palette-actions §5.2 — the generic core: score each of an
+// item's fields on its own, keep the strongest (highest-weight) field that
+// matched, and order by field weight → in-field quality → `tie` → name. The
+// palette ranks groups and actions with it; rankServices below is the same
+// core with the service fields and the favourite tie-break.
+export type RankField = { text: string; weight: number };
 
-// Evaluate every field, keep the highest-weight one that matched (§6.2 "takes
-// its strongest"). Returns null when the service matches no field at all.
-function bestHit(query: string, service: Service): Hit | null {
-  const fields: Record<FieldKey, string> = {
-    name: service.name ?? '',
-    category: service.categoryName ?? '',
-    description: service.description ?? '',
-  };
-  let best: Hit | null = null;
-  for (const key of ['name', 'category', 'description'] as FieldKey[]) {
-    const m = matchField(query, fields[key].toLowerCase());
-    if (!m.matched) continue;
-    const weight = FIELD_WEIGHT[key];
-    // Strongest = highest field weight; fields are visited high→low so the first
-    // match is already the strongest, but compare defensively.
-    if (!best || weight > best.weight) best = { service, weight, quality: m.quality };
-  }
-  return best;
-}
+type Hit<T> = { item: T; weight: number; quality: number };
 
-// rankServices filters the catalog to fuzzy matches and orders them
-// deterministically (§6.3): field weight → in-field quality → favorite →
-// alphabetical by name. An empty/whitespace query returns [] — the empty-query
-// default list (Favorites → All, §7) is the component's concern, not the
-// ranker's.
-export function rankServices(query: string, services: Service[]): Service[] {
+export function rankBy<T>(
+  query: string,
+  items: T[],
+  fields: (item: T) => RankField[],
+  name: (item: T) => string,
+  tie: (a: T, b: T) => number = () => 0,
+): T[] {
   const q = query.trim().toLowerCase();
   if (q.length === 0) return [];
 
-  const hits: Hit[] = [];
-  for (const service of services) {
-    const hit = bestHit(q, service);
-    if (hit) hits.push(hit);
+  const hits: Hit<T>[] = [];
+  for (const item of items) {
+    let best: Hit<T> | null = null;
+    for (const f of fields(item)) {
+      const m = matchField(q, f.text.toLowerCase());
+      if (!m.matched) continue;
+      if (!best || f.weight > best.weight || (f.weight === best.weight && m.quality > best.quality)) {
+        best = { item, weight: f.weight, quality: m.quality };
+      }
+    }
+    if (best) hits.push(best);
   }
 
   hits.sort((a, b) => {
     if (b.weight !== a.weight) return b.weight - a.weight; // 1. field weight
     if (b.quality !== a.quality) return b.quality - a.quality; // 2. match quality
-    const favA = a.service.favorite ? 1 : 0;
-    const favB = b.service.favorite ? 1 : 0;
-    if (favB !== favA) return favB - favA; // 3. favorites break ties ahead
-    return a.service.name.localeCompare(b.service.name); // 4. alphabetical
+    const t = tie(a.item, b.item);
+    if (t !== 0) return t; // 3. the caller's tie-break
+    return name(a.item).localeCompare(name(b.item)); // 4. alphabetical
   });
 
-  return hits.map((h) => h.service);
+  return hits.map((h) => h.item);
+}
+
+// rankServices filters the catalog to fuzzy matches and orders them
+// deterministically (§6.3): field weight → in-field quality → favorite →
+// alphabetical by name. Fields are name 1.0, category 0.6, description 0.4
+// (§6.2), and a service takes its strongest field. An empty/whitespace query
+// returns [] — the empty-query default list (Favorites → All, §7) is the
+// component's concern, not the ranker's.
+export function rankServices(query: string, services: Service[]): Service[] {
+  return rankBy(
+    query,
+    services,
+    (s) => [
+      { text: s.name ?? '', weight: FIELD_WEIGHT.name },
+      { text: s.categoryName ?? '', weight: FIELD_WEIGHT.category },
+      { text: s.description ?? '', weight: FIELD_WEIGHT.description },
+    ],
+    (s) => s.name,
+    (a, b) => (b.favorite ? 1 : 0) - (a.favorite ? 1 : 0), // favorites break ties ahead
+  );
 }

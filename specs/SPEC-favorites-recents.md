@@ -5,6 +5,7 @@
 **Created:** 2026-11-30
 **Author:** Claude (Caleb asked for the spec #717 needs first)
 **Status:** Approved (Caleb, 2026-11-30: all 13 answers in §13 as recommended; 2026-11-30: the Recently opened row is removed, see the change note). Kare's design sign-off is given with changes (§14), folded in below.
+**Answered by SPEC-command-palette-actions (#721, 18.16.0):** no Ctrl-K Recent section (Caleb, 2026-12-05). Recently opened stays removed everywhere; the palette records nothing.
 **Repo:** `Code/homepad` (web app only; no API change, no migration)
 **Issues:** #717 (a personal Favorites layer on the dashboard), #822 (light-mode tile ★ contrast, lands with this build). Related: #240 (the ★ restored as a control), #206 (the old Recently Opened shape), #721 (⌘K "Recent" section, can come later on its own), #726 item 1 (saved views, can reuse §4.1 later).
 **Target version:** 18.12.0 (minor: additive UI, one row removed, no API or data change)

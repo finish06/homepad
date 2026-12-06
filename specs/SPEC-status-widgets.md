@@ -4,6 +4,7 @@
 **Created:** 2026-11-07
 **Author:** Caleb Dunn (via /add:spec — the interview is replaced by §0, Open questions)
 **Status:** Phase 1 SHIPPED — 17.1.0 (2026-11-20): clock, weather, web search, Jellyfin, Sonarr, Radarr, migration `0020`. Phase 2 (Pi-hole, qBittorrent, Proxmox VE) is not built. Approved — Caleb, 2026-11-07: all recommended defaults (Q1–Q12 = a; W-1…W-4 as proposed. Migration number: 0020 (household-basics takes 0019)). Status line read "Approved" until 2026-11-22.
+**Changed by SPEC-command-palette-actions (#721, 18.16.0):** AC-030 — the web row is hidden while a filter (`status:`, `group:`, `is:`) or `>` is in use; with plain text it is still the last row.
 **Repo:** `Code/homepad` (frontend) + `Code/homepad-api` (Go backend)
 **Estimate:** Phase 1 ~4–5 days (widget manager, secret store, address guard, 3 service providers, clock, weather, web search, admin UI, tests). Phase 2 ~2–3 days (3 more providers).
 **Depends on:** shared catalog model (SPEC-245-224), kid accounts route classes (SPEC-kid-accounts §7), tile density (SPEC-tile-density), live status refresh (v13), admin settings (`system_settings`, cap6)
