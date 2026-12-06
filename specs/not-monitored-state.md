@@ -4,6 +4,7 @@
 **Created:** 2026-06-15
 **Author:** Walt (product lead)
 **Status:** Shipped — prod (PR #48/#49/#50/#100, 2026-06-18)
+**Changed by SPEC-command-palette-actions (#721, 18.16.0):** in Ctrl-K a not-monitored app reads "?︎ Not monitored" in the muted text colour (was a dashed ring and an sr-only "status not_monitored").
 **Repos:** `Code/homepad` (frontend) · `Code/homepad-api` (backend)
 
 ---

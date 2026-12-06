@@ -120,12 +120,13 @@ describe('the web search row (AC-030)', () => {
 
   it('the box text says it searches the web too', () => {
     setup();
-    expect(screen.getByTestId('launcher-input')).toHaveAttribute('placeholder', 'Search apps and the web');
+    expect(screen.getByTestId('launcher-input')).toHaveAttribute('placeholder', 'Search apps, groups, actions and the web');
   });
 
   it('off: no row, today’s placeholder and today’s empty state', () => {
     const input = setup(null);
-    expect(input).toHaveAttribute('placeholder', 'Search services…');
+    // SPEC-command-palette-actions AC-033 (was "Search services…").
+    expect(input).toHaveAttribute('placeholder', 'Search apps, groups and actions');
     type(input, 'zzqx');
     expect(screen.queryByTestId('launcher-web-row')).not.toBeInTheDocument();
     expect(screen.getByTestId('launcher-no-results')).toBeInTheDocument();

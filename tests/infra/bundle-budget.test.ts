@@ -202,7 +202,19 @@ import { describe, expect, inject, it } from 'vitest';
 //              design system's runtime (tailwind-merge, Base UI Button, cva)
 //              was already paid by R3/R4.
 // JS budget 142,500 → 147,500, keeping about the 3,000 B of headroom.
-const ENTRY_JS_GZIP_BUDGET = 147_500;
+// SPEC-command-palette-actions (#721, M14), re-measured 2026-12-06 against
+// gitea/main 019e557 (18.15.1 + #719), same method:
+//   entry JS   146,955 → 148,859 B gzip (+1,904): the palette's shell, which
+//              must draw in the frame Ctrl-K opens: the hint line, the status
+//              words in app rows, the fixed-height frame, the announcer for
+//              what an action said, today's app search as the fallback until
+//              the lazy chunk lands (basicView), and App's appActions. The
+//              new logic — the parser, groups, filters, the actions list and
+//              their rows — is the lazy chunk paletteEngine (6.3 kB gzip),
+//              fetched when the page is idle or on the first open (AC-036).
+//   entry CSS   21,215 →  21,299 B gzip (+84), inside its budget.
+// JS budget 147,500 → 152,000, keeping about the 3,000 B of headroom.
+const ENTRY_JS_GZIP_BUDGET = 152_000;
 // SPEC-design-system-v2-migration R1 (Tailwind 4, the @homelab theme), re-measured
 // 2026-12-03 on feat/dsv2-r1-foundation, same method:
 //   entry JS   125,245 → 125,243 B gzip (−2): no runtime code; lib/utils.ts is

@@ -41,8 +41,12 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
 });
 
-describe('AC-005 — Command Launcher: NOT_MONITORED row shows the dashed ring', () => {
-  it('applies the dashed-ring treatment in the launcher row status slot', () => {
+// SPEC-command-palette-actions D-7 — the launcher row's dashed ring went: a
+// not-monitored app reads "?︎ Not monitored", the tile's words, in the muted
+// text colour (neutral, never a failure colour). Was AC-005's dashed ring and
+// an sr-only "status not_monitored".
+describe('AC-005 — Command Launcher: a NOT_MONITORED row says "Not monitored"', () => {
+  it('shows the symbol and the word in the row status slot, not a ring', () => {
     const catalog = [
       svc({ id: 'proxmox', name: 'Proxmox', status: 'NOT_MONITORED' }),
     ];
@@ -54,8 +58,9 @@ describe('AC-005 — Command Launcher: NOT_MONITORED row shows the dashed ring',
     fireEvent.keyDown(document, { key: 'k', metaKey: true });
     const status = screen.getByTestId('launcher-result-status');
     expect(status).toHaveAttribute('data-status', 'NOT_MONITORED');
-    expect(status.className).toContain('border-dashed');
-    expect(status.className).not.toContain('bg-neutral-300');
+    expect(status).toHaveTextContent('?︎ Not monitored');
+    expect(status.className).not.toContain('border-dashed');
+    expect(screen.getByTestId('launcher-result')).toHaveAccessibleName('Proxmox, Uncategorized, Not monitored');
   });
 });
 
@@ -86,11 +91,10 @@ describe('board finding — NOT_MONITORED reads neutral (no fill, no glow)', () 
 });
 
 // #80 (Walt's 2026-06-19 live UI review): the dashed neutral-300 ring read as a
-// faint ambiguous gray smudge at 9px. R10: the ring is --muted-foreground, the
-// AA text grey of both themes (≥4.5:1 on --popover), so the hollow ring is
-// legibly an INTENTIONAL "not monitored" marker while staying neutral.
-describe('#80 — NOT_MONITORED ring is legibly muted, not a faint near-invisible dot', () => {
-  it('Command Launcher row uses the higher-contrast ring', () => {
+// faint ambiguous gray smudge. The words that replaced it (D-7) are
+// --muted-foreground, the AA text grey of both themes on --popover.
+describe('#80 — NOT_MONITORED reads legibly muted, not a faint grey', () => {
+  it('Command Launcher row uses the muted text colour', () => {
     const catalog = [svc({ id: 'proxmox', name: 'Proxmox', status: 'NOT_MONITORED' })];
     render(
       <LauncherProvider>
@@ -99,7 +103,7 @@ describe('#80 — NOT_MONITORED ring is legibly muted, not a faint near-invisibl
     );
     fireEvent.keyDown(document, { key: 'k', metaKey: true });
     const status = screen.getByTestId('launcher-result-status');
-    expect(status.className).toContain('border-muted-foreground');
+    expect(status.className).toContain('text-muted-foreground');
     expect(status.className).not.toMatch(/neutral-\d/);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rankServices } from './ranker';
+import { rankBy, rankServices } from './ranker';
 import type { Service } from '../api';
 
 // v8 §6 — the launcher's pure fuzzy-match + rank core. These are isolated unit
@@ -145,5 +145,35 @@ describe('A7 — deterministic, stable ordering with documented tie-breaks', () 
     // both prefix-match "ba", neither favorite → alphabetical: Baikal < Bookstack
     const out = rankServices('ba', [b, a]);
     expect(ids(out)).toEqual(['a', 'b']);
+  });
+});
+
+// SPEC-command-palette-actions §5.2 — the generic core the palette ranks
+// groups and actions with: the same match bands and field weights, any item.
+describe('rankBy — the generic ranker', () => {
+  type Item = { label: string; keywords: string[] };
+  const items: Item[] = [
+    { label: 'Theme: Light', keywords: ['light mode'] },
+    { label: 'Theme: Dark', keywords: ['dark mode'] },
+    { label: 'Log out', keywords: ['sign out'] },
+  ];
+  const fields = (i: Item) => [
+    { text: i.label, weight: 1 },
+    ...i.keywords.map((k) => ({ text: k, weight: 0.6 })),
+  ];
+  const rank = (q: string) => rankBy(q, items, fields, (i) => i.label).map((i) => i.label);
+
+  it('matches each field on its own and keeps only the hits', () => {
+    expect(rank('dark')).toEqual(['Theme: Dark']);
+    expect(rank('sign')).toEqual(['Log out']);
+  });
+
+  it('orders by field weight, then quality, then name', () => {
+    expect(rank('theme')).toEqual(['Theme: Dark', 'Theme: Light']);
+    expect(rank('out')).toEqual(['Log out']);
+  });
+
+  it('an empty query ranks nothing', () => {
+    expect(rank('  ')).toEqual([]);
   });
 });

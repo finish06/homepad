@@ -2,6 +2,7 @@
 
 **Issue:** Code/homepad #127  
 **Status:** Shipped — prod (PR #129, merged 2026-06-21 as b936511e)  
+**Changed by SPEC-command-palette-actions (#721, 18.16.0):** the key hints stay hidden on phones and coarse pointers. The new hint line under the search field is text, not keys, and shows on phones too. Rows stay 44px.  
 **Author:** Walt (product)  
 **Scope:** `src/CommandLauncher.tsx`, `src/AppHeader.tsx`, `src/index.css`  
 **Effort estimate:** S (1–2 h, CSS + minimal JSX class changes)
