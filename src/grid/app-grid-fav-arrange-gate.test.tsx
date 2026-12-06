@@ -95,6 +95,9 @@ describe('v29 — the ★ is only selectable in arrange mode', () => {
     const grid = screen.getByTestId('app-grid');
     const pressable = within(grid)
       .queryAllByRole('button')
+      // SPEC-tile-status-history — the status button's name carries the app's
+      // name ("Status for Favorited App: …"), which is not a favorite control.
+      .filter((b) => !/^Status for /.test(b.getAttribute('aria-label') ?? ''))
       .filter((b) => /favorite|favourite|pin /i.test(b.getAttribute('aria-label') ?? ''));
     expect(pressable).toHaveLength(0);
   });

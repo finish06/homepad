@@ -53,3 +53,25 @@ func TestUptimeChecksForPopulatedPreservesOrderSuccessAndTimestamp(t *testing.T)
 			"check %d timestamp preserved", i)
 	}
 }
+
+// SPEC-tile-status-history §5.2 — durationMs is never 0: a check faster than
+// 1 ms reads as 1 ms (Milliseconds() would truncate it to 0, which the
+// contract reserves for "omitted"), and so does the latest response time.
+func TestDurationUnderOneMillisecondIsOneNotZero(t *testing.T) {
+	base := time.Date(2026, 12, 5, 13, 0, 0, 0, time.UTC)
+	snap := gatus.Snapshot{Statuses: map[string]gatus.EndpointStatus{
+		"core_gitea": {Key: "core_gitea", Results: []gatus.CheckResult{
+			{Success: true, Timestamp: base, Duration: 400 * time.Microsecond},
+			{Success: true, Timestamp: base.Add(time.Minute), Duration: 1500 * time.Microsecond},
+			{Success: true, Timestamp: base.Add(2 * time.Minute), Duration: 900 * time.Microsecond},
+		}},
+	}}
+	got := uptimeChecksFor(snap, "core_gitea")
+	require.Len(t, got, 3)
+	require.NotNil(t, got[0].DurationMs)
+	assert.EqualValues(t, 1, *got[0].DurationMs, "400µs is reported as 1 ms, never 0")
+	assert.EqualValues(t, 1, *got[1].DurationMs, "whole ms, as before")
+	rt := responseTimeMsFor(snap, "core_gitea")
+	require.NotNil(t, rt)
+	assert.EqualValues(t, 1, *rt, "the latest response time is never 0 either")
+}

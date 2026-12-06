@@ -3,7 +3,7 @@
 **Spec ID:** SPEC-242-per-tile-status-dot
 **Date:** 2026-07-02
 **Author:** Walt (product lead) · Kare (design lead — §5 Design section is Kare's, co-owned)
-**Status:** Built — the dot shipped with v15.x (top-left, D-1) and moved to the right rail in the Compact/List densities with 16.1.0 (D-1a). The D-1 re-measurement at 236px is recorded in §5 (2026-09-13). *(Was: Draft — dispatching to Kare for §5; the design co-sign never landed before build.)*
+**Status:** Built — the dot shipped with v15.x (top-left, D-1) and moved to the right rail in the Compact/List densities with 16.1.0 (D-1a). The D-1 re-measurement at 236px is recorded in §5 (2026-09-13). *(Was: Draft — dispatching to Kare for §5; the design co-sign never landed before build.)* 18.16.0 (`SPEC-tile-status-history.md`, #719): for adults the mark is a button that opens the status panel; on Large it loses `pointer-events: none` and `role="img"` and is named "Status for {app}: {word}, {detail}", and on Compact and List the status line and strip are that button. Position, size and colour are unchanged. A kid, and anyone arranging, still gets the inert labelled mark this spec describes.
 **Repo:** `Code/homepad` (frontend only — no backend changes)
 **Issue:** #242
 **Parent spec:** `SPEC-app-grid.md` + `SPEC-app-grid-fixed-tiles.md` (Amendment A1)

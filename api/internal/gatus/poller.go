@@ -31,6 +31,12 @@ type CheckResult struct {
 	// `duration`, nanoseconds). Zero when the payload omitted it — read that
 	// as unknown, never as "0 ms" (SPEC-tile-density OQ-6).
 	Duration time.Duration
+	// Slow (SPEC-tile-status-history §5.2) — the check passed, but took
+	// strictly longer than the Slow threshold. Set in FetchAll with the same
+	// rule and the same threshold as the endpoint's DEGRADED status, so a
+	// check's mark and the tile's status can't disagree. False when the
+	// threshold is 0 (off) or the check carried no duration.
+	Slow bool
 }
 
 type EndpointStatus struct {
@@ -150,6 +156,12 @@ func (c *Client) FetchAll(ctx context.Context) ([]EndpointStatus, error) {
 		return nil, err
 	}
 
+	// One read of the threshold per poll: every check in it, and the status,
+	// use the same value even if an admin changes it mid-poll.
+	slowAfter := c.degradedAfter()
+	slow := func(success bool, d time.Duration) bool {
+		return success && slowAfter > 0 && d > 0 && d > slowAfter
+	}
 	out := make([]EndpointStatus, 0, len(endpoints))
 	for _, e := range endpoints {
 		es := EndpointStatus{Key: e.Key, Status: StatusUnknown}
@@ -159,7 +171,7 @@ func (c *Client) FetchAll(ctx context.Context) ([]EndpointStatus, error) {
 			switch {
 			case !last.Success:
 				es.Status = StatusDown
-			case c.degradedAfter() > 0 && last.Duration > 0 && time.Duration(last.Duration) > c.degradedAfter():
+			case slow(true, time.Duration(last.Duration)):
 				// Answered, but slowly: the tile says "Slow", the panel goes amber.
 				es.Status = StatusDegraded
 			default:
@@ -178,6 +190,7 @@ func (c *Client) FetchAll(ctx context.Context) ([]EndpointStatus, error) {
 					Success:   r.Success,
 					Timestamp: r.Timestamp,
 					Duration:  time.Duration(r.Duration),
+					Slow:      slow(r.Success, time.Duration(r.Duration)),
 				})
 			}
 		}

@@ -75,9 +75,17 @@ func validClickAction(v string) bool {
 }
 
 // checkResultView is the wire form of one historical Gatus check.
+//
+// SPEC-tile-status-history §5.2 (AC-037) — additive: DurationMs is the
+// check's response time in whole ms, OMITTED (not 0) when Gatus gave none,
+// as ResponseTimeMs is; Slow is true when the check passed over the Slow
+// threshold (the poller decides, with the status's own rule), omitted
+// otherwise. Kids get the same fields.
 type checkResultView struct {
-	Success   bool      `json:"success"`
-	Timestamp time.Time `json:"timestamp"`
+	Success    bool      `json:"success"`
+	Timestamp  time.Time `json:"timestamp"`
+	DurationMs *int64    `json:"durationMs,omitempty"`
+	Slow       bool      `json:"slow,omitempty"`
 }
 
 // handleListServices serves the shared catalog with a live status badge per
@@ -499,9 +507,23 @@ func uptimeChecksFor(snap gatus.Snapshot, gatusKey string) []checkResultView {
 		return out
 	}
 	for _, r := range st.Results {
-		out = append(out, checkResultView{Success: r.Success, Timestamp: r.Timestamp})
+		v := checkResultView{Success: r.Success, Timestamp: r.Timestamp, Slow: r.Slow}
+		v.DurationMs = wholeMs(r.Duration)
+		out = append(out, v)
 	}
 	return out
+}
+
+// wholeMs is a check's duration in whole ms for the wire, or nil when Gatus
+// gave none. Never 0: a check faster than 1 ms reads as 1 ms, because
+// Milliseconds() truncates and 0 would look like a fabricated value
+// (SPEC-tile-status-history §5.2: omitted, not 0).
+func wholeMs(d time.Duration) *int64 {
+	if d <= 0 {
+		return nil
+	}
+	ms := max(d.Milliseconds(), 1)
+	return &ms
 }
 
 // responseTimeMsFor returns the latest cached check's duration in ms, or nil
@@ -514,12 +536,7 @@ func responseTimeMsFor(snap gatus.Snapshot, gatusKey string) *int64 {
 	if !ok || len(st.Results) == 0 {
 		return nil
 	}
-	last := st.Results[len(st.Results)-1]
-	if last.Duration <= 0 {
-		return nil
-	}
-	ms := last.Duration.Milliseconds()
-	return &ms
+	return wholeMs(st.Results[len(st.Results)-1].Duration)
 }
 
 // uptimeWindowsFor surfaces Gatus's computed long-window uptime for a service's

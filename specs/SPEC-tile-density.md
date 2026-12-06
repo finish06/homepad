@@ -38,7 +38,10 @@ From the decision record unless noted:
   whole-grid box-model rewrite is out of this scope.
 - **OQ-2 dot position → fixed right rail** in Compact/List (`SPEC-242` D-1a). Large keeps
   the legacy top-left dot.
-- **OQ-6/7 response time → not in the API today.** The status line degrades gracefully
+- **OQ-6/7 response time → not in the API today.** *(Out of date: `GET /api/services` has
+  sent `responseTimeMs` since the API filled it from the latest check; the stale comments
+  in `src/api.ts` and `src/grid/tileStatus.ts` were corrected in 18.16.0,
+  `SPEC-tile-status-history.md` AC-036. Each check now carries `durationMs` too.)* The status line degrades gracefully
   (see §6). Latency shows only when `Service.responseTimeMs` is present; no placeholder.
 - **OQ-8 "Slow" label → tile status line only.** The pip's `aria-label`/`title` keep
   "DEGRADED".

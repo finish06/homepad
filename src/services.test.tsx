@@ -116,3 +116,36 @@ describe('mergeStatuses carries responseTimeMs (SPEC-health-triage AC-005a)', ()
     expect(mergeStatuses(cur, [{ ...svc('a', 'UP'), responseTimeMs: 41 }]).next).toBe(cur);
   });
 });
+
+// SPEC-tile-status-history AC-012, TC-008 — the 24h / 7d / 30d numbers ride
+// on every poll too. Before 18.16.0 they kept the first load's values until
+// the page reloaded.
+describe('mergeStatuses copies uptimeWindows (SPEC-tile-status-history AC-012)', () => {
+  const checks = [{ success: true, timestamp: '2026-12-05T13:39:02Z', durationMs: 41 }];
+  it('mergeStatuses copies uptimeWindows', () => {
+    const cur = [{ ...svc('a', 'UP'), uptimeChecks: checks, uptimeWindows: { '24h': 1, '7d': 0.99 } }];
+    const { next } = mergeStatuses(cur, [{ ...svc('a', 'UP'), uptimeChecks: checks, uptimeWindows: { '24h': 0.98, '7d': 0.99, '30d': 0.995 } }]);
+    expect(next).not.toBe(cur);
+    expect(next[0].uptimeWindows).toEqual({ '24h': 0.98, '7d': 0.99, '30d': 0.995 });
+  });
+  it('a window the server stopped sending is dropped, not kept at its old value', () => {
+    const cur = [{ ...svc('a', 'UP'), uptimeWindows: { '24h': 1, '7d': 0.99 } }];
+    const { next } = mergeStatuses(cur, [{ ...svc('a', 'UP'), uptimeWindows: { '24h': 1 } }]);
+    expect(next[0].uptimeWindows).toEqual({ '24h': 1 });
+  });
+  it('equal windows keep the tile object and the array (no render)', () => {
+    const cur = [{ ...svc('a', 'UP'), uptimeChecks: checks, uptimeWindows: { '24h': 1, '7d': 0.99 } }];
+    const fresh = [{ ...svc('a', 'UP'), uptimeChecks: [...checks.map((c) => ({ ...c }))], uptimeWindows: { '7d': 0.99, '24h': 1 } }];
+    expect(mergeStatuses(cur, fresh).next).toBe(cur);
+  });
+  it('sameChecks sees a duration change', () => {
+    const cur = [{ ...svc('a', 'UP'), uptimeChecks: checks }];
+    const { next } = mergeStatuses(cur, [{ ...svc('a', 'UP'), uptimeChecks: [{ ...checks[0], durationMs: 1930, slow: true as const }] }]);
+    expect(next).not.toBe(cur);
+    expect(next[0].uptimeChecks?.[0]).toEqual({ success: true, timestamp: '2026-12-05T13:39:02Z', durationMs: 1930, slow: true });
+  });
+  it('sameChecks sees a slow mark change alone', () => {
+    const cur = [{ ...svc('a', 'UP'), uptimeChecks: [{ ...checks[0], slow: true as const }] }];
+    expect(mergeStatuses(cur, [{ ...svc('a', 'UP'), uptimeChecks: checks }]).next).not.toBe(cur);
+  });
+});

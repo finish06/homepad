@@ -1,0 +1,334 @@
+/* SPEC-tile-status-history §6.3, UX §2–§4 — the status panel. Imported only
+   by StatusPanel.tsx, the lazy chunk that draws it, so it loads with the panel
+   and stays out of the entry stylesheet (bundle-budget.test.ts). Plain CSS on
+   v2 tokens, in `@layer components` beside index.css's legacy rules (the
+   glance.css reason). The rules that must beat the registry popup's utilities
+   (the phone sheet) say !important: an important declaration in an earlier
+   layer wins over a normal one in a later layer.
+
+   Every section has a fixed height (§6.3), so a status change while the panel
+   is open moves nothing (AC-031): header 56, status 56, uptime 64, response
+   and last check 48, strip 44 (its caption and the 16px meter), the list
+   5 × 36 (8 × 44 on a phone), footer 60, Updated 28. Nothing animates beyond
+   the registry popup's own open transition, which theme-base makes instant
+   under reduced motion (AC-028). */
+@layer components {
+  .status-popover {
+    /* AC-022 — min(340px, 100vw − 32px). */
+    width: min(340px, calc(100vw - 32px));
+  }
+  /* The registry popup caps itself at the room on its side of the anchor;
+     the panel may shift over its tile instead (the positioner is sticky), so
+     its cap is the viewport, less the 8px either side. */
+  .status-popover:not([data-sheet]) {
+    max-height: calc(100dvh - 16px) !important;
+  }
+  .status-panel-frame {
+    display: flex;
+    flex-direction: column;
+    max-height: inherit;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--popover-foreground);
+  }
+  /* Zero specificity, so each section's own padding wins. */
+  :where(.status-panel-frame) :where(p, ul, dl, dd) {
+    margin: 0;
+    padding: 0;
+  }
+  :where(.status-panel-frame) :where(ul) {
+    list-style: none;
+  }
+  .status-panel-body {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  /* Header: icon, name (the dialog's title), Close. */
+  .status-panel-header {
+    flex: none;
+    box-sizing: border-box;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 8px 0 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .status-panel-icon {
+    flex: none;
+    width: 30px;
+    height: 30px;
+    padding: 4px;
+    box-sizing: border-box;
+    border-radius: var(--radius-md);
+    background: var(--muted);
+    display: flex;
+  }
+  .status-panel-icon img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .status-panel-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 20px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .status-panel-close {
+    flex: none;
+    color: var(--muted-foreground);
+  }
+
+  /* The status: symbol and word in the tier's text colour, then the detail. */
+  .status-panel-status {
+    flex: none;
+    box-sizing: border-box;
+    height: 56px;
+    padding: 12px 16px 0;
+  }
+  .status-panel-status[data-empty] {
+    height: auto;
+    padding-bottom: 4px;
+  }
+  .status-panel-word {
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 20px;
+  }
+  .status-panel-status[data-tier='ok'] .status-panel-word {
+    color: var(--success-text);
+  }
+  .status-panel-status[data-tier='slow'] .status-panel-word {
+    color: var(--warning-text);
+  }
+  .status-panel-status[data-tier='down'] .status-panel-word {
+    color: var(--danger-text);
+  }
+  .status-panel-detail {
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--muted-foreground);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .status-panel-empty {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 8px;
+  }
+  .status-panel-hint {
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--muted-foreground);
+  }
+
+  /* Uptime: three cells with a --border rim, not a --muted fill (in dark,
+     --muted equals --popover and a filled cell would disappear; UX). */
+  .status-panel-uptime {
+    flex: none;
+    box-sizing: border-box;
+    height: 64px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    padding: 8px 16px 0;
+  }
+  .status-panel-cell {
+    box-sizing: border-box;
+    height: 56px;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .status-panel-k,
+  .status-panel-meta dt,
+  .status-panel-caption {
+    font-size: 11.5px;
+    line-height: 16px;
+    color: var(--muted-foreground);
+  }
+  .status-panel-v {
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 24px;
+    font-variant-numeric: tabular-nums;
+  }
+  .status-panel-meta {
+    flex: none;
+    box-sizing: border-box;
+    height: 48px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 8px 16px 0;
+  }
+  .status-panel-meta dd {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .status-panel-meta small {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--muted-foreground);
+  }
+
+  /* The strip: caption over the 16px history meter, newest on the right. */
+  .status-panel-strip {
+    flex: none;
+    box-sizing: border-box;
+    height: 44px;
+    padding: 8px 16px 0;
+  }
+  .status-panel-caption {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    height: 20px;
+  }
+
+  /* The checks as text: a fixed-height area that scrolls (AC-011, D-6). */
+  .status-panel-list {
+    flex: none;
+    box-sizing: content-box;
+    height: 180px; /* 5 × 36 */
+    margin: 8px 16px 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+  }
+  .status-panel-row {
+    box-sizing: border-box;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 12px;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  .status-panel-row:last-child {
+    border-bottom: 0;
+  }
+  .status-panel-time,
+  .status-panel-ms {
+    flex: none;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--muted-foreground);
+    white-space: nowrap;
+  }
+  .status-panel-time {
+    min-width: 44px;
+  }
+  .status-panel-result {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-weight: 600;
+  }
+  .status-panel-row[data-result='passed'] .status-panel-result {
+    color: var(--success-text);
+  }
+  .status-panel-row[data-result='slow'] .status-panel-result {
+    color: var(--warning-text);
+  }
+  .status-panel-row[data-result='failed'] .status-panel-result {
+    color: var(--danger-text);
+  }
+
+  .status-panel-footer {
+    flex: none;
+    box-sizing: border-box;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+  }
+  .status-panel-open {
+    width: 100%;
+    text-decoration: none;
+  }
+  .status-panel-updated {
+    flex: none;
+    box-sizing: border-box;
+    height: 28px;
+    padding: 0 16px 8px;
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--muted-foreground);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Below 640px: the bottom sheet (D-1, AC-023). Full width, at most 85% of
+     the viewport's height, rounded top; the header and footer stay put and
+     the middle scrolls. The positioner's inline placement is the popover's,
+     so the sheet overrides it. */
+  .status-popover-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background: color-mix(in oklch, var(--background) 80%, transparent);
+  }
+  .status-popover-positioner[data-sheet] {
+    position: fixed !important;
+    inset: auto 0 0 0 !important;
+    transform: none !important;
+    width: auto !important;
+  }
+  .status-popover[data-sheet] {
+    width: 100% !important;
+    max-height: 85dvh !important;
+    border-width: 1px 0 0 !important;
+    border-radius: 18px 18px 0 0 !important;
+  }
+  .status-popover[data-sheet] .status-panel-frame {
+    max-height: 85dvh;
+  }
+  .status-popover[data-sheet] .status-panel-header {
+    height: 52px;
+  }
+  .status-popover[data-sheet] .status-panel-close {
+    width: 44px;
+    height: 44px;
+  }
+  .status-popover[data-sheet] .status-panel-list {
+    height: 352px; /* 8 × 44 */
+    flex: none;
+  }
+  .status-popover[data-sheet] .status-panel-row {
+    height: 44px;
+  }
+  .status-popover[data-sheet] .status-panel-body {
+    padding-bottom: 12px;
+  }
+  .status-popover[data-sheet] .status-panel-footer {
+    border-top: 1px solid var(--border);
+  }
+  .status-popover[data-sheet] .status-panel-open {
+    height: 44px;
+  }
+  .status-popover[data-sheet] .status-panel-updated {
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+    height: auto;
+    min-height: 28px;
+  }
+}

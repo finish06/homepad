@@ -268,14 +268,18 @@ for (const density of ['large', 'compact', 'list'] as const) {
       })),
     );
     const by = Object.fromEntries(marks.map((x) => [x.status, x]));
+    // SPEC-tile-status-history (#719) — for an adult the mark is the status
+    // button: on Large the symbol itself, on Compact and List the status line
+    // (which leads with the symbol). Still absolute, still the tier's symbol.
     for (const st of STATES) {
-      expect(by[st].text, st).toBe(GLYPH[st]);
+      if (density === 'large') expect(by[st].text, st).toBe(GLYPH[st]);
+      else expect(by[st].text?.startsWith(GLYPH[st]), st).toBe(true);
       expect(by[st].position, st).toBe('absolute');
-      expect(by[st].role, st).toBe('img');
-      expect(by[st].label, st).toMatch(/^status: /i);
+      expect(by[st].role, st).toBeNull();
+      expect(by[st].label, st).toMatch(/^Status for App /);
     }
     // Three distinct symbols for the three monitored states.
-    expect(new Set([by.UP.text, by.DOWN.text, by.DEGRADED.text]).size).toBe(3);
+    expect(new Set([by.UP.text, by.DOWN.text, by.DEGRADED.text].map((t) => t?.slice(0, 2))).size).toBe(3);
 
     // No tile moves or changes size: the same page without the marks lays out
     // identically (they are absolute, out of flow).
@@ -287,7 +291,7 @@ for (const density of ['large', 'compact', 'list'] as const) {
         }),
       );
     const marked = await rects();
-    await page.addStyleTag({ content: '.app-grid-tool-status { display: none !important; }' });
+    await page.addStyleTag({ content: '.app-grid-tool-status, .app-grid-tool-statusbtn { display: none !important; }' });
     expect(await rects()).toEqual(marked);
   });
 }
