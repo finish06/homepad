@@ -44,3 +44,9 @@ L-022…L-026: one clear owner ask plus a workaround, then slow the check; reser
 - Caleb asked for zero open issues. UI fixes #842, #843, #844, #776 and #821 shipped in PR #853 (c6c1347). Follow-up #854 is filed and being worked.
 - #719, #721, #723 and #726 moved to M12 (Later) and closed. The ideas live in `docs/milestones/M12-ui-review-bigger-features.md`.
 - The flaky-test issues (Go DB, #795, Playwright, #845) are being worked by two agents.
+
+## 2026-12-05 — M13 recorded
+- M13 (design system v2, 18.14.0 to 18.15.1) added as Done, after the fact, on Caleb's call. Prod runs 18.15.1 (24cc324).
+- Open: M7 (launch posts, waits on Caleb). Later: M12 and M5. No milestone is active.
+- Carried issues: #896, #899, #873.
+- M14 (status history #719 + smarter search #721) added under Now and set active, on Caleb's call. Next: specs, then UX sign-off, then plan and cycle. Target 18.16.0.

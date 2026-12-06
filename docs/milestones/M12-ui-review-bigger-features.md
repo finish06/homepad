@@ -21,14 +21,14 @@ The larger ideas from the 2026-11-24 UI review: more detail behind a tile's stat
 
 Large. Most items are a cycle or more each. Plan them one at a time, not as one batch.
 
+**2026-12-05:** #719 and #721 moved to M14 (Caleb).
+
 ## Features
 
 ### Feature Detail
 
 | Feature | From | Position | Status | Cycle |
 |---------|------|----------|--------|-------|
-| Per-tile status drill-down: a popover from the status pip with a sparkline of recent checks, 24h/7d/30d uptime, latency and last check. Fixes the `specs/uptime-sparkline.md` "Shipped" drift (#477's focus criterion was never met) | #719 | SHAPED | Data already fetched; needs spec + UX | — |
-| Command palette: actions (Add apps, Edit dashboard, Refresh status…), jump to a group, filters (`status:down`, `group:`, `is:favorite`), `>` for commands only, Recent | #721 | SHAPED | Needs spec + UX | — |
 | Edit-mode controls: Rename/Delete in an overflow menu, a sticky "Editing · Done" toolbar, and one SVG icon set replacing the text glyphs (⠿ ✎ ★ ✕ ▢) | #723 | SHAPED | Needs spec + UX | — |
 | Saved views (Home / Ops / Media as personal overlays) | #726 §1 | IDEA | Product decision first | — |
 | Incident focus mode (show only affected groups during an outage) | #726 §2 | IDEA | Product decision first; overlaps the health triage | — |
