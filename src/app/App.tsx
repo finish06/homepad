@@ -705,6 +705,9 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
                 attentionOnly={filterOn}
                 locate={locate}
                 onLocated={onLocated}
+                // SPEC-tile-status-history AC-017 — the Slow threshold the
+                // status panel names.
+                statusDegradedMs={sysConfig.statusDegradedMs}
               />
             </>
           )}

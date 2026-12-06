@@ -3,7 +3,7 @@
 **Version:** 0.1.0 (DRAFT — awaiting Walt ratification)
 **Created:** 2026-07-02
 **Author:** Stitch (implementer draft; Walt owns product sign-off)
-**Status:** SHIPPED — carried by the v13.2.0 release (`697d2ca`, PR #268). `UptimeWindowsLine` in `src/grid/AppGrid.tsx`. The 13.2.0 CHANGELOG entry covers only pane-fill and never mentions this feature. Status line read "Draft — building on staging behind board vote" until 2026-09-22.
+**Status:** SHIPPED — carried by the v13.2.0 release (`697d2ca`, PR #268). `UptimeWindowsLine` in `src/grid/AppGrid.tsx`. The 13.2.0 CHANGELOG entry covers only pane-fill and never mentions this feature. Status line read "Draft — building on staging behind board vote" until 2026-09-22. 18.16.0 (`SPEC-tile-status-history.md`, #719): the 24h / 7d / 30d numbers are reachable at every density through the status panel (the tile line still shows only at Large), and they now refresh on each poll (`mergeStatuses` copies `uptimeWindows`, AC-012); before, they kept the first load's values until a reload. `fmtUptime` moved to `src/grid/tileStatus.ts`, shared by the tile and the panel.
 **Repos:** `Code/homepad` (frontend) · `Code/homepad-api` (backend)
 **Builds on:** `specs/uptime-sparkline.md` (shipped PR #46/#47/#51)
 

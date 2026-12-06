@@ -51,7 +51,7 @@ test.describe('SPEC-tile-density — the density switch', () => {
   // SPEC-design-system-v2-migration R5 (U-1, §3.1) — the right-rail dot is
   // gone: compact's status line leads with the tier's symbol and word, and the
   // status mark stays in the DOM, for assistive tech only (clipped to 1px).
-  test('compact leads the status line with the symbol and word; the mark is for assistive tech only', async ({
+  test('compact leads the status line with the symbol and word; the line is the status button', async ({
     page,
   }) => {
     const { services, categories } = makeStatusTiles(['UP', 'DEGRADED', 'DOWN', 'NOT_MONITORED']);
@@ -66,11 +66,13 @@ test.describe('SPEC-tile-density — the density switch', () => {
     for (const [state, words] of Object.entries(want)) {
       const wrap = tile(page, `App ${state}`);
       await expect(wrap.getByTestId('tile-statusline')).toContainText(words);
+      // SPEC-tile-status-history (#719) — for an adult the status line (and
+      // strip) is the status button, named with the status; the 1px mark for
+      // assistive tech is what a kid or someone arranging still gets.
       const mark = wrap.getByTestId('tile-status');
-      await expect(mark).toHaveAttribute('role', 'img');
-      await expect(mark).toHaveAttribute('aria-label', /^status: /);
-      const box = await mark.boundingBox();
-      expect(box!.width * box!.height, state).toBeLessThanOrEqual(1);
+      await expect(mark).toHaveJSProperty('tagName', 'BUTTON');
+      await expect(mark).toHaveAttribute('aria-label', new RegExp(`^Status for App ${state}: `));
+      await expect(mark.getByTestId('tile-statusline')).toContainText(words);
     }
   });
 

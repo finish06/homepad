@@ -162,3 +162,28 @@ test('kid default (health hidden): no health widget, so no attention row (SPEC-h
   await expect(page.getByTestId('widget-health')).toHaveCount(0);
   await expect(page.getByTestId('health-attention')).toHaveCount(0);
 });
+
+// SPEC-tile-status-history AC-032, TC-010 (Q2: kids get no panel). A kid's
+// status stays the inert symbol: no button, no tab stop, a tap on it opens
+// the app, the panel's chunk is never fetched, and nothing is refused.
+test('no status panel for a kid', async ({ page, context }) => {
+  const chunks: string[] = [];
+  page.on('request', (r) => {
+    if (/\/assets\/StatusPanel-[^/]+\.(js|css)$/.test(new URL(r.url()).pathname)) chunks.push(r.url());
+  });
+  const mock = await openBoard(page, 820, 1180);
+  await expect(page.getByTestId('tool-link').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Status for / })).toHaveCount(0);
+  const mark = page.getByTestId('tile-status').first();
+  await expect(mark).toHaveAttribute('role', 'img');
+  const tabbable = await page.evaluate(() => [...document.querySelectorAll('[data-testid="tile-status"]')].some((el) => (el as HTMLElement).tabIndex >= 0));
+  expect(tabbable, 'a status mark is in the tab order').toBe(false);
+  const b = (await mark.boundingBox())!;
+  const [popup] = await Promise.all([context.waitForEvent('page'), page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2)]);
+  await popup.close();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  // Long enough for an idle prefetch to have fired, had there been one.
+  await page.waitForTimeout(1500);
+  expect(chunks, 'the status panel chunk was fetched for a kid').toEqual([]);
+  expect(mock.forbidden).toEqual([]);
+});

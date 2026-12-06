@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { safeHref } from '../lib/safeUrl';
 import Modal from '../ui/Modal';
 import {
@@ -71,7 +71,7 @@ import ChunkErrorBoundary from '../ui/ChunkErrorBoundary';
 import { findBox, findCopyWrap, findTileWrap, firstTileLink, focusFallback, focusSpotOf, forgetOnRealBlur, type FocusSpot } from '../lib/focusKeep';
 import { useResolvedTheme } from '../theme/theme';
 import { type TileDensity } from './tileDensity';
-import { tileStatusParts } from './tileStatus';
+import { CHECK_RESULT, checkResult, fmtUptime, formatLatency, statusButtonName, tileStatusParts } from './tileStatus';
 import { widgetLine, type WidgetLine } from '../widgets/format';
 import { ShowWidgetsContext } from '../widgets/context';
 import { TOAST_SURFACE, ToastGlyph } from '../alerts/toastSurface';
@@ -83,6 +83,28 @@ import { TOAST_SURFACE, ToastGlyph } from '../alerts/toastSurface';
 // before its small chunk resolves is imperceptible.
 const TileEditModal = lazy(() => import('./TileEditModal'));
 const IframeOverlay = lazy(() => import('./IframeOverlay'));
+// SPEC-tile-status-history D-11 — the status panel is its own chunk, fetched
+// when the browser is idle after the grid paints (for the people who get it:
+// never a kid, Q2), and on the first press if that hasn't happened yet.
+const loadStatusPanel = () => import('./StatusPanel');
+const StatusPanel = lazy(loadStatusPanel);
+
+// SPEC-tile-status-history — what a tile needs to draw its status as a
+// button: whether this person gets the panel at all (not a kid, not while
+// arranging: AC-006, AC-032), which tile's panel is open (D-8: one at a
+// time, a Favorites copy apart from its original, D-12), and how to toggle it.
+// A context, so the boxes between the grid and the tile don't carry it.
+type StatusPanelCtx = {
+  canOpen: boolean;
+  openKey: string | null;
+  popupId: string;
+  toggle: (service: Service, copy: boolean, anchor: HTMLButtonElement) => void;
+  // A status button is going away (its tile unmounted, or it was replaced by
+  // a density change): the panel anchored to it closes.
+  release: (anchor: HTMLButtonElement) => void;
+};
+const StatusPanelContext = createContext<StatusPanelCtx>({ canOpen: false, openKey: null, popupId: '', toggle: () => {}, release: () => {} });
+const statusKey = (id: string, copy: boolean) => `${id}:${copy ? 'copy' : 'tile'}`;
 
 // AppGrid (SPEC-app-grid, Amendment A1) — the primary dashboard layout: glass
 // boxes (= categories) that pack left→right with flex-wrap. Each box's width
@@ -160,6 +182,8 @@ export default function AppGrid({
   attentionOnly = false,
   locate = null,
   onLocated,
+  // api.ts's DEFAULT_STATUS_DEGRADED_MS; a literal, as test doubles of ../api omit it.
+  statusDegradedMs = 1000,
 }: {
   isAdmin: boolean;
   editMode?: boolean;
@@ -194,6 +218,9 @@ export default function AppGrid({
   // Told once a `locate` request has been handled (found or not), so App can
   // clear it and a grid remounted by key never replays it.
   onLocated?: (seq: number) => void;
+  // SPEC-tile-status-history AC-017 — the "Slow" threshold the status panel
+  // names ("Slow means over 1 s"), from GET /api/system/config.
+  statusDegradedMs?: number;
 }) {
   // Services come from the shared provider (the SAME array the launcher + live
   // poll use — §3/A12); AppGrid self-fetches only when rendered without a
@@ -483,6 +510,54 @@ export default function AppGrid({
   // controls would offer a drag that silently 403s on save.
   const arranging = editMode;
   const editing = isAdmin && editMode;
+
+  // SPEC-tile-status-history — the one open status panel (D-8): which app, from
+  // which copy of its tile (D-12), and the status button that opened it (the
+  // popover's anchor and where focus returns). A kid never gets one (Q2,
+  // AC-032), and arranging makes the status inert (AC-006, D-7).
+  const canOpenStatus = !isKid && !arranging;
+  const [statusOpen, setStatusOpen] = useState<{ id: string; copy: boolean; anchor: HTMLButtonElement } | null>(null);
+  const statusPopupId = useId();
+  const toggleStatus = useCallback((service: Service, copy: boolean, anchor: HTMLButtonElement) => {
+    setStatusOpen((cur) => (cur && cur.id === service.id && cur.copy === copy ? null : { id: service.id, copy, anchor }));
+  }, []);
+  const releaseStatus = useCallback((anchor: HTMLButtonElement) => {
+    setStatusOpen((cur) => (cur && cur.anchor === anchor ? null : cur));
+  }, []);
+  const statusCtx = useMemo<StatusPanelCtx>(
+    () => ({
+      canOpen: canOpenStatus,
+      openKey: statusOpen ? statusKey(statusOpen.id, statusOpen.copy) : null,
+      popupId: statusPopupId,
+      toggle: toggleStatus,
+      release: releaseStatus,
+    }),
+    [canOpenStatus, statusOpen, statusPopupId, toggleStatus, releaseStatus],
+  );
+  // The live Service (D-3: the panel updates in place on each poll). The panel
+  // closes when its app is gone or the status stopped being a button here;
+  // when its status button goes away (a filter hid the tile, its box folded,
+  // the density changed), the button's tile releases it (ToolLink).
+  const statusService = statusOpen && canOpenStatus ? (svcs ?? []).find((s) => s.id === statusOpen.id) : undefined;
+  useEffect(() => {
+    if (statusOpen && !statusService) setStatusOpen(null);
+  }, [statusOpen, statusService]);
+  // D-11 — prefetch the panel's chunk once the grid has painted, when the
+  // browser is idle. Never for a kid: no panel code is loaded (AC-032).
+  useEffect(() => {
+    if (isKid || loading) return;
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number;
+      cancelIdleCallback?: (h: number) => void;
+    };
+    const run = () => void loadStatusPanel().catch(() => undefined);
+    if (w.requestIdleCallback) {
+      const h = w.requestIdleCallback(run, { timeout: 3000 });
+      return () => w.cancelIdleCallback?.(h);
+    }
+    const t = setTimeout(run, 200);
+    return () => clearTimeout(t);
+  }, [isKid, loading]);
   // SPEC-health-triage §4.3 — locate. AppGrid does it because it owns the
   // folds. The tile is looked up in its own box, never the Favorites copy.
   const gridRef = useRef<HTMLDivElement>(null);
@@ -979,7 +1054,7 @@ export default function AppGrid({
   );
 
   return (
-    <>
+    <StatusPanelContext.Provider value={statusCtx}>
       <div
         ref={gridRef}
         className={`app-grid${editing ? ' is-editing' : ''}`}
@@ -1045,6 +1120,28 @@ export default function AppGrid({
           </Suspense>
         </ChunkErrorBoundary>
       )}
+      {/* SPEC-tile-status-history — the status panel, at the grid root like
+          the overlays. It portals itself, so no box can clip it (AC-022). A
+          chunk that fails to load shows the chunk-error card (§6.1). */}
+      {statusOpen && statusService && (
+        <ChunkErrorBoundary onClose={() => setStatusOpen(null)}>
+          <Suspense fallback={null}>
+            <StatusPanel
+              key={statusKey(statusOpen.id, statusOpen.copy)}
+              service={statusService}
+              role={isAdmin ? 'admin' : 'member'}
+              degradedMs={statusDegradedMs}
+              anchor={statusOpen.anchor}
+              popupId={statusPopupId}
+              edge={density === 'list' ? 'end' : 'start'}
+              lastUpdatedAt={ctx?.lastUpdatedAt ?? null}
+              theme={gridTheme}
+              onOpenIframe={openIframe}
+              onClose={() => setStatusOpen(null)}
+            />
+          </Suspense>
+        </ChunkErrorBoundary>
+      )}
       {/* v21 — Save success / error toast (AC-014/015). Bottom-right, auto-dismiss;
           same visual family as the cap5 status toasts. */}
       {toast && (
@@ -1060,7 +1157,7 @@ export default function AppGrid({
           </div>
         </div>
       )}
-    </>
+    </StatusPanelContext.Provider>
   );
 }
 
@@ -1851,15 +1948,6 @@ function useStatusPulse(status: ServiceStatus): boolean {
 // Mirrors the backend's gatus.UptimeWindows.
 const UPTIME_WINDOW_ORDER = ['24h', '7d', '30d'];
 
-// fmtUptime renders a fraction (0..1) as a glanceable percentage (AC-U07): exactly
-// 100% drops the decimal; everything else shows one decimal, rounded nearest.
-function fmtUptime(v: number): string {
-  const rounded = (v * 100).toFixed(1);
-  // Round first, then check the boundary: a value like 0.9995 rounds to "100.0",
-  // which should read "100%" (no decimal) — not "100.0%".
-  return parseFloat(rounded) >= 100 ? '100%' : `${rounded}%`;
-}
-
 // UptimeWindowsLine renders Gatus's computed 24h/7d/30d availability under the tile
 // name — monitored services only. Returns null when there is no data so an
 // unmonitored tile renders nothing extra and its height is unchanged (AC-U06).
@@ -1903,9 +1991,11 @@ function fmtCheckTime(ts: string): string {
 // checks: 19 up, 1 down". Null when there is no strip to describe.
 function recentChecksSummary(checks?: UptimeCheck[]): string | null {
   if (!checks || checks.length === 0) return null;
-  const up = checks.reduce((n, c) => (c.success ? n + 1 : n), 0);
-  if (checks.length === 1) return `Last check: ${up ? 'up' : 'down'}`;
-  return `Last ${checks.length} checks: ${up} up, ${checks.length - up} down`;
+  const n = (state: MeterState) => checks.reduce((k, c) => (CHECK_STATE(c) === state ? k + 1 : k), 0);
+  if (checks.length === 1) return `Last check: ${checks[0].success ? (checks[0].slow ? 'slow' : 'up') : 'down'}`;
+  // SPEC-tile-status-history AC-037 — slow passes are counted on their own.
+  const slow = n('slow');
+  return `Last ${checks.length} checks: ${n('ok')} up, ${slow ? `${slow} slow, ` : ''}${n('down')} down`;
 }
 
 // SPEC-design-system-v2-migration R5b — the strip is the history meter
@@ -1914,21 +2004,38 @@ function recentChecksSummary(checks?: UptimeCheck[]): string | null {
 // a hover tooltip with the same words (cap4, never on touch, AC-004), and the
 // "75% / 4 checks" label. The strip's own words ("Last 20 checks: 19 up, 1
 // down", #477) are the tile link's description, through its describedById.
-const CHECK_STATE = (c: UptimeCheck): MeterState => (c.success ? 'ok' : 'down');
+// SPEC-tile-status-history AC-037 — a pass the API marked slow is an amber
+// ▲ cell, so a Slow tile no longer has an all-green strip.
+// tileStatus.checkResult, shared with the status panel's list.
+const CHECK_STATE = (c: UptimeCheck): MeterState => CHECK_RESULT[checkResult(c)].meter;
 
-function UptimeSparkline({ checks, id }: { checks?: UptimeCheck[]; id: string }) {
+// `placeholder` — the same strip, unseen and unnamed: it holds the strip's
+// place in the tile link while the visible one sits in the status button
+// (SPEC-tile-status-history TASK-012), so the link lays out exactly as before.
+function UptimeSparkline({ checks, id, placeholder = false }: { checks?: UptimeCheck[]; id?: string; placeholder?: boolean }) {
   // Index of the hovered cell, or null. Cleared on leave (AC-007, no delay).
   const [hovered, setHovered] = useState<number | null>(null);
   if (!checks || checks.length === 0) return null;
   const total = checks.length;
   const successes = checks.reduce((n, c) => (c.success ? n + 1 : n), 0);
   const pct = Math.round((successes / total) * 100);
+  if (placeholder) {
+    return (
+      <span className="uptime-sparkline is-slot" aria-hidden="true">
+        <StatusMeter variant="history" label="Checks" cells={checks.map(CHECK_STATE)} className="uptime-sparkline-dots" />
+        <span className="uptime-label">
+          {pct}% / {total} {total === 1 ? 'check' : 'checks'}
+        </span>
+      </span>
+    );
+  }
   // AC-004 — a touch device reports no hover capability, so the handlers are
   // never attached and a tap cannot flicker a tooltip into view. Absent
   // matchMedia (jsdom, very old browsers) is treated as hover-capable.
   const canHover = window.matchMedia?.('(hover: hover)').matches ?? true;
   const active = hovered != null ? checks[hovered] : null;
   const activeTime = active ? fmtCheckTime(active.timestamp) : '';
+  const activeState = active ? CHECK_STATE(active) : null;
   return (
     <span className="uptime-sparkline" data-testid="uptime-sparkline">
       <StatusMeter
@@ -1941,14 +2048,14 @@ function UptimeSparkline({ checks, id }: { checks?: UptimeCheck[]; id: string })
         cellProps={(i) => {
           const c = checks[i];
           const time = fmtCheckTime(c.timestamp);
-          const result = c.success ? 'Passed' : 'Failed';
+          const words = [CHECK_RESULT[checkResult(c)].word, c.success && typeof c.durationMs === 'number' ? formatLatency(c.durationMs) : '', time];
           return {
             'data-testid': 'uptime-dot',
             'data-success': String(c.success),
             // AC-011 — role="img" is load-bearing: a label on a bare <span>
             // is one assistive tech may discard.
             role: 'img',
-            'aria-label': time ? `${result} – ${time}` : result,
+            'aria-label': words.filter(Boolean).join(' – '),
             onMouseEnter: canHover ? () => setHovered(i) : undefined,
             onMouseLeave: canHover ? () => setHovered(null) : undefined,
           };
@@ -1957,8 +2064,8 @@ function UptimeSparkline({ checks, id }: { checks?: UptimeCheck[]; id: string })
       {active && (
         // Anchored to the strip's wrapper, above the cells; out of flow.
         <span className="uptime-tooltip" data-testid="uptime-tooltip" role="tooltip">
-          <span className={active.success ? 'uptime-tooltip-pass' : 'uptime-tooltip-fail'}>
-            {active.success ? '✓ Passed' : '✗ Failed'}
+          <span className={activeState === 'down' ? 'uptime-tooltip-fail' : activeState === 'slow' ? undefined : 'uptime-tooltip-pass'}>
+            {activeState === 'down' ? '✗ Failed' : activeState === 'slow' ? `▲\uFE0E Slow${typeof active.durationMs === 'number' ? ` · ${formatLatency(active.durationMs)}` : ''}` : '✓ Passed'}
           </span>
           {activeTime && (
             <span className="uptime-tooltip-time" data-testid="uptime-tooltip-time">
@@ -1972,6 +2079,87 @@ function UptimeSparkline({ checks, id }: { checks?: UptimeCheck[]; id: string })
       </span>
     </span>
   );
+}
+
+// SPEC-tile-status-history TASK-012 — places the Compact / List status button
+// exactly over the unseen status line and strip that hold their place in the
+// tile link, so nothing on the tile moves (AC-005). CSS alone can't say
+// where they are: in a List row the name, the line and the strip share the
+// row by flex shrink, so the line's left edge depends on the name. So it is
+// measured: after each render (the line's words change with the status) and
+// whenever the tile, the name or the line changes size (a resize, a font
+// that arrives late). Before the first paint, so it never flashes.
+function useStatusOverlay(
+  active: boolean,
+  wrapRef: React.RefObject<HTMLDivElement | null>,
+  buttonRef: React.RefObject<HTMLButtonElement | null>,
+  // What changes the line's words (and so its width): re-measured only then.
+  words: string,
+) {
+  const place = useCallback(() => {
+    const wrap = wrapRef.current;
+    const btn = buttonRef.current;
+    if (!wrap || !btn) return;
+    const line = wrap.querySelector('.app-grid-tool-statusslot');
+    if (!line) return;
+    const strip = wrap.querySelector('.uptime-sparkline.is-slot');
+    const w = wrap.getBoundingClientRect();
+    const a = line.getBoundingClientRect();
+    const b = strip?.getBoundingClientRect() ?? a;
+    const box = {
+      left: `${Math.min(a.left, b.left) - w.left}px`,
+      top: `${Math.min(a.top, b.top) - w.top}px`,
+      width: `${Math.max(a.right, b.right) - Math.min(a.left, b.left)}px`,
+      height: `${Math.max(a.bottom, b.bottom) - Math.min(a.top, b.top)}px`,
+      // The line's own width too: in a List row the unseen line's width is
+      // set by the row (a widget line is capped at 62% of it and may shrink),
+      // which the button's own row can't reproduce. The strip takes the rest.
+      '--status-line-w': `${a.width}px`,
+    };
+    for (const [k, v] of Object.entries(box)) {
+      if (btn.style.getPropertyValue(k) !== v) btn.style.setProperty(k, v);
+    }
+  }, [wrapRef, buttonRef]);
+  // On mount and when the words change; before paint, so it never flashes.
+  useLayoutEffect(() => {
+    if (active) place();
+  }, [active, place, words]);
+  // A resize, or a font that arrives late, changes the tile, the name or the
+  // line: one observer for the whole grid (observeSize) re-places this tile.
+  useEffect(() => {
+    if (!active) return;
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    const els = [wrap, ...wrap.querySelectorAll<HTMLElement>('.app-grid-tool-name, .app-grid-tool-statusslot')];
+    const stops = els.map((el) => observeSize(el, place));
+    return () => stops.forEach((stop) => stop());
+  }, [active, place, wrapRef]);
+}
+
+// One ResizeObserver for every tile's status overlay, not one per tile.
+let sizeObserver: ResizeObserver | null = null;
+const sizeCallbacks = new Map<Element, Set<() => void>>();
+function observeSize(el: Element, cb: () => void): () => void {
+  if (typeof ResizeObserver === 'undefined') return () => {};
+  sizeObserver ??= new ResizeObserver((entries) => {
+    for (const e of entries) sizeCallbacks.get(e.target)?.forEach((f) => f());
+  });
+  let set = sizeCallbacks.get(el);
+  if (!set) {
+    set = new Set();
+    sizeCallbacks.set(el, set);
+    sizeObserver.observe(el);
+  }
+  set.add(cb);
+  return () => {
+    const s = sizeCallbacks.get(el);
+    if (!s) return;
+    s.delete(cb);
+    if (s.size === 0) {
+      sizeCallbacks.delete(el);
+      sizeObserver?.unobserve(el);
+    }
+  };
 }
 
 // One tool link: icon plate + name, opens the tool in a new tab (AC-011, §6.4).
@@ -2038,12 +2226,55 @@ function ToolLink({
   const lineId = useId();
   // #477 — cap4 AC-006 (a focus tooltip on each dot) is withdrawn: the dots sit
   // inside the tile link and can't be focusable. Keyboard and screen-reader
-  // users get the same data as the link's description instead.
+  // users get the same data as the link's description instead, and the
+  // status panel's list (SPEC-tile-status-history D-6).
   const checksId = useId();
   const checksText = showUptimeDisplay ? recentChecksSummary(service.uptimeChecks) : null;
   const hasWidget = useContext(ShowWidgetsContext) && !!service.widget;
   const wl = hasWidget && service.status !== 'DOWN' ? widgetLine(service.widget, density, Date.now()) : null;
   const editRef = useRef<HTMLButtonElement>(null);
+  // SPEC-tile-status-history AC-001 — the status is a button that opens the
+  // status panel, for the people who get one (not a kid, not while arranging).
+  // Large: the corner symbol itself. Compact and List: the status line and the
+  // strip, which leave the tile link for a sibling button laid exactly over
+  // the place they had in it (see useStatusOverlay).
+  const statusPanel = useContext(StatusPanelContext);
+  const canOpen = statusPanel.canOpen;
+  const open = canOpen && statusPanel.openKey === statusKey(service.id, copy);
+  const statusRef = useRef<HTMLButtonElement>(null);
+  const overlay = canOpen && density !== 'large';
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const setSortableNode = sortable?.setNodeRef;
+  // One stable ref for the wrap: an inline one would hand dnd-kit null and
+  // the node again on every render (a re-measure on each drag move).
+  const setWrap = useCallback(
+    (el: HTMLDivElement | null) => {
+      wrapRef.current = el;
+      setSortableNode?.(el);
+    },
+    [setSortableNode],
+  );
+  useStatusOverlay(overlay, wrapRef, statusRef, `${density}|${parts.word}|${parts.detail ?? ''}|${wl ? wl.parts.join('·') : ''}|${showUptimeDisplay}`);
+  // The panel anchored to this tile's status closes when the button goes:
+  // the tile unmounts, or a density change swaps the button for another.
+  const releaseStatus = statusPanel.release;
+  useEffect(() => {
+    const el = statusRef.current;
+    if (!el) return;
+    return () => releaseStatus(el);
+  }, [releaseStatus, canOpen, density]);
+  // Only built for someone who gets the panel (not a kid, not arranging).
+  const statusButtonProps = canOpen && {
+    type: 'button' as const,
+    ref: statusRef,
+    'aria-label': statusButtonName(service, Date.now()),
+    'aria-haspopup': 'dialog' as const,
+    'aria-expanded': open,
+    'aria-controls': open ? statusPanel.popupId : undefined,
+    onClick: () => {
+      if (statusRef.current) statusPanel.toggle(service, copy, statusRef.current);
+    },
+  };
   // v23 — how this tile navigates (SPEC-tile-click-action §5). Absent/undefined
   // is treated as 'new_tab' (AC-014, the hardcoded prior behavior). new_tab keeps
   // target=_blank + the safe rel; same_tab drops target so the current tab
@@ -2062,9 +2293,82 @@ function ToolLink({
             },
           }
         : {}; // same_tab — plain in-tab navigation, no target/rel
+  // The v16 status line, Compact and List only (Large is the name-only tile).
+  // R5 (U-1): the tier's symbol and word in the tier's text colour, then the
+  // response time or the outage length ("✕︎ Down · 6m"); the detail appears
+  // only when the API sends it (OQ-6). `slot` draws it unseen in the link,
+  // holding its place while the visible one is in the status button.
+  const statusLine = (slot: boolean) => (
+    <span
+      className={`app-grid-tool-statusline${slot ? ' app-grid-tool-statusslot' : ''}`}
+      data-testid={slot ? undefined : 'tile-statusline'}
+      aria-hidden={slot || undefined}
+      // The unseen copy keeps only what shapes its box (data-widget makes it
+      // a flex line); the status attributes are the visible line's alone.
+      data-status={slot ? undefined : service.status}
+      data-tier={slot ? undefined : parts.tier}
+      data-widget={wl ? (wl.stale ? 'stale' : 'ok') : undefined}
+    >
+      {/* SPEC-status-widgets AC-007 — the widget values take this line's
+          place while the app is not offline; only the text changes. A
+          slow app keeps its symbol in front, so the tier is never the
+          rim's colour alone. */}
+      {wl ? (
+        <>
+          {parts.tier === 'slow' && (
+            <span className="tile-status-glyph" aria-hidden="true">{`${parts.glyph} `}</span>
+          )}
+          <WidgetText line={wl} />
+        </>
+      ) : (
+        <>
+          <span className="tile-status-word">
+            <span aria-hidden="true">{`${parts.glyph} `}</span>
+            {parts.word}
+          </span>
+          {parts.detail && <span className="tile-status-detail">{` · ${parts.detail}`}</span>}
+        </>
+      )}
+    </span>
+  );
+  // SPEC-242 §5 — the per-tile status mark. A SIBLING of the <a> (not nested),
+  // so it stays out of the anchor's accessible name. SPEC-design-system-v2-
+  // migration R5 (§3.1, U-1): it is the tier's symbol as TEXT in the tier's
+  // colour, never a dot or a pill. Large draws it top-left (the ★ is
+  // top-right). After the link in the DOM, so its tab stop follows the link's
+  // (SPEC-tile-status-history AC-007); it is absolutely placed, so the order
+  // moves nothing. Inert (role="img", pointer-events: none) for a kid and
+  // while arranging, as in 18.15.1; otherwise, on Large, the button.
+  // Compact and List draw the inert mark for assistive tech only (visually
+  // hidden): their status line leads with the same symbol and word; with the
+  // panel, the status button says it instead.
+  const markProps = {
+    className: `app-grid-tool-status${pulsing ? ' app-grid-tool-status--pulse' : ''}`,
+    'data-testid': 'tile-status',
+    'data-status': service.status,
+    'data-tier': parts.tier,
+    'data-pulsing': pulsing ? 'true' : 'false',
+    title: STATUS_LABEL[service.status] ?? service.status,
+  };
+  const mark = !canOpen ? (
+    <span {...markProps} role="img" aria-label={`status: ${STATUS_LABEL[service.status] ?? service.status}`}>
+      {parts.glyph}
+    </span>
+  ) : density === 'large' && statusButtonProps ? (
+    <button {...markProps} {...statusButtonProps}>
+      {parts.glyph}
+    </button>
+  ) : null;
+  const strip = (slot: boolean) =>
+    showUptimeDisplay &&
+    (slot ? (
+      <UptimeSparkline checks={service.uptimeChecks} placeholder />
+    ) : (
+      <UptimeSparkline checks={service.uptimeChecks} id={checksId} />
+    ));
   return (
     <div
-      ref={sortable?.setNodeRef}
+      ref={setWrap}
       className={`app-grid-tool-wrap${editing ? ' is-editing' : ''}${sortable?.isDragging ? ' is-grabbed' : ''}`}
       // SPEC-dashboard-empty-loading §3.4 — App.tsx finds the first app added
       // from a box's Library session by this id to return focus to its tile.
@@ -2076,25 +2380,6 @@ function ToolLink({
           : undefined
       }
     >
-      {/* SPEC-242 §5 — the per-tile status mark. A SIBLING of the <a> (not
-          nested), so it stays out of the anchor's accessible name; its own
-          aria-label carries the status (D-1 DOM). SPEC-design-system-v2-migration
-          R5 (§3.1, U-1): it is the tier's symbol as TEXT in the tier's colour,
-          never a dot or a pill. Large draws it top-left (the ★ is top-right);
-          Compact and List hide it, because their status line leads with the same
-          symbol and word. pointer-events: none (CSS), zero layout. */}
-      <span
-        className={`app-grid-tool-status${pulsing ? ' app-grid-tool-status--pulse' : ''}`}
-        data-testid="tile-status"
-        data-status={service.status}
-        data-tier={parts.tier}
-        data-pulsing={pulsing ? 'true' : 'false'}
-        role="img"
-        title={STATUS_LABEL[service.status] ?? service.status}
-        aria-label={`status: ${STATUS_LABEL[service.status] ?? service.status}`}
-      >
-        {parts.glyph}
-      </span>
       <a
         className="app-grid-tool"
         data-testid="tool-link"
@@ -2127,41 +2412,7 @@ function ToolLink({
               {wl && <WidgetText line={wl} />}
             </span>
           )}
-          {/* The v16 status line, Compact and List only (Large is the
-              name-only tile). R5 (U-1): the tier's symbol and word in the
-              tier's text colour, then the response time or the outage length
-              ("✕︎ Down · 6m"); the detail appears only when the API sends it
-              (OQ-6). The status mark (above) still carries the a11y status. */}
-          {density !== 'large' && (
-            <span
-              className="app-grid-tool-statusline"
-              data-testid="tile-statusline"
-              data-status={service.status}
-              data-tier={parts.tier}
-              data-widget={wl ? (wl.stale ? 'stale' : 'ok') : undefined}
-            >
-              {/* SPEC-status-widgets AC-007 — the widget values take this line's
-                  place while the app is not offline; only the text changes. A
-                  slow app keeps its symbol in front, so the tier is never the
-                  rim's colour alone. */}
-              {wl ? (
-                <>
-                  {parts.tier === 'slow' && (
-                    <span className="tile-status-glyph" aria-hidden="true">{`${parts.glyph} `}</span>
-                  )}
-                  <WidgetText line={wl} />
-                </>
-              ) : (
-                <>
-                  <span className="tile-status-word">
-                    <span aria-hidden="true">{`${parts.glyph} `}</span>
-                    {parts.word}
-                  </span>
-                  {parts.detail && <span className="tile-status-detail">{` · ${parts.detail}`}</span>}
-                </>
-              )}
-            </span>
-          )}
+          {density !== 'large' && statusLine(overlay)}
           {/* cap6 — the global admin toggle gates the uptime line here (D2, render
               gate not data suppression). When off, the tile renders as if it had
               no uptime data (AC-002/003); the status pip above is untouched. */}
@@ -2170,9 +2421,19 @@ function ToolLink({
               per-tile uptime sparkline" in its own prose — written while the
               strip was still on the tile — so one preference governing both
               uptime elements is what that spec always described. */}
-          {showUptimeDisplay && <UptimeSparkline checks={service.uptimeChecks} id={checksId} />}
+          {strip(overlay)}
         </span>
       </a>
+      {mark}
+      {/* SPEC-tile-status-history TASK-012 — Compact and List: the status
+          line and the strip, as one button, at the exact place they hold in
+          the link (the unseen copies there keep the link's layout). */}
+      {overlay && statusButtonProps && (
+        <button {...statusButtonProps} className="app-grid-tool-statusbtn" data-testid="tile-status" data-status={service.status} data-tier={parts.tier}>
+          {statusLine(false)}
+          {strip(false)}
+        </button>
+      )}
       {/* AC-010 — the link's name stays the service name; the widget line is its
           description, in words ("3 this week, 1 in queue. Updated 12 min ago"). */}
       {wl && (

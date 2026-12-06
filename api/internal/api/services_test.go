@@ -143,3 +143,65 @@ func TestServicesEndpoint_UptimeChecksPresentAndEmpty(t *testing.T) {
 			"with no Gatus data uptimeChecks must be [] (not null/absent); got %s", raw)
 	}
 }
+
+// SPEC-tile-status-history AC-037, §5.2 — each uptimeChecks entry carries the
+// check's response time (durationMs, whole ms; ABSENT, not 0, when Gatus gave
+// none) and slow: true when it passed over the Slow threshold (absent
+// otherwise). A kid gets the same fields.
+func TestUptimeChecksCarryDurationAndSlow(t *testing.T) {
+	env := testsupport.NewEnvWithGatus(t, map[string][]testsupport.GatusResult{
+		"media_sonarr": {
+			{Success: true, DurationMs: 41},
+			{Success: true, DurationMs: 1930},
+			{Success: false, DurationMs: 0},
+			{Success: true, DurationMs: 1000},
+		},
+	})
+	sonarrID := env.SeedService(t, "sonarr", "Sonarr", "media_sonarr")
+	_, kidTok := env.SeedKid(t, "Maya", sonarrID)
+
+	refresh, _ := http.NewRequest(http.MethodPost, env.URL+"/api/status/refresh", nil)
+	refresh.AddCookie(&http.Cookie{Name: "homepad_session", Value: "any-user"})
+	rr, err := http.DefaultClient.Do(refresh)
+	require.NoError(t, err)
+	rr.Body.Close()
+	require.Equal(t, http.StatusOK, rr.StatusCode)
+
+	for _, who := range []string{"any-user", kidTok} {
+		req, _ := http.NewRequest(http.MethodGet, env.URL+"/api/services", nil)
+		req.AddCookie(&http.Cookie{Name: "homepad_session", Value: who})
+		resp, err := http.DefaultClient.Do(req)
+		require.NoError(t, err)
+		var payload struct {
+			Services []struct {
+				Slug         string                       `json:"slug"`
+				UptimeChecks []map[string]json.RawMessage `json:"uptimeChecks"`
+			} `json:"services"`
+		}
+		require.NoError(t, json.NewDecoder(resp.Body).Decode(&payload))
+		resp.Body.Close()
+		var checks []map[string]json.RawMessage
+		for _, sv := range payload.Services {
+			if sv.Slug == "sonarr" {
+				checks = sv.UptimeChecks
+			}
+		}
+		require.Len(t, checks, 4, "%s: sonarr's four checks", who)
+
+		assert.JSONEq(t, "41", string(checks[0]["durationMs"]), "%s: whole ms", who)
+		_, slow := checks[0]["slow"]
+		assert.False(t, slow, "%s: a fast pass has no slow field", who)
+
+		assert.JSONEq(t, "1930", string(checks[1]["durationMs"]), who)
+		assert.JSONEq(t, "true", string(checks[1]["slow"]), "%s: a pass over 1 s is slow", who)
+
+		_, dur := checks[2]["durationMs"]
+		assert.False(t, dur, "%s: no duration from Gatus → no durationMs, never 0", who)
+		_, slow = checks[2]["slow"]
+		assert.False(t, slow, "%s: a failure is never slow", who)
+
+		assert.JSONEq(t, "1000", string(checks[3]["durationMs"]), who)
+		_, slow = checks[3]["slow"]
+		assert.False(t, slow, "%s: exactly at the threshold is not slow", who)
+	}
+}

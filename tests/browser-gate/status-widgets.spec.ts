@@ -18,7 +18,9 @@ async function heightOf(page: Page, name: string): Promise<number> {
 // The first field is never clipped: fully inside its line, and not cut short.
 async function expectFirstFieldWhole(page: Page, name: string, text: string) {
   const wrap = page.locator('.app-grid-tool-wrap', { hasText: name });
-  const first = wrap.locator('.tile-widget-first');
+  // SPEC-tile-status-history — on Compact and List the visible line is in the
+  // status button; the tile link holds an unseen copy (aria-hidden) for layout.
+  const first = wrap.locator('.tile-widget-first:not(.app-grid-tool-statusslot *)');
   await expect(first).toHaveText(text);
   const m = await first.evaluate((el) => {
     const line = el.parentElement!.getBoundingClientRect();

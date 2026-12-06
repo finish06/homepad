@@ -11,7 +11,8 @@ import { FIXED_NOW, mockHousehold, type Who } from './fixture';
 //   npm run build && CAPTURE_DIR=/tmp/cap-head npx playwright test -c playwright.visual.config.ts
 //
 // Screens: the dashboard, the account menu, Add app, My settings, Accounts,
-// the kid editor, the kid board and sign-in, at 390 / 768 (touch) and 1440, light and dark.
+// the kid editor, the status panel, the kid board and sign-in, at 390 / 768 (touch) and 1440,
+// light and dark.
 
 const OUT = resolve(process.env.CAPTURE_DIR ?? 'test-results/capture');
 mkdirSync(OUT, { recursive: true });
@@ -147,6 +148,19 @@ const SCREENS: Screen[] = [
       await page.getByTestId('settings-gear').click();
       await page.getByTestId('gear-edit-dashboard').click();
       await expect(page.getByTestId('edit-mode-banner')).toBeVisible();
+    },
+  },
+  {
+    // SPEC-tile-status-history TASK-017b — the status panel on a Down app:
+    // a popover from 640px, the bottom sheet on a phone.
+    name: 'status-panel',
+    who: 'admin',
+    fullPage: false,
+    open: async (page) => {
+      const status = page.locator('.app-grid-tool-wrap:not([data-favorite-copy]) button[aria-label^="Status for Emby:"]');
+      await status.scrollIntoViewIfNeeded();
+      await status.click();
+      await expect(page.getByRole('dialog', { name: 'Emby status' })).toBeVisible();
     },
   },
   { name: 'kid-board', who: 'kid', fullPage: true },

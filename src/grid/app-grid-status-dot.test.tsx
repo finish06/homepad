@@ -57,8 +57,11 @@ beforeEach(() => {
 
 afterEach(() => vi.clearAllMocks());
 
-async function renderGrid() {
-  render(<AppGrid isAdmin={false} />);
+// SPEC-tile-status-history (#719) — for an adult the Large mark is the status
+// button now; the inert, labelled image SPEC-242 specified is what a kid (and
+// anyone arranging) still gets. `kid` renders that view.
+async function renderGrid(kid = false) {
+  render(<AppGrid isAdmin={false} isKid={kid} />);
   await screen.findByTestId('app-grid');
 }
 
@@ -83,7 +86,7 @@ describe('SPEC-242 per-tile status dot', () => {
   });
 
   it('has an accessible label describing each of the five states (AC-014)', async () => {
-    await renderGrid();
+    await renderGrid(true);
     expect(dotFor('UP')).toHaveAttribute('aria-label', 'status: UP');
     expect(dotFor('DOWN')).toHaveAttribute('aria-label', 'status: DOWN');
     expect(dotFor('DEGRADED')).toHaveAttribute('aria-label', 'status: DEGRADED');
@@ -92,11 +95,20 @@ describe('SPEC-242 per-tile status dot', () => {
   });
 
   it('announces as a discrete labelled image with a matching title (AC-015/016)', async () => {
-    await renderGrid();
+    await renderGrid(true);
     const up = dotFor('UP');
     expect(up).toHaveAttribute('role', 'img');
     expect(up).toHaveAttribute('title', 'UP');
     expect(dotFor('NOT_MONITORED')).toHaveAttribute('title', 'not monitored');
+  });
+
+  it('for an adult it is the status button, named with the status (SPEC-tile-status-history AC-003)', async () => {
+    await renderGrid();
+    const up = dotFor('UP');
+    expect(up.tagName).toBe('BUTTON');
+    expect(up).toHaveAttribute('aria-label', 'Status for App UP: Online');
+    expect(up).toHaveAttribute('title', 'UP');
+    expect(dotFor('NOT_MONITORED')).toHaveAttribute('aria-label', 'Status for App NOT_MONITORED: Not monitored');
   });
 
   it('is a sibling of the tool link, not nested inside the anchor (D-1 DOM)', async () => {

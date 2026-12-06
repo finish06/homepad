@@ -2118,6 +2118,94 @@
     overflow: hidden;
     white-space: nowrap;
   }
+  /* SPEC-tile-status-history AC-001, AC-004, AC-005, AC-029 — the status is a
+     button that opens the status panel. Large: the corner symbol, the same
+     box as the mark it was. Compact / List: the status line and the strip,
+     in a button laid over the unseen copies that keep the link's layout
+     (AppGrid useStatusOverlay). At rest it looks exactly like 18.15.1; hover
+     (a pointer that can hover) and open fill its own box with --accent, focus
+     is theme-base's --ring; nothing moves or resizes. A transparent ::before
+     is the hit area: 24px on a fine pointer, 44px on a coarse one, never over
+     the icon or the name (it grows down from the line, or around the corner
+     symbol). Off the coarse floor (no data-slot): its box is the mark's. */
+  .app-grid-tool-status:is(button),
+  .app-grid-tool-statusbtn {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    font-family: inherit;
+    pointer-events: auto;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .app-grid-tool-statusbtn {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    gap: 2px; /* the Compact text block's own gap, so nothing moves */
+    min-width: 0;
+    text-align: left;
+    color: inherit;
+  }
+  .app-grid[data-density='list'] .app-grid-tool-statusbtn {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+  /* (0,5,0): beats the List widget line's 62% cap, (0,4,0) and later in the
+     file. The button's line is the unseen line's measured width. */
+  .app-grid[data-density] .app-grid-tool-wrap > .app-grid-tool-statusbtn > .app-grid-tool-statusline {
+    flex: none;
+    width: var(--status-line-w, auto);
+    max-width: none;
+  }
+  .app-grid[data-density='list'] .app-grid-tool-statusbtn > .uptime-sparkline {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .app-grid-tool-statusslot,
+  .uptime-sparkline.is-slot {
+    visibility: hidden;
+  }
+  @media (hover: hover) {
+    :is(.app-grid-tool-status:is(button), .app-grid-tool-statusbtn):hover {
+      background: var(--accent);
+    }
+  }
+  :is(.app-grid-tool-status:is(button), .app-grid-tool-statusbtn)[aria-expanded='true'] {
+    background: var(--accent);
+  }
+  /* :where(), so the coarse-pointer sizes below win (an :is() here would
+     carry its argument's specificity). */
+  :where(.app-grid-tool-status:is(button), .app-grid-tool-statusbtn)::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: max(100%, 24px);
+  }
+  .app-grid-tool-status:is(button)::before {
+    top: -6px;
+    left: -9px;
+    width: 28px;
+    height: 28px;
+  }
+  .app-grid[data-density='list'] .app-grid-tool-statusbtn::before {
+    top: 50%;
+    transform: translateY(-50%);
+  }
+  @media (pointer: coarse) {
+    .app-grid-tool-statusbtn::before {
+      height: max(100%, 44px);
+    }
+    .app-grid-tool-status:is(button)::before {
+      width: 44px;
+      height: 44px;
+    }
+  }
   .app-grid-tool-status--pulse {
     animation: app-grid-status-pulse 0.6s ease-out;
   }

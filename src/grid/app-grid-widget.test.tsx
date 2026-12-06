@@ -137,7 +137,9 @@ describe('Compact and List — the widget values take the status line (AC-007)',
     await renderGrid('list', [svc({ widget: widget() })]);
     const pip = screen.getByTestId('tile-status');
     expect(pip).toHaveAttribute('data-status', 'UP');
-    expect(pip).toHaveAttribute('aria-label', expect.stringMatching(/^status: /));
+    // SPEC-tile-status-history AC-003 — on List it is the status button now,
+    // and its name still says the status when the widget has the line.
+    expect(pip).toHaveAttribute('aria-label', expect.stringMatching(/^Status for .*: Online/));
   });
 });
 

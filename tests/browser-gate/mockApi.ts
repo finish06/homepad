@@ -134,3 +134,97 @@ export async function enterArrange(page: Page): Promise<void> {
   // The menu closes on activation; wait for the control the caller came for.
   await page.getByTestId('tile-favorite').first().waitFor({ state: 'visible' });
 }
+
+// SPEC-tile-status-history (#719) TASK-000b — one app per status, with the
+// history the status panel draws. The clock in the specs that use it is frozen
+// at HISTORY_NOW (13:40 UTC); checks run every 5 minutes, the newest at 13:39.
+// Sonarr is DOWN after 14 passes then 6 failures ("Down for 30 minutes");
+// Immich is DEGRADED with slow passes (durationMs over 1 s, slow: true); Radarr
+// is UP with only 4 checks; Grafana has no Gatus key; Nextcloud has a key and
+// no result yet. Filler tiles put the five in different rows and columns at
+// every width, so edge placement has a first and a last column to open on.
+export const HISTORY_NOW = Date.parse('2026-12-05T13:40:00Z');
+
+type HistoryCheck = { success: boolean; timestamp: string; durationMs?: number; slow?: true };
+
+function historyChecks(results: { ok: boolean; ms?: number; slow?: boolean }[]): HistoryCheck[] {
+  const last = HISTORY_NOW - 58_000; // 13:39:02
+  return results.map((r, i) => {
+    const c: HistoryCheck = {
+      success: r.ok,
+      timestamp: new Date(last - (results.length - 1 - i) * 5 * 60_000).toISOString(),
+    };
+    if (r.ms !== undefined) c.durationMs = r.ms;
+    if (r.slow) c.slow = true;
+    return c;
+  });
+}
+
+const IMMICH_MS = [210, 230, 250, 240, 260, 220, 300, 280, 1500, 310, 290, 270, 260, 250, 240, 1200, 1600, 310, 2400, 1930];
+
+export function makeHistoryTiles(): { services: (typeof SERVICE)[]; categories: FixtureCategory[] } {
+  const categories: FixtureCategory[] = [{ id: 'cat-1', name: 'Media', sortIndex: 0, gridWidth: 12 }];
+  const base = { ...SERVICE, categoryId: 'cat-1', clickAction: 'new_tab', uptimeWindows: {}, uptimeChecks: [] as HistoryCheck[] };
+  const sonarr = {
+    ...base,
+    id: 'svc-sonarr',
+    slug: 'sonarr',
+    name: 'Sonarr',
+    url: 'https://sonarr.example.test',
+    status: 'DOWN',
+    gatus_key: 'media_sonarr',
+    uptimeWindows: { '24h': 0.972, '7d': 0.991, '30d': 0.996 },
+    uptimeChecks: historyChecks([
+      ...Array.from({ length: 14 }, () => ({ ok: true, ms: 41 })),
+      ...Array.from({ length: 6 }, () => ({ ok: false })),
+    ]),
+  };
+  const immich = {
+    ...base,
+    id: 'svc-immich',
+    slug: 'immich',
+    name: 'Immich',
+    url: 'https://immich.example.test',
+    status: 'DEGRADED',
+    gatus_key: 'media_immich',
+    responseTimeMs: 1930,
+    uptimeWindows: { '24h': 0.994, '7d': 0.998, '30d': 0.999 },
+    uptimeChecks: historyChecks(IMMICH_MS.map((ms) => ({ ok: true, ms, slow: ms > 1000 }))),
+  };
+  const radarr = {
+    ...base,
+    id: 'svc-radarr',
+    slug: 'radarr',
+    name: 'Radarr',
+    url: 'https://radarr.example.test',
+    status: 'UP',
+    gatus_key: 'media_radarr',
+    responseTimeMs: 41,
+    uptimeWindows: { '24h': 1, '7d': 0.9995 },
+    uptimeChecks: historyChecks([{ ok: true, ms: 39 }, { ok: true, ms: 44 }, { ok: true, ms: 40 }, { ok: true, ms: 41 }]),
+  };
+  const grafana = { ...base, id: 'svc-grafana', slug: 'grafana', name: 'Grafana', status: 'NOT_MONITORED', gatus_key: '' };
+  const nextcloud = {
+    ...base,
+    id: 'svc-nextcloud',
+    slug: 'nextcloud',
+    name: 'Nextcloud',
+    url: 'https://nextcloud.example.test',
+    status: 'UNKNOWN',
+    gatus_key: 'cloud_nextcloud',
+  };
+  const filler = (n: number) => ({
+    ...base,
+    id: `svc-fill-${n}`,
+    slug: `fill-${n}`,
+    name: `App ${n}`,
+    url: `https://app-${n}.example.test`,
+    status: 'UP',
+    gatus_key: `fill_${n}`,
+    responseTimeMs: 50 + n,
+    uptimeWindows: { '24h': 1, '7d': 1, '30d': 0.999 },
+    uptimeChecks: historyChecks(Array.from({ length: 20 }, () => ({ ok: true, ms: 50 + n }))),
+  });
+  const services = [sonarr, filler(1), filler(2), filler(3), filler(4), immich, filler(5), filler(6), radarr, filler(7), filler(8), grafana, filler(9), nextcloud];
+  return { services, categories };
+}

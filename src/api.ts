@@ -60,9 +60,13 @@ export type ServiceStatus = 'UP' | 'DOWN' | 'DEGRADED' | 'UNKNOWN' | 'NOT_MONITO
 
 export type IconVariant = 'light' | 'dark';
 
-// One historical Gatus check backing the tile uptime sparkline. `success` drives
-// the dot color; `timestamp` is reserved for a future hover/tooltip detail.
-export type UptimeCheck = { success: boolean; timestamp: string };
+// One historical Gatus check backing the tile's strip and the status panel.
+// `success` and `slow` pick the cell; `timestamp` is the hover and the list's
+// time. SPEC-tile-status-history §5.2 (AC-037) — `durationMs` is the check's
+// response time in whole ms, absent when Gatus gave none (never 0); `slow` is
+// present (true) only when the check passed over the Slow threshold. Both are
+// optional, so an older server and hand-built fixtures still read.
+export type UptimeCheck = { success: boolean; timestamp: string; durationMs?: number; slow?: true };
 
 export type Service = {
   id: string;
@@ -107,11 +111,10 @@ export type Service = {
   // fixtures read as unmonitored — consumers normalize with `?? ''`.
   gatus_key?: string;
   // SPEC-tile-density (OQ-6) — the most-recent Gatus check's response time in ms,
-  // shown on the compact/list tile status line ("Online · 41 ms"). NOT returned by
-  // GET /api/services today — this field is a FORWARD-COMPAT declaration: the
-  // status line degrades gracefully while it is absent (state word alone) and the
-  // latency appears with no other frontend change once the backend emits it. The
-  // backend field name must match `responseTimeMs` for that to hold.
+  // shown on the compact/list tile status line ("Online · 41 ms") and in the
+  // status panel. GET /api/services sends it whenever the latest check carried
+  // a duration, and leaves it out (never 0) otherwise; the line then shows the
+  // state word alone.
   responseTimeMs?: number;
   // SPEC-status-widgets §7.2 — the tile's widget values, fetched by the server.
   // Absent when the service has no enabled widget, and always for a kid.

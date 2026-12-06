@@ -78,7 +78,7 @@ export type RefreshOutcome = 'refreshed' | 'unreachable' | 'still-stale';
 const ServicesContext = createContext<ServicesContextValue | null>(null);
 
 // mergeStatuses folds a freshly-polled list into the current one WITHOUT replacing
-// the array: it updates only `status`, `uptimeChecks`, `widget` and `responseTimeMs` on each existing tile,
+// the array: it updates only `status`, `uptimeChecks`, `uptimeWindows`, `widget` and `responseTimeMs` on each existing tile,
 // keyed by id, so tile identity and the user's personal order are preserved and
 // only the tiles that actually changed get a new object reference (so only those
 // re-render — AC-009). Returns the SAME array reference when nothing changed, so a
@@ -106,6 +106,7 @@ export function mergeStatuses(
       f.status === s.status &&
       f.responseTimeMs === s.responseTimeMs &&
       sameChecks(s.uptimeChecks, f.uptimeChecks) &&
+      sameWindows(s.uptimeWindows, f.uptimeWindows) &&
       sameWidget(s.widget, f.widget)
     ) {
       return s;
@@ -128,6 +129,10 @@ export function mergeStatuses(
     // the chip and the tile's "Slow · 2.4 s" keep the first load's number.
     if (f.responseTimeMs !== undefined) merged.responseTimeMs = f.responseTimeMs;
     else delete merged.responseTimeMs;
+    // SPEC-tile-status-history AC-012 — and the 24h / 7d / 30d numbers, or the
+    // tile line and the status panel keep the first load's values.
+    if (f.uptimeWindows !== undefined) merged.uptimeWindows = f.uptimeWindows;
+    else delete merged.uptimeWindows;
     return merged;
   });
   return { next: changed ? next : current, changes, transitions };
@@ -154,10 +159,24 @@ function sameWidget(a?: TileWidget, b?: TileWidget): boolean {
   });
 }
 
+// SPEC-tile-status-history §5.2 — a change in a check's duration or slow mark
+// alone is a change: the panel's list and the strip's amber cells show them.
 function sameChecks(a?: Service['uptimeChecks'], b?: Service['uptimeChecks']): boolean {
   if (a === b) return true;
   if (!a || !b || a.length !== b.length) return false;
-  return a.every((c, i) => c.success === b[i].success && c.timestamp === b[i].timestamp);
+  return a.every(
+    (c, i) =>
+      c.success === b[i].success && c.timestamp === b[i].timestamp && c.durationMs === b[i].durationMs && c.slow === b[i].slow,
+  );
+}
+
+// AC-012 — compared by value, so a poll whose numbers didn't move keeps the
+// tile's object and causes no render (the plan's re-render risk).
+function sameWindows(a?: Service['uptimeWindows'], b?: Service['uptimeWindows']): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  const ka = Object.keys(a);
+  return ka.length === Object.keys(b).length && ka.every((k) => a[k] === b[k]);
 }
 
 export function ServicesProvider({

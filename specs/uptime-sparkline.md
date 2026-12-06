@@ -9,7 +9,7 @@ file rendering this strip — stopped being rendered. Not a product decision; no
 `DECISIONS.md` entry. Restored on `AppGrid` alongside cap4; see
 `specs/cap4-sparkline-dot-tooltip.md` §8. Renders today as described in "As built (18.6.0)" below,
 behind each person's "Show uptime display" setting. Checked against the code on 2026-11-25.
-**Superseded for tile history by [`SPEC-tile-status-history.md`](./SPEC-tile-status-history.md)** (Draft, M14, target 18.16.0). Re-checked at 18.15.1 (`24cc324`) on 2026-12-05: since R5 (#878) the strip is the local `StatusMeter` history, not the bars described below (see the correction under "As built").
+**Superseded for tile history by [`SPEC-tile-status-history.md`](./SPEC-tile-status-history.md)** (M14, 18.16.0, #719). Re-checked at 18.15.1 (`24cc324`) on 2026-12-05: since R5 (#878) the strip is the local `StatusMeter` history, not the bars described below (see the correction under "As built"). From 18.16.0, AC-003 ("no amber state within the strip") is replaced: a pass the API marks slow is a ▲ amber cell (Q4, AC-037), and on Compact and List the strip and the status line are the status button that opens the status panel.
 **Repos:** `Code/homepad` (frontend; the backend moved into `api/` in 18.1.0) · `Code/homepad-api` (backend, archived)
 
 ## As built (18.6.0)

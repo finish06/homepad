@@ -1,14 +1,13 @@
-import type { Service } from '../api';
+import type { Service, UptimeCheck } from '../api';
 
 // SPEC-tile-density §status-line — the compact/list tile's second line ("Online ·
 // 41 ms", "Slow · 1.9 s", "Down · 6m", "Not monitored").
 //
-// THE ONE REAL CONSTRAINT (OQ-6): GET /api/services carries no response time today
-// (Service.responseTimeMs is optional and currently absent). So the line DEGRADES
-// GRACEFULLY — it renders the state word always and appends the latency ONLY when
-// the field is present. It never fabricates a value and never shows a placeholder
-// like "-- ms". When the API later starts returning responseTimeMs, the latency
-// simply appears with no other frontend change (AC-DEN-009/010).
+// The latency comes from Service.responseTimeMs, which GET /api/services sends
+// whenever the latest check carried a duration (it is left out, never 0,
+// otherwise). The line renders the state word always and appends the latency
+// ONLY when the field is present: it never fabricates a value and never shows
+// a placeholder like "-- ms" (AC-DEN-009/010).
 
 // formatLatency — sub-second as "N ms"; ≥1s as one-decimal seconds ("1.9 s"),
 // matching the v16 artboard (41 ms, 1.9 s, 2.4 s).
@@ -97,6 +96,52 @@ export function tileStatusParts(service: Service, nowMs: number): TileStatusPart
     default:
       return { tier: 'none', glyph: '?\uFE0E', word: 'Unknown', detail: null };
   }
+}
+
+// fmtUptime renders a fraction (0..1) as a glanceable percentage (uptime-windows
+// AC-U07): exactly 100% drops the decimal; everything else shows one decimal,
+// rounded nearest. The tile's line and the status panel share it
+// (SPEC-tile-status-history AC-010).
+export function fmtUptime(v: number): string {
+  const rounded = (v * 100).toFixed(1);
+  // Round first, then check the boundary: a value like 0.9995 rounds to "100.0",
+  // which should read "100%" (no decimal) — not "100.0%".
+  return parseFloat(rounded) >= 100 ? '100%' : `${rounded}%`;
+}
+
+// SPEC-tile-status-history — one check's result: a failure, a pass the API
+// marked slow (AC-037), or a pass. The tile's strip, its words and the status
+// panel's list all read this, so they can't disagree.
+export type CheckResult = 'passed' | 'slow' | 'failed';
+
+export function checkResult(c: UptimeCheck): CheckResult {
+  if (!c.success) return 'failed';
+  return c.slow ? 'slow' : 'passed';
+}
+
+export const CHECK_RESULT: Record<CheckResult, { glyph: string; word: 'Passed' | 'Slow' | 'Failed'; meter: 'ok' | 'slow' | 'down' }> = {
+  passed: { glyph: '✓\uFE0E', word: 'Passed', meter: 'ok' },
+  slow: { glyph: '▲\uFE0E', word: 'Slow', meter: 'slow' },
+  failed: { glyph: '✕\uFE0E', word: 'Failed', meter: 'down' },
+};
+
+// The outage in words for a DOWN service ("6 minutes", "at least 1 hour"),
+// or null with no checks or under a minute. The status button's name and the
+// panel's "Down for …" both say it this way (AC-003, AC-018).
+export function outageSpoken(service: Service, nowMs: number): string | null {
+  const o = outageSince(service);
+  const d = o ? outageDuration(outageMinutes(o, nowMs)) : null;
+  return o && d ? `${o.atLeast ? 'at least ' : ''}${d.spoken}` : null;
+}
+
+// SPEC-tile-status-history AC-003 — the status button's name: "Status for
+// Sonarr: Down, 6 minutes". The detail in words (the tile's "6m" spoken, "20m+"
+// as "at least 20 minutes"), so it still says the status when a widget line
+// has taken the status line's place.
+export function statusButtonName(service: Service, nowMs: number): string {
+  const p = tileStatusParts(service, nowMs);
+  const detail = service.status === 'DOWN' ? outageSpoken(service, nowMs) : p.detail;
+  return `Status for ${service.name}: ${p.word}${detail ? `, ${detail}` : ''}`;
 }
 
 export function tileStatusLine(service: Service, nowMs: number): string {
