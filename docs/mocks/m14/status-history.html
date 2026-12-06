@@ -1,0 +1,569 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Status history mock</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ── Page chrome (not the app) ─────────────────────────────────────────── */
+:root {
+  --page-bg: #f4f4f5; --page-fg: #1f1f22; --page-muted: #5b5b63; --page-card: #ffffff; --page-rule: #dcdce0; --page-note: #eef0ff; --page-note-fg: #2a2f7a;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --page-bg: #0d0d0f; --page-fg: #ececef; --page-muted: #a6a6ad; --page-card: #18181b; --page-rule: #2c2c31; --page-note: #1c1f3d; --page-note-fg: #c9ceff; }
+}
+:root[data-theme="dark"] { --page-bg: #0d0d0f; --page-fg: #ececef; --page-muted: #a6a6ad; --page-card: #18181b; --page-rule: #2c2c31; --page-note: #1c1f3d; --page-note-fg: #c9ceff; }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--page-bg); color: var(--page-fg); font: 15px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+.page { max-width: 1520px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { font-size: 28px; line-height: 1.2; margin: 0 0 8px; letter-spacing: -0.01em; }
+h2 { font-size: 20px; margin: 48px 0 6px; letter-spacing: -0.01em; }
+h3 { font-size: 15px; margin: 0 0 4px; }
+p { margin: 0 0 10px; max-width: 72ch; }
+.lede { color: var(--page-muted); font-size: 16px; }
+.cap { color: var(--page-muted); font-size: 13.5px; margin: 8px 0 0; max-width: 60ch; }
+.decisions { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin: 20px 0 8px; }
+.decision { background: var(--page-card); border: 1px solid var(--page-rule); border-radius: 14px; padding: 14px 16px; }
+.decision b { display: block; margin-bottom: 4px; }
+.decision .rec { display: block; color: var(--page-note-fg); background: var(--page-note); border-radius: 8px; padding: 6px 8px; margin: 6px 0; font-size: 13.5px; }
+.decision .alt { display: block; color: var(--page-muted); font-size: 13.5px; }
+.row { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+.scroller { overflow-x: auto; padding-bottom: 8px; -webkit-overflow-scrolling: touch; }
+.fig { margin: 0; }
+.fig > figcaption { font-size: 13px; color: var(--page-muted); margin-top: 8px; max-width: 46ch; }
+.fig > figcaption b { color: var(--page-fg); font-weight: 600; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 12px 0 0; font-size: 14px; }
+hr { border: 0; border-top: 1px solid var(--page-rule); margin: 40px 0 0; }
+
+/* ── The app's v2 tokens (copied from src/index.css :root and .dark) ──── */
+.light {
+  --background: oklch(0.982 0 0); --card: oklch(1 0 0); --popover: oklch(1 0 0); --muted: oklch(0.955 0 0);
+  --accent: oklch(0.931 0 0); --accent-foreground: oklch(0.244 0 0); --border: oklch(0.885 0 0); --input: oklch(0.61 0 0);
+  --foreground: oklch(0.244 0 0); --muted-foreground: oklch(0.503 0 0);
+  --primary: oklch(0.544 0.191 267); --primary-foreground: oklch(1 0 0); --ring: oklch(0.544 0.191 267); --link: oklch(0.509 0.172 267.2);
+  --success: oklch(0.543 0.112 159.5); --success-text: oklch(0.322 0.048 164.5);
+  --warning: oklch(0.571 0.129 63.9); --warning-text: oklch(0.352 0.049 54.2); --warning-border: oklch(0.827 0.122 86.7);
+  --danger: oklch(0.557 0.197 25.2); --danger-text: oklch(0.557 0.197 25.2); --danger-subtle: oklch(0.955 0.021 13.9); --danger-subtle-foreground: oklch(0.339 0.109 16.6); --danger-border: oklch(0.807 0.089 18.3);
+  --glass-bg: oklch(1 0 0 / 0.72); --glass-border: oklch(1 0 0 / 0.55);
+  --elev-sm: 0 1px 2px oklch(0 0 0 / 0.06), 0 1px 1px oklch(0 0 0 / 0.04);
+  --elev-lg: 0 16px 48px oklch(0 0 0 / 0.16), 0 2px 6px oklch(0 0 0 / 0.08);
+  color-scheme: light;
+}
+.dark {
+  --background: oklch(0.178 0 0); --card: oklch(0.213 0 0); --popover: oklch(0.252 0 0); --muted: oklch(0.252 0 0);
+  --accent: oklch(0.285 0 0); --accent-foreground: oklch(0.949 0 0); --border: oklch(0.348 0 0); --input: oklch(0.538 0 0);
+  --foreground: oklch(0.949 0 0); --muted-foreground: oklch(0.77 0 0);
+  --primary: oklch(0.544 0.191 267); --primary-foreground: oklch(1 0 0); --ring: oklch(0.544 0.191 267); --link: oklch(0.776 0.114 273);
+  --success: oklch(0.543 0.112 159.5); --success-text: oklch(0.779 0.165 157.3);
+  --warning: oklch(0.854 0.157 84.1); --warning-text: oklch(0.862 0.173 89); --warning-border: oklch(0.454 0.082 75);
+  --danger: oklch(0.557 0.197 25.2); --danger-text: oklch(0.78 0.128 22.1); --danger-subtle: oklch(0.251 0.065 12.7); --danger-subtle-foreground: oklch(0.902 0.053 6.5); --danger-border: oklch(0.45 0.121 18.8);
+  --glass-bg: oklch(0.213 0 0 / 0.66); --glass-border: oklch(1 0 0 / 0.12);
+  --elev-sm: 0 1px 2px oklch(0 0 0 / 0.3);
+  --elev-lg: 0 16px 48px oklch(0 0 0 / 0.5), 0 2px 6px oklch(0 0 0 / 0.3);
+  color-scheme: dark;
+}
+
+/* ── Device frames ─────────────────────────────────────────────────────── */
+.device { position: relative; overflow: hidden; background: var(--background); color: var(--foreground); border: 1px solid var(--page-rule); border-radius: 18px; font-family: Inter, ui-sans-serif, system-ui, sans-serif; flex: none; }
+.device .label { position: absolute; right: 10px; bottom: 8px; font: 600 10.5px/1 ui-monospace, "SF Mono", Menlo, monospace; color: var(--muted-foreground); letter-spacing: 0.04em; z-index: 5; }
+.w390 { width: 390px; } .w820 { width: 820px; } .w1440 { width: 1440px; }
+.topbar { margin: 12px 12px 0; height: 52px; border-radius: 16px; background: var(--glass-bg); border: 1px solid var(--border); display: flex; align-items: center; gap: 12px; padding: 0 12px; }
+.wordmark { font-weight: 700; letter-spacing: -0.02em; font-size: 17px; }
+.search { flex: 1; max-width: 360px; margin: 0 auto; height: 36px; border: 1px solid var(--input); border-radius: 10px; display: flex; align-items: center; padding: 0 10px; color: var(--muted-foreground); font-size: 14px; }
+.search kbd { margin-left: auto; font: 11px ui-monospace, monospace; border: 1px solid var(--border); border-radius: 5px; padding: 1px 5px; }
+.iconbtn { width: 36px; height: 36px; border-radius: 999px; background: var(--muted); }
+.content { padding: 16px; }
+.grouph { display: flex; align-items: center; gap: 8px; margin: 8px 0 10px; font-weight: 600; font-size: 15px; }
+.grouph .count { color: var(--muted-foreground); font-weight: 500; font-size: 13px; }
+.grouph .gstat { margin-left: 8px; font-size: 12.5px; font-weight: 600; }
+
+/* ── Tiles (as R5 draws them) ──────────────────────────────────────────── */
+.grid { display: grid; gap: 12px; }
+.large { grid-template-columns: repeat(auto-fill, 150px); }
+.w390 .large { grid-template-columns: repeat(2, 1fr); }
+.compact { grid-template-columns: repeat(auto-fill, 190px); }
+.w390 .compact { grid-template-columns: repeat(2, 1fr); }
+.list { grid-template-columns: 1fr; }
+.tile { position: relative; background: var(--background); border: 1px solid var(--border); border-radius: 18px; box-shadow: var(--elev-sm); min-height: 120px; padding: 16px 12px 12px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.tile[data-tier=slow] { border-color: var(--warning-border); }
+.tile[data-tier=down] { border-color: var(--danger-border); background: var(--danger-subtle); }
+.tile[data-tier=unknown] { border-style: dashed; border-color: var(--muted-foreground); background: transparent; box-shadow: none; }
+.ico { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 15px; flex: none; }
+.name { font-size: 13.5px; font-weight: 600; line-height: 1.25; }
+.st { position: absolute; top: 6px; left: 9px; font-size: 13px; font-weight: 600; line-height: 16px; }
+.t-ok { color: var(--success-text); } .t-slow { color: var(--warning-text); } .t-down { color: var(--danger-subtle-foreground); } .t-unk { color: var(--muted-foreground); }
+.panel .t-down, .cell-word.t-down { color: var(--danger-text); }
+.wins { font-size: 11px; color: var(--muted-foreground); }
+.strip { display: flex; gap: 1px; width: 100%; height: 8px; }
+.strip i { flex: 1; min-width: 4px; border-radius: 2px; background: var(--success); }
+.strip i.f { background: var(--danger); }
+.strip i.s { background: var(--warning); }
+.compact .tile, .list .tile { flex-direction: row; align-items: center; text-align: left; min-height: 0; padding: 12px; gap: 10px; }
+.compact .tile .ico { width: 38px; height: 38px; }
+.list .tile .ico { width: 30px; height: 30px; border-radius: 9px; font-size: 12px; }
+.compact .txt, .list .txt { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.list .txt { flex-direction: row; align-items: center; gap: 12px; }
+.list .txt .name { flex: 1; }
+.line { font: 10.5px/1.35 ui-monospace, "SF Mono", Menlo, monospace; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.line b { font-family: Inter, sans-serif; font-weight: 600; }
+.w390 .compact .tile { flex-direction: column; align-items: flex-start; height: 116px; }
+.w390 .compact .txt { width: 100%; }
+/* hover / focus / open on the status button: fill + ring only, never size */
+.st.is-open { background: var(--accent); border-radius: 6px; outline: 2px solid var(--ring); outline-offset: 1px; }
+.lineBtn.is-open { background: var(--accent); border-radius: 6px; outline: 2px solid var(--ring); outline-offset: 1px; }
+.hit { position: absolute; border: 1.5px dashed var(--primary); border-radius: 8px; pointer-events: none; }
+.hitlabel { position: absolute; font: 600 10px/1 Inter, sans-serif; color: var(--primary); background: var(--background); padding: 2px 4px; border-radius: 4px; white-space: nowrap; }
+
+/* ── The status panel ─────────────────────────────────────────────────── */
+.panel { width: 340px; background: var(--popover); color: var(--foreground); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--elev-lg); font-size: 14px; overflow: hidden; }
+.p-head { height: 56px; display: flex; align-items: center; gap: 10px; padding: 0 8px 0 14px; border-bottom: 1px solid var(--border); }
+.p-head .ico { width: 30px; height: 30px; border-radius: 9px; font-size: 12px; }
+.p-title { flex: 1; font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.close { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; color: var(--muted-foreground); font-size: 18px; }
+.p-status { padding: 12px 14px 0; min-height: 48px; }
+.p-status .word { font-weight: 600; font-size: 15px; }
+.p-status .detail { color: var(--muted-foreground); font-size: 13px; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px 14px 0; }
+.stat { border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; height: 56px; }
+.stat .k { font-size: 11.5px; color: var(--muted-foreground); }
+.stat .v { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.meta { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 14px 0; }
+.meta .k { font-size: 11.5px; color: var(--muted-foreground); }
+.meta .v { font-weight: 600; font-variant-numeric: tabular-nums; font-size: 14px; }
+.meta .v small { font-weight: 400; color: var(--muted-foreground); font-size: 12px; }
+.hist { padding: 12px 14px 0; }
+.hist .k { font-size: 11.5px; color: var(--muted-foreground); display: flex; justify-content: space-between; margin-bottom: 4px; }
+.hist .strip { height: 16px; gap: 2px; }
+.hist .strip i { border-radius: 3px; }
+.checks { margin: 10px 14px 0; border: 1px solid var(--border); border-radius: 10px; height: 182px; overflow: hidden; position: relative; }
+.checks .r { height: 36px; display: flex; align-items: center; gap: 10px; padding: 0 10px; border-bottom: 1px solid var(--border); font-size: 13px; font-variant-numeric: tabular-nums; }
+.checks .r:last-child { border-bottom: 0; }
+.checks .tm { width: 44px; color: var(--muted-foreground); font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+.checks .res { flex: 1; font-weight: 600; }
+.checks .ms { color: var(--muted-foreground); font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+.checks .fade { position: absolute; left: 0; right: 0; bottom: 0; height: 18px; background: linear-gradient(transparent, var(--popover)); }
+.p-foot { display: flex; gap: 8px; padding: 12px 14px; }
+.btn { height: 36px; padding: 0 14px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; font-weight: 600; font-size: 14px; border: 1px solid transparent; white-space: nowrap; }
+.btn.pri { background: var(--primary); color: var(--primary-foreground); flex: 1; }
+.btn.out { border-color: var(--input); color: var(--foreground); background: transparent; }
+.btn.ghost-dashed { border: 1px dashed var(--input); color: var(--muted-foreground); }
+.updated { padding: 0 14px 12px; font-size: 12px; color: var(--muted-foreground); height: 28px; }
+.empty { padding: 10px 14px 4px; color: var(--foreground); font-size: 14px; }
+.empty p { margin: 0 0 8px; }
+.empty .hint { color: var(--muted-foreground); font-size: 13px; }
+/* arrow pointing at the status */
+.arrow { position: absolute; width: 12px; height: 12px; background: var(--popover); border-left: 1px solid var(--border); border-top: 1px solid var(--border); transform: rotate(45deg); }
+
+/* phone sheet */
+.veil { position: absolute; inset: 0; background: color-mix(in oklch, var(--background) 55%, oklch(0 0 0 / 0.45)); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--popover); border-top: 1px solid var(--border); border-radius: 18px 18px 0 0; box-shadow: var(--elev-lg); }
+.sheet .grab { width: 36px; height: 4px; border-radius: 4px; background: var(--border); margin: 8px auto 0; }
+.sheet .p-head { height: 52px; }
+.sheet .close { width: 44px; height: 44px; }
+.sheet .checks { height: 228px; }
+.sheet .checks .r { height: 44px; }
+.sheet .btn { height: 44px; }
+.sheet .p-foot { border-top: 1px solid var(--border); margin-top: 12px; }
+
+.states { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 340px)); gap: 20px; }
+.surface { padding: 18px; border-radius: 18px; border: 1px solid var(--page-rule); background: var(--background); }
+.pair { display: flex; flex-wrap: wrap; gap: 20px; }
+.note { font-size: 12.5px; color: var(--page-muted); }
+.page > .row, .states, .pair { overflow-x: auto; max-width: 100%; }
+.light .fig > figcaption, .dark .fig > figcaption { color: var(--muted-foreground); }
+.light .fig > figcaption b, .dark .fig > figcaption b { color: var(--foreground); }
+.sheet ~ .label { top: 10px; bottom: auto; }
+.measure { font: 600 10.5px/1 ui-monospace, Menlo, monospace; color: var(--primary); }
+</style>
+</head>
+<body>
+<div class="page">
+
+<h1>Status history on a tile</h1>
+<p class="lede">Approved by Caleb on 2026-12-05 (M14, issue #719). Press an app's status and a small panel shows how it has been doing: recent checks, uptime over 24 hours, 7 days and 30 days, response time, and when it was last checked. The rest of the tile still opens the app.</p>
+<p class="lede">These are pictures, not the app. Colours are the app's real design-system colours, light and dark.</p>
+
+<div class="legend" aria-label="Status words">
+  <span class="light" style="background:none"><b class="t-ok">✓&#xFE0E; Online</b></span>
+  <span><b style="color:#9a6a00">▲&#xFE0E; Slow</b></span>
+  <span><b style="color:#c0362c">✕&#xFE0E; Down</b></span>
+  <span><b style="color:var(--page-muted)">?&#xFE0E; Not monitored</b></span>
+  <span><b style="color:var(--page-muted)">?&#xFE0E; Unknown</b></span>
+</div>
+
+<h2>Caleb's decisions (2026-12-05)</h2>
+<p class="cap">Approved with these answers. The pictures show them; section 6 keeps the options that weren't chosen, for the record.</p>
+<div class="decisions">
+  <div class="decision"><b>1. What do you press?</b>
+    <span class="rec">The status itself: the symbol in the corner on Large tiles, the status line and check strip on Compact and List.</span></div>
+  <div class="decision"><b>2. Do kids get it?</b>
+    <span class="rec">No. The kid board stays as it is.</span></div>
+  <div class="decision"><b>3. "Open in Gatus" button?</b>
+    <span class="rec">Not in 18.16.0. homepad still never sends people to Gatus.</span></div>
+  <div class="decision"><b>4. Show which checks were slow?</b>
+    <span class="rec">Yes. The API adds each check's time and a "slow" mark; slow checks show as amber cells, and each check lists its time.</span></div>
+</div>
+
+<!-- ─────────────────────────────────────────────────────────────────── -->
+<h2>1. Where you press</h2>
+<p class="cap">The dashed outline is the part that opens the panel. Everything else on the tile opens the app, as it does today. Nothing on the tile changes size or moves.</p>
+<div class="scroller"><div class="row">
+  <figure class="fig light">
+    <div class="surface" style="width:380px">
+      <div class="grid large" style="grid-template-columns:repeat(2,150px)">
+        <div class="tile" data-tier="down" style="position:relative">
+          <span class="st t-down">✕&#xFE0E;</span>
+          <span class="hit" style="left:-1px;top:-1px;width:44px;height:44px"></span>
+          <div class="ico" style="background:#3b82f6">So</div><div class="name">Sonarr</div>
+          <div class="wins">24h 97.2% · 7d 99.1%</div>
+          <div class="strip"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i></div>
+        </div>
+        <div class="tile">
+          <span class="st t-ok">✓&#xFE0E;</span>
+          <span class="hit" style="left:-1px;top:-1px;width:44px;height:44px"></span>
+          <div class="ico" style="background:#e5a00d">Pl</div><div class="name">Plex</div>
+          <div class="wins">24h 100% · 7d 99.9%</div>
+          <div class="strip"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+      </div>
+    </div>
+    <figcaption><b>Large tiles.</b> The ✕ or ✓ in the top-left corner. On a touch screen the target is 44 × 44 points, and it never reaches the icon or the name.</figcaption>
+  </figure>
+  <figure class="fig light">
+    <div class="surface" style="width:430px">
+      <div class="grid compact" style="grid-template-columns:repeat(2,190px)">
+        <div class="tile" data-tier="slow" style="position:relative">
+          <div class="ico" style="background:#14b8a6">Im</div>
+          <div class="txt"><div class="name">Immich</div><div class="line"><b class="t-slow">▲&#xFE0E; Slow</b> · 1.9 s</div>
+          <div class="strip"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="s"></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="s"></i><i class="s"></i><i></i><i class="s"></i><i class="s"></i></div></div>
+          <span class="hit" style="left:58px;top:31px;right:6px;bottom:4px"></span>
+        </div>
+        <div class="tile" style="position:relative">
+          <div class="ico" style="background:#6366f1">Ra</div>
+          <div class="txt"><div class="name">Radarr</div><div class="line"><b class="t-ok">✓&#xFE0E; Online</b> · 41 ms</div>
+          <div class="strip"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+          <span class="hit" style="left:58px;top:31px;right:6px;bottom:4px"></span>
+        </div>
+      </div>
+      <div class="grid list" style="margin-top:12px">
+        <div class="tile" data-tier="unknown" style="position:relative">
+          <div class="ico" style="background:#64748b">Gr</div>
+          <div class="txt"><div class="name">Grafana</div><div class="line"><b class="t-unk">?&#xFE0E; Not monitored</b></div></div>
+          <span class="hit" style="right:8px;top:4px;width:116px;bottom:4px"></span>
+        </div>
+      </div>
+    </div>
+    <figcaption><b>Compact and List tiles.</b> The status line and the strip of recent checks. The icon and the name still open the app.</figcaption>
+  </figure>
+</div></div>
+
+<!-- ─────────────────────────────────────────────────────────────────── -->
+<h2>2. Desktop, 1440 wide</h2>
+<p class="cap">Sonarr is down. Its panel opens just below the ✕ and points at it. The page behind stays as it is.</p>
+<div class="scroller"><div class="row">
+  <figure class="fig">
+    <div class="device w1440 light" style="height:820px">
+      <div class="topbar"><span class="wordmark">homepad</span><div class="search">Search apps… <kbd>⌘K</kbd></div><span class="iconbtn"></span><span class="iconbtn"></span><span class="iconbtn"></span></div>
+      <div class="content">
+        <div class="grouph">Media <span class="count">6</span><span class="gstat t-down" style="color:var(--danger-text)">✕&#xFE0E; 1 down</span></div>
+        <div class="grid large">
+          <div class="tile" data-tier="down"><span class="st t-down is-open">✕&#xFE0E;</span><div class="ico" style="background:#3b82f6">So</div><div class="name">Sonarr</div><div class="wins">24h 97.2% · 7d 99.1% · 30d 99.6%</div><div class="strip"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i></div></div>
+          <div class="tile"><span class="st t-ok">✓&#xFE0E;</span><div class="ico" style="background:#6366f1">Ra</div><div class="name">Radarr</div><div class="wins">24h 100% · 7d 100% · 30d 99.9%</div><div class="strip"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+          <div class="tile"><span class="st t-ok">✓&#xFE0E;</span><div class="ico" style="background:#e5a00d">Pl</div><div class="name">Plex</div><div class="wins">24h 100% · 7d 99.9% · 30d 99.8%</div><div class="strip"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+          <div class="tile" data-tier="slow"><span class="st t-slow">▲&#xFE0E;</span><div class="ico" style="background:#14b8a6">Im</div><div class="name">Immich</div><div class="wins">24h 99.4% · 7d 99.8% · 30d 99.9%</div><div class="strip"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="s"></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="s"></i><i class="s"></i><i></i><i class="s"></i><i class="s"></i></div></div>
+          <div class="tile"><span class="st t-ok">✓&#xFE0E;</span><div class="ico" style="background:#a855f7">Je</div><div class="name">Jellyfin</div><div class="wins">24h 100% · 7d 100% · 30d 100%</div><div class="strip"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+          <div class="tile" data-tier="unknown"><span class="st t-unk">?&#xFE0E;</span><div class="ico" style="background:#64748b">Gr</div><div class="name">Grafana</div></div>
+        </div>
+      </div>
+      <!-- popover -->
+      <span class="arrow" style="left:40px;top:131px"></span>
+      <div class="panel" style="position:absolute;left:22px;top:137px">
+        <div class="p-head"><div class="ico" style="background:#3b82f6">So</div><div class="p-title">Sonarr</div><span class="close">✕&#xFE0E;</span></div>
+        <div class="p-status"><div class="word t-down">✕&#xFE0E; Down</div><div class="detail">Down for 30 minutes</div></div>
+        <div class="stats"><div class="stat"><div class="k">24 hours</div><div class="v">97.2%</div></div><div class="stat"><div class="k">7 days</div><div class="v">99.1%</div></div><div class="stat"><div class="k">30 days</div><div class="v">99.6%</div></div></div>
+        <div class="meta"><div><div class="k">Response time</div><div class="v">—</div></div><div><div class="k">Last check</div><div class="v">13:39 <small>1 min ago</small></div></div></div>
+        <div class="hist"><div class="k"><span>Last 20 checks</span><span>12:04 → 13:39</span></div><div class="strip"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i></div></div>
+        <div class="checks"><div class="r"><span class="tm">13:39</span><span class="res t-down">✕&#xFE0E; Failed</span><span class="ms">—</span></div><div class="r"><span class="tm">13:34</span><span class="res t-down">✕&#xFE0E; Failed</span><span class="ms">—</span></div><div class="r"><span class="tm">13:29</span><span class="res t-down">✕&#xFE0E; Failed</span><span class="ms">—</span></div><div class="r"><span class="tm">13:24</span><span class="res t-down">✕&#xFE0E; Failed</span><span class="ms">—</span></div><div class="r"><span class="tm">13:19</span><span class="res t-down">✕&#xFE0E; Failed</span><span class="ms">—</span></div><div class="fade"></div></div>
+        <div class="p-foot"><span class="btn pri">Open app ↗</span></div>
+        <div class="updated">Updated 13:40</div>
+      </div>
+      <span class="label">1440 · LIGHT</span>
+    </div>
+    <figcaption><b>Popover on desktop.</b> Five checks show at once; the list scrolls to all 20. "Open app" opens Sonarr the same way its tile does. Esc, ✕ or a click outside closes it.</figcaption>
+  </figure>
+</div></div>
+
+<!-- ─────────────────────────────────────────────────────────────────── -->
+<h2>3. iPad, 820 wide</h2>
+<p class="cap">Compact tiles (the default). The tile at the right edge opens a panel that slides inward so it is never cut off.</p>
+<div class="scroller"><div class="row">
+  <figure class="fig">
+    <div class="device w820 dark" style="height:860px">
+      <div class="topbar"><span class="wordmark">homepad</span><div class="search">Search apps…</div><span class="iconbtn"></span><span class="iconbtn"></span></div>
+      <div class="content">
+        <div class="grouph">Media <span class="count">6</span><span class="gstat" style="color:var(--warning-text)">▲&#xFE0E; 1 slow</span></div>
+        <div class="grid compact" style="grid-template-columns:repeat(4,1fr)">
+          <div class="tile"><div class="ico" style="background:#6366f1">Ra</div><div class="txt"><div class="name">Radarr</div><div class="line"><b class="t-ok">✓&#xFE0E; Online</b> · 41 ms</div><div class="strip"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div>
+          <div class="tile"><div class="ico" style="background:#e5a00d">Pl</div><div class="txt"><div class="name">Plex</div><div class="line"><b class="t-ok">✓&#xFE0E; Online</b> · 88 ms</div><div class="strip"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div>
+          <div class="tile"><div class="ico" style="background:#a855f7">Je</div><div class="txt"><div class="name">Jellyfin</div><div class="line"><b class="t-ok">✓&#xFE0E; Online</b> · 52 ms</div><div class="strip"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div>
+          <div class="tile" data-tier="slow"><div class="ico" style="background:#14b8a6">Im</div><div class="txt"><div class="name">Immich</div><div class="line lineBtn is-open"><b class="t-slow">▲&#xFE0E; Slow</b> · 1.9 s</div><div class="strip"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="s"></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="s"></i><i class="s"></i><i></i><i class="s"></i><i class="s"></i></div></div></div>
+        </div>
+      </div>
+      <span class="arrow" style="left:705px;top:199px"></span>
+      <div class="panel" style="position:absolute;right:8px;top:205px">
+        <div class="p-head"><div class="ico" style="background:#14b8a6">Im</div><div class="p-title">Immich</div><span class="close">✕&#xFE0E;</span></div>
+        <div class="p-status"><div class="word t-slow">▲&#xFE0E; Slow</div><div class="detail">Answered in 1.9 s. Slow means over 1 s.</div></div>
+        <div class="stats"><div class="stat"><div class="k">24 hours</div><div class="v">99.4%</div></div><div class="stat"><div class="k">7 days</div><div class="v">99.8%</div></div><div class="stat"><div class="k">30 days</div><div class="v">99.9%</div></div></div>
+        <div class="meta"><div><div class="k">Response time</div><div class="v">1.9 s</div></div><div><div class="k">Last check</div><div class="v">13:39 <small>1 min ago</small></div></div></div>
+        <div class="hist"><div class="k"><span>Last 20 checks</span><span>12:04 → 13:39</span></div><div class="strip"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="s"></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="s"></i><i class="s"></i><i></i><i class="s"></i><i class="s"></i></div></div>
+        <div class="checks"><div class="r"><span class="tm">13:39</span><span class="res t-slow">▲&#xFE0E; Slow</span><span class="ms">1.9 s</span></div><div class="r"><span class="tm">13:34</span><span class="res t-slow">▲&#xFE0E; Slow</span><span class="ms">2.4 s</span></div><div class="r"><span class="tm">13:29</span><span class="res t-ok">✓&#xFE0E; Passed</span><span class="ms">310 ms</span></div><div class="r"><span class="tm">13:24</span><span class="res t-slow">▲&#xFE0E; Slow</span><span class="ms">1.2 s</span></div><div class="r"><span class="tm">13:19</span><span class="res t-slow">▲&#xFE0E; Slow</span><span class="ms">1.6 s</span></div><div class="fade"></div></div>
+        <div class="p-foot"><span class="btn pri">Open app ↗</span></div>
+        <div class="updated">Updated 13:40</div>
+      </div>
+      <span class="label">820 · DARK</span>
+    </div>
+    <figcaption><b>iPad, dark.</b> The pressed status line gets a fill and a focus ring in its own box. The amber cells and the "▲ Slow" rows need decision 4.</figcaption>
+  </figure>
+</div></div>
+
+<!-- ─────────────────────────────────────────────────────────────────── -->
+<h2>4. Phone, 390 wide</h2>
+<p class="cap">On a phone the panel comes up from the bottom, like Add app. Close and "Open app" stay on screen; the list of checks scrolls inside.</p>
+<div class="row">
+  <figure class="fig">
+    <div class="device w390 light" style="height:780px">
+      <div class="topbar"><span class="wordmark">homepad</span><span style="flex:1"></span><span class="iconbtn"></span><span class="iconbtn"></span></div>
+      <div class="content">
+        <div class="grouph">Media <span class="count">6</span></div>
+        <div class="grid compact">
+          <div class="tile" data-tier="down"><div class="ico" style="background:#3b82f6">So</div><div class="txt"><div class="name">Sonarr</div><div class="line"><b class="t-down">✕&#xFE0E; Down</b> · 30m</div><div class="strip"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i></div></div></div>
+          <div class="tile"><div class="ico" style="background:#6366f1">Ra</div><div class="txt"><div class="name">Radarr</div><div class="line"><b class="t-ok">✓&#xFE0E; Online</b> · 41 ms</div><div class="strip"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div>
+        </div>
+      </div>
+      <div class="veil"></div>
+      <div class="sheet">
+        <div class="grab"></div>
+        <div class="p-head"><div class="ico" style="background:#3b82f6">So</div><div class="p-title">Sonarr</div><span class="close">✕&#xFE0E;</span></div>
+        <div class="p-status"><div class="word t-down">✕&#xFE0E; Down</div><div class="detail">Down for 30 minutes</div></div>
+        <div class="stats"><div class="stat"><div class="k">24 hours</div><div class="v">97.2%</div></div><div class="stat"><div class="k">7 days</div><div class="v">99.1%</div></div><div class="stat"><div class="k">30 days</div><div class="v">99.6%</div></div></div>
+        <div class="meta"><div><div class="k">Response time</div><div class="v">—</div></div><div><div class="k">Last check</div><div class="v">13:39 <small>1 min ago</small></div></div></div>
+        <div class="hist"><div class="k"><span>Last 20 checks</span><span>12:04 → 13:39</span></div><div class="strip"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i></div></div>
+        <div class="checks"><div class="r"><span class="tm">13:39</span><span class="res t-down">✕&#xFE0E; Failed</span><span class="ms">—</span></div><div class="r"><span class="tm">13:34</span><span class="res t-down">✕&#xFE0E; Failed</span><span class="ms">—</span></div><div class="r"><span class="tm">13:29</span><span class="res t-down">✕&#xFE0E; Failed</span><span class="ms">—</span></div><div class="r"><span class="tm">13:24</span><span class="res t-down">✕&#xFE0E; Failed</span><span class="ms">—</span></div><div class="r"><span class="tm">13:19</span><span class="res t-down">✕&#xFE0E; Failed</span><span class="ms">—</span></div><div class="fade"></div></div>
+        <div class="p-foot"><span class="btn pri">Open app ↗</span></div>
+      </div>
+      <span class="label" style="color:#fff">390 · LIGHT</span>
+    </div>
+    <figcaption><b>Phone, light.</b> Buttons are 44 points tall for a thumb.</figcaption>
+  </figure>
+  <figure class="fig">
+    <div class="device w390 dark" style="height:780px">
+      <div class="topbar"><span class="wordmark">homepad</span><span style="flex:1"></span><span class="iconbtn"></span><span class="iconbtn"></span></div>
+      <div class="content">
+        <div class="grouph">Home <span class="count">4</span></div>
+        <div class="grid compact">
+          <div class="tile"><div class="ico" style="background:#0ea5e9">HA</div><div class="txt"><div class="name">Home Assistant</div><div class="line"><b class="t-ok">✓&#xFE0E; Online</b> · 64 ms</div><div class="strip"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div>
+          <div class="tile"><div class="ico" style="background:#ef4444">Pi</div><div class="txt"><div class="name">Pi-hole</div><div class="line"><b class="t-ok">✓&#xFE0E; Online</b> · 12 ms</div><div class="strip"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div>
+        </div>
+      </div>
+      <div class="veil"></div>
+      <div class="sheet">
+        <div class="grab"></div>
+        <div class="p-head"><div class="ico" style="background:#0ea5e9">HA</div><div class="p-title">Home Assistant</div><span class="close">✕&#xFE0E;</span></div>
+        <div class="p-status"><div class="word t-ok">✓&#xFE0E; Online</div><div class="detail">Answered in 64 ms</div></div>
+        <div class="stats"><div class="stat"><div class="k">24 hours</div><div class="v">100%</div></div><div class="stat"><div class="k">7 days</div><div class="v">99.9%</div></div><div class="stat"><div class="k">30 days</div><div class="v">99.7%</div></div></div>
+        <div class="meta"><div><div class="k">Response time</div><div class="v">64 ms</div></div><div><div class="k">Last check</div><div class="v">13:39 <small>1 min ago</small></div></div></div>
+        <div class="hist"><div class="k"><span>Last 20 checks</span><span>12:04 → 13:39</span></div><div class="strip"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+        <div class="checks"><div class="r"><span class="tm">13:39</span><span class="res t-ok">✓&#xFE0E; Passed</span><span class="ms">64 ms</span></div><div class="r"><span class="tm">13:34</span><span class="res t-ok">✓&#xFE0E; Passed</span><span class="ms">58 ms</span></div><div class="r"><span class="tm">13:29</span><span class="res t-ok">✓&#xFE0E; Passed</span><span class="ms">71 ms</span></div><div class="r"><span class="tm">13:24</span><span class="res t-ok">✓&#xFE0E; Passed</span><span class="ms">60 ms</span></div><div class="r"><span class="tm">13:19</span><span class="res t-ok">✓&#xFE0E; Passed</span><span class="ms">62 ms</span></div><div class="fade"></div></div>
+        <div class="p-foot"><span class="btn pri">Open app ↗</span></div>
+      </div>
+      <span class="label">390 · DARK</span>
+    </div>
+    <figcaption><b>Phone, dark.</b> A healthy app: all green, 100% over the last day.</figcaption>
+  </figure>
+</div>
+
+<!-- ─────────────────────────────────────────────────────────────────── -->
+<h2>5. Every state, light and dark</h2>
+<p class="cap">The same panel for each of the five states. "Not monitored" and "Unknown" say plainly why there is nothing to show, instead of empty boxes.</p>
+
+<h3 style="margin-top:20px">Light</h3>
+<div class="states light" style="padding:18px;border-radius:18px;border:1px solid var(--page-rule);background:var(--background)">
+  <figure class="fig">
+    <div class="panel">
+      <div class="p-head"><div class="ico" style="background:#6366f1">Ra</div><div class="p-title">Radarr</div><span class="close">✕&#xFE0E;</span></div>
+      <div class="p-status"><div class="word t-ok">✓&#xFE0E; Online</div><div class="detail">Answered in 41 ms</div></div>
+      <div class="stats"><div class="stat"><div class="k">24 hours</div><div class="v">100%</div></div><div class="stat"><div class="k">7 days</div><div class="v">100%</div></div><div class="stat"><div class="k">30 days</div><div class="v">99.9%</div></div></div>
+      <div class="meta"><div><div class="k">Response time</div><div class="v">41 ms</div></div><div><div class="k">Last check</div><div class="v">13:39 <small>1 min ago</small></div></div></div>
+      <div class="hist"><div class="k"><span>Last 20 checks</span><span>12:04 → 13:39</span></div><div class="strip"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+      <div class="checks"><div class="r"><span class="tm">13:39</span><span class="res t-ok">✓&#xFE0E; Passed</span><span class="ms">41 ms</span></div><div class="r"><span class="tm">13:34</span><span class="res t-ok">✓&#xFE0E; Passed</span><span class="ms">39 ms</span></div><div class="r"><span class="tm">13:29</span><span class="res t-ok">✓&#xFE0E; Passed</span><span class="ms">44 ms</span></div><div class="r"><span class="tm">13:24</span><span class="res t-ok">✓&#xFE0E; Passed</span><span class="ms">40 ms</span></div><div class="r"><span class="tm">13:19</span><span class="res t-ok">✓&#xFE0E; Passed</span><span class="ms">42 ms</span></div><div class="fade"></div></div>
+      <div class="p-foot"><span class="btn pri">Open app ↗</span></div><div class="updated">Updated 13:40</div>
+    </div>
+    <figcaption><b>Online.</b></figcaption>
+  </figure>
+  <figure class="fig">
+    <div class="panel">
+      <div class="p-head"><div class="ico" style="background:#14b8a6">Im</div><div class="p-title">Immich</div><span class="close">✕&#xFE0E;</span></div>
+      <div class="p-status"><div class="word t-slow">▲&#xFE0E; Slow</div><div class="detail">Answered in 1.9 s. Slow means over 1 s.</div></div>
+      <div class="stats"><div class="stat"><div class="k">24 hours</div><div class="v">99.4%</div></div><div class="stat"><div class="k">7 days</div><div class="v">99.8%</div></div><div class="stat"><div class="k">30 days</div><div class="v">99.9%</div></div></div>
+      <div class="meta"><div><div class="k">Response time</div><div class="v">1.9 s</div></div><div><div class="k">Last check</div><div class="v">13:39 <small>1 min ago</small></div></div></div>
+      <div class="hist"><div class="k"><span>Last 20 checks</span><span>12:04 → 13:39</span></div><div class="strip"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="s"></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="s"></i><i class="s"></i><i></i><i class="s"></i><i class="s"></i></div></div>
+      <div class="checks"><div class="r"><span class="tm">13:39</span><span class="res t-slow">▲&#xFE0E; Slow</span><span class="ms">1.9 s</span></div><div class="r"><span class="tm">13:34</span><span class="res t-slow">▲&#xFE0E; Slow</span><span class="ms">2.4 s</span></div><div class="r"><span class="tm">13:29</span><span class="res t-ok">✓&#xFE0E; Passed</span><span class="ms">310 ms</span></div><div class="r"><span class="tm">13:24</span><span class="res t-slow">▲&#xFE0E; Slow</span><span class="ms">1.2 s</span></div><div class="r"><span class="tm">13:19</span><span class="res t-slow">▲&#xFE0E; Slow</span><span class="ms">1.6 s</span></div><div class="fade"></div></div>
+      <div class="p-foot"><span class="btn pri">Open app ↗</span></div><div class="updated">Updated 13:40</div>
+    </div>
+    <figcaption><b>Slow.</b> Says what "slow" means, using the threshold the admin set.</figcaption>
+  </figure>
+  <figure class="fig">
+    <div class="panel">
+      <div class="p-head"><div class="ico" style="background:#3b82f6">So</div><div class="p-title">Sonarr</div><span class="close">✕&#xFE0E;</span></div>
+      <div class="p-status"><div class="word t-down">✕&#xFE0E; Down</div><div class="detail">Down for at least 1 hour</div></div>
+      <div class="stats"><div class="stat"><div class="k">24 hours</div><div class="v">94.0%</div></div><div class="stat"><div class="k">7 days</div><div class="v">99.1%</div></div><div class="stat"><div class="k">30 days</div><div class="v">99.6%</div></div></div>
+      <div class="meta"><div><div class="k">Response time</div><div class="v">—</div></div><div><div class="k">Last check</div><div class="v">13:39 <small>1 min ago</small></div></div></div>
+      <div class="hist"><div class="k"><span>Last 20 checks</span><span>12:04 → 13:39</span></div><div class="strip"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i></div></div>
+      <div class="checks"><div class="r"><span class="tm">13:39</span><span class="res t-down">✕&#xFE0E; Failed</span><span class="ms">—</span></div><div class="r"><span class="tm">13:34</span><span class="res t-down">✕&#xFE0E; Failed</span><span class="ms">—</span></div><div class="r"><span class="tm">13:29</span><span class="res t-down">✕&#xFE0E; Failed</span><span class="ms">—</span></div><div class="r"><span class="tm">13:24</span><span class="res t-down">✕&#xFE0E; Failed</span><span class="ms">—</span></div><div class="r"><span class="tm">13:19</span><span class="res t-down">✕&#xFE0E; Failed</span><span class="ms">—</span></div><div class="fade"></div></div>
+      <div class="p-foot"><span class="btn pri">Open app ↗</span></div><div class="updated">Updated 13:40</div>
+    </div>
+    <figcaption><b>Down, every check failed.</b> "At least", because homepad only sees the last 20 checks.</figcaption>
+  </figure>
+  <figure class="fig">
+    <div class="panel">
+      <div class="p-head"><div class="ico" style="background:#64748b">Gr</div><div class="p-title">Grafana</div><span class="close">✕&#xFE0E;</span></div>
+      <div class="p-status"><div class="word t-unk">?&#xFE0E; Not monitored</div></div>
+      <div class="empty"><p>homepad doesn't check this app, so there's no history.</p><p class="hint">To start checking it, add a Gatus key when you edit the app.</p></div>
+      <div class="p-foot"><span class="btn pri">Open app ↗</span></div>
+    </div>
+    <figcaption><b>Not monitored, as an admin.</b> A member reads "An admin can turn on checks for it." instead.</figcaption>
+  </figure>
+  <figure class="fig">
+    <div class="panel">
+      <div class="p-head"><div class="ico" style="background:#0f766e">Nc</div><div class="p-title">Nextcloud</div><span class="close">✕&#xFE0E;</span></div>
+      <div class="p-status"><div class="word t-unk">?&#xFE0E; Unknown</div></div>
+      <div class="empty"><p>homepad has no result for this app yet.</p><p class="hint">That's normal for a few minutes after a check is added. If it lasts, Gatus may not know this app's key.</p></div>
+      <div class="p-foot"><span class="btn pri">Open app ↗</span></div>
+    </div>
+    <figcaption><b>Unknown.</b> Honest about why, and what to check.</figcaption>
+  </figure>
+</div>
+
+<h3 style="margin-top:28px">Dark</h3>
+<div class="states dark" style="padding:18px;border-radius:18px;border:1px solid var(--page-rule);background:var(--background)">
+  <figure class="fig">
+    <div class="panel">
+      <div class="p-head"><div class="ico" style="background:#6366f1">Ra</div><div class="p-title">Radarr</div><span class="close">✕&#xFE0E;</span></div>
+      <div class="p-status"><div class="word t-ok">✓&#xFE0E; Online</div><div class="detail">Answered in 41 ms</div></div>
+      <div class="stats"><div class="stat"><div class="k">24 hours</div><div class="v">100%</div></div><div class="stat"><div class="k">7 days</div><div class="v">100%</div></div><div class="stat"><div class="k">30 days</div><div class="v">99.9%</div></div></div>
+      <div class="meta"><div><div class="k">Response time</div><div class="v">41 ms</div></div><div><div class="k">Last check</div><div class="v">13:39 <small>1 min ago</small></div></div></div>
+      <div class="hist"><div class="k"><span>4 checks so far</span><span>13:24 → 13:39</span></div><div class="strip"><i></i><i></i><i></i><i></i></div></div>
+      <div class="checks"><div class="r"><span class="tm">13:39</span><span class="res t-ok">✓&#xFE0E; Passed</span><span class="ms">41 ms</span></div><div class="r"><span class="tm">13:34</span><span class="res t-ok">✓&#xFE0E; Passed</span><span class="ms">39 ms</span></div><div class="r"><span class="tm">13:29</span><span class="res t-ok">✓&#xFE0E; Passed</span><span class="ms">44 ms</span></div><div class="r"><span class="tm">13:24</span><span class="res t-ok">✓&#xFE0E; Passed</span><span class="ms">40 ms</span></div></div>
+      <div class="p-foot"><span class="btn pri">Open app ↗</span></div><div class="updated">Updated 13:40</div>
+    </div>
+    <figcaption><b>Online, new app.</b> Only 4 checks so far: no made-up history, the list keeps its size.</figcaption>
+  </figure>
+  <figure class="fig">
+    <div class="panel">
+      <div class="p-head"><div class="ico" style="background:#14b8a6">Im</div><div class="p-title">Immich</div><span class="close">✕&#xFE0E;</span></div>
+      <div class="p-status"><div class="word t-slow">▲&#xFE0E; Slow</div><div class="detail">Answered in 1.9 s. Slow means over 1 s.</div></div>
+      <div class="stats"><div class="stat"><div class="k">24 hours</div><div class="v">99.4%</div></div><div class="stat"><div class="k">7 days</div><div class="v">99.8%</div></div><div class="stat"><div class="k">30 days</div><div class="v">—</div></div></div>
+      <div class="meta"><div><div class="k">Response time</div><div class="v">1.9 s</div></div><div><div class="k">Last check</div><div class="v">13:39 <small>1 min ago</small></div></div></div>
+      <div class="hist"><div class="k"><span>Last 20 checks</span><span>12:04 → 13:39</span></div><div class="strip"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="s"></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="s"></i><i class="s"></i><i></i><i class="s"></i><i class="s"></i></div></div>
+      <div class="checks"><div class="r"><span class="tm">13:39</span><span class="res t-slow">▲&#xFE0E; Slow</span><span class="ms">1.9 s</span></div><div class="r"><span class="tm">13:34</span><span class="res t-slow">▲&#xFE0E; Slow</span><span class="ms">2.4 s</span></div><div class="r"><span class="tm">13:29</span><span class="res t-ok">✓&#xFE0E; Passed</span><span class="ms">310 ms</span></div><div class="r"><span class="tm">13:24</span><span class="res t-slow">▲&#xFE0E; Slow</span><span class="ms">1.2 s</span></div><div class="r"><span class="tm">13:19</span><span class="res t-slow">▲&#xFE0E; Slow</span><span class="ms">1.6 s</span></div><div class="fade"></div></div>
+      <div class="p-foot"><span class="btn pri">Open app ↗</span></div><div class="updated">Updated 13:40</div>
+    </div>
+    <figcaption><b>Slow.</b> "—" where Gatus has no 30-day number yet.</figcaption>
+  </figure>
+  <figure class="fig">
+    <div class="panel">
+      <div class="p-head"><div class="ico" style="background:#3b82f6">So</div><div class="p-title">Sonarr</div><span class="close">✕&#xFE0E;</span></div>
+      <div class="p-status"><div class="word t-down">✕&#xFE0E; Down</div><div class="detail">Down for 30 minutes</div></div>
+      <div class="stats"><div class="stat"><div class="k">24 hours</div><div class="v">97.2%</div></div><div class="stat"><div class="k">7 days</div><div class="v">99.1%</div></div><div class="stat"><div class="k">30 days</div><div class="v">99.6%</div></div></div>
+      <div class="meta"><div><div class="k">Response time</div><div class="v">—</div></div><div><div class="k">Last check</div><div class="v">13:39 <small>16 min ago</small></div></div></div>
+      <div class="hist"><div class="k"><span>Last 20 checks</span><span>12:04 → 13:39</span></div><div class="strip"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i></div></div>
+      <div class="checks"><div class="r"><span class="tm">13:39</span><span class="res t-down">✕&#xFE0E; Failed</span><span class="ms">—</span></div><div class="r"><span class="tm">13:34</span><span class="res t-down">✕&#xFE0E; Failed</span><span class="ms">—</span></div><div class="r"><span class="tm">13:29</span><span class="res t-down">✕&#xFE0E; Failed</span><span class="ms">—</span></div><div class="r"><span class="tm">13:24</span><span class="res t-down">✕&#xFE0E; Failed</span><span class="ms">—</span></div><div class="r"><span class="tm">13:19</span><span class="res t-down">✕&#xFE0E; Failed</span><span class="ms">—</span></div><div class="fade"></div></div>
+      <div class="p-foot"><span class="btn pri">Open app ↗</span></div><div class="updated">◷ Status may be out of date (last updated 16 min ago)</div>
+    </div>
+    <figcaption><b>Down, and status is stale.</b> The last line warns, in the same one line, so nothing shifts.</figcaption>
+  </figure>
+  <figure class="fig">
+    <div class="panel">
+      <div class="p-head"><div class="ico" style="background:#64748b">Gr</div><div class="p-title">Grafana</div><span class="close">✕&#xFE0E;</span></div>
+      <div class="p-status"><div class="word t-unk">?&#xFE0E; Not monitored</div></div>
+      <div class="empty"><p>homepad doesn't check this app, so there's no history.</p><p class="hint">An admin can turn on checks for it.</p></div>
+      <div class="p-foot"><span class="btn pri">Open app ↗</span></div>
+    </div>
+    <figcaption><b>Not monitored, as a member.</b></figcaption>
+  </figure>
+  <figure class="fig">
+    <div class="panel">
+      <div class="p-head"><div class="ico" style="background:#0f766e">Nc</div><div class="p-title">Nextcloud</div><span class="close">✕&#xFE0E;</span></div>
+      <div class="p-status"><div class="word t-unk">?&#xFE0E; Unknown</div></div>
+      <div class="empty"><p>homepad has no result for this app yet.</p><p class="hint">That's normal for a few minutes after a check is added. If it lasts, Gatus may not know this app's key.</p></div>
+      <div class="p-foot"><span class="btn pri">Open app ↗</span></div>
+    </div>
+    <figcaption><b>Unknown.</b></figcaption>
+  </figure>
+</div>
+
+<!-- ─────────────────────────────────────────────────────────────────── -->
+<h2>6. The options that weren't chosen</h2>
+<p class="cap">For the record: how the other options would have looked. None of these will be built.</p>
+<div class="pair">
+  <figure class="fig light">
+    <div class="surface"><div class="panel">
+      <div class="p-head"><div class="ico" style="background:#3b82f6">So</div><div class="p-title">Sonarr</div><span class="close">✕&#xFE0E;</span></div>
+      <div class="p-status"><div class="word t-down">✕&#xFE0E; Down</div><div class="detail">Down for 30 minutes</div></div>
+      <div class="hist"><div class="k"><span>Last 20 checks</span><span>12:04 → 13:39</span></div><div class="strip"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i></div></div>
+      <div class="p-foot"><span class="btn pri">Open app ↗</span><span class="btn out">Open in Gatus ↗</span></div>
+    </div></div>
+    <figcaption><b>Decision 3, option B.</b> "Open in Gatus" beside "Open app", for adults, only when an admin has set a status page address.</figcaption>
+  </figure>
+  <figure class="fig light">
+    <div class="surface"><div class="panel" style="width:300px">
+      <div class="p-head"><div class="ico" style="background:#3b82f6">So</div><div class="p-title">Sonarr</div><span class="close">✕&#xFE0E;</span></div>
+      <div class="p-status" style="min-height:72px"><div class="word t-down" style="font-size:17px">✕&#xFE0E; Not working right now</div><div class="detail">Try again later.</div></div>
+      <div class="p-foot"><span class="btn pri">Open app ↗</span></div>
+    </div></div>
+    <figcaption><b>Decision 2, option B.</b> A kid's version: words only, no numbers. Caleb chose no panel for kids.</figcaption>
+  </figure>
+  <figure class="fig light">
+    <div class="surface" style="width:380px">
+      <div class="grid large" style="grid-template-columns:repeat(2,150px)">
+        <div class="tile" data-tier="down"><span class="st t-down">✕&#xFE0E;</span><span style="position:absolute;left:8px;bottom:8px;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;color:var(--muted-foreground);font-size:15px">◷</span><div class="ico" style="background:#3b82f6">So</div><div class="name">Sonarr</div><div class="wins">24h 97.2%</div><div class="strip" style="width:70%;margin-left:auto"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="f"></i><i class="f"></i></div></div>
+        <div class="tile"><span class="st t-ok">✓&#xFE0E;</span><span style="position:absolute;left:8px;bottom:8px;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;color:var(--muted-foreground);font-size:15px">◷</span><div class="ico" style="background:#e5a00d">Pl</div><div class="name">Plex</div><div class="wins">24h 100%</div><div class="strip" style="width:70%;margin-left:auto"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+      </div>
+    </div>
+    <figcaption><b>Decision 1, option B.</b> A small clock button on every tile opens the panel. Easier to spot, but it adds a mark to every tile and pushes the strip aside.</figcaption>
+  </figure>
+</div>
+
+<!-- ─────────────────────────────────────────────────────────────────── -->
+<h2>7. What stays the same</h2>
+<div class="pair">
+  <figure class="fig light">
+    <div class="surface" style="width:380px">
+      <div class="grid large" style="grid-template-columns:repeat(2,150px)">
+        <div class="tile" data-tier="down" style="position:relative"><span class="st t-down">✕&#xFE0E;</span><div class="ico" style="background:#3b82f6">So</div><div class="name">Sonarr</div></div>
+        <div class="tile" data-tier="down" style="position:relative"><span class="st t-down is-open">✕&#xFE0E;</span><div class="ico" style="background:#3b82f6">So</div><div class="name">Sonarr</div></div>
+      </div>
+      <p class="measure" style="margin:10px 0 0">tile 150 × 120 → 150 × 120 · status 11 × 16 → 11 × 16</p>
+    </div>
+    <figcaption><b>Nothing moves.</b> Left: at rest. Right: open. Only the fill and the ring change. A test measures every tile and button before and after.</figcaption>
+  </figure>
+  <figure class="fig light">
+    <div class="surface" style="width:380px">
+      <div class="grid large" style="grid-template-columns:repeat(2,150px)">
+        <div class="tile" data-tier="down"><span class="st t-down">✕&#xFE0E;</span><div class="ico" style="background:#f97316">Mi</div><div class="name">Minecraft</div></div>
+        <div class="tile"><span class="st t-ok">✓&#xFE0E;</span><div class="ico" style="background:#22c55e">Ab</div><div class="name">ABCmouse</div></div>
+      </div>
+    </div>
+    <figcaption><b>Kids' board.</b> No change. Tapping anywhere on a tile, including the ✕, opens the app.</figcaption>
+  </figure>
+</div>
+
+<hr>
+<p class="cap" style="margin-top:16px">Spec: <code>specs/SPEC-tile-status-history.md</code> · UX: <code>specs/ux/tile-status-history-ux.md</code> · Approved, 2026-12-05.</p>
+</div>
+</body>
+</html>

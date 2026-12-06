@@ -1,0 +1,750 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smarter search mock</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ── Page chrome (not the app) ─────────────────────────────── */
+:root {
+  --page-bg: #f4f4f5;
+  --page-fg: #1f1f22;
+  --page-muted: #5b5b63;
+  --page-card: #ffffff;
+  --page-border: #dcdce0;
+  --page-accent: oklch(0.509 0.172 267.2);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --page-bg: #0d0d0f;
+    --page-fg: #ececef;
+    --page-muted: #a4a4ad;
+    --page-card: #18181b;
+    --page-border: #2e2e33;
+    --page-accent: oklch(0.776 0.114 273);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --page-bg: #0d0d0f;
+  --page-fg: #ececef;
+  --page-muted: #a4a4ad;
+  --page-card: #18181b;
+  --page-border: #2e2e33;
+  --page-accent: oklch(0.776 0.114 273);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--page-bg);
+  color: var(--page-fg);
+  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+.page { max-width: 1520px; margin: 0 auto; padding: 32px 16px 80px; }
+h1 { font-size: 28px; line-height: 1.2; margin: 0 0 8px; letter-spacing: -0.01em; }
+h2 { font-size: 20px; line-height: 1.3; margin: 48px 0 6px; letter-spacing: -0.005em; }
+h3 { font-size: 15px; margin: 0 0 6px; }
+p { margin: 0 0 10px; max-width: 72ch; }
+.lead { color: var(--page-muted); font-size: 16px; }
+.cap { color: var(--page-muted); font-size: 14px; max-width: 72ch; margin: 0 0 14px; }
+.tag { display: inline-block; font-size: 12px; font-weight: 600; color: var(--page-muted); text-transform: uppercase; letter-spacing: 0.04em; margin: 0 0 6px; }
+.box { background: var(--page-card); border: 1px solid var(--page-border); border-radius: 14px; padding: 18px 20px; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-top: 16px; }
+.decisions { margin: 0; padding-left: 20px; }
+.decisions li { margin: 0 0 8px; max-width: 80ch; }
+.decisions b { font-weight: 600; }
+.rec { color: var(--page-accent); font-weight: 600; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 4px 0 0; padding: 0; list-style: none; }
+.scroller { overflow-x: auto; overflow-y: hidden; padding: 4px 2px 14px; margin: 0 -2px; -webkit-overflow-scrolling: touch; }
+.row-of { display: flex; gap: 20px; align-items: flex-start; width: max-content; }
+.fig { margin: 0; }
+.fig figcaption { font-size: 13px; color: var(--page-muted); margin: 8px 2px 0; max-width: 640px; }
+.fig figcaption b { color: var(--page-fg); font-weight: 600; }
+.say { display: block; margin-top: 4px; font-style: italic; }
+hr.sep { border: 0; border-top: 1px solid var(--page-border); margin: 40px 0 0; }
+
+/* ── The app's v2 tokens, per frame (values from src/index.css) ── */
+.light {
+  --background: oklch(0.982 0 0);
+  --card: oklch(1 0 0);
+  --popover: oklch(1 0 0);
+  --muted: oklch(0.955 0 0);
+  --accent: oklch(0.931 0 0);
+  --border: oklch(0.885 0 0);
+  --foreground: oklch(0.244 0 0);
+  --popover-foreground: oklch(0.244 0 0);
+  --accent-foreground: oklch(0.244 0 0);
+  --muted-foreground: oklch(0.503 0 0);
+  --input: oklch(0.61 0 0);
+  --primary: oklch(0.544 0.191 267);
+  --primary-foreground: oklch(1 0 0);
+  --link: oklch(0.509 0.172 267.2);
+  --glass-bg: oklch(1 0 0 / 0.72);
+  --glass-border: oklch(1 0 0 / 0.55);
+  --success-text: oklch(0.322 0.048 164.5);
+  --warning-text: oklch(0.352 0.049 54.2);
+  --warning-border: oklch(0.827 0.122 86.7);
+  --danger-text: oklch(0.557 0.197 25.2);
+  --danger-subtle: oklch(0.955 0.021 13.9);
+  --danger-subtle-foreground: oklch(0.339 0.109 16.6);
+  --danger-border: oklch(0.807 0.089 18.3);
+  --kbd-bg: oklch(0.955 0 0);
+  --elevation-sm: 0 1px 2px oklch(0 0 0 / 0.06), 0 1px 1px oklch(0 0 0 / 0.04);
+  --elevation-lg: 0 16px 48px oklch(0 0 0 / 0.16), 0 2px 6px oklch(0 0 0 / 0.08);
+  color-scheme: light;
+}
+.dark {
+  --background: oklch(0.178 0 0);
+  --card: oklch(0.213 0 0);
+  --popover: oklch(0.252 0 0);
+  --muted: oklch(0.252 0 0);
+  --accent: oklch(0.285 0 0);
+  --border: oklch(0.348 0 0);
+  --foreground: oklch(0.949 0 0);
+  --popover-foreground: oklch(0.949 0 0);
+  --accent-foreground: oklch(0.949 0 0);
+  --muted-foreground: oklch(0.77 0 0);
+  --input: oklch(0.538 0 0);
+  --primary: oklch(0.544 0.191 267);
+  --primary-foreground: oklch(1 0 0);
+  --link: oklch(0.776 0.114 273);
+  --glass-bg: oklch(0.213 0 0 / 0.66);
+  --glass-border: oklch(1 0 0 / 0.12);
+  --success-text: oklch(0.779 0.165 157.3);
+  --warning-text: oklch(0.862 0.173 89);
+  --warning-border: oklch(0.454 0.082 75);
+  --danger-text: oklch(0.78 0.128 22.1);
+  --danger-subtle: oklch(0.251 0.065 12.7);
+  --danger-subtle-foreground: oklch(0.902 0.053 6.5);
+  --danger-border: oklch(0.45 0.121 18.8);
+  --kbd-bg: oklch(0.285 0 0);
+  --elevation-sm: 0 1px 2px oklch(0 0 0 / 0.06), 0 1px 1px oklch(0 0 0 / 0.04);
+  --elevation-lg: 0 16px 48px oklch(0 0 0 / 0.16), 0 2px 6px oklch(0 0 0 / 0.08);
+  color-scheme: dark;
+}
+
+/* ── Device frame + faint dashboard behind the veil ─────────── */
+.frame {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  border: 1px solid var(--page-border);
+  background: var(--background);
+  color: var(--foreground);
+  font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.frame .label {
+  position: absolute; z-index: 5; right: 10px; bottom: 8px;
+  font-size: 11px; font-weight: 600; color: var(--muted-foreground);
+  background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 1px 6px;
+}
+.w1440 { width: 1440px; height: 640px; }
+.w820 { width: 820px; height: 640px; }
+.w390 { width: 390px; height: 700px; }
+.w680 { width: 680px; height: 600px; }
+
+.dash { position: absolute; inset: 0; padding: 16px; }
+.topbar {
+  display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 12px 0 18px;
+  border-radius: 18px; background: var(--glass-bg); border: 1px solid var(--border); box-shadow: var(--elevation-sm);
+}
+.wordmark { font-weight: 700; font-size: 17px; letter-spacing: -0.02em; color: var(--foreground); }
+.searchbtn {
+  margin: 0 auto; display: flex; align-items: center; gap: 8px; height: 36px; width: 300px; max-width: 46%;
+  border: 1px solid var(--input); border-radius: 10px; padding: 0 10px; color: var(--muted-foreground); font-size: 13px;
+}
+.searchbtn .k { margin-left: auto; font-size: 11px; border: 1px solid var(--border); border-radius: 5px; padding: 0 5px; background: var(--kbd-bg); }
+.iconbtn { width: 36px; height: 36px; border-radius: 999px; background: var(--muted); }
+.avatar { width: 36px; height: 36px; border-radius: 999px; background: var(--primary); }
+.widgets { display: flex; gap: 12px; margin: 14px 0; }
+.wcard { flex: 1; height: 92px; border-radius: 18px; background: var(--card); border: 1px solid var(--border); }
+.wcard.s { flex: 0 0 220px; }
+.gh { font-weight: 600; font-size: 14px; margin: 6px 4px 8px; display: flex; gap: 10px; align-items: center; }
+.gh .m { color: var(--muted-foreground); font-weight: 500; font-size: 12px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, 150px); gap: 10px; margin-bottom: 14px; }
+.tile { height: 96px; border-radius: 18px; background: var(--background); border: 1px solid var(--border); box-shadow: var(--elevation-sm); }
+.tile.down { background: var(--danger-subtle); border-color: var(--danger-border); }
+.tile.slow { border-color: var(--warning-border); }
+.w390 .widgets .wcard.s { display: none; }
+.w390 .tiles { grid-template-columns: 1fr 1fr; }
+.w390 .searchbtn { width: 40px; padding: 0; justify-content: center; }
+.w390 .searchbtn span, .w390 .searchbtn .k { display: none; }
+
+.veil {
+  position: absolute; inset: 0; z-index: 2;
+  background: color-mix(in oklch, var(--background) 80%, transparent);
+  display: flex; justify-content: center; align-items: flex-start;
+  padding: 76px 16px 16px;
+}
+.w390 .veil { padding-top: 84px; }
+
+/* ── The palette panel ──────────────────────────────────────── */
+.panel {
+  display: flex; flex-direction: column;
+  width: 640px; max-width: 100%;
+  height: 520px;               /* min(60vh, 520px), fixed while open (D-6) */
+  background: var(--popover); color: var(--popover-foreground);
+  border: 1px solid var(--border); border-radius: 24px;
+  box-shadow: var(--elevation-lg);
+  overflow: hidden;
+}
+.w390 .panel { height: 506px; }   /* 60vh of an 844px phone */
+.inrow { display: flex; align-items: center; gap: 10px; padding: 8px 16px; border-bottom: 1px solid var(--border); min-height: 57px; }
+.inrow .glass { width: 18px; height: 18px; flex: none; color: var(--muted-foreground); }
+.input { flex: 1; min-width: 0; height: 40px; display: flex; align-items: center; font-size: 16px; white-space: nowrap; overflow: hidden; }
+.input .ph { color: var(--muted-foreground); }
+.caret { display: inline-block; width: 2px; height: 20px; background: var(--primary); margin-left: 1px; vertical-align: middle; }
+.clear { flex: none; width: 32px; height: 32px; border-radius: 999px; display: grid; place-items: center; color: var(--muted-foreground); font-size: 15px; }
+.clear.off { visibility: hidden; }
+.hint {
+  height: 32px; flex: none; display: flex; align-items: center; padding: 0 16px;
+  font-size: 12.5px; color: var(--muted-foreground); border-bottom: 1px solid var(--border);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.hint span { overflow: hidden; text-overflow: ellipsis; }
+.hint b { color: var(--foreground); font-weight: 600; }
+.hint code, .nores code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12px; color: var(--foreground); }
+.results { flex: 1; min-height: 0; overflow: hidden; padding: 6px; position: relative; }
+.results.scrolled::after {
+  content: ""; position: absolute; right: 3px; top: 40%; width: 4px; height: 70px; border-radius: 4px; background: var(--border);
+}
+.sec { padding: 10px 10px 4px; font-size: 12px; font-weight: 500; color: var(--muted-foreground); }
+.row {
+  display: flex; align-items: center; gap: 12px; min-height: 44px;
+  padding: 6px 10px; border-radius: 10px; font-size: 14px; color: var(--popover-foreground);
+}
+.row.sel { background: var(--accent); color: var(--accent-foreground); }
+.ico {
+  width: 28px; height: 28px; flex: none; border-radius: 8px; display: grid; place-items: center;
+  color: #fff; font-size: 11px; font-weight: 700; letter-spacing: -0.02em;
+}
+.ico.act, .ico.grp { background: var(--muted); color: var(--muted-foreground); font-size: 14px; font-weight: 600; }
+.nm { flex: 1; min-width: 0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nm .q { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-weight: 500; font-size: 13px; }
+.sub { flex: none; font-size: 12px; color: var(--muted-foreground); white-space: nowrap; }
+.st { flex: none; width: 118px; text-align: right; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.st.none { visibility: hidden; }
+.st .d { font-weight: 400; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 11px; }
+.s-ok { color: var(--success-text); }
+.s-slow { color: var(--warning-text); }
+.s-down { color: var(--danger-text); }
+.s-unk { color: var(--muted-foreground); }
+.row.sel .sub, .row.sel .st { color: var(--accent-foreground); }
+.ent { flex: none; width: 24px; height: 20px; display: flex; justify-content: flex-end; }
+.kbd {
+  display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px;
+  font-size: 11px; font-family: ui-monospace, "SF Mono", Menlo, monospace; color: var(--muted-foreground);
+  background: var(--kbd-bg); border: 1px solid var(--border); border-radius: 5px;
+}
+.w390 .row { gap: 10px; }
+.w390 .st { width: 92px; }
+.w390 .sub.grp-name { display: none; }
+.foot {
+  flex: none; height: 37px; display: flex; align-items: center; justify-content: center; gap: 16px;
+  border-top: 1px solid var(--border); font-size: 12px; color: var(--muted-foreground);
+}
+.foot span { display: inline-flex; align-items: center; gap: 6px; }
+.w390 .foot { display: none; }   /* hidden on phones and touch (#127, R10) */
+.nores { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; gap: 4px; }
+.nores .t { font-size: 14px; font-weight: 600; color: var(--popover-foreground); }
+.nores .d { font-size: 12.5px; color: var(--muted-foreground); max-width: 34ch; }
+
+/* app icon colours */
+.c-son { background: oklch(0.55 0.13 230); }
+.c-rad { background: oklch(0.6 0.15 60); }
+.c-plx { background: oklch(0.55 0.12 80); }
+.c-imm { background: oklch(0.55 0.16 300); }
+.c-jel { background: oklch(0.52 0.17 285); }
+.c-ha  { background: oklch(0.58 0.13 220); }
+.c-pih { background: oklch(0.5 0.15 15); }
+.c-prx { background: oklch(0.6 0.16 45); }
+.c-nxt { background: oklch(0.55 0.12 250); }
+.c-drk { background: oklch(0.4 0.03 260); }
+.c-vw  { background: oklch(0.5 0.14 260); }
+.c-gra { background: oklch(0.62 0.17 50); }
+
+/* "Nothing moves" measuring strip */
+.measure { position: relative; padding: 0 0 28px 0; }
+.measure .dim {
+  position: absolute; left: 0; right: 0; bottom: 4px; display: flex; align-items: center; gap: 6px;
+  font-size: 12px; color: var(--page-muted); justify-content: center;
+}
+.measure .dim::before, .measure .dim::after { content: ""; flex: 1; border-top: 1px dashed var(--page-muted); }
+.measure .vdim {
+  position: absolute; top: 0; bottom: 28px; right: -64px; width: 56px; display: flex; align-items: center;
+  font-size: 12px; color: var(--page-muted); border-left: 1px dashed var(--page-muted); padding-left: 6px;
+}
+.outline-hint { outline: 2px dashed var(--page-accent); outline-offset: -2px; }
+.panel.small { width: 560px; }
+</style>
+</head>
+<body>
+<main class="page">
+
+<header>
+  <p class="tag">homepad · M14 · approved 2026-12-05 · #721</p>
+  <h1>Smarter search (Ctrl-K)</h1>
+  <p class="lead">Ctrl-K (⌘K on a Mac) still finds apps first. It can now also run actions like “Theme: Dark”, jump to a group, and narrow the list with words like <code>status:down</code>. These pictures show the real colours of homepad 18.15 in light and dark, on a phone (390), an iPad (820) and a desktop (1440).</p>
+
+  <div class="grid2">
+    <section class="box">
+      <h3>Caleb’s decisions (2026-12-05)</h3>
+      <ol class="decisions">
+        <li><b>Recent?</b> <span class="rec">No Recent at all.</span> Recently opened was removed on 11-30 and stays gone.</li>
+        <li><b>What shows in an empty box?</b> <span class="rec">Today’s list: your favourites, then apps by group.</span> Actions show once you type, or type <code>&gt;</code>.</li>
+        <li><b>Picking a group?</b> <span class="rec">Jump to it</span> and focus its heading. Nothing is hidden or saved.</li>
+      </ol>
+      <p class="cap" style="margin-top:8px">Approved with these answers. The pictures below show them.</p>
+    </section>
+    <section class="box">
+      <h3>Status words (same as the tiles)</h3>
+      <ul class="legend light" style="background:var(--popover);border:1px solid var(--border);border-radius:10px;padding:10px 12px;">
+        <li class="s-ok"><b>✓︎ Online</b></li>
+        <li class="s-slow"><b>▲︎ Slow</b></li>
+        <li class="s-down"><b>✕︎ Down</b></li>
+        <li class="s-unk"><b>?︎ Not monitored</b></li>
+        <li class="s-unk"><b>?︎ Unknown</b></li>
+      </ul>
+      <p class="cap" style="margin-top:10px">Status is a symbol and a word, never only a colour. The old coloured dot in each search row is gone.</p>
+      <h3 style="margin-top:12px">Rules these pictures follow</h3>
+      <p class="cap">One shape per control: no little pills inside a row or the search box. The selected row changes colour as a whole. The panel keeps one size while you type, and the tip line under the box is always there, so nothing jumps.</p>
+    </section>
+  </div>
+</header>
+
+<!-- ───────────────────────── 1. Empty box ───────────────────────── -->
+<h2>1. You press Ctrl-K: an empty box</h2>
+<p class="cap">The same list as today: your favourites, then every app under its group. Nothing you picked before is remembered. The tip line tells you about <code>&gt;</code> and filters.</p>
+
+<div class="scroller"><div class="row-of">
+<figure class="fig">
+  <div class="frame light w1440">
+    <div class="dash" aria-hidden="true">
+      <div class="topbar"><span class="wordmark">homepad</span><div class="searchbtn"><span>Search…</span><span class="k">Ctrl K</span></div><div class="iconbtn"></div><div class="iconbtn"></div><div class="avatar"></div></div>
+      <div class="widgets"><div class="wcard s"></div><div class="wcard s"></div><div class="wcard"></div></div>
+      <div class="gh">Favorites</div><div class="tiles"><div class="tile"></div><div class="tile"></div><div class="tile slow"></div></div>
+      <div class="gh">Media</div><div class="tiles"><div class="tile down"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div></div>
+    </div>
+    <div class="veil">
+      <div class="panel">
+        <div class="inrow"><svg class="glass" viewBox="0 0 20 20"><path fill="currentColor" d="M9 3a6 6 0 104.47 10.03l3.25 3.24a1 1 0 001.41-1.41l-3.24-3.25A6 6 0 009 3zm0 2a4 4 0 110 8 4 4 0 010-8z"/></svg><div class="input"><span class="caret"></span><span class="ph">Search apps, groups and actions</span></div><div class="clear off">✕</div></div>
+        <div class="hint"><span>Tip: <code>&gt;</code> for actions · <code>status:down</code> · <code>group:media</code> · <code>is:favorite</code></span></div>
+        <div class="results">
+          <div class="sec">Favorites</div>
+          <div class="row sel"><span class="ico c-plx">Pl</span><span class="nm">Plex</span><span class="sub grp-name">Media</span><span class="st s-ok">✓︎ Online</span><span class="ent"><span class="kbd">⏎</span></span></div>
+          <div class="row"><span class="ico c-ha">HA</span><span class="nm">Home Assistant</span><span class="sub grp-name">Home</span><span class="st s-ok">✓︎ Online</span><span class="ent"></span></div>
+          <div class="row"><span class="ico c-imm">Im</span><span class="nm">Immich</span><span class="sub grp-name">Media</span><span class="st s-slow">▲︎ Slow <span class="d">· 1.9 s</span></span><span class="ent"></span></div>
+          <div class="sec">Media</div>
+          <div class="row"><span class="ico c-son">So</span><span class="nm">Sonarr</span><span class="sub grp-name">Media</span><span class="st s-down">✕︎ Down <span class="d">· 6m</span></span><span class="ent"></span></div>
+          <div class="row"><span class="ico c-jel">Je</span><span class="nm">Jellyfin</span><span class="sub grp-name">Media</span><span class="st s-ok">✓︎ Online</span><span class="ent"></span></div>
+          <div class="row"><span class="ico c-rad">Ra</span><span class="nm">Radarr</span><span class="sub grp-name">Media</span><span class="st s-ok">✓︎ Online</span><span class="ent"></span></div>
+        </div>
+        <div class="foot"><span><span class="kbd">↑</span><span class="kbd">↓</span> to move</span><span><span class="kbd">⏎</span> to open</span><span><span class="kbd">&gt;</span> actions</span><span><span class="kbd">Esc</span> to close</span></div>
+      </div>
+    </div>
+    <span class="label">Desktop 1440 · light</span>
+  </div>
+  <figcaption><b>Light.</b> The first favourite is selected, so Enter opens Plex.</figcaption>
+</figure>
+</div></div>
+
+<div class="scroller"><div class="row-of">
+<figure class="fig">
+  <div class="frame dark w1440">
+    <div class="dash" aria-hidden="true">
+      <div class="topbar"><span class="wordmark">homepad</span><div class="searchbtn"><span>Search…</span><span class="k">Ctrl K</span></div><div class="iconbtn"></div><div class="iconbtn"></div><div class="avatar"></div></div>
+      <div class="widgets"><div class="wcard s"></div><div class="wcard s"></div><div class="wcard"></div></div>
+      <div class="gh">Favorites</div><div class="tiles"><div class="tile"></div><div class="tile"></div><div class="tile slow"></div></div>
+      <div class="gh">Media</div><div class="tiles"><div class="tile down"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div></div>
+    </div>
+    <div class="veil">
+      <div class="panel">
+        <div class="inrow"><svg class="glass" viewBox="0 0 20 20"><path fill="currentColor" d="M9 3a6 6 0 104.47 10.03l3.25 3.24a1 1 0 001.41-1.41l-3.24-3.25A6 6 0 009 3zm0 2a4 4 0 110 8 4 4 0 010-8z"/></svg><div class="input"><span class="caret"></span><span class="ph">Search apps, groups and actions</span></div><div class="clear off">✕</div></div>
+        <div class="hint"><span>Tip: <code>&gt;</code> for actions · <code>status:down</code> · <code>group:media</code> · <code>is:favorite</code></span></div>
+        <div class="results">
+          <div class="sec">Favorites</div>
+          <div class="row sel"><span class="ico c-plx">Pl</span><span class="nm">Plex</span><span class="sub grp-name">Media</span><span class="st s-ok">✓︎ Online</span><span class="ent"><span class="kbd">⏎</span></span></div>
+          <div class="row"><span class="ico c-ha">HA</span><span class="nm">Home Assistant</span><span class="sub grp-name">Home</span><span class="st s-ok">✓︎ Online</span><span class="ent"></span></div>
+          <div class="row"><span class="ico c-imm">Im</span><span class="nm">Immich</span><span class="sub grp-name">Media</span><span class="st s-slow">▲︎ Slow <span class="d">· 1.9 s</span></span><span class="ent"></span></div>
+          <div class="sec">Media</div>
+          <div class="row"><span class="ico c-son">So</span><span class="nm">Sonarr</span><span class="sub grp-name">Media</span><span class="st s-down">✕︎ Down <span class="d">· 6m</span></span><span class="ent"></span></div>
+          <div class="row"><span class="ico c-jel">Je</span><span class="nm">Jellyfin</span><span class="sub grp-name">Media</span><span class="st s-ok">✓︎ Online</span><span class="ent"></span></div>
+          <div class="row"><span class="ico c-rad">Ra</span><span class="nm">Radarr</span><span class="sub grp-name">Media</span><span class="st s-ok">✓︎ Online</span><span class="ent"></span></div>
+        </div>
+        <div class="foot"><span><span class="kbd">↑</span><span class="kbd">↓</span> to move</span><span><span class="kbd">⏎</span> to open</span><span><span class="kbd">&gt;</span> actions</span><span><span class="kbd">Esc</span> to close</span></div>
+      </div>
+    </div>
+    <span class="label">Desktop 1440 · dark</span>
+  </div>
+  <figcaption><b>Dark.</b> Same list. Status words keep their colour; the selected row is one gray fill, edge to edge.</figcaption>
+</figure>
+</div></div>
+
+<!-- ───────────────────────── 2. Typing "dark" ───────────────────────── -->
+<h2>2. You type “dark”: apps first, then actions</h2>
+<p class="cap">Apps always come first, so Enter still opens the best app match. Below them are the actions that match. The theme you already use says “Current”. With web search on, the last row searches the web.</p>
+
+<div class="scroller"><div class="row-of">
+<figure class="fig">
+  <div class="frame light w820">
+    <div class="dash" aria-hidden="true">
+      <div class="topbar"><span class="wordmark">homepad</span><div class="searchbtn"><span>Search…</span><span class="k">Ctrl K</span></div><div class="iconbtn"></div><div class="avatar"></div></div>
+      <div class="widgets"><div class="wcard"></div></div>
+      <div class="gh">Tools</div><div class="tiles"><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div></div>
+    </div>
+    <div class="veil">
+      <div class="panel">
+        <div class="inrow"><svg class="glass" viewBox="0 0 20 20"><path fill="currentColor" d="M9 3a6 6 0 104.47 10.03l3.25 3.24a1 1 0 001.41-1.41l-3.24-3.25A6 6 0 009 3zm0 2a4 4 0 110 8 4 4 0 010-8z"/></svg><div class="input">dark<span class="caret"></span></div><div class="clear">✕</div></div>
+        <div class="hint"><span>Tip: <code>&gt;</code> for actions · <code>status:down</code> · <code>group:media</code> · <code>is:favorite</code></span></div>
+        <div class="results">
+          <div class="sec">Apps</div>
+          <div class="row sel"><span class="ico c-drk">Dt</span><span class="nm">Darktable</span><span class="sub grp-name">Tools</span><span class="st s-ok">✓︎ Online <span class="d">· 88 ms</span></span><span class="ent"><span class="kbd">⏎</span></span></div>
+          <div class="sec">Actions</div>
+          <div class="row"><span class="ico act">◐</span><span class="nm">Theme: Dark</span><span class="st none">—</span><span class="ent"></span></div>
+          <div class="row"><span class="ico act">◐</span><span class="nm">Theme: Light</span><span class="sub">Current</span><span class="ent"></span></div>
+          <div class="row"><span class="ico act">◐</span><span class="nm">Theme: System</span><span class="st none">—</span><span class="ent"></span></div>
+          <div class="row"><span class="ico act">⌕</span><span class="nm">Search the web for “dark”</span><span class="sub">DuckDuckGo ↗</span><span class="ent"></span></div>
+        </div>
+        <div class="foot"><span><span class="kbd">↑</span><span class="kbd">↓</span> to move</span><span><span class="kbd">⏎</span> to open</span><span><span class="kbd">&gt;</span> actions</span><span><span class="kbd">Esc</span> to close</span></div>
+      </div>
+    </div>
+    <span class="label">iPad 820 · light</span>
+  </div>
+  <figcaption><b>Light, theme is Light.</b> A screen reader hears: <span class="say">“5 results: 1 app, 3 actions and a web search.”</span></figcaption>
+</figure>
+
+<figure class="fig">
+  <div class="frame dark w820">
+    <div class="dash" aria-hidden="true">
+      <div class="topbar"><span class="wordmark">homepad</span><div class="searchbtn"><span>Search…</span><span class="k">Ctrl K</span></div><div class="iconbtn"></div><div class="avatar"></div></div>
+      <div class="widgets"><div class="wcard"></div></div>
+      <div class="gh">Tools</div><div class="tiles"><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div></div>
+    </div>
+    <div class="veil">
+      <div class="panel">
+        <div class="inrow"><svg class="glass" viewBox="0 0 20 20"><path fill="currentColor" d="M9 3a6 6 0 104.47 10.03l3.25 3.24a1 1 0 001.41-1.41l-3.24-3.25A6 6 0 009 3zm0 2a4 4 0 110 8 4 4 0 010-8z"/></svg><div class="input">dark<span class="caret"></span></div><div class="clear">✕</div></div>
+        <div class="hint"><span>Tip: <code>&gt;</code> for actions · <code>status:down</code> · <code>group:media</code> · <code>is:favorite</code></span></div>
+        <div class="results">
+          <div class="sec">Apps</div>
+          <div class="row"><span class="ico c-drk">Dt</span><span class="nm">Darktable</span><span class="sub grp-name">Tools</span><span class="st s-ok">✓︎ Online <span class="d">· 88 ms</span></span><span class="ent"></span></div>
+          <div class="sec">Actions</div>
+          <div class="row"><span class="ico act">◐</span><span class="nm">Theme: Dark</span><span class="sub">Current</span><span class="ent"></span></div>
+          <div class="row sel"><span class="ico act">◐</span><span class="nm">Theme: Light</span><span class="st none">—</span><span class="ent"><span class="kbd">⏎</span></span></div>
+          <div class="row"><span class="ico act">◐</span><span class="nm">Theme: System</span><span class="st none">—</span><span class="ent"></span></div>
+          <div class="row"><span class="ico act">⌕</span><span class="nm">Search the web for “dark”</span><span class="sub">DuckDuckGo ↗</span><span class="ent"></span></div>
+        </div>
+        <div class="foot"><span><span class="kbd">↑</span><span class="kbd">↓</span> to move</span><span><span class="kbd">⏎</span> to open</span><span><span class="kbd">&gt;</span> actions</span><span><span class="kbd">Esc</span> to close</span></div>
+      </div>
+    </div>
+    <span class="label">iPad 820 · dark</span>
+  </div>
+  <figcaption><b>Dark, theme is Dark.</b> The arrow keys moved down to “Theme: Light”. The ⏎ hint has its own space on every row, so nothing shifts when the selection moves.</figcaption>
+</figure>
+</div></div>
+
+<!-- ───────────────────────── 3. ">" by role ───────────────────────── -->
+<h2>3. You type “&gt;”: actions only, and only yours</h2>
+<p class="cap">Typing <code>&gt;</code> first shows only actions. Each person sees only what their own menus allow. Admin actions say “Admin” and never appear for an adult who isn’t an admin, or for a kid, whatever they type.</p>
+
+<div class="scroller"><div class="row-of">
+<figure class="fig">
+  <div class="frame light w680">
+    <div class="dash" aria-hidden="true">
+      <div class="topbar"><span class="wordmark">homepad</span><div class="searchbtn"><span>Search…</span><span class="k">Ctrl K</span></div><div class="avatar"></div></div>
+    </div>
+    <div class="veil" style="padding-top:40px">
+      <div class="panel">
+        <div class="inrow"><svg class="glass" viewBox="0 0 20 20"><path fill="currentColor" d="M9 3a6 6 0 104.47 10.03l3.25 3.24a1 1 0 001.41-1.41l-3.24-3.25A6 6 0 009 3zm0 2a4 4 0 110 8 4 4 0 010-8z"/></svg><div class="input">&gt;<span class="caret"></span></div><div class="clear">✕</div></div>
+        <div class="hint"><span>Actions only. Delete <code>&gt;</code> to search apps.</span></div>
+        <div class="results scrolled">
+          <div class="row"><span class="ico act">◔</span><span class="nm">Alert history</span><span class="st none">—</span><span class="ent"></span></div>
+          <div class="row"><span class="ico act">✦</span><span class="nm">What’s new</span><span class="st none">—</span><span class="ent"></span></div>
+          <div class="row"><span class="ico act">▲︎</span><span class="nm">Show only apps that need attention</span><span class="st none">—</span><span class="ent"></span></div>
+          <div class="row sel"><span class="ico act">＋</span><span class="nm">Add apps</span><span class="sub">Admin</span><span class="ent"><span class="kbd">⏎</span></span></div>
+          <div class="row"><span class="ico act">＋</span><span class="nm">Add custom app</span><span class="sub">Admin</span><span class="ent"></span></div>
+          <div class="row"><span class="ico act">⛭</span><span class="nm">Admin settings</span><span class="sub">Admin</span><span class="ent"></span></div>
+          <div class="row"><span class="ico act">☺︎</span><span class="nm">Accounts</span><span class="sub">Admin</span><span class="ent"></span></div>
+        </div>
+        <div class="foot"><span><span class="kbd">↑</span><span class="kbd">↓</span> to move</span><span><span class="kbd">⏎</span> to run</span><span><span class="kbd">Esc</span> to close</span></div>
+      </div>
+    </div>
+    <span class="label">Admin · light</span>
+  </div>
+  <figcaption><b>Admin, scrolled to the end.</b> 15 actions in all: the member’s 11, plus four marked “Admin”.</figcaption>
+</figure>
+
+<figure class="fig">
+  <div class="frame dark w680">
+    <div class="dash" aria-hidden="true">
+      <div class="topbar"><span class="wordmark">homepad</span><div class="searchbtn"><span>Search…</span><span class="k">Ctrl K</span></div><div class="avatar"></div></div>
+    </div>
+    <div class="veil" style="padding-top:40px">
+      <div class="panel">
+        <div class="inrow"><svg class="glass" viewBox="0 0 20 20"><path fill="currentColor" d="M9 3a6 6 0 104.47 10.03l3.25 3.24a1 1 0 001.41-1.41l-3.24-3.25A6 6 0 009 3zm0 2a4 4 0 110 8 4 4 0 010-8z"/></svg><div class="input">&gt;<span class="caret"></span></div><div class="clear">✕</div></div>
+        <div class="hint"><span>Actions only. Delete <code>&gt;</code> to search apps.</span></div>
+        <div class="results scrolled">
+          <div class="row sel"><span class="ico act">◐</span><span class="nm">Theme: System</span><span class="st none">—</span><span class="ent"><span class="kbd">⏎</span></span></div>
+          <div class="row"><span class="ico act">◐</span><span class="nm">Theme: Light</span><span class="st none">—</span><span class="ent"></span></div>
+          <div class="row"><span class="ico act">◐</span><span class="nm">Theme: Dark</span><span class="sub">Current</span><span class="ent"></span></div>
+          <div class="row"><span class="ico act">⊞</span><span class="nm">Arrange apps</span><span class="st none">—</span><span class="ent"></span></div>
+          <div class="row"><span class="ico act">⌂</span><span class="nm">Go to my dashboard</span><span class="st none">—</span><span class="ent"></span></div>
+          <div class="row"><span class="ico act">⚙︎</span><span class="nm">My settings</span><span class="st none">—</span><span class="ent"></span></div>
+          <div class="row"><span class="ico act">↻</span><span class="nm">Refresh status</span><span class="st none">—</span><span class="ent"></span></div>
+          <div class="row"><span class="ico act">◔</span><span class="nm">Alert history</span><span class="st none">—</span><span class="ent"></span></div>
+        </div>
+        <div class="foot"><span><span class="kbd">↑</span><span class="kbd">↓</span> to move</span><span><span class="kbd">⏎</span> to run</span><span><span class="kbd">Esc</span> to close</span></div>
+      </div>
+    </div>
+    <span class="label">Adult (member) · dark</span>
+  </div>
+  <figcaption><b>Adult, not an admin.</b> Scroll down for What’s new, Show only apps that need attention and Log out. No “Admin” rows exist at all.</figcaption>
+</figure>
+
+<figure class="fig">
+  <div class="frame light w680">
+    <div class="dash" aria-hidden="true">
+      <div class="topbar"><span class="wordmark">homepad</span><div class="searchbtn"><span>Search…</span><span class="k">Ctrl K</span></div><div class="avatar"></div></div>
+    </div>
+    <div class="veil" style="padding-top:40px">
+      <div class="panel">
+        <div class="inrow"><svg class="glass" viewBox="0 0 20 20"><path fill="currentColor" d="M9 3a6 6 0 104.47 10.03l3.25 3.24a1 1 0 001.41-1.41l-3.24-3.25A6 6 0 009 3zm0 2a4 4 0 110 8 4 4 0 010-8z"/></svg><div class="input">&gt;<span class="caret"></span></div><div class="clear">✕</div></div>
+        <div class="hint"><span>Actions only. Delete <code>&gt;</code> to search apps.</span></div>
+        <div class="results">
+          <div class="row sel"><span class="ico act">◐</span><span class="nm">Theme: System</span><span class="sub">Current</span><span class="ent"><span class="kbd">⏎</span></span></div>
+          <div class="row"><span class="ico act">◐</span><span class="nm">Theme: Light</span><span class="st none">—</span><span class="ent"></span></div>
+          <div class="row"><span class="ico act">◐</span><span class="nm">Theme: Dark</span><span class="st none">—</span><span class="ent"></span></div>
+          <div class="row"><span class="ico act">⇥</span><span class="nm">Log out</span><span class="st none">—</span><span class="ent"></span></div>
+        </div>
+        <div class="foot"><span><span class="kbd">↑</span><span class="kbd">↓</span> to move</span><span><span class="kbd">⏎</span> to run</span><span><span class="kbd">Esc</span> to close</span></div>
+      </div>
+    </div>
+    <span class="label">Kid · light</span>
+  </div>
+  <figcaption><b>Kid.</b> Only what the kid’s own menu has: the theme and Log out. The panel is the same size; the rest stays empty.</figcaption>
+</figure>
+</div></div>
+
+<!-- ───────────────────────── 4. status:down on a phone ───────────────────────── -->
+<h2>4. On a phone: “status:down”</h2>
+<p class="cap">Type <code>status:down</code> to see every app that is down, wherever it is on the page. The tip line says what the filter means in plain words. There are no little chips inside the search box. Key hints are hidden on phones.</p>
+
+<div class="scroller"><div class="row-of">
+<figure class="fig">
+  <div class="frame light w390">
+    <div class="dash" aria-hidden="true">
+      <div class="topbar"><span class="wordmark">homepad</span><div class="searchbtn"><span>Search…</span><span class="k">Ctrl K</span>⌕</div><div class="avatar"></div></div>
+      <div class="widgets"><div class="wcard"></div></div>
+      <div class="gh">Media</div><div class="tiles"><div class="tile down"></div><div class="tile"></div><div class="tile"></div><div class="tile slow"></div></div>
+      <div class="gh">Network</div><div class="tiles"><div class="tile down"></div><div class="tile"></div></div>
+    </div>
+    <div class="veil">
+      <div class="panel">
+        <div class="inrow"><svg class="glass" viewBox="0 0 20 20"><path fill="currentColor" d="M9 3a6 6 0 104.47 10.03l3.25 3.24a1 1 0 001.41-1.41l-3.24-3.25A6 6 0 009 3zm0 2a4 4 0 110 8 4 4 0 010-8z"/></svg><div class="input">status:down<span class="caret"></span></div><div class="clear">✕</div></div>
+        <div class="hint"><span>Showing: <b>Down</b></span></div>
+        <div class="results">
+          <div class="sec">Media</div>
+          <div class="row sel"><span class="ico c-son">So</span><span class="nm">Sonarr</span><span class="st s-down">✕︎ Down <span class="d">· 6m</span></span><span class="ent"><span class="kbd">⏎</span></span></div>
+          <div class="sec">Network</div>
+          <div class="row"><span class="ico c-pih">Ph</span><span class="nm">Pi-hole</span><span class="st s-down">✕︎ Down <span class="d">· 20m+</span></span><span class="ent"></span></div>
+        </div>
+      </div>
+    </div>
+    <span class="label">Phone 390 · light</span>
+  </div>
+  <figcaption><b>Light.</b> Apps are listed under their groups, in page order. A screen reader hears: <span class="say">“2 apps are Down.”</span></figcaption>
+</figure>
+
+<figure class="fig">
+  <div class="frame dark w390">
+    <div class="dash" aria-hidden="true">
+      <div class="topbar"><span class="wordmark">homepad</span><div class="searchbtn"><span>Search…</span><span class="k">Ctrl K</span>⌕</div><div class="avatar"></div></div>
+      <div class="widgets"><div class="wcard"></div></div>
+      <div class="gh">Media</div><div class="tiles"><div class="tile down"></div><div class="tile"></div><div class="tile"></div><div class="tile slow"></div></div>
+      <div class="gh">Network</div><div class="tiles"><div class="tile down"></div><div class="tile"></div></div>
+    </div>
+    <div class="veil">
+      <div class="panel">
+        <div class="inrow"><svg class="glass" viewBox="0 0 20 20"><path fill="currentColor" d="M9 3a6 6 0 104.47 10.03l3.25 3.24a1 1 0 001.41-1.41l-3.24-3.25A6 6 0 009 3zm0 2a4 4 0 110 8 4 4 0 010-8z"/></svg><div class="input">status:down status:slow<span class="caret"></span></div><div class="clear">✕</div></div>
+        <div class="hint"><span>Showing: <b>Down, Slow</b></span></div>
+        <div class="results">
+          <div class="sec">Media</div>
+          <div class="row sel"><span class="ico c-son">So</span><span class="nm">Sonarr</span><span class="st s-down">✕︎ Down <span class="d">· 6m</span></span><span class="ent"><span class="kbd">⏎</span></span></div>
+          <div class="row"><span class="ico c-imm">Im</span><span class="nm">Immich</span><span class="st s-slow">▲︎ Slow <span class="d">· 1.9 s</span></span><span class="ent"></span></div>
+          <div class="sec">Network</div>
+          <div class="row"><span class="ico c-pih">Ph</span><span class="nm">Pi-hole</span><span class="st s-down">✕︎ Down <span class="d">· 20m+</span></span><span class="ent"></span></div>
+        </div>
+      </div>
+    </div>
+    <span class="label">Phone 390 · dark</span>
+  </div>
+  <figcaption><b>Dark, two statuses.</b> Two <code>status:</code> words mean “either”. A screen reader hears: <span class="say">“3 apps are Down or Slow.”</span></figcaption>
+</figure>
+</div></div>
+
+<!-- ───────────────────────── 5. group: completion ───────────────────────── -->
+<h2>5. You type “group:”: it lists your groups</h2>
+<p class="cap">Typing <code>group:</code> (or <code>status:</code>) with nothing after it lists the choices. Pick one and homepad fills it in for you, so you can learn the filters without remembering them.</p>
+
+<div class="scroller"><div class="row-of">
+<figure class="fig">
+  <div class="frame light w820">
+    <div class="dash" aria-hidden="true">
+      <div class="topbar"><span class="wordmark">homepad</span><div class="searchbtn"><span>Search…</span><span class="k">Ctrl K</span></div><div class="iconbtn"></div><div class="avatar"></div></div>
+      <div class="widgets"><div class="wcard"></div></div>
+      <div class="gh">Media</div><div class="tiles"><div class="tile down"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div></div>
+    </div>
+    <div class="veil">
+      <div class="panel">
+        <div class="inrow"><svg class="glass" viewBox="0 0 20 20"><path fill="currentColor" d="M9 3a6 6 0 104.47 10.03l3.25 3.24a1 1 0 001.41-1.41l-3.24-3.25A6 6 0 009 3zm0 2a4 4 0 110 8 4 4 0 010-8z"/></svg><div class="input">group:<span class="caret"></span></div><div class="clear">✕</div></div>
+        <div class="hint"><span>Pick a group, or keep typing its name.</span></div>
+        <div class="results">
+          <div class="sec">Groups</div>
+          <div class="row"><span class="ico grp">★</span><span class="nm"><span class="q">group:</span>Favorites</span><span class="sub">3 apps</span><span class="st s-slow">▲︎ 1 slow</span><span class="ent"></span></div>
+          <div class="row sel"><span class="ico grp">#</span><span class="nm"><span class="q">group:</span>Media</span><span class="sub">6 apps</span><span class="st s-down">✕︎ 1 down</span><span class="ent"><span class="kbd">⏎</span></span></div>
+          <div class="row"><span class="ico grp">#</span><span class="nm"><span class="q">group:</span>Home</span><span class="sub">3 apps</span><span class="st s-ok">✓︎ 3 up</span><span class="ent"></span></div>
+          <div class="row"><span class="ico grp">#</span><span class="nm"><span class="q">group:</span>Network</span><span class="sub">4 apps</span><span class="st s-down">✕︎ 1 down</span><span class="ent"></span></div>
+          <div class="row"><span class="ico grp">#</span><span class="nm"><span class="q">group:</span>Tools</span><span class="sub">4 apps</span><span class="st s-unk">?︎ 1 not monitored</span><span class="ent"></span></div>
+        </div>
+        <div class="foot"><span><span class="kbd">↑</span><span class="kbd">↓</span> to move</span><span><span class="kbd">⏎</span> to fill in</span><span><span class="kbd">Esc</span> to close</span></div>
+      </div>
+    </div>
+    <span class="label">iPad 820 · light</span>
+  </div>
+  <figcaption><b>Enter on “Media”</b> turns the box into <code>group:media </code> and lists Media’s six apps. The status words are the same as each group’s heading on the page.</figcaption>
+</figure>
+</div></div>
+
+<!-- ───────────────────────── 6. No results ───────────────────────── -->
+<h2>6. Honest “nothing found” messages</h2>
+<p class="cap">When nothing matches, homepad says why in plain words, and the panel keeps its size. A filter that doesn’t exist is called out instead of quietly showing nothing.</p>
+
+<div class="scroller"><div class="row-of">
+<figure class="fig">
+  <div class="frame light w390" style="height:620px">
+    <div class="dash" aria-hidden="true"><div class="topbar"><span class="wordmark">homepad</span><div class="searchbtn">⌕</div><div class="avatar"></div></div></div>
+    <div class="veil">
+      <div class="panel">
+        <div class="inrow"><svg class="glass" viewBox="0 0 20 20"><path fill="currentColor" d="M9 3a6 6 0 104.47 10.03l3.25 3.24a1 1 0 001.41-1.41l-3.24-3.25A6 6 0 009 3zm0 2a4 4 0 110 8 4 4 0 010-8z"/></svg><div class="input">zzzz<span class="caret"></span></div><div class="clear">✕</div></div>
+        <div class="hint"><span>Tip: <code>&gt;</code> for actions · <code>status:down</code> · <code>group:media</code></span></div>
+        <div class="results"><div class="nores"><div class="t">No apps, groups or actions match “zzzz”.</div><div class="d">Try part of a name, a group, or &gt; for actions.</div></div></div>
+      </div>
+    </div>
+    <span class="label">390 · light</span>
+  </div>
+  <figcaption><b>Nothing matches the words.</b> (With web search on, a “Search the web” row would show here instead.)</figcaption>
+</figure>
+
+<figure class="fig">
+  <div class="frame dark w390" style="height:620px">
+    <div class="dash" aria-hidden="true"><div class="topbar"><span class="wordmark">homepad</span><div class="searchbtn">⌕</div><div class="avatar"></div></div></div>
+    <div class="veil">
+      <div class="panel">
+        <div class="inrow"><svg class="glass" viewBox="0 0 20 20"><path fill="currentColor" d="M9 3a6 6 0 104.47 10.03l3.25 3.24a1 1 0 001.41-1.41l-3.24-3.25A6 6 0 009 3zm0 2a4 4 0 110 8 4 4 0 010-8z"/></svg><div class="input">status:down<span class="caret"></span></div><div class="clear">✕</div></div>
+        <div class="hint"><span>Showing: <b>Down</b></span></div>
+        <div class="results"><div class="nores"><div class="t"><span class="s-ok">✓︎</span> Nothing is down.</div><div class="d">Every monitored app answered its last check.</div></div></div>
+      </div>
+    </div>
+    <span class="label">390 · dark</span>
+  </div>
+  <figcaption><b>A good day.</b> The filter is right; there is simply nothing down.</figcaption>
+</figure>
+
+<figure class="fig">
+  <div class="frame light w390" style="height:620px">
+    <div class="dash" aria-hidden="true"><div class="topbar"><span class="wordmark">homepad</span><div class="searchbtn">⌕</div><div class="avatar"></div></div></div>
+    <div class="veil">
+      <div class="panel">
+        <div class="inrow"><svg class="glass" viewBox="0 0 20 20"><path fill="currentColor" d="M9 3a6 6 0 104.47 10.03l3.25 3.24a1 1 0 001.41-1.41l-3.24-3.25A6 6 0 009 3zm0 2a4 4 0 110 8 4 4 0 010-8z"/></svg><div class="input">group:xyz<span class="caret"></span></div><div class="clear">✕</div></div>
+        <div class="hint"><span>There’s no group called “xyz”.</span></div>
+        <div class="results"><div class="nores"><div class="t">There’s no group called “xyz”.</div><div class="d">Type group: to see your groups.</div></div></div>
+      </div>
+    </div>
+    <span class="label">390 · light</span>
+  </div>
+  <figcaption><b>A group that doesn’t exist.</b> It tells you how to see the real ones.</figcaption>
+</figure>
+
+<figure class="fig">
+  <div class="frame dark w390" style="height:620px">
+    <div class="dash" aria-hidden="true"><div class="topbar"><span class="wordmark">homepad</span><div class="searchbtn">⌕</div><div class="avatar"></div></div></div>
+    <div class="veil">
+      <div class="panel">
+        <div class="inrow"><svg class="glass" viewBox="0 0 20 20"><path fill="currentColor" d="M9 3a6 6 0 104.47 10.03l3.25 3.24a1 1 0 001.41-1.41l-3.24-3.25A6 6 0 009 3zm0 2a4 4 0 110 8 4 4 0 010-8z"/></svg><div class="input">status:sleepy<span class="caret"></span></div><div class="clear">✕</div></div>
+        <div class="hint"><span>Unknown status “sleepy”.</span></div>
+        <div class="results"><div class="nores"><div class="t">homepad doesn’t know the status “sleepy”.</div><div class="d">Use down, slow, online, unmonitored or unknown.</div></div></div>
+      </div>
+    </div>
+    <span class="label">390 · dark</span>
+  </div>
+  <figcaption><b>A typo in a filter.</b> It lists the words that work.</figcaption>
+</figure>
+</div></div>
+
+<!-- ───────────────────────── 7. Nothing moves ───────────────────────── -->
+<h2>7. Nothing moves while you type</h2>
+<p class="cap">Today the search panel shrinks and grows as results change, so its bottom edge jumps. Now it keeps one size from the moment it opens. The dashed line is the tip line: it is always there and always one line tall, so the results never shift down when a filter kicks in.</p>
+
+<div class="scroller"><div class="row-of" style="gap:96px">
+<figure class="fig">
+  <div class="measure">
+    <div class="light" style="border-radius:24px">
+      <div class="panel small">
+        <div class="inrow"><svg class="glass" viewBox="0 0 20 20"><path fill="currentColor" d="M9 3a6 6 0 104.47 10.03l3.25 3.24a1 1 0 001.41-1.41l-3.24-3.25A6 6 0 009 3zm0 2a4 4 0 110 8 4 4 0 010-8z"/></svg><div class="input">vault<span class="caret"></span></div><div class="clear">✕</div></div>
+        <div class="hint outline-hint"><span>Tip: <code>&gt;</code> for actions · <code>status:down</code> · <code>group:media</code></span></div>
+        <div class="results">
+          <div class="sec">Apps</div>
+          <div class="row sel"><span class="ico c-vw">Vw</span><span class="nm">Vaultwarden</span><span class="sub grp-name">Tools</span><span class="st s-ok">✓︎ Online</span><span class="ent"><span class="kbd">⏎</span></span></div>
+        </div>
+        <div class="foot"><span><span class="kbd">↑</span><span class="kbd">↓</span> to move</span><span><span class="kbd">⏎</span> to open</span><span><span class="kbd">Esc</span> to close</span></div>
+      </div>
+    </div>
+    <div class="dim">same width</div>
+    <div class="vdim">520 px</div>
+  </div>
+  <figcaption><b>One result.</b> The panel stays full height; the space below is simply empty.</figcaption>
+</figure>
+
+<figure class="fig">
+  <div class="measure">
+    <div class="light" style="border-radius:24px">
+      <div class="panel small">
+        <div class="inrow"><svg class="glass" viewBox="0 0 20 20"><path fill="currentColor" d="M9 3a6 6 0 104.47 10.03l3.25 3.24a1 1 0 001.41-1.41l-3.24-3.25A6 6 0 009 3zm0 2a4 4 0 110 8 4 4 0 010-8z"/></svg><div class="input">is:favorite<span class="caret"></span></div><div class="clear">✕</div></div>
+        <div class="hint outline-hint"><span>Showing: <b>favorites only</b></span></div>
+        <div class="results scrolled">
+          <div class="sec">Media</div>
+          <div class="row sel"><span class="ico c-plx">Pl</span><span class="nm">Plex</span><span class="sub grp-name">Media</span><span class="st s-ok">✓︎ Online</span><span class="ent"><span class="kbd">⏎</span></span></div>
+          <div class="row"><span class="ico c-imm">Im</span><span class="nm">Immich</span><span class="sub grp-name">Media</span><span class="st s-slow">▲︎ Slow <span class="d">· 1.9 s</span></span><span class="ent"></span></div>
+          <div class="row"><span class="ico c-rad">Ra</span><span class="nm">Radarr</span><span class="sub grp-name">Media</span><span class="st s-ok">✓︎ Online</span><span class="ent"></span></div>
+          <div class="sec">Home</div>
+          <div class="row"><span class="ico c-ha">HA</span><span class="nm">Home Assistant</span><span class="sub grp-name">Home</span><span class="st s-ok">✓︎ Online</span><span class="ent"></span></div>
+          <div class="row"><span class="ico c-nxt">Nc</span><span class="nm">Nextcloud</span><span class="sub grp-name">Home</span><span class="st s-unk">?︎ Unknown</span><span class="ent"></span></div>
+          <div class="sec">Network</div>
+          <div class="row"><span class="ico c-prx">Px</span><span class="nm">Proxmox</span><span class="sub grp-name">Network</span><span class="st s-ok">✓︎ Online</span><span class="ent"></span></div>
+          <div class="row"><span class="ico c-gra">Gr</span><span class="nm">Grafana</span><span class="sub grp-name">Network</span><span class="st s-unk">?︎ Not monitored</span><span class="ent"></span></div>
+        </div>
+        <div class="foot"><span><span class="kbd">↑</span><span class="kbd">↓</span> to move</span><span><span class="kbd">⏎</span> to open</span><span><span class="kbd">Esc</span> to close</span></div>
+      </div>
+    </div>
+    <div class="dim">same width</div>
+    <div class="vdim">520 px</div>
+  </div>
+  <figcaption><b>Many results.</b> Same box; the list scrolls inside it. A browser test measures the panel, the tip line and each row before and after every keystroke.</figcaption>
+</figure>
+</div></div>
+
+<hr class="sep">
+<p class="cap" style="margin-top:16px">Source: <code>specs/SPEC-command-palette-actions.md</code> and <code>specs/ux/command-palette-actions-ux.md</code> (approved, 2026-12-05). Colours are the design system v2 tokens from homepad 18.15.1. App names and numbers are examples.</p>
+
+</main>
+</body>
+</html>
