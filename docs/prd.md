@@ -9,7 +9,7 @@
 > This PRD was generated during `/add:init` adoption of an existing, shipped
 > project. It documents what homepad *is*, now at 18.11.0, rather than proposing
 > something new. The authoritative feature-level source of truth remains
-> `specs/` (68 specs, indexed in `specs/README.md`).
+> `specs/` (70 specs, indexed in `specs/README.md`).
 
 ## 1. Problem Statement
 
@@ -90,9 +90,11 @@ On a fresh install, the first account becomes the admin.
 ### Out of Scope
 
 - Direct browser access to Gatus or any monitoring backend
-- Per-service metrics dashboards (homepad links out; it is a launcher, not a
-  monitoring UI). Charts, lists, history and detail pages stay out; the one
-  line of numbers per tile above is the whole of it.
+- Per-service metrics dashboards. homepad links out; it is a launcher, not a
+  monitoring UI. One line of numbers per tile, and a small status panel per
+  app (the last 20 checks, 24h / 7d / 30d uptime, the latest response time),
+  are the whole of it. No charts over time, no detail pages. (Changed
+  2026-12-05 with SPEC-tile-status-history, Caleb.)
 - Multi-tenant or multi-household isolation
 - Blocking websites. Homepad hides apps from a kid; it does not filter the
   web. The docs point to Screen Time and Guided Access.

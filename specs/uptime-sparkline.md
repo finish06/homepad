@@ -9,6 +9,7 @@ file rendering this strip — stopped being rendered. Not a product decision; no
 `DECISIONS.md` entry. Restored on `AppGrid` alongside cap4; see
 `specs/cap4-sparkline-dot-tooltip.md` §8. Renders today as described in "As built (18.6.0)" below,
 behind each person's "Show uptime display" setting. Checked against the code on 2026-11-25.
+**Superseded for tile history by [`SPEC-tile-status-history.md`](./SPEC-tile-status-history.md)** (Draft, M14, target 18.16.0). Re-checked at 18.15.1 (`24cc324`) on 2026-12-05: since R5 (#878) the strip is the local `StatusMeter` history, not the bars described below (see the correction under "As built").
 **Repos:** `Code/homepad` (frontend; the backend moved into `api/` in 18.1.0) · `Code/homepad-api` (backend, archived)
 
 ## As built (18.6.0)
@@ -23,6 +24,10 @@ The sections below are the June 2026 design. This is how the strip renders now.
 - **What.** Up to 20 bars, oldest on the left: green for a pass, red for a fail. They share the
   row evenly, are 5px tall and never wrap, so the strip keeps one size as history grows. No
   checks, no strip, and the tile keeps its height.
+  *Correction (2026-12-05, 18.15.1):* since R5 (#878) the strip is `StatusMeter` `history`
+  (`src/components/local/status-meter.tsx`): 8px tall, `--success` / `--danger` cells with a
+  1px gap, each at least 4px wide. A tile too narrow for 20 cells shows only the newest that
+  fit, and the strip's words describe only those.
 - **Density.** The bars show at Large, Compact and List. The `XX% / N checks` label shows only at
   Large, like the 24h / 7d / 30d line (cap4 §8 D-5). My settings says so under the switch (18.4.0,
   #488).
