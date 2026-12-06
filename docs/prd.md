@@ -1,6 +1,6 @@
 # homepad — Product Requirements Document
 
-**Version:** 0.4.5
+**Version:** 0.4.7
 **Created:** 2026-09-15
 **Updated:** 2026-11-26 (M10 closed; 18.7.0 in production)
 **Author:** Caleb Dunn
@@ -214,9 +214,11 @@ status and detail.
 
 | Horizon | Milestone | Goal | Status |
 |---|---|---|---|
+| **Now** | [M14 — Status history and a smarter search](milestones/M14-status-history-and-command-palette.md) | Status history on a tile (#719) and Ctrl-K actions, groups and filters (#721), shipping as 18.16.0 | IN_PROGRESS (spec and UX first) |
 | **Now** | [M7 — Growth: install funnel + launch](milestones/M7-growth-install-funnel.md) | Organic growth plus the launch posts. The 3× by 11-12 target was missed (accepted by Caleb 11-07) | IN_PROGRESS (funnel done; launch waits on Caleb) |
 | **Later** | [M5 — Non-admin arrange](milestones/M5-non-admin-arrange.md) | Per-user tile drag for non-admins (v29 §3.3) — needs a spec first | NOT_STARTED |
-| **Later** | [M12 — UI review, bigger features](milestones/M12-ui-review-bigger-features.md) | Tile status drill-down (#719), command palette actions (#721), edit-mode controls and icons (#723), four product bets (#726). Each needs a decision, then a spec and UX | NOT_STARTED |
+| **Later** | [M12 — UI review, bigger features](milestones/M12-ui-review-bigger-features.md) | Edit-mode controls and icons (#723) and four product bets (#726). #719 and #721 moved to M14. Each needs a decision, then a spec and UX | NOT_STARTED |
+| **Done** | [M13 — Design system v2 (18.14.0 to 18.15.1)](milestones/M13-design-system-v2.md) | Recorded after the fact: steadier first load, then homepad on the shared design system v2 (gray dark mode, symbol and word status, controls that never move, accent picker dropped) | COMPLETE (2026-12-05 — 18.15.1 in production) |
 | **Done** | [M11 — 18.8.0 to 18.13.1](milestones/M11-18-8-to-18-13.md) | Recorded after the fact: health widget, demo mode, health triage, remove an app, Favorites, accent colour | COMPLETE (2026-12-01 — 18.13.0 in production, 18.13.1 on the demo) |
 | **Done** | [M2 — QA pipeline reliability](milestones/M2-qa-pipeline-reliability.md) | One reviewer per PR, a per-PR preview for QA (replaced the shared staging slot), a QA browser env that fails only for real | COMPLETE (2026-12-01 — all 8 criteria; #576 closed: staging is http-only by design) |
 | **Done** | [M10 — UI review, first batch (18.7.0)](milestones/M10-ui-review-first-batch.md) | UI quick wins (#725), dashboard empty and loading states (#722), group header count, status and folding (#718) | COMPLETE (2026-11-26 — 18.7.0 in production; Kare's screen checks carried) |
@@ -352,3 +354,5 @@ User docs: `docs/accounts.md`, `docs/kid-accounts.md`,
 | 2026-12-01 | 0.4.3 | roadmap | M2 COMPLETE on Caleb's call: #576 closed as expected (staging is http-only). M2 Now → Done |
 | 2026-12-01 | 0.4.4 | roadmap | M11 added as Done, recorded after the fact: 18.8.0 to 18.13.1 (#745, #783, #720, #717, #724 and follow-ups). Lists what is carried |
 | 2026-12-02 | 0.4.5 | roadmap | M12 added under Later: #719, #721, #723 and #726 moved from issues to the roadmap (Caleb) |
+| 2026-12-05 | 0.4.6 | roadmap | M13 added as Done, recorded after the fact: 18.14.0, design system v2 (18.15.0) and 18.15.1 (Caleb) |
+| 2026-12-05 | 0.4.7 | roadmap | M14 added under Now and made active: #719 and #721 split out of M12 (Caleb). Target 18.16.0 |
