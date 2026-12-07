@@ -58,7 +58,7 @@ jobs:
             install -m 600 /dev/null /tmp/kc
             printf '%s' "$KUBECONFIG_STAGING" > /tmp/kc && export KUBECONFIG=/tmp/kc
             if ! command -v kubectl >/dev/null 2>&1; then
-              curl -sSLf -o /usr/local/bin/kubectl https://dl.k8s.io/release/v1.30.2/bin/linux/amd64/kubectl
+              curl -sSLf --connect-timeout 10 --max-time 180 --retry 3 --retry-all-errors -o /usr/local/bin/kubectl "${CI_DL_CACHE:-https://dl.k8s.io}${CI_DL_CACHE:+/k8s}/release/v1.30.2/bin/linux/amd64/kubectl"
               echo "c6e9c45ce3f82c90663e3c30db3b27c167e8b19d83ed4048b61c1013f6a7c66e  /usr/local/bin/kubectl" | sha256sum -c -
               chmod +x /usr/local/bin/kubectl
             fi
@@ -113,7 +113,7 @@ jobs:
             install -m 600 /dev/null /tmp/kc
             printf '%s' "$KUBECONFIG_STAGING" > /tmp/kc && export KUBECONFIG=/tmp/kc
             if ! command -v kubectl >/dev/null 2>&1; then
-              curl -sSLf -o /usr/local/bin/kubectl https://dl.k8s.io/release/v1.30.2/bin/linux/amd64/kubectl
+              curl -sSLf --connect-timeout 10 --max-time 180 --retry 3 --retry-all-errors -o /usr/local/bin/kubectl "${CI_DL_CACHE:-https://dl.k8s.io}${CI_DL_CACHE:+/k8s}/release/v1.30.2/bin/linux/amd64/kubectl"
               echo "c6e9c45ce3f82c90663e3c30db3b27c167e8b19d83ed4048b61c1013f6a7c66e  /usr/local/bin/kubectl" | sha256sum -c -
               chmod +x /usr/local/bin/kubectl
             fi
