@@ -7,6 +7,20 @@ is the canonical app version and the one the footer version badge renders. The
 "v7…v16" names are milestone/feature **codenames**, not version numbers; where a
 codename maps to a release it is noted in the heading.
 
+## [18.16.0] — 2026-12-07 — Status history and a smarter search
+
+**Upgrading.** No database or config changes. The API adds two fields to each check, `durationMs` and `slow`. Older clients ignore them.
+
+- **Press an app's status to see its history.** A panel shows how long the app has been in its current state, its uptime over 24 hours, 7 days and 30 days, its latest response time, and its last 20 checks. On a phone it opens as a sheet from the bottom. On an iPad or computer it opens next to the tile (#719, #903).
+- **Slow checks stand out.** A slow check shows as an amber ▲ on the tile's strip and in the panel, and its tooltip gives the time ("Slow · 1.9 s") (#903, #906).
+- **Uptime numbers stay current.** The 24h, 7d and 30d figures update on every refresh (#903).
+- **The rest of the tile still opens the app.** Kids' boards don't change and don't get the panel (#903).
+- **Ctrl-K does more than find apps.** It runs actions from the menus ("Theme: Dark", "My settings", "Refresh status", "Log out"…), showing only the ones your role can use. Start with `>` to see actions only (#721, #902).
+- **Jump to a group.** Type a group's name in Ctrl-K and pick it. The page scrolls there and folded groups stay folded (#902).
+- **Filters in Ctrl-K.** `status:down`, `status:slow`, `group:media` and `is:favorite` narrow the list, and you can add a name after them. Type `status:` or `group:` on its own to pick from the values (#902).
+- **Search rows show status in words** ("✕ Down · 6m", "▲ Slow"), matching the tiles. A hint line under the box explains the filters. Ctrl-K doesn't keep a list of recent picks (#902).
+- **For developers:** the JS bundle budget is now 152,000 B gzip, raised from 147,500 because the two features together exceed the old budget. The search engine loads lazily (#902).
+
 ## [18.15.1] — 2026-12-05 — Design system follow-ups
 
 **Upgrading.** No database or config changes. 18.15.1 is 18.15.0 plus fixes.

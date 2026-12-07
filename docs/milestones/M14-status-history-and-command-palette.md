@@ -13,11 +13,11 @@ Show why an app is up, slow or down, and let people do more than search from Ctr
 
 ## Success Criteria
 
-- [ ] #719, status history on a tile. Pressing an app's status opens a panel with its recent checks, uptime over 24 hours, 7 days and 30 days, response time and last check. It works for all five states; "not monitored" and "unknown" get honest empty copy. It is usable by keyboard and touch, never blocks the tile link, and doesn't clip at grid edges
-- [ ] #721, smarter search. Ctrl-K also runs actions, jumps to groups, and takes filters (`status:down`, `status:slow`, `group:`, `is:favorite`, and `>` for commands only). Keyboard navigation across sections, an announced result count, and an honest no-results state
-- [ ] Each feature has an approved spec (`/add:spec`) and an approved UX artifact (`/add:ux`) before code
-- [ ] Both follow Caleb's control rule: one shape per control, selected recolours the whole control, nothing moves or resizes on a state change
-- [ ] Each ships with real-browser gate tests at phone, iPad and desktop sizes, in light and dark
+- [x] #719, status history on a tile. Pressing an app's status opens a panel with its recent checks, uptime over 24 hours, 7 days and 30 days, response time and last check. It works for all five states; "not monitored" and "unknown" get honest empty copy. It is usable by keyboard and touch, never blocks the tile link, and doesn't clip at grid edges
+- [x] #721, smarter search. Ctrl-K also runs actions, jumps to groups, and takes filters (`status:down`, `status:slow`, `group:`, `is:favorite`, and `>` for commands only). Keyboard navigation across sections, an announced result count, and an honest no-results state
+- [x] Each feature has an approved spec (`/add:spec`) and an approved UX artifact (`/add:ux`) before code
+- [x] Both follow Caleb's control rule: one shape per control, selected recolours the whole control, nothing moves or resizes on a state change
+- [x] Each ships with real-browser gate tests at phone, iPad and desktop sizes, in light and dark
 - [ ] 18.16.0 is in production
 
 ## Appetite
@@ -28,8 +28,8 @@ Medium. About two cycles: spec and UX for both first, then build #719 and #721 i
 
 | Feature | From | Position | Status | Cycle |
 |---------|------|----------|--------|-------|
-| Status history on a tile | #719 | SHAPED | Spec + UX next | — |
-| Smarter search: actions, groups, filters | #721 | SHAPED | Spec + UX next | — |
+| Status history on a tile | #719 | DONE | Merged (#903, #906); ships in 18.16.0 | cycle-4 |
+| Smarter search: actions, groups, filters | #721 | DONE | Merged (#902); ships in 18.16.0 | cycle-4 |
 
 ## Dependencies
 
