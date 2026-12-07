@@ -160,3 +160,46 @@ jobs:
           # A separate cache scope, so the two images don't evict each other.
           cache-from: type=gha,scope=homepad-api
           cache-to: type=gha,mode=max,scope=homepad-api
+
+  # GitHub release page for each vX.Y.Z tag, with the CHANGELOG section as the
+  # notes. These were made by hand until 18.11.0 and fell 8 versions behind;
+  # 18.11.1–18.16.0 were backfilled 2026-12-07. Runs after both images are
+  # pushed, so a release page never points at an image that isn't there yet.
+  # Idempotent: a re-run on a tag that already has a release is a no-op.
+  # Fails if the tag has no CHANGELOG section (a vtag must carry one).
+  release:
+    name: GitHub release from CHANGELOG
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-push, build-push-api]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; nothing to do."
+            exit 0
+          fi
+          V="${TAG#v}"
+          # Heading shape: "## [X.Y.Z] — YYYY-MM-DD — Title". Notes run to the
+          # next "## [" heading or the link-reference block.
+          HEAD_LINE=$(awk -v v="$V" 'index($0, "## [" v "]") == 1 { print; exit }' CHANGELOG.md)
+          if [ -z "$HEAD_LINE" ]; then
+            echo "::error::CHANGELOG.md has no section for $V"
+            exit 1
+          fi
+          TITLE=$(printf '%s' "$HEAD_LINE" | sed -E 's/^## \[[^]]+\] — [^—]+ — //')
+          [ "$TITLE" = "$HEAD_LINE" ] && NAME="$V" || NAME="$V — $TITLE"
+          awk -v h="$HEAD_LINE" '
+            $0 == h { found = 1; next }
+            found && (/^## \[/ || /^\[[^]]+\]: /) { exit }
+            found { print }
+          ' CHANGELOG.md > notes.md
+          gh release create "$TAG" --verify-tag --title "$NAME" --notes-file notes.md
