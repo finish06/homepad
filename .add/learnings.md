@@ -183,3 +183,9 @@ The mobile kid-accounts E2E failed in CI only. document.getAnimations() was empt
 *2026-11-13 · project · anti-pattern · medium · classified by agent*
 
 Widgets #94 passed QA, then main went red on TestWidgets_ServicesNeverWaitOnAnUpstream. The test used timing. The fix (#97) made it deterministic and found a real bug: LoadAll cleared the in-flight flag, so a second fetch could start while one was hung. How to apply: for "never blocks" claims, hold the upstream with a channel and assert the response returns while it is held.
+
+
+### L-027 — Cycle 4 complete: two features in parallel shipped as 18.16.0; runner capacity was the bottleneck
+*2026-12-07 · project · process · medium · classified by agent*
+
+Two Opus agents built #719 and #721 in separate worktrees with disjoint file lists, and the release PR got the shared files (version, changelog, spec index, DS audit list). That worked: there were no merge conflicts, and the follow-up test-merged cleanly. Most of the delay came from CI runners: a queue of duplicate runs, and setup-node/setup-go stalls that run to the 45m cap. QA's auto-merge also doesn't fire when a check is red at approval time. How to apply: re-run only the failed job (no push), batch review fixes into one push, and merge yourself when QA approved the head and every check is green (Caleb, 2026-12-06).
