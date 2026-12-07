@@ -89,7 +89,7 @@ Caleb set this rule on 2026-12-03, about fleet-feed's filter chips (a registry b
 - **Avatar ring and account button.** The account button is one round control; the avatar fills it. Hover, focus and the open state draw on the button (fill or an outline ring), never a second ring around the avatar inside it.
 - **Favorites ★.** The star is the whole control; favouriting recolours it (fill and stroke) in place, with no size change.
 
-**Audit list** (each round reports which it checked): filter chips (the Health triage chips and "Show only these"), tabs (Settings), segmented controls (theme, time, units, tile density, click action), tile status, group "✓ 6 up" headers, the avatar ring, the account button, the Favorites ★.
+**Audit list** (each round reports which it checked): filter chips (the Health triage chips and "Show only these"), tabs (Settings), segmented controls (theme, time, units, tile density, click action), tile status, the tile's status button and its history panel (18.16.0, #719), group "✓ 6 up" headers, the avatar ring, the account button, the Favorites ★.
 
 ## 4. Decisions inside this spec
 
@@ -296,7 +296,7 @@ The kid dashboard (big tiles, no edit controls, a badge only when an app isn't w
 
 ### R10: Overlays, toasts and states
 
-`Toasts`, `AlertHistoryPanel`, `UpdateBanner`, `ChangelogOverlay`, `CommandLauncher`, `ChunkErrorBoundary`, the empty dashboard states and the remaining skeletons. Registry: `toast`, `sheet`, `dialog`, `alert`, `empty`, `skeleton`. Local: `Kbd`.
+`Toasts`, `AlertHistoryPanel`, `UpdateBanner`, `ChangelogOverlay`, `CommandLauncher` (its status dot became words, "✕︎ Down · 6m", in 18.16.0, #721), `ChunkErrorBoundary`, the empty dashboard states and the remaining skeletons. Registry: `toast`, `sheet`, `dialog`, `alert`, `empty`, `skeleton`. Local: `Kbd`.
 
 ### R11: Clean-up
 

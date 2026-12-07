@@ -4,7 +4,7 @@
 **Version:** 0.2.0
 **Created:** 2026-12-05
 **Author:** Claude (spec agent for M14). Caleb picked this feature for M14 on 2026-12-05.
-**Status:** Implemented in PR #903 (ships in 18.16.0; the release PR records it in `specs/README.md`). Build notes there: AC-030's status button keeps its box through every control state, and through a status change keeps the edge it is placed by (its words' width changes, as in 18.15.1); AC-034's budgets are now 147,500 / 21,500 B. Approved (Caleb, 2026-12-05: Q1 = A, Q2 = A, Q3 = A, Q4 = A; §11). UX approved the same day: [`ux/tile-status-history-ux.md`](./ux/tile-status-history-ux.md). Plan: [`docs/plans/tile-status-history-plan.md`](../docs/plans/tile-status-history-plan.md). Mock: [`docs/mocks/m14/status-history.html`](../docs/mocks/m14/status-history.html).
+**Status:** Shipped in 18.16.0 (PR #903, second-review fixes #906). Build notes there: AC-030's status button keeps its box through every control state, and through a status change keeps the edge it is placed by (its words' width changes, as in 18.15.1); AC-034's budgets are now 147,500 / 21,500 B. Approved (Caleb, 2026-12-05: Q1 = A, Q2 = A, Q3 = A, Q4 = A; §11). UX approved the same day: [`ux/tile-status-history-ux.md`](./ux/tile-status-history-ux.md). Plan: [`docs/plans/tile-status-history-plan.md`](../docs/plans/tile-status-history-plan.md). Mock: [`docs/mocks/m14/status-history.html`](../docs/mocks/m14/status-history.html).
 **PRD reference:** `docs/prd.md` (its Out of Scope line was changed with this approval, §2.1)
 **Issue:** #719 (closed when it moved to the roadmap; the text is still readable). Also closes the gap #477 left open.
 **Milestone:** M14, target 18.16.0
