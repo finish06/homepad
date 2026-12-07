@@ -133,7 +133,8 @@ test.describe('mouse-only desktop', () => {
     await expect(page.locator('[data-slot="status-meter"][data-variant="history"]')).toHaveAttribute('role', 'group');
     await cells.nth(2).hover();
     const tip = page.getByTestId('uptime-tooltip');
-    await expect(tip).toContainText('✗ Failed');
+    // SPEC-tile-status-history — the panel's mark (✕︎), not cap4's ✗.
+    await expect(tip).toContainText('✕\uFE0E Failed');
     await expect(page.getByTestId('uptime-tooltip-time')).toHaveText(/^[A-Z][a-z]{2} \d{1,2}, \d{2}:\d{2}$/);
     await page.mouse.move(0, 0);
     await expect(tip).toHaveCount(0);

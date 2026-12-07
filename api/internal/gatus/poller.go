@@ -160,7 +160,7 @@ func (c *Client) FetchAll(ctx context.Context) ([]EndpointStatus, error) {
 	// use the same value even if an admin changes it mid-poll.
 	slowAfter := c.degradedAfter()
 	slow := func(success bool, d time.Duration) bool {
-		return success && slowAfter > 0 && d > 0 && d > slowAfter
+		return success && slowAfter > 0 && d > slowAfter // a missing duration is 0: never slow
 	}
 	out := make([]EndpointStatus, 0, len(endpoints))
 	for _, e := range endpoints {

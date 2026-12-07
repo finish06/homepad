@@ -228,13 +228,33 @@ describe('inert while arranging (AC-006, D-7)', () => {
 });
 
 describe('slow checks in the tile strip (AC-037)', () => {
-  it('a slow pass is an amber cell named "Slow – 1.9 s – …"', async () => {
+  it('a slow pass is an amber cell named "Slow · 1.9 s – …"', async () => {
     await renderGrid({ density: 'large' });
     const cells = within(wrapOf('Sonarr')).getAllByTestId('uptime-dot');
     expect(cells.map((c) => c.getAttribute('data-state'))).toEqual(['ok', 'slow', 'ok', 'down']);
-    expect(cells[1].getAttribute('aria-label')).toMatch(/^Slow – 1\.9 s – [A-Z][a-z]{2} \d{1,2}, \d{2}:\d{2}$/);
-    expect(cells[0].getAttribute('aria-label')).toMatch(/^Passed – 41 ms – /);
+    expect(cells[1].getAttribute('aria-label')).toMatch(/^Slow · 1\.9 s – [A-Z][a-z]{2} \d{1,2}, \d{2}:\d{2}$/);
+    expect(cells[0].getAttribute('aria-label')).toMatch(/^Passed · 41 ms – /);
     expect(cells[3].getAttribute('aria-label')).toMatch(/^Failed – [A-Z]/);
+  });
+
+  it("a cell's tooltip says what its label says", async () => {
+    await renderGrid({ density: 'large' });
+    const cells = within(wrapOf('Sonarr')).getAllByTestId('uptime-dot');
+    const cases = [
+      [0, '✓\uFE0E', 'Passed · 41 ms'],
+      [1, '▲\uFE0E', 'Slow · 1.9 s'],
+      [3, '✕\uFE0E', 'Failed'],
+    ] as const;
+    for (const [i, mark, words] of cases) {
+      fireEvent.mouseEnter(cells[i]);
+      const tip = within(wrapOf('Sonarr'));
+      // The time is drawn only for a valid stamp; the label drops it the same way.
+      const time = tip.queryByTestId('uptime-tooltip-time')?.textContent ?? '';
+      // Exactly the label's words, behind the panel's mark, then the time.
+      expect(tip.getByTestId('uptime-tooltip-result').textContent).toBe(`${mark} ${words}`);
+      expect(cells[i].getAttribute('aria-label')).toBe(time ? `${words} – ${time}` : words);
+      fireEvent.mouseLeave(cells[i]);
+    }
   });
 
   it('the strip in words counts the slow checks', async () => {
