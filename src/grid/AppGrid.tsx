@@ -1991,11 +1991,12 @@ function fmtCheckTime(ts: string): string {
 // checks: 19 up, 1 down". Null when there is no strip to describe.
 function recentChecksSummary(checks?: UptimeCheck[]): string | null {
   if (!checks || checks.length === 0) return null;
-  const n = (state: MeterState) => checks.reduce((k, c) => (CHECK_STATE(c) === state ? k + 1 : k), 0);
-  if (checks.length === 1) return `Last check: ${checks[0].success ? (checks[0].slow ? 'slow' : 'up') : 'down'}`;
-  // SPEC-tile-status-history AC-037 — slow passes are counted on their own.
-  const slow = n('slow');
-  return `Last ${checks.length} checks: ${n('ok')} up, ${slow ? `${slow} slow, ` : ''}${n('down')} down`;
+  // One pass. SPEC-tile-status-history AC-037 — slow passes count on their own.
+  const n = { passed: 0, slow: 0, failed: 0 };
+  for (const c of checks) n[checkResult(c)] += 1;
+  const spoken = { passed: 'up', slow: 'slow', failed: 'down' } as const;
+  if (checks.length === 1) return `Last check: ${spoken[checkResult(checks[0])]}`;
+  return `Last ${checks.length} checks: ${n.passed} up, ${n.slow ? `${n.slow} slow, ` : ''}${n.failed} down`;
 }
 
 // SPEC-design-system-v2-migration R5b — the strip is the history meter
@@ -2008,6 +2009,21 @@ function recentChecksSummary(checks?: UptimeCheck[]): string | null {
 // ▲ cell, so a Slow tile no longer has an all-green strip.
 // tileStatus.checkResult, shared with the status panel's list.
 const CHECK_STATE = (c: UptimeCheck): MeterState => CHECK_RESULT[checkResult(c)].meter;
+// A check in words, the same for its cell's label and its tooltip: "Passed ·
+// 41 ms", "Slow · 1.9 s", "Failed".
+function checkWords(c: UptimeCheck): string {
+  const ms = c.success && typeof c.durationMs === 'number' ? formatLatency(c.durationMs) : '';
+  // " · " as the status line and the panel say it ("Slow · 1.9 s").
+  return [CHECK_RESULT[checkResult(c)].word, ms].filter(Boolean).join(' · ');
+}
+// The tooltip's mark and colour per result; the marks are the panel's
+// (CHECK_RESULT), with U+FE0E, so the tile and the panel agree.
+// The tooltip's colour per result; its mark is CHECK_RESULT's glyph.
+const TOOLTIP_CLASS: Record<ReturnType<typeof checkResult>, string | undefined> = {
+  passed: 'uptime-tooltip-pass',
+  slow: undefined,
+  failed: 'uptime-tooltip-fail',
+};
 
 // `placeholder` — the same strip, unseen and unnamed: it holds the strip's
 // place in the tile link while the visible one sits in the status button
@@ -2035,7 +2051,8 @@ function UptimeSparkline({ checks, id, placeholder = false }: { checks?: UptimeC
   const canHover = window.matchMedia?.('(hover: hover)').matches ?? true;
   const active = hovered != null ? checks[hovered] : null;
   const activeTime = active ? fmtCheckTime(active.timestamp) : '';
-  const activeState = active ? CHECK_STATE(active) : null;
+  const activeResult = active ? checkResult(active) : null;
+  const activeWords = active ? checkWords(active) : '';
   return (
     <span className="uptime-sparkline" data-testid="uptime-sparkline">
       <StatusMeter
@@ -2048,7 +2065,7 @@ function UptimeSparkline({ checks, id, placeholder = false }: { checks?: UptimeC
         cellProps={(i) => {
           const c = checks[i];
           const time = fmtCheckTime(c.timestamp);
-          const words = [CHECK_RESULT[checkResult(c)].word, c.success && typeof c.durationMs === 'number' ? formatLatency(c.durationMs) : '', time];
+          const words = [checkWords(c), time];
           return {
             'data-testid': 'uptime-dot',
             'data-success': String(c.success),
@@ -2061,11 +2078,12 @@ function UptimeSparkline({ checks, id, placeholder = false }: { checks?: UptimeC
           };
         }}
       />
-      {active && (
+      {active && activeResult && (
         // Anchored to the strip's wrapper, above the cells; out of flow.
         <span className="uptime-tooltip" data-testid="uptime-tooltip" role="tooltip">
-          <span className={activeState === 'down' ? 'uptime-tooltip-fail' : activeState === 'slow' ? undefined : 'uptime-tooltip-pass'}>
-            {activeState === 'down' ? '✗ Failed' : activeState === 'slow' ? `▲\uFE0E Slow${typeof active.durationMs === 'number' ? ` · ${formatLatency(active.durationMs)}` : ''}` : '✓ Passed'}
+          {/* The cell's own words (checkWords, as its aria-label says them). */}
+          <span className={TOOLTIP_CLASS[activeResult]} data-testid="uptime-tooltip-result">
+            {`${CHECK_RESULT[activeResult].glyph} ${activeWords}`}
           </span>
           {activeTime && (
             <span className="uptime-tooltip-time" data-testid="uptime-tooltip-time">
@@ -2095,6 +2113,10 @@ function useStatusOverlay(
   buttonRef: React.RefObject<HTMLButtonElement | null>,
   // What changes the line's words (and so its width): re-measured only then.
   words: string,
+  // Whether the tile draws a strip: one that mounts later (the first checks
+  // arrive) joins the observer then. Its own flag, so a latency change in
+  // `words` doesn't re-observe the tile on every poll.
+  hasStrip: boolean,
 ) {
   const place = useCallback(() => {
     const wrap = wrapRef.current;
@@ -2130,10 +2152,10 @@ function useStatusOverlay(
     if (!active) return;
     const wrap = wrapRef.current;
     if (!wrap) return;
-    const els = [wrap, ...wrap.querySelectorAll<HTMLElement>('.app-grid-tool-name, .app-grid-tool-statusslot')];
+    const els = [wrap, ...wrap.querySelectorAll<HTMLElement>('.app-grid-tool-name, .app-grid-tool-statusslot, .uptime-sparkline.is-slot')];
     const stops = els.map((el) => observeSize(el, place));
     return () => stops.forEach((stop) => stop());
-  }, [active, place, wrapRef]);
+  }, [active, place, wrapRef, hasStrip]);
 }
 
 // One ResizeObserver for every tile's status overlay, not one per tile.
@@ -2254,7 +2276,13 @@ function ToolLink({
     },
     [setSortableNode],
   );
-  useStatusOverlay(overlay, wrapRef, statusRef, `${density}|${parts.word}|${parts.detail ?? ''}|${wl ? wl.parts.join('·') : ''}|${showUptimeDisplay}`);
+  useStatusOverlay(
+    overlay,
+    wrapRef,
+    statusRef,
+    `${density}|${parts.word}|${parts.detail ?? ''}|${wl ? wl.parts.join('·') : ''}|${showUptimeDisplay}|${service.uptimeChecks?.length ? 'strip' : ''}`,
+    showUptimeDisplay && !!service.uptimeChecks?.length,
+  );
   // The panel anchored to this tile's status closes when the button goes:
   // the tile unmounts, or a density change swaps the button for another.
   const releaseStatus = statusPanel.release;

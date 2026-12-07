@@ -153,20 +153,22 @@ describe('uptime sparkline — the dot strip is back on the live grid', () => {
 });
 
 describe('cap4 — hover tooltip', () => {
-  it('AC-001/002/003 — hovering a passing dot shows ✓ Passed and the timestamp', async () => {
+  it('AC-001/002/003 — hovering a passing dot shows ✓︎ Passed and the timestamp', async () => {
     await renderGrid();
     fireEvent.mouseEnter(dots()[0]);
     const tip = screen.getByTestId('uptime-tooltip');
     expect(tip).toHaveAttribute('role', 'tooltip');
-    expect(tip.textContent).toContain('✓ Passed');
+    // SPEC-tile-status-history — the tooltip's marks are the panel's (✓︎ ✕︎ with
+    // U+FE0E), no longer cap4's ✓ / ✗, so the tile and the panel agree.
+    expect(tip.textContent).toContain('✓\uFE0E Passed');
     const time = within(tip).getByTestId('uptime-tooltip-time').textContent ?? '';
     expect(time).toMatch(TIME_RE);
   });
 
-  it('AC-003 — hovering a failing dot shows ✗ Failed', async () => {
+  it('AC-003 — hovering a failing dot shows ✕︎ Failed', async () => {
     await renderGrid();
     fireEvent.mouseEnter(dots()[2]);
-    expect(screen.getByTestId('uptime-tooltip').textContent).toContain('✗ Failed');
+    expect(screen.getByTestId('uptime-tooltip').textContent).toContain('✕\uFE0E Failed');
   });
 
   it('AC-007 — leaving the dot dismisses the tooltip immediately', async () => {
@@ -201,7 +203,7 @@ describe('cap4 — hover tooltip', () => {
     expect(d[1].getAttribute('aria-label')).toBe('Failed');
     fireEvent.mouseEnter(d[0]);
     const tip = screen.getByTestId('uptime-tooltip');
-    expect(tip.textContent).toContain('✗ Failed');
+    expect(tip.textContent).toContain('✕\uFE0E Failed');
     expect(tip.textContent).not.toMatch(/Invalid/i);
     expect(within(tip).queryByTestId('uptime-tooltip-time')).toBeNull();
   });

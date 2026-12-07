@@ -8,7 +8,7 @@ lost 2026-07-02 with its host component, rebuilt on AppGrid. AC-006 (keyboard fo
 (#477, `DECISIONS.md`); 18.6.0 gives the tile link a check summary instead (§8.3).
 18.16.0 (`SPEC-tile-status-history.md`, #719): the status panel's list of the last 20 checks
 is the keyboard and screen-reader route to each check that AC-006 asked for, so **#477 is
-fixed**. The hover tooltip on the tile stays; a slow pass reads "▲ Slow · 1.9 s".
+fixed**. The hover tooltip on the tile stays and says what the cell's label says, behind the status panel's marks: "✓︎ Passed · 41 ms", "▲︎ Slow · 1.9 s", "✕︎ Failed". AC-003, TC-001/002 and the mockup below say so (amended 18.16.0).
 **Repo:** `Code/homepad` (frontend only — no backend changes)
 **Estimate:** ~30 minutes
 **Depends on:** Uptime sparkline (shipped), v14 status summary bar (pending fix)
@@ -43,7 +43,7 @@ something I was doing at that time (a deploy, a restart, a network change).
 |----|-----------|----------|
 | AC-001 | Hovering any dot in the `UptimeSparkline` component reveals a tooltip showing the check timestamp and its pass/fail result. | Must |
 | AC-002 | The timestamp is formatted in the user's local time zone as **"MMM D, HH:MM"** (e.g. "Jun 23, 04:10"). UTC offset is not displayed — local time is more useful at a glance. | Must |
-| AC-003 | The tooltip body shows the result as **"✓ Passed"** (green dot) or **"✗ Failed"** (red dot), consistent with the dot color. | Must |
+| AC-003 | The tooltip body shows the result as **"✓︎ Passed"** (green dot), **"▲︎ Slow"** (amber dot, a pass the API marked slow) or **"✕︎ Failed"** (red dot), consistent with the dot color, followed by the check's response time when the API sent one (**"✓︎ Passed · 41 ms"**, **"▲︎ Slow · 1.9 s"**). The marks carry U+FE0E and are the status panel's, so the tile and the panel show one mark per result. *(Amended 18.16.0, SPEC-tile-status-history AC-037; was "✓ Passed" / "✗ Failed".)* | Must |
 | AC-004 | The tooltip appears without a click — hover-on-desktop only. On a touch device (no hover capability), the tooltip is never shown; the dot remains as-is. Touch users are not harmed by a broken tooltip flicker. | Must |
 | AC-005 | The tooltip does not obscure other tiles or overflow the viewport. It appears above the dot by default; if the tile is near the top of the viewport, the tooltip flips below. | Should |
 | AC-006 | ~~The tooltip is **keyboard-accessible**: when a dot receives `:focus-visible` (tab navigation), the tooltip appears.~~ **Withdrawn 2026-11-24 (#477)** — see §8.3. | Should |
@@ -51,7 +51,7 @@ something I was doing at that time (a deploy, a restart, a network change).
 | AC-008 | Each dot in a sparkline that has no timestamp (defensive: `timestamp` is absent or empty string) shows no tooltip rather than a malformed one. | Must |
 | AC-009 | Dots continue to render and the sparkline label continues to display correctly when tooltips are present — they are purely additive. | Must |
 | AC-010 | The tooltip is visible in both **light and dark mode** — it uses the existing neutral surface tokens (`bg-neutral-800 text-white` / dark-mode inversion via `dark:` prefix, or a light surface with border in light mode). | Must |
-| AC-011 | Each dot gets an `aria-label` describing its result and timestamp (e.g. `"Passed – Jun 23, 04:10"`), since the dot container is currently `aria-hidden`. Removing `aria-hidden` from the container and adding per-dot labels is the cleanest approach. | Should |
+| AC-011 | Each dot gets an `aria-label` describing its result and timestamp (e.g. `"Passed – Jun 23, 04:10"`; from 18.16.0 with the response time, `"Passed · 41 ms – Jun 23, 04:10"`), since the dot container is currently `aria-hidden`. Removing `aria-hidden` from the container and adding per-dot labels is the cleanest approach. | Should |
 
 ---
 
@@ -60,12 +60,12 @@ something I was doing at that time (a deploy, a restart, a network change).
 ### TC-001: Hover a passing dot
 **Precondition:** Dashboard loaded, tile has a sparkline with ≥1 green dot.
 1. Hover a green dot.
-**Expected:** Tooltip appears above the dot showing "✓ Passed" and a timestamp.
+**Expected:** Tooltip appears above the dot showing "✓︎ Passed", the response time when the API sent one ("✓︎ Passed · 41 ms"), and a timestamp.
 
 ### TC-002: Hover a failing dot
 **Precondition:** Dashboard loaded, tile has a sparkline with ≥1 red dot.
 1. Hover a red dot.
-**Expected:** Tooltip appears above the dot showing "✗ Failed" and a timestamp.
+**Expected:** Tooltip appears above the dot showing "✕︎ Failed" (no response time) and a timestamp.
 
 ### TC-003: Mouse away dismisses immediately
 1. Hover a dot (tooltip appears).
@@ -107,7 +107,7 @@ inside a `relative` wrapper around the dot row, using the `x`/`y` to position it
 Keep it minimal — tooltip `div` floats above the dot row (`bottom: 100%`, adjusted
 by x offset), with a brief content string like:
 ```
-✓ Passed
+✓︎ Passed · 41 ms
 Jun 23, 04:10
 ```
 

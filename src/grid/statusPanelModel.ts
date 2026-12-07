@@ -2,8 +2,6 @@ import type { Service } from '../api';
 import type { MeterState } from '@/components/local/status-meter';
 import { CHECK_RESULT, checkResult, fmtUptime, formatLatency, outageSpoken, tileStatusParts, type CheckResult, type TileTier } from './tileStatus';
 
-export { checkResult, type CheckResult };
-
 // SPEC-tile-status-history §5.1 — what the status panel draws, worked out from
 // the Service already in memory (D-3: no fetch). Pure, so every word of §6.2
 // and every edge of §8 is unit-tested without a DOM. The panel only lays it
@@ -68,16 +66,16 @@ const WINDOWS: { key: PanelWindow['key']; label: string }[] = [
   { key: '30d', label: '30 days' },
 ];
 
-const RESULT = CHECK_RESULT;
-
 // The Slow threshold in the detail's words: "1 s", "1.5 s", "800 ms".
 function thresholdWords(ms: number): string {
   if (ms < 1000) return `${Math.round(ms)} ms`;
   return `${Number((ms / 1000).toFixed(1))} s`;
 }
 
-function parts(ms: number, timeZone?: string) {
-  const f = new Intl.DateTimeFormat('en-US', {
+// One formatter per model build (not per call: the model formats up to 40
+// times), and none kept between builds, so a change of zone is never missed.
+function formatter(timeZone?: string): Intl.DateTimeFormat {
+  return new Intl.DateTimeFormat('en-US', {
     timeZone,
     year: 'numeric',
     month: 'short',
@@ -86,20 +84,23 @@ function parts(ms: number, timeZone?: string) {
     minute: '2-digit',
     hourCycle: 'h23',
   });
+}
+
+function parts(ms: number, f: Intl.DateTimeFormat) {
   const p = Object.fromEntries(f.formatToParts(ms).map((x) => [x.type, x.value]));
   return { day: `${p.year}-${p.month}-${p.day}`, date: `${p.month} ${p.day}`, hm: `${p.hour}:${p.minute}` };
 }
 
 // AC-011 — "13:39" today, "Dec 4, 23:55" on another day, '' for a bad stamp.
-function checkTime(ts: string, nowMs: number, timeZone?: string): string {
+function checkTime(ts: string, today: string, f: Intl.DateTimeFormat): string {
   const t = Date.parse(ts);
   if (Number.isNaN(t)) return '';
-  const p = parts(t, timeZone);
-  return p.day === parts(nowMs, timeZone).day ? p.hm : `${p.date}, ${p.hm}`;
+  const p = parts(t, f);
+  return p.day === today ? p.hm : `${p.date}, ${p.hm}`;
 }
 
 export function clockTime(ms: number, timeZone?: string): string {
-  return parts(ms, timeZone).hm;
+  return parts(ms, formatter(timeZone)).hm;
 }
 
 function ago(ms: number): string {
@@ -138,6 +139,9 @@ function summary(head: string, results: CheckResult[]): string {
 }
 
 export function buildPanelModel(service: Service, o: PanelOptions): PanelModel {
+  const fmt = formatter(o.timeZone);
+  // Once per build, not once per check.
+  const today = parts(o.nowMs, fmt).day;
   const tile = tileStatusParts(service, o.nowMs);
   const raw = service.uptimeChecks ?? [];
   const results = raw.map(checkResult);
@@ -147,9 +151,9 @@ export function buildPanelModel(service: Service, o: PanelOptions): PanelModel {
   const checks = raw
     .map((c, i): PanelCheck => {
       const result = results[i];
-      const time = checkTime(c.timestamp, o.nowMs, o.timeZone);
+      const time = checkTime(c.timestamp, today, fmt);
       const ms = typeof c.durationMs === 'number' ? formatLatency(c.durationMs) : '—';
-      const r = RESULT[result];
+      const r = CHECK_RESULT[result];
       const label = [time, r.word, ms === '—' ? 'no response time' : ms].filter(Boolean).join(', ');
       return { time, result, glyph: r.glyph, word: r.word, ms, label };
     })
@@ -178,12 +182,12 @@ export function buildPanelModel(service: Service, o: PanelOptions): PanelModel {
     showHistory: empty === 'not-monitored' ? false : empty === 'unknown' ? n > 0 : true,
     windows,
     responseTime: typeof rt === 'number' && Number.isFinite(rt) ? formatLatency(rt) : null,
-    lastCheck: Number.isNaN(newest) ? null : { time: clockTime(newest, o.timeZone), ago: ago(o.nowMs - newest) },
+    lastCheck: Number.isNaN(newest) ? null : { time: parts(newest, fmt).hm, ago: ago(o.nowMs - newest) },
     checks,
-    stripCells: results.map((r) => RESULT[r].meter),
+    stripCells: results.map((r) => CHECK_RESULT[r].meter),
     stripLabel: n ? summary(caption, results) : `${caption}`,
     caption,
-    range: Number.isNaN(newest) || Number.isNaN(oldest) ? null : `${clockTime(oldest, o.timeZone)} → ${clockTime(newest, o.timeZone)}`,
+    range: Number.isNaN(newest) || Number.isNaN(oldest) ? null : `${parts(oldest, fmt).hm} → ${parts(newest, fmt).hm}`,
   };
 }
 
