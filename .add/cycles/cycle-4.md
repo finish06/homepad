@@ -2,9 +2,9 @@
 
 **Milestone:** M14 — Status history on a tile, and a smarter search
 **Maturity:** ga
-**Status:** PLANNED
-**Started:** TBD
-**Completed:** TBD
+**Status:** COMPLETE
+**Started:** 2026-12-05
+**Completed:** 2026-12-07 (18.16.0 in production, homelab fca0cd6e)
 **Duration Budget:** about 1.5 weeks. The two features run in parallel: #719 is about 6 agent-days and #721 about 4.5. The release takes about 1 more day, for QA, the release PR and staging.
 **Planned:** 2026-12-05. Caleb approved both specs and both UX designs on 2026-12-05 (spec §11 in each). Target **18.16.0**.
 
