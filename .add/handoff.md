@@ -55,3 +55,7 @@ L-022…L-026: one clear owner ask plus a workaround, then slow the check; reser
 ## 2026-12-07 — M14 complete
 - 18.16.0 is in prod (f3c94e7, homelab fca0cd6e). Rollback is 24cc324-beta / 4108faa9. M14 and cycle-4 are COMPLETE, and no build milestone is active.
 - Open: M7 (launch posts, waits on Caleb). Later: M12 and M5. Carried issues: #896, #899, #873.
+
+## 2026-12-08 — M12 complete
+- 18.17.0 is in prod (07e45eb, homelab 3047949d). Rollback is f3c94e7-beta / fca0cd6e. M12 is COMPLETE, and no milestone is active.
+- Next candidate: M5, non-admin arrange (needs a spec). M7 launch posts wait on Caleb. Carried bug: the grip overlaps the icon corner in Compact and List views.
