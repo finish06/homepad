@@ -2,6 +2,32 @@
 
 Decisions made under authority delegated by Caleb → Joe (2026-06-11). Newest on top.
 
+## 2026-12-08 — Box layout fill: tiles across, packed boxes, arrange cues (M15): Caleb's call
+
+SPEC-box-layout-fill 1.0.0 is approved. Caleb took every recommended answer
+(Q1–Q6 = A) with Kare's amendments (#921–#928):
+
+- The `⋯` width becomes **Tiles across: Auto, 1–6**, a maximum; Auto is the
+  default and is balanced (17 apps at 7 columns → 6/6/5, #927). This goes back
+  to tile counts and reverses SPEC-app-grid §10.4's spans on layout. The count
+  goes in a new column, `tiles_across` (migration `0027`); `grid_width` stays,
+  kept in step, so a rollback to 18.17.0 needs no down migration.
+- Existing widths map Quarter → 2, Third → 3, Half → 4, Full → Auto. Boxes
+  that grow past their span today (a lone box, a wide screen) can show fewer
+  tiles after the upgrade; the admin can set Auto. The setting applies only
+  from 4 columns; at 3 or fewer (iPad portrait) every box is Auto (#921).
+- Boxes pack in list order to the highest place their width fits, and narrow
+  only to sit strictly higher within `max(4, rows)` rows. Tiles stretch to fill
+  their box (minimums: Large 176, Compact 208, List 320). Pane-fill R2–R4 and
+  ultrawide R6 are retired. List keeps one column per box.
+- Arranging keeps the packed layout, frozen while dragging, with list-position
+  numerals, a target outline for mouse, touch and keyboard, and a "Move to
+  position N of M" caption (#924). The header row is arrange height (32px fine,
+  44px coarse) in both modes, so arranging moves nothing (#922); below 280px
+  the header's chips take a second line (#923).
+- Tiles in boxes of different widths differ by up to ~13% (202–229px at 1920),
+  so stacked boxes nearly line up. Accepted (#928).
+
 ## 2026-11-30 — The accent drives the chrome, through safe tokens (#724, #820): Caleb's call
 
 Option B. The accent colours focus rings, the locate ring, pressed and primary
