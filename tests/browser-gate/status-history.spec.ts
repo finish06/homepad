@@ -456,7 +456,9 @@ test.describe('five states (AC-016 – AC-020)', () => {
         if (name === 'Nextcloud') await expect(p.locator('[data-section="uptime"], [data-section="list"]')).toHaveCount(0);
         // AC-033 — no "Open in Gatus", for anyone, in any state.
         await expect(p.getByRole('link')).toHaveText([/^Open app/]);
-        await expect(p.getByRole('button')).toHaveText(['✕︎']);
+        // SPEC-edit-mode-controls AC-027 — the one button is Close, an icon.
+        await expect(p.getByRole('button')).toHaveCount(1);
+        await expect(p.getByRole('button')).toHaveAccessibleName('Close');
         await expect(p).not.toContainText('Open in Gatus');
         await page.keyboard.press('Escape');
         await expect(p).toHaveCount(0);
@@ -631,11 +633,17 @@ test.describe('arrange mode (AC-006)', () => {
   test('the status is inert while arranging and drawn the same', async ({ page }) => {
     await openHistoryGrid(page, { w: 1440, h: 900, density: 'large' });
     const mark = wrapOf(page, 'Sonarr').getByTestId('tile-status');
-    const before = await box(mark);
+    // Measured in its tile: arranging adds the toolbar above the grid
+    // (SPEC-edit-mode-controls, for members too), which moves every tile down.
+    const inTile = async () => {
+      const [m, t] = [await box(mark), await box(wrapOf(page, 'Sonarr'))];
+      return { ...m, x: m.x - t.x, y: m.y - t.y };
+    };
+    const before = await inTile();
     const { enterArrange } = await import('./mockApi');
     await enterArrange(page);
     await expect(statusOf(page, 'Sonarr')).toHaveCount(0);
-    sameBox(before, await box(mark), 'status mark in arrange mode');
+    sameBox(before, await inTile(), 'status mark in arrange mode');
     await expect(mark).toHaveAttribute('role', 'img');
     await mark.click({ force: true });
     await expect(panel(page)).toHaveCount(0);

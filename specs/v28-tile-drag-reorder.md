@@ -19,6 +19,7 @@
 **Created:** 2026-07-25
 **Author:** Walt (product lead)
 **Status:** SHIPPED — v15.6.0 (`03fa922`, PR #402). dnd-kit sortable tiles in edit mode. Status line read "Ready for Build" until 2026-09-22. §8.4 placeholder: the in-place shift stays (decision 2026-11-24, #403, `DECISIONS.md`).
+**Changed by SPEC-edit-mode-controls (#723, 18.17.0):** §8.1, §8.2 — the tile grip draws an 18px SVG icon (`GripIcon`) instead of `⠿`. Size, place and hit area unchanged.
 **Repos:** `Code/homepad` (UI only — no API or DB changes required)
 **Estimate:** ~4–6 hours Stitch
 **Target version:** 15.5.0 (feature = minor, fully additive)

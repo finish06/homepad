@@ -3,6 +3,7 @@ import type { Service } from '../api';
 import { safeHref } from '../lib/safeUrl';
 import { sandboxFor } from '../lib/sandbox';
 import Modal from '../ui/Modal';
+import { CloseIcon } from '@/components/local/icons';
 
 // v23 — IframeOverlay (SPEC-tile-click-action §5.4-5.5). A tile whose
 // clickAction='iframe' opens this backdrop modal instead of navigating: the
@@ -88,7 +89,7 @@ export default function IframeOverlay({
             aria-label={`Close ${service.name}`}
             onClick={onClose}
           >
-            ✕
+            <CloseIcon />
           </button>
         </header>
 

@@ -115,8 +115,9 @@ export function forgetOnRealBlur(record: { current: HTMLElement | { el: HTMLElem
 }
 
 // Where focus belongs once arranging starts (review of #797 and #831): the
-// arrange banner's Done (admins), or else the first box on the page, the
-// Favorites box when it shows (a selector list matches in document order).
+// arrange toolbar's Done (every adult since SPEC-edit-mode-controls, Q2 = A),
+// or else the first box on the page, the Favorites box when it shows (a
+// selector list matches in document order).
 // Shared by App (the health bar unmounting with focus) and the Gear menu
 // (SPEC-design-system-v2-migration R3: choosing "Arrange apps" from the
 // registry menu would otherwise leave focus on <body>).

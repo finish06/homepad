@@ -5,6 +5,7 @@
 **Author:** Caleb Dunn (via /add:spec)
 **Status:** SHIPPED — 17.0.0 (2026-10-30). Approved (product and UX) 2026-10-22. Two differences from this spec, both in the code: kid accounts have no password (§2.2, §7), and the migration is split in two (§6). Status line read "APPROVED" until 2026-11-22.
 **Changed by SPEC-command-palette-actions (#721, 18.16.0):** UX §5 — kids keep Ctrl-K and gain Theme (System, Light, Dark) and Log out in it, the kid menu's actions (D-13). Its placeholder is "Search your apps".
+**Changed by SPEC-edit-mode-controls (#723, 18.17.0):** the kid's "Pick favorites" toggle uses the shared star icon. Kids get no arrange toolbar.
 **Repo:** `Code/homepad` (frontend) + `Code/homepad-api` (Go backend)
 **Estimate:** ~3–4 days (persistent sessions, accounts admin, per-kid allow-list, server-side filtering, UI, tests)
 **Depends on:** shared catalog model (SPEC-245-224), v12-settings-boundary-clarity, per-user preferences (`PATCH /api/me`)

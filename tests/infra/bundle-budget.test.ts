@@ -214,6 +214,19 @@ import { describe, expect, inject, it } from 'vitest';
 //              fetched when the page is idle or on the first open (AC-036).
 //   entry CSS   21,215 →  21,299 B gzip (+84), inside its budget.
 // JS budget 147,500 → 152,000, keeping about the 3,000 B of headroom.
+// SPEC-edit-mode-controls (#723, M12), re-measured 2026-12-07 against
+// gitea/main 73cbdfd (18.16.0 + docs), same method (node zlib, default level):
+//   entry JS   148,917 → 150,893 B gzip (+1,976): the arrange toolbar and its
+//              focus rules, the box menu's slot (placeholder, chunk-error
+//              button, focus after rename, delete and rollback), and the
+//              icon module with the lucide icons it wraps. The icons the lazy
+//              surfaces use (ImageOff, Trash, X) ride in the entry too: Rollup
+//              keeps a module shared by the entry and a lazy chunk in the
+//              entry. The menu itself is the lazy BoxMenu chunk (751 B), on
+//              Base UI's menu chunk that the Gear menu already loads (D-8).
+//   entry CSS   21,299 →  21,160 B gzip (−139): the toolbar's rules, paid for
+//              by deleting the width selector's and the "+ Add box" row's.
+// Budgets unchanged: 1,107 B JS and 340 B CSS of headroom remain.
 const ENTRY_JS_GZIP_BUDGET = 152_000;
 // SPEC-design-system-v2-migration R1 (Tailwind 4, the @homelab theme), re-measured
 // 2026-12-03 on feat/dsv2-r1-foundation, same method:
@@ -290,6 +303,9 @@ const LAZY_CHUNKS = [
   // SPEC-signin-hardening AC-020 — the single sign-on lines load only when the
   // sign-in card has a /#signin-error= code.
   'ssoMessage',
+  // SPEC-edit-mode-controls AC-009, D-8 — the box menu loads when an admin
+  // starts arranging.
+  'BoxMenu',
 ] as const;
 
 // A fresh build of the current source, made once per run by

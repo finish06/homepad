@@ -49,7 +49,6 @@ import {
   isFavoritesBox,
   moveCategory,
   spanRowCounts,
-  SPANS,
   type Box,
 } from './appGridLayout';
 import { iconSrc, initialBadge } from '../lib/icons';
@@ -68,6 +67,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { StatusMeter, type MeterState } from '@/components/local/status-meter';
 import ChunkErrorBoundary from '../ui/ChunkErrorBoundary';
+import { reloadPage } from '../lib/reload';
 import { findBox, findCopyWrap, findTileWrap, firstTileLink, focusFallback, focusSpotOf, forgetOnRealBlur, type FocusSpot } from '../lib/focusKeep';
 import { useResolvedTheme } from '../theme/theme';
 import { type TileDensity } from './tileDensity';
@@ -75,6 +75,8 @@ import { CHECK_RESULT, checkResult, fmtUptime, formatLatency, statusButtonName, 
 import { widgetLine, type WidgetLine } from '../widgets/format';
 import { ShowWidgetsContext } from '../widgets/context';
 import { TOAST_SURFACE, ToastGlyph } from '../alerts/toastSurface';
+import { ChevronDownIcon, GripIcon, ICON_SIZE, MoreIcon, PencilIcon, StarIcon } from '@/components/local/icons';
+import { BOX_MENU_BUTTON, SPAN_WORD } from './boxMenuShared';
 
 // v14.0.1 optimize — both overlays mount only on a user action (open a tile's
 // Edit modal, or open a clickAction='iframe' tile), never during the grid's
@@ -88,6 +90,11 @@ const IframeOverlay = lazy(() => import('./IframeOverlay'));
 // never a kid, Q2), and on the first press if that hasn't happened yet.
 const loadStatusPanel = () => import('./StatusPanel');
 const StatusPanel = lazy(loadStatusPanel);
+// SPEC-edit-mode-controls D-8 — the box menu (`⋯`) is its own chunk, fetched
+// when an admin starts arranging. It shares Base UI's menu code with the Gear
+// menu's chunk, which the header has usually loaded already.
+const loadBoxMenu = () => import('./BoxMenu');
+const BoxMenu = lazy(loadBoxMenu);
 
 // SPEC-tile-status-history — what a tile needs to draw its status as a
 // button: whether this person gets the panel at all (not a kid, not while
@@ -112,18 +119,8 @@ const statusKey = (id: string, copy: boolean) => `${id}:${copy ? 'copy' : 'tile'
 // inside are a FIXED 190px auto-fill track, so a tile is the same width in every
 // box (Caleb's invariant, AC-001-A1). The flex-wrap page pack and the ≤640px
 // 2-column cap are pure CSS (index.css `.app-grid`). This component owns the data
-// fetch, the admin width selector, and the "+ Add box" flow. It replaces the v14
+// fetch, the admin box menu (SPEC-edit-mode-controls), and the Add box dialog. It replaces the v14
 // floating-panel Catalog layout (§2).
-
-// SPEC-app-grid §10.4 — the four legal 12-column spans, with the label the
-// artboard uses for each (a fraction of the row, not a tile count).
-const WIDTHS = SPANS;
-const SPAN_LABEL: Record<(typeof SPANS)[number], { glyph: string; name: string }> = {
-  3: { glyph: '¼', name: 'Quarter width' },
-  4: { glyph: '⅓', name: 'Third width' },
-  6: { glyph: '½', name: 'Half width' },
-  12: { glyph: '1', name: 'Full width' },
-};
 
 // SPEC-group-header-collapse §3.5 — the collapse set's helpers.
 const NO_IDS: ReadonlySet<string> = new Set();
@@ -184,6 +181,8 @@ export default function AppGrid({
   onLocated,
   // api.ts's DEFAULT_STATUS_DEGRADED_MS; a literal, as test doubles of ../api omit it.
   statusDegradedMs = 1000,
+  addBoxOpen = false,
+  onAddBoxClose,
 }: {
   isAdmin: boolean;
   editMode?: boolean;
@@ -221,6 +220,11 @@ export default function AppGrid({
   // SPEC-tile-status-history AC-017 — the "Slow" threshold the status panel
   // names ("Slow means over 1 s"), from GET /api/system/config.
   statusDegradedMs?: number;
+  // SPEC-edit-mode-controls AC-021 (Q3 = A) — the Add box dialog opens from
+  // the arrange toolbar in App; the grid owns the dialog and the create, and
+  // tells App when it closes (App returns focus to the toolbar's button).
+  addBoxOpen?: boolean;
+  onAddBoxClose?: () => void;
 }) {
   // Services come from the shared provider (the SAME array the launcher + live
   // poll use — §3/A12); AppGrid self-fetches only when rendered without a
@@ -229,7 +233,6 @@ export default function AppGrid({
   const [cats, setCats] = useState<Category[]>([]);
   const [catsLoaded, setCatsLoaded] = useState(false);
   const [ownSvcs, setOwnSvcs] = useState<Service[] | null>(null);
-  const [addOpen, setAddOpen] = useState(false);
   // aria-live announcement for the drag-to-reorder a11y path (mirrors the old
   // Catalog category reorder — §10/A7).
   const [announce, setAnnounce] = useState('');
@@ -510,6 +513,13 @@ export default function AppGrid({
   // controls would offer a drag that silently 403s on save.
   const arranging = editMode;
   const editing = isAdmin && editMode;
+
+  // SPEC-edit-mode-controls D-8 — fetch the box menu's chunk as arranging
+  // starts, so `⋯` is ready by the time anyone reaches it. Admins only: no one
+  // else gets the menu.
+  useEffect(() => {
+    if (editing) loadBoxMenu().catch(() => undefined);
+  }, [editing]);
 
   // SPEC-tile-status-history — the one open status panel (D-8): which app, from
   // which copy of its tile (D-12), and the status button that opened it (the
@@ -886,6 +896,7 @@ export default function AppGrid({
 
   // Optimistic width change: update local state immediately (AC-015 — no
   // reload), persist, and roll back on failure (§4A persist).
+  // SPEC-edit-mode-controls AC-005 — and say it: "Media is now half width."
   const changeWidth = useCallback(
     async (id: string, width: number) => {
       let prev = 3;
@@ -895,9 +906,14 @@ export default function AppGrid({
           return c.id === id ? { ...c, gridWidth: width } : c;
         }),
       );
+      const name = boxesNow.current.find((b) => b.id === id)?.title;
+      const word = (w: number) => SPAN_WORD[w as keyof typeof SPAN_WORD]?.toLowerCase();
+      if (name && word(width)) setAnnounce(`${name} is now ${word(width)} width.`);
       const ok = await saveCategoryWidth(id, width);
       if (!ok) {
         setCats((cs) => cs.map((c) => (c.id === id ? { ...c, gridWidth: prev } : c)));
+        // The region said the new width: correct it (review of #915).
+        if (aliveRef.current && name && word(prev)) setAnnounce(`Couldn't save. ${name} is back to ${word(prev)} width.`);
       }
     },
     [],
@@ -985,40 +1001,90 @@ export default function AppGrid({
   // box AND re-home its apps in the shared services (clear categoryId) so they
   // render under Uncategorized live instead of vanishing until a reload; roll
   // both back if the DELETE fails.
+  //
+  // SPEC-edit-mode-controls AC-014 — the confirm that had focus goes with the
+  // box, so `boxFocus` tells the layout effect below where focus goes: the
+  // next box's `⋯`, else the previous box's, else the toolbar's Done. A
+  // rollback moves it to the restored box's `⋯`, unless the person has moved
+  // on from where the delete left it.
+  const boxFocus = useRef<
+    | { kind: 'gone'; next: string | null; prev: string | null; left: FocusLeft }
+    | { kind: 'back'; id: string; from: Element | null }
+    | null
+  >(null);
   const onDeleteBox = useCallback(
     async (id: string): Promise<boolean> => {
-      const prevCats = cats;
-      const prevSvcs = svcs;
+      // For the rollback: where the box sat, and which apps it held. A
+      // rollback puts back only those, so a rename, width or move made while
+      // the DELETE was out survives a failure (review of #915).
+      const at = cats.findIndex((c) => c.id === id);
+      const deleted = cats[at];
+      const moved = new Set((svcs ?? []).filter((s) => s.categoryId === id).map((s) => s.id));
+      const order = boxesNow.current.filter(isCategoryBox).map((b) => b.id);
+      const i = order.indexOf(id);
+      const left: FocusLeft = { el: null };
+      boxFocus.current = { kind: 'gone', next: order[i + 1] ?? null, prev: order[i - 1] ?? null, left };
       setCats((cs) => cs.filter((c) => c.id !== id));
       updateSvcs((list) => list.map((s) => (s.categoryId === id ? { ...s, categoryId: null } : s)));
-      const ok = await deleteCategory(id);
+      const ok = await Promise.resolve()
+        .then(() => deleteCategory(id))
+        .catch(() => false);
       if (!ok) {
-        setCats(prevCats);
-        if (prevSvcs) updateSvcs(() => prevSvcs);
+        if (deleted) setCats((cs) => (cs.some((c) => c.id === id) ? cs : [...cs.slice(0, at), deleted, ...cs.slice(at)]));
+        updateSvcs((list) => list.map((s) => (moved.has(s.id) && s.categoryId === null ? { ...s, categoryId: id } : s)));
+        if (aliveRef.current) boxFocus.current = { kind: 'back', id, from: left.el };
       }
       return ok;
     },
     [cats, svcs, updateSvcs],
   );
+  // One-shot, like the removal plan above: it acts in the commit that draws
+  // the change, and is dropped either way.
+  useLayoutEffect(() => {
+    const plan = boxFocus.current;
+    if (!plan) return;
+    boxFocus.current = null;
+    const grid = gridRef.current;
+    const menuOf = (id: string | null) =>
+      id === null ? null : (findBox(grid, id)?.querySelector<HTMLElement>('[data-testid="box-menu"]') ?? null);
+    if (plan.kind === 'gone') {
+      const target =
+        menuOf(plan.next) ?? menuOf(plan.prev) ?? document.querySelector<HTMLElement>('[data-testid="exit-edit-mode"]');
+      target?.focus({ preventScroll: true });
+      plan.left.el = target;
+      return;
+    }
+    const menu = menuOf(plan.id);
+    const active = document.activeElement;
+    if (menu && ((plan.from && active === plan.from) || !active || active === document.body)) {
+      menu.focus({ preventScroll: true });
+    }
+  });
 
   const onCreate = useCallback(async (title: string) => {
     const r = await createCategory(title);
     if (r.ok && r.category) {
       setCats((cs) => [...cs, { ...r.category!, gridWidth: r.category!.gridWidth ?? DEFAULT_WIDTH }]);
-      setAddOpen(false);
+      onAddBoxClose?.();
       return true;
     }
     return r.error ?? 'Could not create box';
-  }, []);
+  }, [onAddBoxClose]);
+  // The Add box dialog draws while the grid loads too (review of #915): a
+  // press on the toolbar's Add box always opens it.
+  const addBoxModal = addBoxOpen && isAdmin && <AddBoxModal onCreate={onCreate} onClose={() => onAddBoxClose?.()} />;
 
   if (loading) {
     return (
-      <GridSkeleton
-        shape={cachedShape}
-        density={density}
-        isAdmin={isAdmin}
-        dashboardEmpty={dashboardEmpty}
-      />
+      <>
+        <GridSkeleton
+          shape={cachedShape}
+          density={density}
+          isAdmin={isAdmin}
+          dashboardEmpty={dashboardEmpty}
+        />
+        {addBoxModal}
+      </>
     );
   }
 
@@ -1041,17 +1107,6 @@ export default function AppGrid({
   // a caller passes onAddToBox.
   const boxAdd = isAdmin && !dashboardEmpty && !attentionOnly ? onAddToBox : undefined;
   const emptyProps = { onAddToBox: boxAdd, dashboardEmpty };
-
-  const addButton = isAdmin && !attentionOnly && (
-    <button
-      type="button"
-      className="app-grid-add"
-      data-testid="add-box"
-      onClick={() => setAddOpen(true)}
-    >
-      + Add box
-    </button>
-  );
 
   return (
     <StatusPanelContext.Provider value={statusCtx}>
@@ -1088,13 +1143,12 @@ export default function AppGrid({
             <BoxCard key={box.id || '__uncat__'} box={box} isAdmin={isAdmin} editing={editing} arranging={arranging} lone={loneById.get(box.id) ?? false} onWidth={changeWidth} onToggleFavorite={onToggleFavorite} onEdit={openEdit} onOpenIframe={openIframe} onRename={onRenameBox} onDelete={onDeleteBox} showUptimeDisplay={showUptimeDisplay} density={density} collapsed={isCollapsed(box)} onToggleCollapse={canFold(box) ? toggleCollapsed : undefined} {...emptyProps} />
           ))
         )}
-        {addButton}
       </div>
       {/* a11y: announce reorder outcomes to screen readers (drag path — §10/A7). */}
       <div className="sr-only" role="status" aria-live="polite" data-testid="app-grid-announce">
         {announce}
       </div>
-      {addOpen && <AddBoxModal onCreate={onCreate} onClose={() => setAddOpen(false)} />}
+      {addBoxModal}
       {editTarget && (
         <ChunkErrorBoundary onClose={closeEdit}>
         <Suspense fallback={null}>
@@ -1171,9 +1225,17 @@ const EMPTY_BOX_BUTTON = 'Browse the App Library';
 // Buttons. §3.1 AC-D03: pressing never moves anything, so the registry's
 // 1px press nudge is cancelled here (design-system issue to follow).
 const GRID_BTN = 'active:translate-y-0';
-// The header's Delete: an outline button in the danger colours (the solid
-// destructive fill is for the confirm's "Delete box").
-const DANGER_OUTLINE = ' border-danger-border text-danger-text hover:bg-danger-subtle hover:text-danger-subtle-foreground';
+// SPEC-edit-mode-controls — the box menu's chunk didn't load (a deploy swapped
+// the asset names, the network dropped): a reload in `⋯`'s own box, named for
+// what failed, as the header menus do (AppHeader's MenuLoadFailed).
+function BoxMenuFailed({ title }: { title: string }) {
+  const label = `Manage ${title} didn't load. Reload the page`;
+  return (
+    <Button variant="ghost" size="icon" aria-label={label} title={label} onClick={() => reloadPage()} className={`${BOX_MENU_BUTTON} text-warning-text`}>
+      <span aria-hidden="true">↻</span>
+    </Button>
+  );
+}
 function emptyBoxLine(isAdmin: boolean, dashboardEmpty: boolean): string {
   if (isAdmin) return 'No apps yet.';
   return dashboardEmpty ? 'No apps here yet.' : 'No apps here yet. Ask an admin to add some.';
@@ -1291,8 +1353,6 @@ function GridSkeleton({
             </section>
           );
         })}
-        {/* The admin's "+ Add box" row closes the loaded grid; reserve it. */}
-        {isAdmin && <span className="app-grid-add app-grid-skel-hidden" />}
       </div>
     </div>
   );
@@ -1380,12 +1440,40 @@ function BoxCard({
   // while an admin arranges (the one box the shared-catalog banner is not about).
   const fav = isFavoritesBox(box);
   const onlyYou = fav && editing;
-  const showSelector = canManage;
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(box.title);
   const [renameError, setRenameError] = useState('');
   const [renamingBusy, setRenamingBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  // SPEC-edit-mode-controls AC-011, AC-013 — when the rename row or the
+  // delete confirm closes (saved, cancelled or Escape), focus goes back to
+  // this box's `⋯`, once the row has gone. AC-013 — the confirm opens on Cancel.
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const setSection = useCallback(
+    (el: HTMLElement | null) => {
+      sectionRef.current = el;
+      sortable?.setNodeRef(el);
+    },
+    // setNodeRef is stable per sortable item.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [sortable?.setNodeRef],
+  );
+  const focusAfter = useRef<'menu' | 'cancel' | null>(null);
+  useLayoutEffect(() => {
+    const want = focusAfter.current;
+    if (!want) return;
+    focusAfter.current = null;
+    const sel = want === 'menu' ? '[data-testid="box-menu"]' : '[data-testid="box-delete-no"]';
+    sectionRef.current?.querySelector<HTMLElement>(sel)?.focus();
+  });
+  const closeRename = () => {
+    focusAfter.current = 'menu';
+    setRenaming(false);
+  };
+  const closeConfirm = () => {
+    focusAfter.current = 'menu';
+    setConfirming(false);
+  };
   // --w / --floor / --grow / --cap — see boxFlexStyle. §10.4: the floor is the
   // span's share of the row, in CSS, so it tracks resizes and the scrollbar
   // from the first frame (#842).
@@ -1395,10 +1483,17 @@ function BoxCard({
     style.transition = sortable.transition;
   }
 
+  // AC-015 — one of the two at a time: opening one closes the other, unsaved.
   const startRename = () => {
     setName(box.title);
     setRenameError('');
+    setConfirming(false);
     setRenaming(true);
+  };
+  const startDelete = () => {
+    setRenaming(false);
+    focusAfter.current = 'cancel';
+    setConfirming(true);
   };
   const saveRename = async () => {
     const n = name.trim();
@@ -1406,13 +1501,13 @@ function BoxCard({
     setRenamingBusy(true);
     const r = await onRename(box.id, n);
     setRenamingBusy(false);
-    if (r === true) setRenaming(false);
+    if (r === true) closeRename();
     else setRenameError(r);
   };
 
   return (
     <section
-      ref={sortable?.setNodeRef}
+      ref={setSection}
       className={`app-grid-box${sortable?.isDragging ? ' is-grabbed' : ''}${collapsed ? ' is-collapsed' : ''}${fav ? ' is-favorites' : ''}`}
       data-testid={fav ? 'favorites-box' : 'app-grid-box'}
       data-box-id={fav ? undefined : box.id}
@@ -1422,8 +1517,10 @@ function BoxCard({
     >
       <header className="app-grid-box-header">
         {/* §3.1 — one group that never wraps: grip, chevron, title, count and
-            status badge (R5, U-2: the badge is outside the chevron button). The edit controls after it drop to their own line when the
-            box is narrow; the metadata never wraps into them. */}
+            status badge (R5, U-2: the badge is outside the chevron button).
+            SPEC-edit-mode-controls AC-007 — the box menu after it is the only
+            edit control left, so the whole header is one line; only the
+            title shrinks (ellipsis). */}
         <div className="app-grid-box-meta">
         {sortable && (
           // The sole drag origin (a real <button>, keyboard-operable). #35 gate:
@@ -1441,7 +1538,7 @@ function BoxCard({
             aria-label={`Reorder ${box.title}`}
             aria-pressed={sortable.isDragging}
           >
-            ⠿
+            <GripIcon />
           </button>
         )}
         {onToggleCollapse && (
@@ -1456,19 +1553,16 @@ function BoxCard({
             aria-label={`${box.title} apps`}
             onClick={() => onToggleCollapse(box)}
           >
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
-              <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+            <ChevronDownIcon />
           </button>
         )}
         {fav && (
           // Kare 1.1-1.4 — in the chevron's slot, so "Favorites" starts where
           // every category title does; the same colour as the tile's ★ (#822);
           // hidden from screen readers and not a control.
+          // SPEC-edit-mode-controls AC-033 — the tiles' star icon, filled.
           <span className="app-grid-box-fav-star" data-testid="favorites-box-star" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="18" height="18" focusable="false">
-              <path d="M12 2.5l2.94 5.96 6.58.96-4.76 4.64 1.12 6.55L12 17.52l-5.88 3.09 1.12-6.55-4.76-4.64 6.58-.96z" fill="currentColor" />
-            </svg>
+            <StarIcon filled size={ICON_SIZE.tile} />
           </span>
         )}
         {/* tabIndex -1: App.tsx moves focus here after the Library closes when
@@ -1479,36 +1573,15 @@ function BoxCard({
         <BoxStatusMeta tools={box.tools} />
         </div>
         {canManage && (
-          <div className="app-grid-box-actions">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className={GRID_BTN}
-              data-testid="box-rename"
-              aria-label={`Rename ${box.title}`}
-              onClick={startRename}
-            >
-              Rename
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className={GRID_BTN + DANGER_OUTLINE}
-              data-testid="box-delete"
-              aria-label={`Delete ${box.title}`}
-              onClick={() => setConfirming(true)}
-            >
-              Delete
-            </Button>
-          </div>
-        )}
-        {showSelector && (
-          <WidthSelector
-            width={box.width}
-            onPick={(w) => onWidth(box.id, w)}
-          />
+          // SPEC-edit-mode-controls §4.1 — Rename, width and Delete, in one
+          // menu. Until its chunk lands, an unseen, unnamed stand-in holds
+          // the button's box (nothing moves, AC-040); if the chunk can't load,
+          // a reload button in the same box, as the Gear does.
+          <ChunkErrorBoundary fallback={<BoxMenuFailed title={box.title} />}>
+            <Suspense fallback={<span className={`${buttonVariants({ variant: 'ghost', size: 'icon' })} ${BOX_MENU_BUTTON}`} data-testid="box-menu-pending" aria-hidden="true"><MoreIcon /></span>}>
+              <BoxMenu title={box.title} width={box.width} onRename={startRename} onWidth={(w) => onWidth(box.id, w)} onDelete={startDelete} />
+            </Suspense>
+          </ChunkErrorBoundary>
         )}
       </header>
       {onlyYou && (
@@ -1533,7 +1606,7 @@ function BoxCard({
             }}
             onKeyDown={(e) => {
               if (e.key === 'Enter') saveRename();
-              if (e.key === 'Escape') setRenaming(false);
+              if (e.key === 'Escape') closeRename();
             }}
           />
           <Button
@@ -1553,7 +1626,7 @@ function BoxCard({
             size="sm"
             className={GRID_BTN}
             data-testid="box-rename-cancel"
-            onClick={() => setRenaming(false)}
+            onClick={closeRename}
           >
             Cancel
           </Button>
@@ -1571,6 +1644,10 @@ function BoxCard({
           role="alertdialog"
           aria-label={`Delete ${box.title}`}
           data-testid="box-delete-confirm"
+          // AC-013 — Escape cancels, as the rename row's does.
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') closeConfirm();
+          }}
         >
           <p className="app-grid-box-confirm-text">
             Delete <strong>{box.title}</strong>? Its apps move to Uncategorized.
@@ -1595,7 +1672,7 @@ function BoxCard({
               size="sm"
               className={GRID_BTN}
               data-testid="box-delete-no"
-              onClick={() => setConfirming(false)}
+              onClick={closeConfirm}
             >
               Cancel
             </Button>
@@ -2495,7 +2572,9 @@ function ToolLink({
             onToggleFavorite(service.id, copy);
           }}
         >
-          {fav ? '★' : '☆'}
+          {/* SPEC-edit-mode-controls AC-030 — outline off, filled on, in the
+              same box; the colour change is the button's (.is-favorite). */}
+          <StarIcon filled={fav} size={ICON_SIZE.tile} />
         </button>
       ) : (
         fav && (
@@ -2508,7 +2587,7 @@ function ToolLink({
             role="img"
             aria-label={`${service.name} is a favorite`}
           >
-            ★
+            <StarIcon filled size={ICON_SIZE.tile} />
           </span>
         )
       )}
@@ -2532,7 +2611,7 @@ function ToolLink({
             onEdit(service, editRef.current);
           }}
         >
-          ✎
+          <PencilIcon size={ICON_SIZE.tile} />
         </button>
       )}
       {/* v28 §8.1/§8.2 — the tile drag grip. A real <button> and the SOLE drag
@@ -2554,7 +2633,7 @@ function ToolLink({
           aria-label={`Reorder ${service.name}`}
           aria-pressed={sortable.isDragging}
         >
-          ⠿
+          <GripIcon size={ICON_SIZE.tile} />
         </button>
       )}
     </div>
@@ -2565,46 +2644,6 @@ function onIconError(e: React.SyntheticEvent<HTMLImageElement>) {
   const img = e.currentTarget;
   const fb = img.dataset.fallback;
   if (fb && img.src !== fb) img.src = fb;
-}
-
-// The admin width selector: the four legal spans (¼ · ⅓ · ½ · 1); the active
-// one carries fill + weight (never color alone, §6.3). Each button is a ≥44px
-// hit area (CSS). A span is a fraction of the row, so every option fits every
-// screen — the old D-3 "wider than this screen" disable has nothing left to
-// disable. Below 640px the box is CSS-forced full-width (D-4).
-function WidthSelector({
-  width,
-  onPick,
-}: {
-  width: number;
-  onPick: (w: number) => void;
-}) {
-  // §10.4 — a span is a fraction of the row, so every option fits every screen;
-  // the old D-3 "wider than this screen" disable has nothing left to disable.
-  return (
-    <div className="app-grid-width" data-testid="width-selector" role="group" aria-label="Box width">
-      <span className="app-grid-width-label" aria-hidden="true">
-        width
-      </span>
-      {WIDTHS.map((n) => {
-        const selected = n === width;
-        return (
-          <button
-            key={n}
-            type="button"
-            data-testid={`width-btn-${n}`}
-            className={`app-grid-width-btn${selected ? ' is-selected' : ''}`}
-            aria-pressed={selected}
-            aria-label={SPAN_LABEL[n].name}
-            title={SPAN_LABEL[n].name}
-            onClick={() => onPick(n)}
-          >
-            {SPAN_LABEL[n].glyph}
-          </button>
-        );
-      })}
-    </div>
-  );
 }
 
 // "+ Add box" title-prompt modal (§6.5) — styled dialog, not window.prompt.

@@ -200,7 +200,9 @@ test('TC-001: add Sam, tick four apps, sign this device in as Sam, land on Samâ€
   // admin or edit affordance anywhere.
   await expect(page.getByTestId('tool-link')).toHaveCount(4);
   await expect(page.getByTestId('user-menu-trigger')).toContainText('Sam');
-  for (const id of ['settings-gear', 'alert-bell', 'tile-edit', 'add-box']) {
+  // SPEC-edit-mode-controls: 'add-box' is gone from every role; the arrange
+  // controls that replaced it are listed too.
+  for (const id of ['settings-gear', 'alert-bell', 'tile-edit', 'arrange-toolbar', 'toolbar-add-box', 'box-menu']) {
     await expect(page.getByTestId(id)).toHaveCount(0);
   }
   expect(mock.signIns).toEqual([expect.stringMatching(/^k-new-/)]);

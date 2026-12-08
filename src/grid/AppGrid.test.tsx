@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
+import { useState } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe, toHaveNoViolations } from 'jest-axe';
@@ -80,6 +81,19 @@ async function renderGrid(isAdmin: boolean) {
 async function renderGridEdit(isAdmin: boolean, editMode: boolean) {
   render(<AppGrid isAdmin={isAdmin} editMode={editMode} />);
   await screen.findByTestId('app-grid');
+}
+
+// SPEC-edit-mode-controls §4.1 — Rename, the width and Delete moved into the
+// box's `⋯` menu (a lazy chunk, portalled): open it, then pick the item.
+type User = ReturnType<typeof userEvent.setup>;
+async function openBoxMenu(user: User, box: HTMLElement) {
+  await user.click(await within(box).findByTestId('box-menu'));
+  return screen.findByTestId('box-menu-content');
+}
+async function chooseBoxItem(user: User, box: HTMLElement, itemTestId: string) {
+  const menu = await openBoxMenu(user, box);
+  await user.click(within(menu).getByTestId(itemTestId));
+  await waitFor(() => expect(screen.queryByTestId('box-menu-content')).not.toBeInTheDocument());
 }
 
 describe('AppGrid rendering', () => {
@@ -391,48 +405,56 @@ describe('focus targets for the Library return (AC-011)', () => {
   });
 });
 
-describe('width selector (AC-013/014/015)', () => {
-  it('renders the four spans and highlights the current one (§10.4)', async () => {
+// SPEC-edit-mode-controls §4.1 (Q1 = A) — the width selector moved into the
+// box menu as four radio items; the rules it had (admin, arranging, real
+// boxes, every span always offered, optimistic with rollback) are unchanged.
+describe('width selector, in the box menu (AC-013/014/015)', () => {
+  it('offers the four spans by name and checks the current one (§10.4)', async () => {
+    const user = userEvent.setup();
     await renderGridEdit(true, true);
-    const media = screen.getAllByTestId('app-grid-box')[0];
-    const sel = within(media).getByTestId('width-selector');
-    expect(within(sel).getAllByRole('button')).toHaveLength(4);
-    expect(within(sel).getByTestId('width-btn-4')).toHaveAttribute('aria-pressed', 'true');
-    expect(within(sel).getByTestId('width-btn-3')).toHaveAttribute('aria-pressed', 'false');
-    expect(within(sel).getByTestId('width-btn-12')).toHaveAttribute('aria-label', 'Full width');
+    const menu = await openBoxMenu(user, screen.getAllByTestId('app-grid-box')[0]);
+    expect(within(menu).getAllByRole('menuitemradio').map((r) => r.textContent)).toEqual(['Quarter', 'Third', 'Half', 'Full']);
+    expect(within(menu).getByTestId('width-btn-4')).toHaveAttribute('aria-checked', 'true');
+    expect(within(menu).getByTestId('width-btn-3')).toHaveAttribute('aria-checked', 'false');
+    expect(within(menu).getByTestId('width-btn-12')).toHaveAccessibleName('Full');
   });
 
   it('is not rendered at all for non-admins (AC-014)', async () => {
     await renderGrid(false);
-    expect(screen.queryByTestId('width-selector')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('box-menu')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('width-btn-4')).not.toBeInTheDocument();
   });
 
   it('is hidden for an admin outside Edit Dashboard mode (AC-014, edit-mode gate)', async () => {
     await renderGridEdit(true, false);
-    expect(screen.queryByTestId('width-selector')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('box-menu')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('box-menu-pending')).not.toBeInTheDocument();
   });
 
   it('appears on each real box for an admin in Edit Dashboard mode (AC-013)', async () => {
     await renderGridEdit(true, true);
-    expect(screen.getAllByTestId('width-selector')).toHaveLength(2);
+    expect(await screen.findAllByTestId('box-menu')).toHaveLength(2);
   });
 
-  it('clicking a width re-renders the box and persists (AC-015)', async () => {
+  it('picking a width re-renders the box and persists (AC-015)', async () => {
     const user = userEvent.setup();
     await renderGridEdit(true, true);
     const media = screen.getAllByTestId('app-grid-box')[0];
-    await user.click(within(media).getByTestId('width-btn-6'));
+    await chooseBoxItem(user, media, 'width-btn-6');
     expect(media.style.getPropertyValue('--w')).toBe('6');
-    expect(within(media).getByTestId('width-btn-6')).toHaveAttribute('aria-pressed', 'true');
     expect(api.saveCategoryWidth).toHaveBeenCalledWith('c1', 6);
+    const menu = await openBoxMenu(user, media);
+    expect(within(menu).getByTestId('width-btn-6')).toHaveAttribute('aria-checked', 'true');
   });
 
   it('never disables a span — a fraction of the row fits every screen (D-3 retired by §10.4)', async () => {
     window.innerWidth = 1024;
+    const user = userEvent.setup();
     await renderGridEdit(true, true);
-    const media = screen.getAllByTestId('app-grid-box')[0];
+    const menu = await openBoxMenu(user, screen.getAllByTestId('app-grid-box')[0]);
     for (const n of [3, 4, 6, 12]) {
-      expect(within(media).getByTestId(`width-btn-${n}`)).not.toHaveAttribute('aria-disabled');
+      expect(within(menu).getByTestId(`width-btn-${n}`)).not.toHaveAttribute('aria-disabled');
+      expect(within(menu).getByTestId(`width-btn-${n}`)).not.toHaveAttribute('data-disabled');
     }
   });
 
@@ -441,46 +463,81 @@ describe('width selector (AC-013/014/015)', () => {
     const user = userEvent.setup();
     await renderGridEdit(true, true);
     const media = screen.getAllByTestId('app-grid-box')[0];
-    await user.click(within(media).getByTestId('width-btn-3'));
+    await chooseBoxItem(user, media, 'width-btn-3');
     await waitFor(() => expect(media.style.getPropertyValue('--w')).toBe('4'));
   });
 });
 
+// SPEC-edit-mode-controls AC-021 (Q3 = A) — the dashed "+ Add box" row at the
+// end of the grid is gone; the arrange toolbar's Add box (App) opens the grid's
+// dialog through `addBoxOpen`, and the grid says when it closes. The dialog
+// and the create are unchanged.
+function GridWithAddBox({ isAdmin = true, onClose = () => {} }: { isAdmin?: boolean; onClose?: () => void }) {
+  const [open, setOpen] = useState(true);
+  return (
+    <AppGrid
+      isAdmin={isAdmin}
+      addBoxOpen={open}
+      onAddBoxClose={() => {
+        onClose();
+        setOpen(false);
+      }}
+    />
+  );
+}
+
 describe('+ Add box (AC-019/020/021)', () => {
-  it('shows the affordance only to admins (AC-019)', async () => {
-    await renderGrid(false);
+  it('the grid draws no Add box row, for anyone, arranging or not (Q3 = A)', async () => {
+    render(<AppGrid isAdmin editMode />);
+    await screen.findByTestId('app-grid');
     expect(screen.queryByTestId('add-box')).not.toBeInTheDocument();
-    render(<AppGrid isAdmin />);
-    await waitFor(() => expect(screen.getAllByTestId('add-box').length).toBeGreaterThan(0));
+    expect(screen.queryByText(/Add box/)).not.toBeInTheDocument();
   });
 
-  it('creating a box prompts for a title, calls createCategory, and adds it (AC-020)', async () => {
+  it('opens the dialog while the grid is still loading (review of #915)', async () => {
+    vi.mocked(api.categories).mockReturnValue(new Promise(() => {}));
+    render(<GridWithAddBox />);
+    expect(screen.getByTestId('app-grid-loading')).toBeInTheDocument();
+    expect(screen.getByTestId('add-box-modal')).toBeInTheDocument();
+  });
+
+  it('opens the dialog only for an admin (AC-019)', async () => {
+    render(<GridWithAddBox isAdmin={false} />);
+    await screen.findByTestId('app-grid');
+    expect(screen.queryByTestId('add-box-modal')).not.toBeInTheDocument();
+  });
+
+  it('creating a box prompts for a title, calls createCategory, adds it and closes (AC-020)', async () => {
     const user = userEvent.setup();
-    await renderGrid(true);
-    await user.click(screen.getByTestId('add-box'));
+    const onClose = vi.fn();
+    render(<GridWithAddBox onClose={onClose} />);
+    await screen.findByTestId('app-grid');
     await user.type(screen.getByTestId('add-box-input'), 'Downloads');
     await user.click(screen.getByTestId('add-box-create'));
     expect(api.createCategory).toHaveBeenCalledWith('Downloads');
     await waitFor(() => expect(screen.queryByTestId('add-box-modal')).not.toBeInTheDocument());
+    expect(onClose).toHaveBeenCalledTimes(1);
     expect(screen.getAllByTestId('box-title').map((n) => n.textContent)).toContain('New');
   });
 
   it('cancelling creates no box and leaves the grid unchanged (AC-021)', async () => {
     const user = userEvent.setup();
-    await renderGrid(true);
+    const onClose = vi.fn();
+    render(<GridWithAddBox onClose={onClose} />);
+    await screen.findByTestId('app-grid');
     const before = screen.getAllByTestId('box-title').length;
-    await user.click(screen.getByTestId('add-box'));
     await user.type(screen.getByTestId('add-box-input'), 'Nope');
     await user.click(screen.getByTestId('add-box-cancel'));
     expect(api.createCategory).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId('add-box-modal')).not.toBeInTheDocument();
     expect(screen.getAllByTestId('box-title')).toHaveLength(before);
   });
 
   it('disables Create for an empty/whitespace title', async () => {
     const user = userEvent.setup();
-    await renderGrid(true);
-    await user.click(screen.getByTestId('add-box'));
+    render(<GridWithAddBox />);
+    await screen.findByTestId('app-grid');
     expect(screen.getByTestId('add-box-create')).toBeDisabled();
     await user.type(screen.getByTestId('add-box-input'), '   ');
     expect(screen.getByTestId('add-box-create')).toBeDisabled();
@@ -527,7 +584,7 @@ describe('AppGrid Edit Dashboard mode (AG-EDIT-1/2)', () => {
     const user = userEvent.setup();
     await renderGridEdit(true, true);
     const media = screen.getAllByTestId('app-grid-box')[0];
-    await user.click(within(media).getByTestId('width-btn-12'));
+    await chooseBoxItem(user, media, 'width-btn-12');
     await waitFor(() => expect(api.saveCategoryWidth).toHaveBeenCalledWith('c1', 12));
   });
 });
@@ -646,10 +703,18 @@ describe('AppGrid box rename + delete (#241)', () => {
     expect(screen.queryByTestId('box-delete')).not.toBeInTheDocument();
   });
 
-  it('shows rename + delete on each real category box in edit mode (admin)', async () => {
+  it('shows rename + delete (in the box menu) on each real category box in edit mode (admin)', async () => {
+    const user = userEvent.setup();
     await renderGridEdit(true, true);
-    expect(screen.getAllByTestId('box-rename')).toHaveLength(2);
-    expect(screen.getAllByTestId('box-delete')).toHaveLength(2);
+    const boxes = screen.getAllByTestId('app-grid-box');
+    expect(await screen.findAllByTestId('box-menu')).toHaveLength(2);
+    for (const box of boxes) {
+      const menu = await openBoxMenu(user, box);
+      expect(within(menu).getByTestId('box-rename')).toBeInTheDocument();
+      expect(within(menu).getByTestId('box-delete')).toBeInTheDocument();
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByTestId('box-menu-content')).not.toBeInTheDocument());
+    }
   });
 
   it('never shows them to a non-admin, even with editMode set', async () => {
@@ -666,14 +731,15 @@ describe('AppGrid box rename + delete (#241)', () => {
     ]);
     await renderGridEdit(true, true);
     expect(screen.getAllByTestId('app-grid-box')).toHaveLength(3);
-    expect(screen.getAllByTestId('box-rename')).toHaveLength(2); // only the 2 real boxes
+    expect(await screen.findAllByTestId('box-menu')).toHaveLength(2); // only the 2 real boxes
+    expect(within(screen.getAllByTestId('app-grid-box')[2]).queryByTestId('box-menu')).not.toBeInTheDocument();
   });
 
   it('renames a box: seeds the input, calls renameCategory, updates the title', async () => {
     const user = userEvent.setup();
     await renderGridEdit(true, true);
     const media = screen.getAllByTestId('app-grid-box')[0];
-    await user.click(within(media).getByTestId('box-rename'));
+    await chooseBoxItem(user, media, 'box-rename');
     const input = within(media).getByTestId('box-rename-input') as HTMLInputElement;
     expect(input.value).toBe('Media');
     await user.clear(input);
@@ -689,7 +755,7 @@ describe('AppGrid box rename + delete (#241)', () => {
     const user = userEvent.setup();
     await renderGridEdit(true, true);
     const media = screen.getAllByTestId('app-grid-box')[0];
-    await user.click(within(media).getByTestId('box-rename'));
+    await chooseBoxItem(user, media, 'box-rename');
     const input = within(media).getByTestId('box-rename-input');
     await user.clear(input);
     await user.type(input, 'Dup');
@@ -702,7 +768,7 @@ describe('AppGrid box rename + delete (#241)', () => {
     const user = userEvent.setup();
     await renderGridEdit(true, true);
     const media = screen.getAllByTestId('app-grid-box')[0];
-    await user.click(within(media).getByTestId('box-rename'));
+    await chooseBoxItem(user, media, 'box-rename');
     await user.click(within(media).getByTestId('box-rename-cancel'));
     expect(within(media).queryByTestId('box-rename-input')).not.toBeInTheDocument();
     expect(within(media).getByTestId('box-title')).toHaveTextContent('Media');
@@ -713,7 +779,7 @@ describe('AppGrid box rename + delete (#241)', () => {
     const user = userEvent.setup();
     await renderGridEdit(true, true);
     const media = screen.getAllByTestId('app-grid-box')[0];
-    await user.click(within(media).getByTestId('box-delete'));
+    await chooseBoxItem(user, media, 'box-delete');
     await user.click(within(media).getByTestId('box-delete-yes'));
     expect(api.deleteCategory).toHaveBeenCalledWith('c1');
     await waitFor(() =>
@@ -724,7 +790,7 @@ describe('AppGrid box rename + delete (#241)', () => {
   it('re-homes the deleted box apps into Uncategorized so they do not vanish', async () => {
     const user = userEvent.setup();
     await renderGridEdit(true, true);
-    await user.click(within(screen.getAllByTestId('app-grid-box')[0]).getByTestId('box-delete'));
+    await chooseBoxItem(user, screen.getAllByTestId('app-grid-box')[0], 'box-delete');
     await user.click(within(screen.getAllByTestId('app-grid-box')[0]).getByTestId('box-delete-yes'));
     await waitFor(() => expect(screen.getByText('Uncategorized')).toBeInTheDocument());
     expect(screen.getByText('Plex')).toBeInTheDocument(); // Media's app survives
@@ -735,7 +801,7 @@ describe('AppGrid box rename + delete (#241)', () => {
     const user = userEvent.setup();
     await renderGridEdit(true, true);
     const media = screen.getAllByTestId('app-grid-box')[0];
-    await user.click(within(media).getByTestId('box-delete'));
+    await chooseBoxItem(user, media, 'box-delete');
     await user.click(within(media).getByTestId('box-delete-yes'));
     await waitFor(() => expect(api.deleteCategory).toHaveBeenCalledWith('c1'));
     await waitFor(() =>
@@ -747,7 +813,7 @@ describe('AppGrid box rename + delete (#241)', () => {
     const user = userEvent.setup();
     await renderGridEdit(true, true);
     const media = screen.getAllByTestId('app-grid-box')[0];
-    await user.click(within(media).getByTestId('box-delete'));
+    await chooseBoxItem(user, media, 'box-delete');
     await user.click(within(media).getByTestId('box-delete-no'));
     expect(within(media).queryByTestId('box-delete-confirm')).not.toBeInTheDocument();
     expect(api.deleteCategory).not.toHaveBeenCalled();
@@ -911,14 +977,14 @@ describe('loading skeleton (AC-001, AC-005, AC-008, AC-020)', () => {
     render(<AppGrid isAdmin userId="u1" dashboardEmpty />);
     const loading = screen.getByTestId('app-grid-loading');
     expect(loading.querySelectorAll('.app-grid-box')).toHaveLength(0);
-    // The admin's "+ Add box" row is still reserved.
-    expect(loading.querySelectorAll('.app-grid-add')).toHaveLength(1);
   });
 
-  it('reserves the admin\'s "+ Add box" row, and only for an admin', () => {
+  // SPEC-edit-mode-controls Q3 = A — the loaded grid has no "+ Add box" row
+  // any more, so the skeleton reserves none (it was reserved for admins).
+  it('reserves no "+ Add box" row, for anyone', () => {
     vi.mocked(api.categories).mockReturnValue(new Promise(() => {}));
     const a = render(<AppGrid isAdmin userId="u1" />);
-    expect(screen.getByTestId('app-grid-loading').querySelectorAll('.app-grid .app-grid-add')).toHaveLength(1);
+    expect(screen.getByTestId('app-grid-loading').querySelectorAll('.app-grid-add')).toHaveLength(0);
     a.unmount();
     render(<AppGrid isAdmin={false} userId="u1" />);
     expect(screen.getByTestId('app-grid-loading').querySelectorAll('.app-grid-add')).toHaveLength(0);
@@ -1029,8 +1095,11 @@ describe('shape cache writes (AC-006)', () => {
     await flush();
     tick(1000);
     expect(writes()).toHaveLength(0);
-    // A box resize in arrange mode.
-    fireEvent.click(within(screen.getAllByTestId('app-grid-box')[0]).getByTestId('width-btn-12'));
+    // A box resize in arrange mode, from the box menu (SPEC-edit-mode-controls).
+    await flush();
+    fireEvent.click(within(screen.getAllByTestId('app-grid-box')[0]).getByTestId('box-menu'));
+    await flush();
+    fireEvent.click(screen.getByTestId('width-btn-12'));
     await flush();
     tick(1000);
     expect(writes()).toHaveLength(0);

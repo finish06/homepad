@@ -1,6 +1,7 @@
 # Spec: Quick Exit Edit Mode (Issue #149)
 
 **Status:** SHIPPED — v12.0.2 (`0ceeea6`, PR #150). The "Done" button in the edit-mode banner (`data-testid="exit-edit-mode"`, `src/app/App.tsx`). No CHANGELOG entry was written for it.
+**Changed by SPEC-edit-mode-controls (#723, 18.17.0):** Done moved from the banner to the sticky arrange toolbar, still `exit-edit-mode`; it now puts focus on the Gear. The banner is gone, and members get a toolbar with Done too.
 **Date:** 2026-06-26
 **Author:** Walt (product lead)  **Requested by:** Caleb Dunn (issue #149)  
 **Audience:** Stitch (implementer), Gracie (tech-QA).  

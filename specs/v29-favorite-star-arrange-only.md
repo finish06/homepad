@@ -1,6 +1,7 @@
 # Spec: the favorite ★ is only selectable in Arrange mode
 
 **Status:** SHIPPED — released in 16.7.0, in production since 2026-10-12 as part of 16.7.1. Built 2026-10-01, shipped in PR #506 (merged to `main` as `0bae21c`)
+**Changed by SPEC-edit-mode-controls (#723, 18.17.0):** the star and the favourite indicator draw an SVG star icon instead of `☆`/`★`. Names, `aria-pressed` and the arrange-only rule unchanged.
 — requested by Caleb; the admin/personal question answered by him the same day
 (§3). Kare §9 not authored; §3.2 is a product call on an indicator-vs-control
 split, flagged for review rather than deferred.

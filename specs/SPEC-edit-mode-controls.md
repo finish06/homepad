@@ -1,10 +1,10 @@
 # Spec: Edit-mode controls: a box menu, a sticky toolbar and one icon set
 
 **Spec ID:** SPEC-edit-mode-controls
-**Version:** 0.3.0
+**Version:** 0.4.0
 **Created:** 2026-12-07
 **Author:** Claude (spec agent for M12).
-**Status:** APPROVED. Caleb answered §12 on 2026-12-07 (Q1 A, Q2 A, Q3 A). UI design approved 2026-12-07 — see [`ux/edit-mode-controls-ux.md`](./ux/edit-mode-controls-ux.md). Ready for `/add:plan`.
+**Status:** IMPLEMENTED (pending the 18.17.0 release), branch `feat/edit-mode-controls`. Plan: [`docs/plans/SPEC-edit-mode-controls-plan.md`](../docs/plans/SPEC-edit-mode-controls-plan.md). Approved 2026-12-07: Caleb answered §12 (Q1 A, Q2 A, Q3 A) and approved the UI design ([`ux/edit-mode-controls-ux.md`](./ux/edit-mode-controls-ux.md)). Notes from the build are in §13.
 **PRD reference:** `docs/prd.md`
 **Issue:** #723 (closed when it moved to the roadmap; the text is still readable). Related: #149 (quick exit, shipped), #393 (tile drag), #718 (group header, shipped).
 **Milestone:** M12, target 18.17.0
@@ -235,7 +235,7 @@ Copy follows the house style: plain words, short sentences.
 3. Type "Movies", press Enter.
 **Expected Result:** Step 1 opens the menu with Rename…, Width (current one checked) and Delete box…. Step 2 closes the menu and opens the rename row with the input focused. Step 3 saves; the header reads "Movies"; focus is on Movies' `⋯`.
 **Screenshot Checkpoint:** step 2 of §6.3
-**Maps to:** TBD
+**Maps to:** `tests/browser-gate/edit-mode-controls.spec.ts` › "box menu › by mouse: open, Rename…, save; focus back on Manage"; `src/grid/box-menu.test.tsx` › "AC-003 — Rename…, a Width group with four radios (current checked), a separator, Delete box…", "AC-010, AC-011 — Rename… opens the row with the input focused; saving returns focus to Manage"
 
 ### TC-002: Keyboard only
 
@@ -247,7 +247,7 @@ Copy follows the house style: plain words, short sentences.
 4. Press Space, Tab.
 **Expected Result:** Step 1 opens the menu on Rename…. Step 2: ↑ wraps to Delete box…; Home goes to Rename…; End to Delete box…. Step 3 closes the menu; focus is on `⋯`. Step 4 opens it, then Tab closes it.
 **Screenshot Checkpoint:** none
-**Maps to:** TBD
+**Maps to:** `edit-mode-controls.spec.ts` › "box menu › by keyboard: Enter, arrows wrap, Home, End, Escape, Space, Tab, ↓"; `box-menu.test.tsx` › "AC-004 — Enter opens on the first item; Escape closes and returns focus to Manage"
 
 ### TC-003: Delete a box, cancel first
 
@@ -258,7 +258,7 @@ Copy follows the house style: plain words, short sentences.
 3. Open the menu again, choose Delete box…, press Tab to Delete box, press Enter.
 **Expected Result:** Step 1 shows "Delete **Media**? Its apps move to Uncategorized." with focus on Cancel. Step 2 closes it; focus is on Media's `⋯`. Step 3 removes Media; its 3 apps are in Uncategorized; focus is on the next box's `⋯`. With the DELETE mocked to fail, Media comes back and focus goes to its `⋯`.
 **Screenshot Checkpoint:** step 5 of §6.3
-**Maps to:** TBD
+**Maps to:** `edit-mode-controls.spec.ts` › "flows through the menu › delete: confirm on Cancel, Escape back to Manage, then delete; focus on the next box", "… › delete: a failed DELETE brings the box back with focus on its Manage", "… › deleting the only box sends focus to Done"; `box-menu.test.tsx` › the AC-012 – AC-014 cases
 
 ### TC-004: Change a box's width
 
@@ -267,7 +267,7 @@ Copy follows the house style: plain words, short sentences.
 1. Open Media's menu, choose Half.
 **Expected Result:** The menu closes, focus is on `⋯`, Media is half width, and the live region says "Media is now half width." Reopening the menu shows Half checked. With the save mocked to fail, Media goes back to Third.
 **Screenshot Checkpoint:** none
-**Maps to:** TBD
+**Maps to:** `edit-mode-controls.spec.ts` › "flows through the menu › width: Half applies, is announced, keeps focus; a failed save goes back"; `box-menu.test.tsx` › "AC-005 — picking a width closes the menu, saves it, announces it and returns focus to Manage", "AC-005 — a failed width save puts the old width back"
 
 ### TC-005: Phone and touch
 
@@ -278,7 +278,7 @@ Copy follows the house style: plain words, short sentences.
 3. Tap `⋯`, tap Rename….
 **Expected Result:** Step 1: the header is one line (title cut with an ellipsis) and the toolbar is one line; no horizontal scroll. Step 2 opens then closes the menu; focus is not pulled. Step 3 opens the rename row. Every tap target is at least 44px.
 **Screenshot Checkpoint:** step 3 of §6.3
-**Maps to:** TBD
+**Maps to:** `edit-mode-controls.spec.ts` › "box menu › by touch, phone 390 / phone 360 / iPad 820: 44px targets, tap outside closes, Rename… opens the row", "one line at every width › 360 and 390, light and dark"
 
 ### TC-006: The toolbar sticks, and Done leaves
 
@@ -288,7 +288,7 @@ Copy follows the house style: plain words, short sentences.
 2. Press Done.
 **Expected Result:** Step 1: the toolbar's top edge stays at the top bar's bottom edge; its box does not change size. Step 2: arrange mode ends, the toolbar goes, focus is on the Gear button.
 **Screenshot Checkpoint:** step 4 of §6.3
-**Maps to:** TBD
+**Maps to:** `edit-mode-controls.spec.ts` › "toolbar › sticks under the top bar to the bottom of a long page, 390 / 1440; Done leaves and focuses the Gear"; `src/app/arrange-toolbar.test.tsx` › "AC-020 — Done leaves arranging and puts focus on the Gear"
 
 ### TC-007: Focus is never hidden under the toolbar
 
@@ -298,7 +298,7 @@ Copy follows the house style: plain words, short sentences.
 2. Use Ctrl-K to jump to a group lower down.
 **Expected Result:** In each step the focused element's top edge is below the toolbar's bottom edge.
 **Screenshot Checkpoint:** none
-**Maps to:** TBD
+**Maps to:** `edit-mode-controls.spec.ts` › "toolbar › a Tab-focused tile and a Ctrl-K group jump are never under the toolbar"
 
 ### TC-008: Add box and Add apps from the toolbar
 
@@ -308,7 +308,7 @@ Copy follows the house style: plain words, short sentences.
 2. Press Add apps, then close the Library.
 **Expected Result:** Step 1 adds a "Games" box. Step 2 opens the App Library; closing it puts focus back on Add apps.
 **Screenshot Checkpoint:** none
-**Maps to:** TBD
+**Maps to:** `edit-mode-controls.spec.ts` › "toolbar › Add box and Add apps open their dialogs; focus comes back to the button"; `arrange-toolbar.test.tsx` › the two AC-021 cases
 
 ### TC-009: The icons, every density and theme
 
@@ -319,7 +319,7 @@ Copy follows the house style: plain words, short sentences.
 3. Open a tile's edit dialog for an app with no icon.
 **Expected Result:** Step 1: grips, pencils and stars are SVG icons; no control's text is `⠿ ✎ ☆ ★`; every icon meets 3:1. Step 2: the star goes outline → filled → outline, recoloured in place; its box doesn't change. Step 3: the empty preview shows the icon and "No icon set"; no `▢`.
 **Screenshot Checkpoint:** step 6 of §6.3
-**Maps to:** TBD
+**Maps to:** `edit-mode-controls.spec.ts` › "the star toggles in place, recoloured, same box (AC-030, AC-032)", "no control draws a text glyph, and every icon-only control has a name"; `tests/infra/edit-mode-glyphs.test.ts`; `src/components/local/icons.test.tsx`
 
 ### TC-010: Member arranging
 
@@ -329,7 +329,7 @@ Copy follows the house style: plain words, short sentences.
 2. Pin an app.
 **Expected Result:** Step 1: tiles show the star toggle only; no `⋯`, grip, pencil, Add apps or Add box. The toolbar shows a short label and Done. Step 2 pins it; it shows in Favorites.
 **Screenshot Checkpoint:** step 7 of §6.3
-**Maps to:** TBD
+**Maps to:** `edit-mode-controls.spec.ts` › "member at 390: stars only, a toolbar with a short label and Done"; `arrange-toolbar.test.tsx` › "the arrange toolbar — member (AC-036, Q2 = A)"
 
 ### TC-011: Kid on the iPad
 
@@ -339,7 +339,7 @@ Copy follows the house style: plain words, short sentences.
 2. Tap a tile's star. Tap "Pick favorites" again.
 **Expected Result:** No toolbar shows. The header toggle and the tile stars are the new star icon. The star fills when pinned. The second toggle tap ends the mode.
 **Screenshot Checkpoint:** step 8 of §6.3
-**Maps to:** TBD
+**Maps to:** `edit-mode-controls.spec.ts` › "kid on an iPad: no toolbar, the star icon, Pick favorites in and out"; `src/app/kid-shell.test.tsx` › "picking favorites shows no toolbar and no box menu; the stars are the shared star icon"
 
 ### TC-012: Nothing moves
 
@@ -349,7 +349,7 @@ Copy follows the house style: plain words, short sentences.
 2. Hover, focus and open `⋯`; open and close the rename row on another box; open and close Add box.
 **Expected Result:** Each recorded box is the same after every step.
 **Screenshot Checkpoint:** none
-**Maps to:** TBD
+**Maps to:** `edit-mode-controls.spec.ts` › "nothing moves, 1440 / 390: `⋯`, the header and the toolbar keep their boxes"
 
 ### TC-013: Screen reader names
 
@@ -358,7 +358,7 @@ Copy follows the house style: plain words, short sentences.
 1. Read the accessibility tree of one box and one tile.
 **Expected Result:** The box header has "Reorder Media", the heading "Media", the count and status, and "Manage Media" (menu button). The tile has its link, "Pin {app} to favorites" (pressed false), "Edit {app}" and "Reorder {app}". No icon has a name of its own.
 **Screenshot Checkpoint:** none
-**Maps to:** TBD
+**Maps to:** `box-menu.test.tsx` › "TC-013 — the names a screen reader reads in a box header and a tile; no icon has a name of its own"
 
 ## 8. Edge cases
 
@@ -377,7 +377,7 @@ Copy follows the house style: plain words, short sentences.
 
 ## 9. Dependencies and infrastructure
 
-- **UX artifact required before build:** `specs/ux/edit-mode-controls-ux.md` via `/add:ux`. It decides the toolbar's words and layout per width, the `⋯` and toolbar look in both themes, and confirms the icon sizes. Not written yet.
+- **UX artifact required before build:** `specs/ux/edit-mode-controls-ux.md` via `/add:ux`. It decides the toolbar's words and layout per width, the `⋯` and toolbar look in both themes, and confirms the icon sizes. Approved 2026-12-07.
 - SPEC-design-system-v2-migration §3.1 (one shape, no movement), §4.6 (glass only on the top bar), §5 (registry `dropdown-menu`) and §11.1 (the tile ★, pencil and grips stay local buttons; this spec keeps them local and changes only what they draw).
 - SPEC-favorites-recents (the Favorites box), SPEC-remove-tile (Remove app stays in the dialog), SPEC-group-header-collapse (the header group), SPEC-command-palette-actions D-11 (focus after "Arrange apps").
 - **M5 (non-admin arrange) boundary.** M5 will let members drag their own tiles. This spec does not. The member toolbar (Q2 = A) is the place M5's controls would join, so M5 should build on it. This spec gives members no grip, no `⋯` and nothing that writes the shared catalog.
@@ -392,7 +392,7 @@ Copy follows the house style: plain words, short sentences.
 | External secrets | N/A |
 | Database migrations | None |
 
-**Verification before implementation:** not done. Needs Caleb's answers (§12) and the approved UX.
+**Verification before implementation:** done 2026-12-07 at `73cbdfd`: §12 answered, UX approved, the §2 claims re-read against the code before the plan.
 
 ## 10. Superseded and changed specs
 
@@ -430,10 +430,17 @@ Caleb took A on all three.
 | Q2 | Do members get the sticky toolbar with Done while arranging? A: yes, a short label and Done only. B: no, members keep leaving through the Gear. | **A: yes, label and Done** (Caleb). | Today a member has no visible way out of the mode at all, and M5 will add member controls that need the same bar. |
 | Q3 | "+ Add box" at the end of the grid shows to admins even outside arrange mode. A: move it into the toolbar and remove the grid row. B: keep the grid row as well. | **A: toolbar only** (Caleb). | Every shared-catalog box change then happens in one mode, under the "for everyone" label, and view mode loses a control nobody else has. |
 
-## 13. Revision history
+## 13. Notes from the build (2026-12-07)
+
+- **Three more text glyphs than §2 lists.** AC-034's source test found a `✕` close button in `src/grid/IframeOverlay.tsx`, a `✕︎` close button in `src/grid/StatusPanel.tsx` (18.16.0), and a `✎` "staged" mark in `src/library/ServerSettingRow.tsx`. §2 said every other close button already used the lucide `X`. They draw icons from `icons.tsx` now, like the rest, so AC-034 holds as written.
+- **The resting star is full strength.** v20 §8.3 kept the unpinned ☆ at opacity 0.5 at rest. At 0.5 the outline star is under 3:1 on a tile, which AC-031 forbids, so it rests at full strength. Its colour (`--muted-foreground`) and its hover, pressed and favourite colours are unchanged.
+- **The tile grip still sits over the app icon's corner** in Compact and List (as `⠿` did; checked against `73cbdfd`). §10 keeps its place, so this spec doesn't move it.
+
+## 14. Revision history
 
 | Date | Version | Author | Changes |
 |------|---------|--------|---------|
 | 2026-12-07 | 0.1.0 | Claude | First draft for M12 from #723: checked against 18.16.0, 47 ACs, 13 test cases, three questions for Caleb. |
 | 2026-12-07 | 0.2.0 | Caleb Dunn (via Claude) | §12 answered: Q1 A (width in the `⋯` menu), Q2 A (members get label and Done), Q3 A (Add box in the toolbar only). Next: UX artifact. |
 | 2026-12-07 | 0.3.0 | Caleb Dunn (via Claude) | UX approved (`ux/edit-mode-controls-ux.md`). §6.2 toolbar copy filled in. |
+| 2026-12-07 | 0.4.0 | Claude (build agent) | Implemented. Each TC's "Maps to" filled in; §13 notes from the build; the revision history moves to §14. |

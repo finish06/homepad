@@ -268,15 +268,16 @@ describe('arranging and locate (review of #797)', () => {
     const item = await screen.findByTestId('gear-edit-dashboard');
     showAll.focus();
     fireEvent.click(item);
-    await screen.findByTestId('edit-mode-banner');
+    await screen.findByTestId('arrange-toolbar');
     expect(screen.queryByTestId('attention-filter-banner')).toBeNull();
     expect(screen.getByTestId('health-headline')).not.toHaveFocus();
     expect(document.body).not.toHaveFocus();
   });
 
-  // Review of #831 — with no Done button (a member arranging), focus goes to
-  // the first box on the page, which is the Favorites box when it shows.
-  it('a member starts arranging from the bar: focus goes to the Favorites title, the first box', async () => {
+  // Review of #831 — with no Done button, focus went to the first box on the
+  // page. SPEC-edit-mode-controls Q2 = A gives a member the toolbar with
+  // Done, so a member's focus goes to Done like an admin's (AC-025, AC-036).
+  it('a member starts arranging from the bar: focus goes to the toolbar’s Done', async () => {
     serve({ ...ADMIN, role: 'member' }, fleet().map((x) => (x.id === 'steam' ? { ...x, favorite: true } : x)));
     await boot();
     fireEvent.click(toggle());
@@ -287,8 +288,7 @@ describe('arranging and locate (review of #797)', () => {
     showAll.focus();
     fireEvent.click(item);
     await waitFor(() => expect(screen.queryByTestId('attention-filter-banner')).toBeNull());
-    expect(screen.queryByTestId('exit-edit-mode')).toBeNull();
-    await waitFor(() => expect(screen.getByTestId('favorites-box-title')).toHaveFocus());
+    await waitFor(() => expect(screen.getByTestId('exit-edit-mode')).toHaveFocus());
   });
 
   it('a chip pressed while arranging scrolls to the tile and leaves focus on the chip', async () => {
@@ -297,7 +297,7 @@ describe('arranging and locate (review of #797)', () => {
     fireEvent.click((await screen.findByTestId('settings-gear')));
     await screen.findByTestId('gear-menu');
     fireEvent.click(await screen.findByTestId('gear-edit-dashboard'));
-    await screen.findByTestId('edit-mode-banner');
+    await screen.findByTestId('arrange-toolbar');
     const chip = screen.getByRole('button', { name: /^Go to Sonarr/ });
     chip.focus();
     vi.mocked(Element.prototype.scrollIntoView).mockClear();

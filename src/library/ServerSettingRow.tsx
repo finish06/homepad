@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Segment } from '@/components/local/segment';
 import { Reserve } from '@/components/local/reserve';
+import { PencilIcon } from '@/components/local/icons';
 import { cn } from '@/lib/utils';
 import type { ServerSetting, SettingValue } from './serverSettingsApi';
 import {
@@ -18,6 +19,9 @@ import {
   shortDate,
   type SettingSpec,
 } from './serverSettingsCatalog';
+
+// The staged mark sits on the text's baseline, a space before the value.
+const STAGED_ICON = { verticalAlign: '-2px', marginRight: '4px' } as const;
 
 // SPEC-admin-server-settings UX §2–§5 — the ONE row every server setting uses:
 // label, env name, value, source badge, Edit, Reset. The few that differ
@@ -283,7 +287,9 @@ export default function ServerSettingRow({
           </span>
           {!editing && !isBool && (
             <span className={`settings-kv-value${warn ? ' settings-kv-value--warn' : ''}${shown === '' ? ' settings-kv-value--empty' : ''}`}>
-              {isStaged && <span aria-hidden="true">✎ </span>}
+              {/* SPEC-edit-mode-controls AC-034 — the staged mark is the
+                  shared pencil icon, not ✎ text. */}
+              {isStaged && <PencilIcon size={14} style={STAGED_ICON} />}
               {shown === '' ? (
                 <>
                   <span aria-hidden="true">{spec.key === 'OIDC_DISCOVERY_URL' ? '— (from the issuer)' : '—'}</span>
@@ -312,7 +318,7 @@ export default function ServerSettingRow({
                 onCheckedChange={() => void flip()}
               />
               <span className="settings-setting-onoff" aria-hidden="true">
-                {isStaged && '✎ '}
+                {isStaged && <PencilIcon size={14} style={STAGED_ICON} />}
                 {checked ? 'On' : 'Off'}
               </span>
             </>

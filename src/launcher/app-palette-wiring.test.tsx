@@ -127,11 +127,14 @@ describe('Ctrl-K runs what the menus run', () => {
     await boot(ADMIN);
     await run('Arrange apps');
     await waitFor(() => expect(screen.getByTestId('app-grid-stub')).toHaveAttribute('data-edit', 'true'));
-    // D-11 — focus goes to what the action opened: the banner's Done, as
+    // D-11 — focus goes to what the action opened: the toolbar's Done, as
     // from the Gear (#831).
     await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('exit-edit-mode')));
     await run('Done arranging');
     await waitFor(() => expect(screen.getByTestId('app-grid-stub')).toHaveAttribute('data-edit', 'false'));
+    // SPEC-edit-mode-controls AC-020 (review of #915) — the palette gave focus
+    // back to Done, which left with the toolbar: it goes to the Gear, never <body>.
+    await waitFor(() => expect(screen.getByTestId('settings-gear')).toHaveFocus());
   });
 
   it('Go to my dashboard scrolls to the top', async () => {

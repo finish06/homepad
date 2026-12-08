@@ -110,16 +110,15 @@ describe('SPEC-accent-ui — the chrome reads --accent-ui, not fixed indigo', ()
     const prop = (sel: string, p: string) => decl.filter((d) => d.sel === sel && d.prop === p).map((d) => d.val);
     // SPEC-design-system-v2-migration R7: '.density-toggle-btn:focus-visible'
     // left this list with the legacy density buttons; the density control is
-    // the local Segment, checked below.
-    for (const sel of ['.app-grid-width-btn:focus-visible::before']) {
-      expect(prop(sel, 'outline'), sel).toContain('2px solid var(--primary)'); // R11: was --accent-ui
-      expect(prop(sel, 'box-shadow'), sel).toEqual([]);
-    }
+    // the local Segment, checked below. SPEC-edit-mode-controls: the width
+    // selector ('.app-grid-width-btn:focus-visible::before') left with it; the
+    // width is a radio item in the registry box menu now, which keeps
+    // theme-base's ring.
+    expect(prop('.app-grid-width-btn:focus-visible::before', 'outline')).toEqual([]);
     // R4 — the same outline ring in the design system's name (--ring).
     expect(prop('.health-attention-only:focus-visible', 'outline')).toContain('2px solid var(--ring)');
     expect(prop('.health-attention-only:focus-visible', 'box-shadow')).toEqual([]);
     expect(prop('.health-attention-only:focus-visible', 'outline-offset')).toContain('2px');
-    expect(prop('.app-grid-width-btn:focus-visible::before', 'outline-offset')).toContain('2px');
     // R7 — the density control is the local Segment: its radios keep
     // theme-base's :focus-visible ring (a 2px --ring outline), so nothing in
     // the Segment turns the outline off.

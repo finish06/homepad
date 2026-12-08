@@ -19,6 +19,7 @@ import { useUptimeDisplayPref } from './uptimeDisplayPref';
 import type { SettingsScope, SettingsSection } from '../library/SettingsPanel';
 import WidgetArea from './WidgetArea';
 import AttentionFilterBar from './AttentionFilterBar';
+import ArrangeToolbar from './ArrangeToolbar';
 import { arrangeFocusTarget, findTileWrap } from '../lib/focusKeep';
 import type { HealthVerdict } from './StatusBar';
 import CommandLauncher from '../launcher/CommandLauncher';
@@ -37,7 +38,6 @@ import { visibleWidgets } from '../widgets/visibleWidgets';
 import { useWidgetsInfo } from '../widgets/useWidgetsInfo';
 import { shouldOpenWhatsNew } from './whatsNew';
 import ChunkErrorBoundary from '../ui/ChunkErrorBoundary';
-import { Alert, AlertTitle } from '@/components/ui/alert';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 
 // v14.0.1 optimize — these three surfaces only ever mount after a user action
@@ -304,8 +304,8 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
     else if (verdict.variant === 'operational') filterOff('Everything is back up. Showing all apps.');
     else if (verdict.variant === 'not-monitored') filterOff('Status is not being checked. Showing all apps.');
   }, [attentionOnly, verdict, filterOff]);
-  // Arranging turns it off; the arrange banner speaks for itself. `filterOn`
-  // is what draws, so the bar and the arrange banner never share a frame.
+  // Arranging turns it off; the arrange toolbar speaks for itself. `filterOn`
+  // is what draws, so the bar and the arrange toolbar never share a frame.
   const filterOn = attentionOnly && !editMode;
   useEffect(() => {
     if (!editMode) return;
@@ -329,7 +329,7 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
       '[data-testid="app-grid"] [data-testid="favorites-box-title"], [data-testid="app-grid"] [data-testid="box-title"]',
     );
     // Arranging turned it off: focus belongs with the arrange controls (the
-    // banner's Done, or the first box), not the health headline.
+    // toolbar's Done, or the first box), not the health headline.
     const target = editMode ? arrangeFocusTarget(root) : f === 'show-all' ? (sw ?? firstBox) : (headline ?? sw ?? firstBox);
     target?.focus();
   }, [filterOn, editMode]);
@@ -357,6 +357,46 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
     arrangeFromPalette.current = false;
     if (editMode) arrangeFocusTarget(mainRef.current)?.focus();
   }, [editMode]);
+  // SPEC-edit-mode-controls AC-020 — leaving arranging hands focus to the
+  // Gear, where the mode came from (D-5): always after Done, and after any
+  // other way out (Ctrl-K, the Gear) that left focus nowhere because what
+  // held it unmounted with the mode (the toolbar, the Add box dialog). One
+  // effect for every way out (review of #915). If the Gear's chunk failed,
+  // its reload button stands in; else the first box.
+  const doneToGear = useRef(false);
+  const leaveArrange = useCallback(() => {
+    doneToGear.current = true;
+    setEditMode(false);
+  }, []);
+  const wasArranging = useRef(editMode);
+  useLayoutEffect(() => {
+    const left = wasArranging.current && !editMode;
+    wasArranging.current = editMode;
+    const done = doneToGear.current;
+    doneToGear.current = false;
+    if (!left) return;
+    const at = document.activeElement;
+    if (!done && at && at !== document.body) return;
+    const root = mainRef.current;
+    (
+      root?.querySelector<HTMLElement>('[data-testid="settings-gear"]') ??
+      root?.querySelector<HTMLElement>('[data-testid="menu-load-failed"] button') ??
+      root?.querySelector<HTMLElement>('[data-testid="app-grid"] [data-testid="favorites-box-title"], [data-testid="app-grid"] [data-testid="box-title"]')
+    )?.focus();
+  }, [editMode]);
+  // AC-021 (Q3 = A) — the toolbar's Add box opens the grid's Add box dialog
+  // (AppGrid owns it and the create). When it closes, focus goes back to the
+  // button that opened it. Leaving arranging closes it.
+  const [addBoxOpen, setAddBoxOpen] = useState(false);
+  const addBoxRef = useRef<HTMLButtonElement>(null);
+  const addAppsRef = useRef<HTMLButtonElement>(null);
+  const closeAddBox = useCallback(() => {
+    setAddBoxOpen(false);
+    requestAnimationFrame(() => addBoxRef.current?.focus());
+  }, []);
+  useEffect(() => {
+    if (!editMode) setAddBoxOpen(false);
+  }, [editMode]);
   // Library browse + add-custom-app remain (service management, not layout),
   // lifted here so the header Gear can trigger them and their result flows into
   // the shared services context that AppGrid renders from.
@@ -369,6 +409,9 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
   );
   const browseAdded = useRef<string[]>([]);
   const browseFocus = useRef<{ id: string; opener: HTMLButtonElement; added: string | undefined } | null>(null);
+  // SPEC-edit-mode-controls AC-021 — the toolbar's Add apps opened the Library
+  // (no box target): focus goes back to that button when it closes.
+  const browseOpener = useRef<HTMLButtonElement | null>(null);
   const [customFormOpen, setCustomFormOpen] = useState(false);
   // v9.3 §7.3 — the admin Settings modal (App Library management + read-only
   // System settings). Opened from the avatar menu (admin only). SPEC-v26: the
@@ -442,13 +485,17 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
   function openBrowse(target: { id: string; title: string; opener: HTMLButtonElement } | null) {
     browseAdded.current = [];
     browseFocus.current = null;
+    browseOpener.current = null;
     setBrowseTarget(target);
     setBrowseOpen(true);
   }
   function closeBrowse() {
     if (browseTarget) {
       browseFocus.current = { id: browseTarget.id, opener: browseTarget.opener, added: browseAdded.current[0] };
+    } else if (browseOpener.current) {
+      browseFocus.current = { id: '', opener: browseOpener.current, added: undefined };
     }
+    browseOpener.current = null;
     setBrowseTarget(null);
     setBrowseOpen(false);
   }
@@ -636,36 +683,24 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
         </div>
 
         <section className={`${CONTENT_WIDTH} py-6`}>
-          {/* v19 §4.5 / #277 — the shared-catalog edit warning. editMode is
-              admin-only (the Gear's "Edit dashboard" only renders for admins), and
-              an admin's rename/delete/box-width changes persist to the shared
-              catalog every user sees. The Catalog→AppGrid migration dropped the
-              old point-of-use banner; restored here at the App level, above the
-              grid, so the warning ships with the live surface. */}
-          {isAdmin && editMode && (
-            // R10 — the registry `alert` (info). A status, not role="alert":
-            // it says what mode the page is in, it doesn't report an error.
-            <Alert
-              variant="info"
-              data-testid="edit-mode-banner"
-              role="status"
-              className="mb-3 flex items-center gap-3 py-1.5 pr-1.5 [&>svg]:translate-y-0"
-            >
-              <AlertTitle className="flex-1">Editing the shared catalog — changes affect all users</AlertTitle>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                data-testid="exit-edit-mode"
-                onClick={() => setEditMode(false)}
-                // R5b — no press nudge (§3.1 AC-D03; design-system #61).
-                className="active:translate-y-0"
-              >
-                Done
-              </Button>
-            </Alert>
+          {/* SPEC-edit-mode-controls §4.3 — the arrange toolbar, where the
+              banner was (v19 §4.5 / #277: the admin's label still says the
+              changes are for everyone). Adults only: a kid's header toggle is
+              their way in and out (D-10). */}
+          {editMode && !isKid && (
+            <ArrangeToolbar
+              isAdmin={isAdmin}
+              onDone={leaveArrange}
+              onAddApps={() => {
+                openBrowse(null);
+                browseOpener.current = addAppsRef.current;
+              }}
+              onAddBox={() => setAddBoxOpen(true)}
+              addAppsRef={addAppsRef}
+              addBoxRef={addBoxRef}
+            />
           )}
-          {/* SPEC-health-triage §4.4 — where the edit-mode banner goes; the two
+          {/* SPEC-health-triage §4.4 — where the arrange toolbar goes; the two
               never show together (arranging turns the filter off). */}
           {filterOn && (
             <AttentionFilterBar
@@ -754,6 +789,9 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
                 // SPEC-tile-status-history AC-017 — the Slow threshold the
                 // status panel names.
                 statusDegradedMs={sysConfig.statusDegradedMs}
+                // SPEC-edit-mode-controls AC-021 — the toolbar's Add box.
+                addBoxOpen={addBoxOpen && editMode}
+                onAddBoxClose={closeAddBox}
               />
             </>
           )}

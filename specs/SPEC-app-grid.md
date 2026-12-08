@@ -5,6 +5,7 @@
 **Date:** 2026-07-01
 **Authors:** Walt (product lead) · Kare (design lead — co-owned, UI-bearing spec)
 **Status:** Built and shipped (v15.x) — the App Grid is the live dashboard; §10.4 (12-column grid) shipped in 16.2.0 (2026-09-13). *(Status line read "§10.4 … is the open extension, in build" until 2026-11-22.)* *(Was: Draft — dispatched to Kare for design section; Kare's §8 design section landed via #406 on 2026-09-12. Status line corrected 2026-09-13.)*
+**Changed by SPEC-edit-mode-controls (#723, 18.17.0):** AC-014 and the #241 box controls — the width selector, Rename and Delete moved into one `⋯` box menu (same gate: an admin arranging, a real category box). The "+ Add box" grid row is removed; Add box is in the arrange toolbar only.
 **Repo:** `Code/homepad`
 **Intake:** `docs/app-grid/SPEC-INTAKE.md` (Caleb, 2026-07-01)
 **Mockups:** `docs/app-grid/mockup-1.png`, `docs/app-grid/mockup-2.png`

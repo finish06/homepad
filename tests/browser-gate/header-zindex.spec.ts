@@ -44,7 +44,10 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByTestId('app-grid-box').first()).toBeVisible();
   await expect(page.getByTestId('tool-link').first()).toBeVisible();
   await enterEditMode(page);
-  await expect(page.getByTestId('width-selector').first()).toBeVisible();
+  // SPEC-edit-mode-controls — the box's edit controls are its `⋯` button now,
+  // and the arrange toolbar sits under the top bar (AC-019: below its menus).
+  await expect(page.getByTestId('box-menu').first()).toBeVisible();
+  await expect(page.getByTestId('arrange-toolbar')).toBeVisible();
 });
 
 test('mouse: the open UserMenu dropdown sits above App Grid content', async ({ page }) => {
@@ -70,7 +73,7 @@ test('mouse: the open UserMenu dropdown sits above App Grid content', async ({ p
     const mb = menu.getBoundingClientRect();
     const results: { id: string | null; x: number; y: number; hitInMenu: boolean; hitTestid: string | null }[] = [];
     const contenders = document.querySelectorAll(
-      '[data-testid="tool-link"], [data-testid^="width-btn-"]',
+      '[data-testid="tool-link"], [data-testid="box-menu"], [data-testid="arrange-toolbar"] button',
     );
     for (const g of Array.from(contenders)) {
       const r = g.getBoundingClientRect();

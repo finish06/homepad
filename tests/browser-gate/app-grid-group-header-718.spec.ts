@@ -273,7 +273,8 @@ test.describe('header fits (AC-015)', () => {
           await expect(page.getByTestId('app-grid')).toBeVisible();
           if (mode === 'arrange') {
             await enterArrange(page);
-            await expect(page.getByTestId('width-selector').first()).toBeVisible();
+            // SPEC-edit-mode-controls §4.1 — the edit controls are one `⋯` button.
+            await expect(page.getByTestId('box-menu').first()).toBeVisible();
           }
           const report = await page.evaluate(() => {
             const out: string[] = [];
@@ -302,7 +303,7 @@ test.describe('header fits (AC-015)', () => {
                 if (r.right > box.right - 16 + 0.5) out.push(`${id}: status badge runs past the box padding`);
                 if (badge.closest('button')) out.push(`${id}: status badge is inside a button`);
               }
-              const controls = ['.app-grid-box-actions', '[data-testid="width-selector"]']
+              const controls = ['[data-testid="box-menu"]']
                 .map((s) => b.querySelector(s))
                 .filter((e): e is Element => !!e)
                 .map((e) => e.getBoundingClientRect());
@@ -372,9 +373,11 @@ test.describe('arrange mode with a collapsed box in the saved set (AC-013, AC-01
         .not.toBe('Media and home automation services');
       await expect.poll(() => order?.[0]).not.toBe('cat-1');
       await expect(page.getByTestId('app-grid-announce')).toContainText('moved to position');
-      // The width selector still works on the formerly folded box.
-      await box(page, 'cat-1').getByTestId('width-btn-12').click();
-      await expect(box(page, 'cat-1').getByTestId('width-btn-12')).toHaveAttribute('aria-pressed', 'true');
+      // The width (in the box menu, SPEC-edit-mode-controls) still works on the
+      // formerly folded box.
+      await box(page, 'cat-1').getByTestId('box-menu').click();
+      await page.getByTestId('width-btn-12').click();
+      await expect(box(page, 'cat-1')).toHaveAttribute('style', /--w: 12/);
       // Leaving the mode brings the saved state back; nothing was PUT.
       await chooseFromGearMenu(page, 'gear-edit-dashboard');
       await expect(box(page, 'cat-1').getByTestId('box-tools')).toHaveCount(0);

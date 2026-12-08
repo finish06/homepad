@@ -288,7 +288,7 @@ describe('App overlay wiring — settings scope, dashboard, changelog', () => {
   });
 });
 
-describe('App overlay wiring — alerts and the edit-mode banner', () => {
+describe('App overlay wiring — alerts and the arrange toolbar', () => {
   it('the bell toggles the alert panel open and shut (toggleAlerts)', async () => {
     const u = userEvent.setup();
     await boot(USER);
@@ -326,15 +326,16 @@ describe('App overlay wiring — alerts and the edit-mode banner', () => {
     expect(screen.getByTestId('alert-panel-close')).toBeInTheDocument();
   });
 
-  it('an admin in arrange mode can exit via the banner Done button', async () => {
+  // SPEC-edit-mode-controls §4.3 — Done moved from the banner to the toolbar.
+  it('an admin in arrange mode can exit via the toolbar Done button', async () => {
     const u = userEvent.setup();
     await boot(ADMIN);
     await openGear(u);
     await u.click(screen.getByTestId('gear-edit-dashboard'));
-    expect(await screen.findByTestId('edit-mode-banner')).toBeInTheDocument();
+    expect(await screen.findByTestId('arrange-toolbar')).toBeInTheDocument();
 
     await u.click(screen.getByTestId('exit-edit-mode'));
-    expect(screen.queryByTestId('edit-mode-banner')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('arrange-toolbar')).not.toBeInTheDocument();
   });
 });
 

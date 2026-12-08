@@ -5,6 +5,7 @@ import { initialBadge } from '../lib/icons';
 import { categoryHue } from '../lib/categoryColor';
 import { addressKey } from '../lib/sameAddress';
 import './library-dup.css';
+import { CloseIcon } from '@/components/local/icons';
 
 // v9.3 §7.2 — the browse + add-from-library surface. A modal mirroring the v8
 // launcher's overlay/panel tokens (no new palette): it lists the admin-curated
@@ -268,7 +269,7 @@ export default function LibraryBrowse({
             onClick={onClose}
             className="launcher-clear library-close"
           >
-            ✕
+            <CloseIcon size={14} />
           </button>
         </div>
 

@@ -4,6 +4,7 @@
 **Created:** 2026-07-05
 **Author:** Walt (product lead)
 **Status:** Shipped — v13.9.0 (PR #306, merged). Design co-sign confirmed on built UI (§10).
+**Changed by SPEC-edit-mode-controls (#723, 18.17.0):** the star draws an 18px SVG icon (outline off, filled on) instead of `☆`/`★`, and rests at full strength, not 0.5, so it meets 3:1 (AC-031). Names, `aria-pressed`, the 34px box and the 44px hit area unchanged.
 
 > **RE-SCOPED 2026-10-01 by `v29-favorite-star-arrange-only`.** Every requirement
 > in this spec still stands, but the surface it applies to narrowed: the ★ is now a

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { contrast, oklchToRgb, v2Token, type Mode } from './v2-tokens';
+import { ICON_SIZE } from '../../src/components/local/icons';
 import { resolve } from 'node:path';
 
 // v20 — Favorite ★ Touch Target & Contrast Fix (specs/v20-fav-star-a11y.md,
@@ -68,8 +69,10 @@ describe('v20 — favorite ★ touch target & contrast (#255)', () => {
 
   it('AC-002 — the visual glyph stays ≤20px (expanded area is transparent, not a bigger glyph)', () => {
     const body = ruleBody('.app-grid-tool-fav {');
-    const fontSize = parseFloat(computed(body, 'font-size'));
-    expect(fontSize).toBeLessThanOrEqual(20);
+    // SPEC-edit-mode-controls AC-032 — the glyph is an 18px icon now (the
+    // tile size in the one icon set), not 16px text.
+    expect(ICON_SIZE.tile).toBeLessThanOrEqual(20);
+    expect(readFileSync(resolve(process.cwd(), 'src/grid/AppGrid.tsx'), 'utf8')).toMatch(/<StarIcon filled=\{fav\} size=\{ICON_SIZE\.tile\} \/>/);
     // Painted box unchanged at 34×34 → hover pill / focus ring geometry unchanged.
     expect(computed(body, 'width')).toBe('34px');
     expect(computed(body, 'height')).toBe('34px');
@@ -98,7 +101,9 @@ describe('v20 — favorite ★ touch target & contrast (#255)', () => {
     expect(css).toMatch(/\.app-grid-tool-fav:hover,[\s\S]*?\{\s*background: var\(--accent\);\s*color: var\(--accent-foreground\);/);
     // Focus: theme-base's :focus-visible outline; no rule turns it off.
     expect(css).not.toMatch(/\.app-grid-tool-fav:focus-visible\s*\{[^}]*outline:\s*none/);
-    // Resting opacity kept at 0.5 (§8.3).
-    expect(computed(ruleBody('.app-grid-tool-fav {'), 'opacity')).toBe('0.5');
+    // SPEC-edit-mode-controls AC-031 supersedes §8.3's resting 0.5: at half
+    // strength the outline star fell under 3:1 (WCAG 1.4.11), so it rests at
+    // full strength; the 3:1 above is what it shows.
+    expect(computed(ruleBody('.app-grid-tool-fav {'), 'opacity') || '1').toBe('1');
   });
 });
