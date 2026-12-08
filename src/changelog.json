@@ -2,6 +2,24 @@
   "pending": [],
   "versions": [
     {
+      "version": "18.17.0",
+      "date": "2026-12-07",
+      "changes": [
+        {
+          "type": "enhancement",
+          "text": "In arrange mode, Rename, Width and Delete box are in one ⋯ menu on each box, so the header stays on one line."
+        },
+        {
+          "type": "enhancement",
+          "text": "A bar under the top bar stays in view while you arrange, with Add apps, Add box and Done. Members get Done too."
+        },
+        {
+          "type": "enhancement",
+          "text": "The grips, pencil, star and close buttons are now drawn icons that look the same on every device."
+        }
+      ]
+    },
+    {
       "version": "18.16.0",
       "date": "2026-12-07",
       "changes": [

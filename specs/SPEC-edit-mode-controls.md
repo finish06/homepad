@@ -4,7 +4,7 @@
 **Version:** 0.4.0
 **Created:** 2026-12-07
 **Author:** Claude (spec agent for M12).
-**Status:** IMPLEMENTED (pending the 18.17.0 release), branch `feat/edit-mode-controls`. Plan: [`docs/plans/SPEC-edit-mode-controls-plan.md`](../docs/plans/SPEC-edit-mode-controls-plan.md). Approved 2026-12-07: Caleb answered §12 (Q1 A, Q2 A, Q3 A) and approved the UI design ([`ux/edit-mode-controls-ux.md`](./ux/edit-mode-controls-ux.md)). Notes from the build are in §13.
+**Status:** SHIPPED 18.17.0 (PR #915). Plan: [`docs/plans/SPEC-edit-mode-controls-plan.md`](../docs/plans/SPEC-edit-mode-controls-plan.md). Approved 2026-12-07: Caleb answered §12 (Q1 A, Q2 A, Q3 A) and approved the UI design ([`ux/edit-mode-controls-ux.md`](./ux/edit-mode-controls-ux.md)). Notes from the build are in §13.
 **PRD reference:** `docs/prd.md`
 **Issue:** #723 (closed when it moved to the roadmap; the text is still readable). Related: #149 (quick exit, shipped), #393 (tile drag), #718 (group header, shipped).
 **Milestone:** M12, target 18.17.0
