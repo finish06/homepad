@@ -3,6 +3,7 @@
 **Written:** 2026-11-26 (M10 closed; 18.7.0 in production)
 
 ## Where things stand
+- **2026-12-07: M12 is the active milestone** (Caleb). Scope: #723 edit-mode controls only. Next: Caleb answers the spec's open questions, then `/add:ux`, then build. The four #726 ideas were declined. M7 moved to Later (paused).
 - **18.7.0 is in production** since 2026-11-26 14:39Z (`fd60fa7`, homelab 56fe6243; rollback `5475545-beta`). GitHub release published.
 - The full Content-Security-Policy is live on staging and production (checked 2026-11-25). The per-PR preview still sends only `frame-ancestors` (#715).
 - **No milestone is active.** M10 (UI review, first batch) is COMPLETE: #735, #736, #740, #746, #753, release #758. M9, M3, M4 and M6 closed before it. `planning.current_milestone` is null.

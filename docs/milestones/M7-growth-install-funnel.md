@@ -1,8 +1,8 @@
 # Milestone: M7 — Growth: an install a stranger finishes, then a launch
 
 **Target Maturity:** GA (maintain)
-**Status:** IN_PROGRESS
-**Horizon:** NOW
+**Status:** PAUSED (moved to Later 2026-12-07, Caleb)
+**Horizon:** LATER
 **Started:** 2026-10-13
 **Target:** 2026-11-12 (30 days) — **missed**; Caleb accepted this on 2026-11-07 and the work continues as organic growth
 **Owner:** Caleb (goal); homepad-21 runs it autonomously (Caleb, 2026-10-13: "free to run here, keep me updated, never share confidential info")

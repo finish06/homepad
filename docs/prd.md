@@ -1,8 +1,8 @@
 # homepad — Product Requirements Document
 
-**Version:** 0.4.8
+**Version:** 0.4.9
 **Created:** 2026-09-15
-**Updated:** 2026-11-26 (M10 closed; 18.7.0 in production)
+**Updated:** 2026-12-07 (M12 active; M7 to Later)
 **Author:** Caleb Dunn
 **Status:** Adopted (retroactive — written at ADD adoption, v16.2.0 already in production; §1–5 and §7–9 updated for 18.0.0, checked against 18.6.0 on 2026-11-25, and the 18.7.0 UI changes added to §7 on 2026-11-26)
 
@@ -216,9 +216,9 @@ status and detail.
 
 | Horizon | Milestone | Goal | Status |
 |---|---|---|---|
-| **Now** | [M7 — Growth: install funnel + launch](milestones/M7-growth-install-funnel.md) | Organic growth plus the launch posts. The 3× by 11-12 target was missed (accepted by Caleb 11-07) | IN_PROGRESS (funnel done; launch waits on Caleb) |
+| **Now** | [M12 — Edit-mode controls (#723)](milestones/M12-ui-review-bigger-features.md) | Rename and Delete in an overflow menu, a sticky "Editing · Done" toolbar, one SVG icon set. The four #726 ideas were declined (Caleb, 12-07) | IN_PROGRESS (spec in draft) |
+| **Later** | [M7 — Growth: install funnel + launch](milestones/M7-growth-install-funnel.md) | Organic growth plus the launch posts. The 3× by 11-12 target was missed (accepted by Caleb 11-07) | PAUSED (funnel done; launch posts wait on Caleb) |
 | **Later** | [M5 — Non-admin arrange](milestones/M5-non-admin-arrange.md) | Per-user tile drag for non-admins (v29 §3.3) — needs a spec first | NOT_STARTED |
-| **Later** | [M12 — UI review, bigger features](milestones/M12-ui-review-bigger-features.md) | Edit-mode controls and icons (#723) and four product bets (#726). #719 and #721 moved to M14. Each needs a decision, then a spec and UX | NOT_STARTED |
 | **Done** | [M14 — Status history and a smarter search (18.16.0)](milestones/M14-status-history-and-command-palette.md) | Status history on a tile (#719) and Ctrl-K actions, groups and filters (#721) | COMPLETE (2026-12-07 — 18.16.0 in production) |
 | **Done** | [M13 — Design system v2 (18.14.0 to 18.15.1)](milestones/M13-design-system-v2.md) | Recorded after the fact: steadier first load, then homepad on the shared design system v2 (gray dark mode, symbol and word status, controls that never move, accent picker dropped) | COMPLETE (2026-12-05 — 18.15.1 in production) |
 | **Done** | [M11 — 18.8.0 to 18.13.1](milestones/M11-18-8-to-18-13.md) | Recorded after the fact: health widget, demo mode, health triage, remove an app, Favorites, accent colour | COMPLETE (2026-12-01 — 18.13.0 in production, 18.13.1 on the demo) |
@@ -247,6 +247,8 @@ M2, M3 and M9.
 **M2 closed 2026-12-01** (Caleb): its last criterion was #576, closed as expected behaviour since staging is http-only. Open: M7 (launch posts, Caleb) and M5 (needs a spec). 18.8.0 to 18.13.1 shipped outside any milestone and are now recorded as M11 (Done). No milestone is active.
 
 **M12 added 2026-12-02** (Caleb): the last four open issues from the UI review (#719, #721, #723, #726) moved to M12 under Later and closed, so the issue list could reach zero. The ideas live in the milestone file.
+
+**M12 made active 2026-12-07** (Caleb): M7 moved to Later and M12 to Now. Caleb's calls on M12: build #723 (edit-mode controls), spec first. Decline all four #726 ideas: incident focus mode (Health's "Show only these", 18.10.0, covers it), latency and uptime trends (the 18.16.0 status panel shows 24 h, 7 d and 30 d uptime and the last 20 checks), saved views and live status updates.
 
 **Decisions are folded into milestones**, not held in a separate queue (Caleb,
 2026-10-11): #368 #172 #295 #449 #200 → M1; #487 → M2; #488 #477 → M4; #403 → M6.
@@ -359,3 +361,4 @@ User docs: `docs/accounts.md`, `docs/kid-accounts.md`,
 | 2026-12-05 | 0.4.6 | roadmap | M13 added as Done, recorded after the fact: 18.14.0, design system v2 (18.15.0) and 18.15.1 (Caleb) |
 | 2026-12-05 | 0.4.7 | roadmap | M14 added under Now and made active: #719 and #721 split out of M12 (Caleb). Target 18.16.0 |
 | 2026-12-07 | 0.4.8 | roadmap | M14 COMPLETE: 18.16.0 in production (`f3c94e7`, homelab fca0cd6e). M14 Now → Done. M7 stays Now; no build milestone active |
+| 2026-12-07 | 0.4.9 | roadmap | M7 Now → Later (paused). M12 Later → Now and active, scoped to #723 (Caleb). The four #726 ideas declined. Draft SPEC-edit-mode-controls |
