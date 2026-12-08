@@ -189,3 +189,9 @@ Widgets #94 passed QA, then main went red on TestWidgets_ServicesNeverWaitOnAnUp
 *2026-12-07 · project · process · medium · classified by agent*
 
 Two Opus agents built #719 and #721 in separate worktrees with disjoint file lists, and the release PR got the shared files (version, changelog, spec index, DS audit list). That worked: there were no merge conflicts, and the follow-up test-merged cleanly. Most of the delay came from CI runners: a queue of duplicate runs, and setup-node/setup-go stalls that run to the 45m cap. QA's auto-merge also doesn't fire when a check is red at approval time. How to apply: re-run only the failed job (no push), batch review fixes into one push, and merge yourself when QA approved the head and every check is green (Caleb, 2026-12-06).
+
+
+### L-028 — M12 complete: one feature from spec to production in two days
+*2026-12-08 · project · process · low · classified by agent*
+
+#723 went through the full sequence: decision (build one item, decline four), spec, UX sign-off, plan, a single Opus build agent, release, prod. The questions in the spec settled the open choices before the UX step, so UX approval took one round. Delays were all infrastructure: a QA run broken when the head moved mid-run, a setup-go stall on the release PR, and about an hour from merge to staging, because the web Kaniko build took 17 minutes. How to apply: when waiting for staging, allow at least 90 minutes before calling it stuck. Check the staging-release run before polling version.json.
