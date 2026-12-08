@@ -58,7 +58,9 @@ describe('filter on (AC-011, AC-012, TC-010)', () => {
     // SPEC-favorites-recents AC-007 — hidden, so a down app shows once.
     expect(screen.queryByTestId('favorites-box')).toBeNull();
     expect(document.querySelectorAll('[data-favorite-copy]')).toHaveLength(0);
-    expect(screen.queryByTestId('add-box')).toBeNull();
+    // SPEC-edit-mode-controls: the grid's Add box row is gone for everyone; the
+    // box menu is an arranging-only control.
+    expect(screen.queryByTestId('box-menu')).toBeNull();
     expect(screen.queryByTestId('box-add-from-library')).toBeNull();
     expect(screen.getByTestId('app-grid')).toHaveAttribute('data-attention-only', 'true');
     // Tools is folded in the saved set, but draws open.

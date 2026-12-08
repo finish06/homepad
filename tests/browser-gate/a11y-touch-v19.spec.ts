@@ -217,12 +217,15 @@ test.describe('v19 dashboard @768 — touch targets & contrast', () => {
     expect(kebab).toBe(0); // documents the divergence: no ⋯ menu ships
   });
 
-  test('AC-012 admin edit-mode banner reads the exact shared-catalog copy', async ({ page }) => {
+  // SPEC-edit-mode-controls §4.3 (D-4) — the warning moved from the banner into
+  // the arrange toolbar's label, in the approved UX words.
+  test('AC-012 admin arrange toolbar says the changes are for everyone', async ({ page }) => {
     await chooseFromGearMenu(page, 'gear-edit-dashboard');
-    const banner = page.getByTestId('edit-mode-banner');
-    await expect(banner).toBeVisible();
-    await expect(banner).toContainText('Editing the shared catalog — changes affect all users');
-    console.log('[v19-measure] AC-012 | edit-mode banner | present + exact copy | PASS');
+    const label = page.getByTestId('arrange-toolbar-label');
+    await expect(label).toBeVisible();
+    await expect(label).toHaveText('Editing for everyone', { useInnerText: true });
+    await expect(page.getByTestId('edit-mode-banner')).toHaveCount(0);
+    console.log('[v19-measure] AC-012 | arrange toolbar label | present + copy | PASS');
   });
 
 });
@@ -248,24 +251,25 @@ test.describe('v19 dark @768 — #163 admin edit-mode chrome contrast', () => {
 
   test('AC-014/#163 edit-mode chrome contrast in DARK mode', async ({ page }) => {
     await chooseFromGearMenu(page, 'gear-edit-dashboard');
-    await expect(page.getByTestId('edit-mode-banner')).toBeVisible();
-    // Banner label (indigo) on dark ground — must clear AA for its 11px bold text.
-    const bannerRatio = await page.getByTestId('edit-mode-banner').evaluate((el) => {
+    await expect(page.getByTestId('arrange-toolbar')).toBeVisible();
+    // The toolbar label on the dark toolbar (SPEC-edit-mode-controls: the
+    // banner became the toolbar) — must clear AA for its text.
+    const bannerRatio = await page.getByTestId('arrange-toolbar').evaluate((el) => {
       const w = window as unknown as { __parse: (s: string) => { r: number; g: number; b: number; a: number }; __resolveBg: (e: Element) => { r: number; g: number; b: number }; __ratio: (a: number[], b: number[]) => number; __composite: (f: { r: number; g: number; b: number; a: number }, b: { r: number; g: number; b: number }) => { r: number; g: number; b: number } };
-      const label = el.querySelector('[data-slot="alert-title"]') as Element; // R10: the registry alert's title
+      const label = el.querySelector('[data-testid="arrange-toolbar-label"] span:not(.sm\\:hidden)') as Element;
       const cs = getComputedStyle(label);
       const c = w.__parse(cs.color)!;
       const bg = w.__resolveBg(el);
       const painted = w.__composite({ ...c, a: c.a * parseFloat(cs.opacity) }, bg);
       return { color: cs.color, bg: `rgb(${Math.round(bg.r)},${Math.round(bg.g)},${Math.round(bg.b)})`, ratio: Math.round(w.__ratio([painted.r, painted.g, painted.b], [bg.r, bg.g, bg.b]) * 100) / 100 };
     });
-    console.log(`[v19-measure] AC-014/#163 | dark edit banner label | color=${bannerRatio.color} bg=${bannerRatio.bg} ratio=${bannerRatio.ratio}:1 | need ≥${AA_TEXT}:1`);
+    console.log(`[v19-measure] AC-014/#163 | dark arrange toolbar label | color=${bannerRatio.color} bg=${bannerRatio.bg} ratio=${bannerRatio.ratio}:1 | need ≥${AA_TEXT}:1`);
 
-    // §4.6 — also record the rest of the admin edit chrome in dark for the PR
-    // (width selector label + box rename/delete). These already ride light-gray
-    // tokens on the near-black glass; measured here to prove the token sweep
-    // covers them (no fix needed) — documented, not re-touched.
-    for (const sel of ['.app-grid-width-label', '[data-testid="box-rename"]', '[data-testid="box-delete"]']) {
+    // §4.6 — also record the rest of the admin edit chrome in dark for the PR.
+    // SPEC-edit-mode-controls: the width selector and box rename/delete moved
+    // into the box menu, so the header's one edit control is its `⋯` button.
+    await expect(page.getByTestId('box-menu').first()).toBeVisible();
+    for (const sel of ['[data-testid="box-menu"]', '[data-testid="toolbar-add-box"]']) {
       const cm = await measure(page, sel);
       if (cm) log('AC-014/#163', `dark edit chrome ${sel}`, cm, `UI text/glyph — need ≥${AA_GRAPHIC}:1`);
       if (cm) expect(cm.ratio).toBeGreaterThanOrEqual(AA_GRAPHIC);

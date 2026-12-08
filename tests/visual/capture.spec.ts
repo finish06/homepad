@@ -140,14 +140,14 @@ const SCREENS: Screen[] = [
     },
   },
   {
-    // R10 — the edit-mode banner (the registry alert) above the grid.
+    // R10 — arranging; SPEC-edit-mode-controls: the toolbar replaced the banner.
     name: 'edit-mode',
     who: 'admin',
     fullPage: false,
     open: async (page) => {
       await page.getByTestId('settings-gear').click();
       await page.getByTestId('gear-edit-dashboard').click();
-      await expect(page.getByTestId('edit-mode-banner')).toBeVisible();
+      await expect(page.getByTestId('arrange-toolbar')).toBeVisible();
     },
   },
   {

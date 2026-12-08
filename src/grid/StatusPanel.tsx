@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Service } from '../api';
 import { buttonVariants } from '@/components/ui/button';
 import { StatusMeter } from '@/components/local/status-meter';
+import { CloseIcon } from '@/components/local/icons';
 import { StatusPopover, StatusPopoverClose, useIsSheet, type StatusPopoverCloseReason } from '@/components/local/status-popover';
 import { iconSrc, initialBadge } from '../lib/icons';
 import { safeHref } from '../lib/safeUrl';
@@ -180,7 +181,7 @@ export default function StatusPanel({
             data-testid="status-panel-close"
             className={cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'status-panel-close active:translate-y-0')}
           >
-            <span aria-hidden="true">✕︎</span>
+            <CloseIcon />
           </StatusPopoverClose>
         </div>
         <div className="status-panel-body">

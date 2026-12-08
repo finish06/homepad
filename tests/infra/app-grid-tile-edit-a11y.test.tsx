@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { ICON_SIZE } from '../../src/components/local/icons';
 
 // v21 — pencil edit affordance a11y MEASUREMENT gate (spec §8.1, Kare). Mirrors
 // the v20 ★ gate: keep a 34×34 painted glyph and extend ONLY a transparent
@@ -45,7 +46,9 @@ describe('v21 — pencil edit affordance touch target (§8.1)', () => {
     const body = ruleBody('.app-grid-tool-edit {');
     expect(computed(body, 'width')).toBe('34px');
     expect(computed(body, 'height')).toBe('34px');
-    expect(parseFloat(computed(body, 'font-size'))).toBeLessThanOrEqual(20);
+    // SPEC-edit-mode-controls AC-032 — the glyph is the 18px pencil icon.
+    expect(ICON_SIZE.tile).toBeLessThanOrEqual(20);
+    expect(readFileSync(resolve(process.cwd(), 'src/grid/AppGrid.tsx'), 'utf8')).toMatch(/<PencilIcon size=\{ICON_SIZE\.tile\} \/>/);
   });
 
   it('declares touch-action: manipulation (kills the 300ms tap delay)', () => {

@@ -11,6 +11,7 @@ import { KidTriggerFace } from './KidTriggerFace';
 import { GearIcon } from './menuIcons';
 import { Avatar } from '@/components/local/avatar';
 import { userInitials } from '../lib/initials';
+import { StarIcon } from '@/components/local/icons';
 
 // SPEC-design-system-v2-migration R3 — the two header menus are the registry
 // `dropdown-menu` (Base UI Menu and its positioning), about 60 kB gzip. They
@@ -237,9 +238,8 @@ function KidFavoritesToggle({ on, onClick }: { on: boolean; onClick: () => void 
       onClick={onClick}
       className="kid-fav-toggle size-11 rounded-full text-muted-foreground hover:text-foreground aria-pressed:bg-warning aria-pressed:text-warning-foreground aria-pressed:hover:bg-warning aria-pressed:hover:text-warning-foreground"
     >
-      <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill={on ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={1.8}>
-        <path strokeLinejoin="round" d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" />
-      </svg>
+      {/* SPEC-edit-mode-controls AC-033 — the tiles' star icon. */}
+      <StarIcon filled={on} size={20} />
     </Button>
   );
 }

@@ -28,6 +28,7 @@ import {
   StepHeading,
 } from './planParts';
 import './backup-import.css';
+import { CloseIcon } from '@/components/local/icons';
 
 // SPEC-backup-import UX §3 (TASK-304) — Restore from backup, in three steps:
 // Choose → Preview → Done. The preview changes nothing; Restore sends the same
@@ -206,7 +207,7 @@ export default function RestoreModal({ onClose, onApplied }: { onClose: () => vo
             onClick={attemptClose}
             className="launcher-clear library-close"
           >
-            ✕
+            <CloseIcon size={14} />
           </button>
         </div>
 

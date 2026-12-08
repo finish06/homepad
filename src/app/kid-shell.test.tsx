@@ -178,6 +178,32 @@ describe('Kid shell — favorites (D3, TC-006)', () => {
     await u.click(toggle);
     expect(screen.queryByTestId('tile-favorite')).toBeNull();
   });
+
+  // SPEC-edit-mode-controls AC-037, D-10 — a kid picking favorites gets no
+  // arrange toolbar and no box menu; the header toggle and the tile stars draw
+  // the one star icon (AC-033), filled when on.
+  it('picking favorites shows no toolbar and no box menu; the stars are the shared star icon', async () => {
+    const u = userEvent.setup();
+    await bootKid();
+    const toggle = screen.getByRole('button', { name: 'Pick favorites' });
+    expect(toggle.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    expect(toggle.querySelector('svg')!.getAttribute('fill')).toBe('none');
+    await u.click(toggle);
+    expect(toggle.querySelector('svg')!.getAttribute('fill')).toBe('currentColor');
+    expect(screen.queryByRole('toolbar')).toBeNull();
+    expect(screen.queryByTestId('arrange-toolbar')).toBeNull();
+    expect(screen.queryByTestId('box-menu')).toBeNull();
+    expect(screen.queryByTestId('box-menu-pending')).toBeNull();
+    const star = screen.getByRole('button', { name: 'Pin Plex to favorites' });
+    expect(star.textContent).toBe('');
+    expect(star.querySelector('svg')!.getAttribute('fill')).toBe('none');
+    await u.click(star);
+    // The tile and its Favorites copy: both filled.
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Unpin Plex from favorites' })).toHaveLength(2));
+    for (const b of screen.getAllByRole('button', { name: 'Unpin Plex from favorites' })) {
+      expect(b.querySelector('svg')!.getAttribute('fill')).toBe('currentColor');
+    }
+  });
 });
 
 describe('Kid shell — tiles and health (K-3, OQ-3, AC-019)', () => {

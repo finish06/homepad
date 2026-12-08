@@ -50,7 +50,9 @@ for (const [label, w, h] of [
       await expect(page.getByTestId('box-title')).toHaveText(['Media', 'Photos']);
       await expect(page.getByTestId('box-count')).toHaveCount(2);
       expect(collapseCalls, 'a kid grid made a collapse request').toEqual([]);
-      for (const id of ['settings-gear', 'alert-bell', 'status-bar', 'tile-edit', 'add-box', 'width-selector', 'box-chevron']) {
+      // SPEC-edit-mode-controls: the grid's add-box row and width selector are
+      // gone for everyone; the box menu and the arrange toolbar replaced them.
+      for (const id of ['settings-gear', 'alert-bell', 'status-bar', 'tile-edit', 'box-menu', 'box-menu-pending', 'arrange-toolbar', 'toolbar-add-box', 'box-chevron']) {
         await expect(page.getByTestId(id), `${id} must not render for a kid`).toHaveCount(0);
       }
       await expect(page.getByTestId('app-grid')).toHaveAttribute('data-density', 'large');

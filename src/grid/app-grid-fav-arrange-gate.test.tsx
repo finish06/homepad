@@ -108,7 +108,9 @@ describe('v29 — the ★ is only selectable in arrange mode', () => {
     expect(ind).not.toBeNull();
     // Visible and carries the state — this is the half that a pure "it's gone"
     // assertion would let regress silently.
-    expect(ind!.textContent).toContain('★');
+    // SPEC-edit-mode-controls AC-027, AC-030 — a filled star icon, not ★ text.
+    expect(ind!.querySelector('svg[data-filled="true"]')).not.toBeNull();
+    expect(ind!.textContent).toBe('');
     expect(ind!.tagName).not.toBe('BUTTON');
     expect(ind!.getAttribute('aria-label') ?? '').toMatch(/favorite/i);
     expect(ind!.hasAttribute('tabindex')).toBe(false);
@@ -120,8 +122,9 @@ describe('v29 — the ★ is only selectable in arrange mode', () => {
     const tile = tileFor('Plain App');
     expect(within(tile).queryByTestId('tile-favorite')).toBeNull();
     expect(within(tile).queryByTestId('tile-favorite-indicator')).toBeNull();
-    // No zero-opacity ghost either: nothing in the tile renders ☆.
-    expect(tile.textContent ?? '').not.toContain('☆');
+    // No zero-opacity ghost either: no star control or mark in the tile
+    // (SPEC-edit-mode-controls: the star is an icon now, not ☆ text).
+    expect(tile.querySelector('.app-grid-tool-fav')).toBeNull();
   });
 
   it('AC-004 — arrange mode restores the button, and it toggles', async () => {

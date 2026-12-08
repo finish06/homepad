@@ -16,6 +16,7 @@ import {
 import { errorCopy, IMPORT_COPY } from '../importCopy';
 import { DiscardStrip, fileSize, hasChanges, isLongPreview, plural, PlanGroup, PlanRow, readText, saveBlob, StepHeading } from './planParts';
 import './backup-import.css';
+import { CloseIcon } from '@/components/local/icons';
 
 // SPEC-backup-import UX §4 (TASK-305) — Import from Homepage, in three steps:
 // Add files → Preview → Done. Only services.yaml is required (OQ-5 (c)). The
@@ -235,7 +236,7 @@ export default function HomepageImportModal({ onClose, onApplied }: { onClose: (
         <div className="library-head">
           <StepHeading ref={headingRef} id={headingId} title={TITLE} step={step} />
           <button type="button" aria-label={`Close ${TITLE}`} onClick={attemptClose} className="launcher-clear library-close">
-            ✕
+            <CloseIcon size={14} />
           </button>
         </div>
 

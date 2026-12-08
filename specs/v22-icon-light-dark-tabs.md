@@ -4,6 +4,7 @@
 **Created:** 2026-07-05
 **Author:** Walt (product lead)
 **Status:** SHIPPED — v13.11.0 (`f0a2286`). Status line read "Draft" until 2026-09-22.
+**Changed by SPEC-edit-mode-controls (#723, 18.17.0):** §8.3 — the empty icon state draws an SVG icon (`ImageOffIcon`) instead of `▢`; the words "No icon set" stay.
 **Repos:** `Code/homepad` (UI only — no backend changes required)
 **Estimate:** ~3–4 hours Stitch
 **Target version:** v13.11.0 (feature = minor; v21 ships as v13.10.0)

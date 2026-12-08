@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { DownloadIcon, XIcon } from 'lucide-react';
+import { ImageOffIcon } from '@/components/local/icons';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -598,9 +599,8 @@ export default function TileEditModal({
                 {iconEmpty ? (
                   // §8.3 state 3 — explicit empty state, NOT a bare initials badge.
                   <span className="tile-icon-preview is-empty" data-testid="tile-icon-empty">
-                    <span className="tile-icon-empty-glyph" aria-hidden="true">
-                      ▢
-                    </span>
+                    {/* SPEC-edit-mode-controls AC-027 — an icon, not ▢ text. */}
+                    <ImageOffIcon className="tile-icon-empty-glyph" size={20} />
                     <span className="tile-icon-empty-label">No icon set</span>
                   </span>
                 ) : (

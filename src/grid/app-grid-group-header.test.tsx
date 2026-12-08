@@ -550,7 +550,9 @@ describe('saving (AC-010)', () => {
     const { rerender } = renderGrid({ isAdmin: true });
     await screen.findByTestId('app-grid');
     rerender({ editMode: true });
-    await user.click(within(boxEl('c1')).getByTestId('box-delete'));
+    // SPEC-edit-mode-controls §4.1 — Delete box… is in the box menu.
+    await user.click(await within(boxEl('c1')).findByTestId('box-menu'));
+    await user.click(await screen.findByTestId('box-delete'));
     await user.click(screen.getByTestId('box-delete-yes'));
     await waitFor(() => expect(boxEl('c1')).toBeNull());
     rerender({ editMode: false });
@@ -571,7 +573,9 @@ describe('saving (AC-010)', () => {
     await user.click(chevron('Games'));
     expect(api.setCollapsedCategories).toHaveBeenCalledWith(['c1', 'c2']);
     rerender({ editMode: true });
-    await user.click(within(boxEl('c1')).getByTestId('box-delete'));
+    // SPEC-edit-mode-controls §4.1 — Delete box… is in the box menu.
+    await user.click(await within(boxEl('c1')).findByTestId('box-menu'));
+    await user.click(await screen.findByTestId('box-delete'));
     await user.click(screen.getByTestId('box-delete-yes'));
     await waitFor(() => expect(boxEl('c1')).toBeNull());
     await act(async () => first.resolve(true));
@@ -636,8 +640,8 @@ describe('arrange mode (AC-013)', () => {
       if (who === 'admin') {
         expect(within(plex).getByTestId('tile-edit')).toBeInTheDocument();
         expect(within(boxEl('c1')).getByTestId('box-drag-handle')).toBeInTheDocument();
-        expect(within(boxEl('c1')).getByTestId('box-rename')).toBeInTheDocument();
-        expect(within(boxEl('c1')).getByTestId('width-selector')).toBeInTheDocument();
+        // SPEC-edit-mode-controls §4.1 — Rename and the width are in the box menu.
+        expect(await within(boxEl('c1')).findByTestId('box-menu')).toBeInTheDocument();
       }
       // The count and status badges stay.
       expect(statusBadge('c1')).toBeInTheDocument();

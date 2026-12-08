@@ -37,7 +37,9 @@ test('rename a box: real click → editor → Save updates the title', async ({ 
   const first = page.getByTestId('app-grid-box').first();
   await expect(first.getByTestId('box-title')).toHaveText('Group 1');
 
-  await first.getByTestId('box-rename').click();
+  // SPEC-edit-mode-controls §4.1 — Rename… is in the box's `⋯` menu.
+  await first.getByTestId('box-menu').click();
+  await page.getByTestId('box-rename').click();
   const input = first.getByTestId('box-rename-input');
   await expect(input).toBeVisible();
   await input.fill('Movies');
@@ -52,7 +54,8 @@ test('delete a box: real click → confirm → box is removed', async ({ page })
   await expect(page.getByTestId('box-title')).toHaveCount(2);
 
   const first = page.getByTestId('app-grid-box').first();
-  await first.getByTestId('box-delete').click();
+  await first.getByTestId('box-menu').click();
+  await page.getByTestId('box-delete').click();
   await expect(first.getByTestId('box-delete-confirm')).toBeVisible();
   await first.getByTestId('box-delete-yes').click();
 

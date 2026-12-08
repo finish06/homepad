@@ -4,6 +4,7 @@
 **Created:** 2026-07-05
 **Author:** Walt (product lead)
 **Status:** SHIPPED — v13.10.0. `src/grid/TileEditModal.tsx`. Status line read "Draft — awaiting Kare §8" until 2026-09-22.
+**Changed by SPEC-edit-mode-controls (#723, 18.17.0):** §8.1 — the pencil draws an 18px SVG icon (`PencilIcon`) instead of `✎`.
 **Repos:** `Code/homepad` (UI) + `Code/homepad-api` (admin gate, optional fetch-icon endpoint)
 **Estimate:** ~4–6 hours Stitch
 **Target version:** v13.10.0 (feature = minor; v13.9.0 shipped with v20)
