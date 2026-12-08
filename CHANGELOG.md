@@ -7,6 +7,17 @@ is the canonical app version and the one the footer version badge renders. The
 "v7…v16" names are milestone/feature **codenames**, not version numbers; where a
 codename maps to a release it is noted in the heading.
 
+## [18.17.0] — 2026-12-07 — Simpler arrange mode
+
+**Upgrading.** No database, API or config changes.
+
+- **One menu per box.** In arrange mode, Rename, Width and Delete box sit in one ⋯ menu on each box, so the box header stays on one line, even on a phone. Width is four choices: Quarter, Third, Half and Full. The menu works with the keyboard, and Escape puts you back on ⋯ (#723, #915).
+- **A bar that stays in view.** While you arrange, a solid bar under the top bar says "Editing for everyone" and holds Add apps, Add box and Done. It stays put as you scroll. On a phone it reads "For everyone · + Apps · + Box · Done" (#915).
+- **Members get a way out.** A member picking favorites sees "Picking favorites" and Done. Before, the only way out was the Gear. Kids keep their star button (#915).
+- **Add box moved into the bar.** The dashed "+ Add box" row at the end of the grid is gone (#915).
+- **One set of icons.** The drag grips, the pencil, the star and the close buttons are now drawn icons, so they look the same on every device. The status symbols ✓ ▲ ✕ ? don't change. The unpinned star now shows at full strength so it's easier to see (#915).
+- **Done puts you back on the Gear,** and after you delete a box, focus moves to the next box's ⋯ (#915).
+
 ## [18.16.0] — 2026-12-07 — Status history and a smarter search
 
 **Upgrading.** No database or config changes. The API adds two fields to each check, `durationMs` and `slow`. Older clients ignore them.
