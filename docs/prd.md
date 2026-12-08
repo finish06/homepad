@@ -216,7 +216,7 @@ status and detail.
 
 | Horizon | Milestone | Goal | Status |
 |---|---|---|---|
-| **Now** | [M15 — Box layout that fills the gaps (18.18.0)](milestones/M15-box-layout.md) | Boxes pack into the gaps tall boxes leave, narrow when that puts them higher, and tiles fill their box; the width setting becomes tiles across (Caleb, 12-08) | IN_PROGRESS (spec drafted, six questions for Caleb) |
+| **Now** | [M15 — Box layout that fills the gaps (18.18.0)](milestones/M15-box-layout.md) | Boxes pack into the gaps tall boxes leave, narrow when that puts them higher, and tiles fill their box; the width setting becomes tiles across (Caleb, 12-08) | IN_PROGRESS (spec 1.0.0 approved 2026-12-08; build next) |
 | **Later** | [M7 — Growth: install funnel + launch](milestones/M7-growth-install-funnel.md) | Organic growth plus the launch posts. The 3× by 11-12 target was missed (accepted by Caleb 11-07) | PAUSED (funnel done; launch posts wait on Caleb) |
 | **Later** | [M5 — Non-admin arrange](milestones/M5-non-admin-arrange.md) | Per-user tile drag for non-admins (v29 §3.3) — needs a spec first | NOT_STARTED |
 | **Done** | [M12 — Edit-mode controls (#723), 18.17.0](milestones/M12-ui-review-bigger-features.md) | Rename and Delete in a box ⋯ menu, a sticky arrange toolbar with Done, one SVG icon set. The four #726 ideas were declined (Caleb, 12-07) | COMPLETE (2026-12-08 — 18.17.0 in production) |

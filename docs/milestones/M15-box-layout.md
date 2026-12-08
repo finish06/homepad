@@ -15,11 +15,14 @@ Stop wasting the dashboard's space. Boxes pack into the gaps that tall boxes lea
 - [ ] Each box, in list order, sits at the highest place its width fits (leftmost on a tie). Rows no longer force equal heights. The order in settings is unchanged
 - [ ] A box gets narrower only when that puts it higher, and never wider than its setting
 - [ ] Tiles fill their box's width in every density, with no strip of empty card beside them, and never go below the measured minimum
-- [ ] The width setting is settled with Caleb (proposed: "Tiles across: Auto, 1–6", a maximum), and existing widths carry over by a migration that a rollback to 18.17.0 survives
+- [x] The width setting is settled with Caleb ("Tiles across: Auto, 1–6", a maximum; Q1–Q6 = A, 2026-12-08)
+- [ ] Existing widths carry over by a migration that a rollback to 18.17.0 survives
 - [ ] No layout shift after the first paint, with classic scrollbars, at phone, laptop and wide-screen sizes
 - [ ] Keyboard and screen-reader order stays list order; focus is never hidden
 - [ ] The phone layout is unchanged
-- [ ] An approved spec (`/add:spec`) and an approved UX update for the `⋯` menu (`/add:ux`) before code
+- [x] An approved spec (1.0.0, with Kare's #921–#928) and approved UX (`specs/ux/box-layout-fill-ux.md`) before code
+- [ ] Kare's design co-sign of 1.0.0
+- [ ] Arranging moves nothing, and a box drag shows its target for mouse, touch and keyboard (#922, #924)
 - [ ] Real-browser gate tests measure the built app, light and dark; the entry JS stays in its budget or the raise is measured and explained
 - [ ] 18.18.0 is in production
 
@@ -31,7 +34,7 @@ Medium to large. One spec covers web and API. About two cycles: answers and UX f
 
 | Feature | From | Position | Status | Cycle |
 |---------|------|----------|--------|-------|
-| Box layout fill: packing, narrowing, tiles that fill, "Tiles across" ([`SPEC-box-layout-fill.md`](../../specs/SPEC-box-layout-fill.md)) | Caleb, 2026-12-08 | NOW | SPECCED (draft 0.1.0; six questions for Caleb in §12) | — |
+| Box layout fill: packing, narrowing, tiles that fill, "Tiles across" ([`SPEC-box-layout-fill.md`](../../specs/SPEC-box-layout-fill.md)) | Caleb, 2026-12-08 | NOW | SPECCED (1.0.0 APPROVED 2026-12-08; plan [`box-layout-fill-plan.md`](../plans/box-layout-fill-plan.md)) | 1 |
 
 ## Dependencies
 
@@ -44,7 +47,12 @@ Medium to large. One spec covers web and API. About two cycles: answers and UX f
 - **This reverses §10.4's move to spans.** The spec puts the tile count in a new column and keeps `grid_width` in step, so the meaning of an existing column doesn't change a third time.
 - **Bundle.** Entry JS has about 1.1 kB of headroom. The packer must be in the entry (a lazy chunk would paint unpacked first). It is paid for by deleting the old row code; a raise may still be needed.
 - **First paint.** A JS layout must not bring back the #773 jump. The spec settles the layout before the browser paints.
-- **Arranging.** Drop targets in a packed layout could move under the pointer. The spec freezes the layout while dragging (Q6).
+- **Arranging.** Drop targets in a packed layout could move under the pointer. The spec freezes the layout while dragging (Q6), shows list positions and the target (#924), and keeps the header at arrange height in both modes (#922).
+- **iPad portrait.** The width mapping left a one-column hole at 3 columns; the setting now applies only from 4 columns (#921).
+
+## Decisions
+
+- 2026-12-08, Caleb: Q1–Q6 = A as recommended, with Kare's amendments #921–#928. Recorded in `specs/DECISIONS.md` and spec §12.
 
 ## Production
 

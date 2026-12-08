@@ -1,12 +1,13 @@
 # Spec: Box layout that fills the gaps: packed boxes, narrower when it helps, tiles that fill their box
 
 **Spec ID:** SPEC-box-layout-fill
-**Version:** 0.1.0
+**Version:** 1.0.0
 **Created:** 2026-12-08
 **Author:** Claude (spec agent for M15).
-**Status:** DRAFT. Waiting on Caleb's answers to §12. A UX update to `ux/edit-mode-controls-ux.md` (the `⋯` menu) follows the answers, before any build.
+**Status:** APPROVED (Caleb, 2026-12-08: Q1–Q6 as recommended, with Kare's amendments #921–#928). Design co-sign: waiting on Kare's re-check of 1.0.0 (§14).
+**UX:** [`ux/box-layout-fill-ux.md`](ux/box-layout-fill-ux.md) (APPROVED). **Plan:** [`docs/plans/box-layout-fill-plan.md`](../docs/plans/box-layout-fill-plan.md).
 **PRD reference:** `docs/prd.md`
-**Issue:** none yet. Caleb's request, 2026-12-08 ("100%. This is important").
+**Issue:** none. Caleb's request, 2026-12-08 ("100%. This is important"). Design review: Kare on #920, issues #921–#928.
 **Milestone:** M15, target 18.18.0
 **Repo:** `Code/homepad`, web and API. **One migration (`0027`).**
 
@@ -28,7 +29,7 @@ Caleb approved three changes, to be specced together as one spec:
 2. **A box can get narrower when that puts it higher.** "A box can get narrow if screen space drives it to." The user's setting is the upper bound. It is never exceeded.
 3. **Tiles stretch to fill their box.** Each box fits as many tile columns as it can at a minimum tile width. The tiles split the box's inner width evenly, so there is no dead space beside them.
 
-Caleb also asked: "With it, the UI setting for 1/4, 1/3 etc. needs to be max tiles in row?" This spec proposes **yes** (Q1, §12). The `⋯` menu's Width group becomes **Tiles across: Auto, 1, 2, 3, 4, 5, 6**, the most tiles a box shows in one row.
+Caleb also asked: "With it, the UI setting for 1/4, 1/3 etc. needs to be max tiles in row?" **Yes** (Q1 = A, §12). The `⋯` menu's Width group becomes **Tiles across: Auto, 1 tile … 6 tiles**, the most tiles a box shows in one row.
 
 **This reverses part of an earlier decision.** `grid_width` was a tile count (1–6, then 1–8) until SPEC-app-grid §10.4 (Caleb, 2026-09-12, OQ-3) made it a 12-column span, so that a box's width "no longer depends on the tile size". Going back to tile counts undoes that. §3.13 says why the old objection mostly no longer applies, and what part of it remains. To avoid a third change of meaning for one column, the tile count goes in a **new column**, and `grid_width` stays as it is (§5).
 
@@ -104,9 +105,9 @@ Narrowing (change 2) does most of that. With no narrowing the page is about 15% 
 |---|---|---|
 | D-1 | **The page is a grid of tile-wide columns.** The column count C comes from the width and the density's minimum tile (§3.1). A box spans whole columns. | One column holds one tile, so "3 tiles across" is exactly 3 columns on every screen. Rows of boxes fill the frame exactly. |
 | D-2 | **The 12-column grid goes.** Spans stay in the database only for rollback (§5). | A 12-column span rarely matches a tile count, which leaves dead space or very wide tiles (§3.1). |
-| D-3 | **The setting is "Tiles across": Auto or 1–6, a maximum** (Q1). A box never shows more tiles across than its setting, its app count, or C. | Caleb's own reading of the setting. |
-| D-4 | **Auto means as many across as the screen fits, up to the app count** (Q2). New boxes are Auto. | A 3-app box wants 3 across. A big box fills the row, as a lone box does today (pane-fill R4). |
-| D-5 | **A box narrows only to sit strictly higher, and only while it stays within 4 rows** (Q4). | The 4-row rule stops narrowing from making tall single columns, which is the problem Caleb started from. |
+| D-3 | **The setting is "Tiles across": Auto or 1–6, a maximum** (Q1). A box never shows more tiles across than its setting, its app count, or C. **The setting applies only when C ≥ 4.** At C ≤ 3 every box is Auto (#921). | Caleb's own reading of the setting. At C = 3 (iPad portrait), a setting of 2 leaves a one-column strip that the 4-row rule won't let later boxes fill: a 1,660px hole on Caleb's board (#921). The phone already ignores the setting (D-12). |
+| D-4 | **Auto means as many across as the screen fits, up to the app count, balanced so the last row isn't short** (Q2 + #927). New boxes are Auto. | A 3-app box wants 3 across. A big box fills the row, as a lone box does today (pane-fill R4). Balanced: 17 apps at C = 7 is 6/6/5, not 7/7/3. |
+| D-5 | **A box narrows only to sit strictly higher, and only while its row count stays within `max(4, rows at its wanted width)`** (Q4). An empty box never narrows. | The 4-row rule stops narrowing from making tall single columns, which is the problem Caleb started from. A box already taller than 4 rows may narrow only if that adds no row. |
 | D-6 | **Skyline packing in JavaScript, sizes in CSS** (§3.5). JS picks each box's column, width in columns and top. CSS turns columns into pixels. | Pure CSS can't narrow a box or follow this rule (§3.5). Keeping pixel widths in CSS means no width is read at mount except the column count. |
 | D-7 | **The layout is settled before the first paint.** One more pass fixes any height the model got wrong, before the browser paints. | No layout shift after first paint (#773). |
 | D-8 | **Height changes only move boxes up or down.** Columns are chosen again only on a structural change (§3.6). | Calm. Folding a box never sends others sideways. |
@@ -116,6 +117,10 @@ Narrowing (change 2) does most of that. With no narrowing the page is about 15% 
 | D-12 | **The phone layout doesn't change.** Below 641px, boxes stack in list order, two tiles across. | Caleb's rule. One column has nothing to pack. |
 | D-13 | **List view keeps one column of rows per box** (Q5). The setting doesn't apply in List. | AC-DEN-007 stays true. |
 | D-14 | **No animation.** Boxes move to their new place at once. | Matches the house rule (no new motion). |
+| D-15 | **The box header row is 32px tall on a fine pointer and 44px on a coarse one, in view and arrange mode alike** (#922). Favorites' "Only you see this" moves into its header row (§3.14). | Arrange mode adds the grip and `⋯`, which made the header 24 → 32px. In a packed board that moved boxes by 0, 8, 24 or 32px, column by column. Reserving the height means entering arrange mode moves nothing. |
+| D-16 | **Below a box width of 280px, the header's count and status chips go to a second line** (#923). Same header in both modes. | A one-column box is about 219px wide. On one line, grip + title + chips + `⋯` left 10px for the title. On two lines the title gets 109–120px. |
+| D-17 | **Arrange mode shows each box's list position, and a box drag shows its target** (#924): a muted numeral before each title, a 2px `--ring` outline on the drop target (mouse, touch and keyboard), and a "Move to position N of M" caption. | In a packed board a later box can sit higher, so list order isn't visible, and a keyboard drag moved nothing on screen. |
+| D-18 | **Tile widths differ a little between boxes of different widths** (#928, accepted). At 1920 Large they run 202–229px, so tiles in stacked boxes miss lining up by 4–10px. | Fixing it would break the box padding or need 48px tile gaps. Kare records it in the design-system doc as a deliberate change from A1's "same tile width everywhere". |
 
 ### 3.1 The layout grid: one column per tile
 
@@ -137,7 +142,11 @@ The grid divides the frame into C equal columns with 16px gaps. A box that spans
 
 (Viewport widths with no classic scrollbar; the frame is `min(vw, max(1536, 92vw)) − 32`.)
 
-A full-width box shows C tiles across. Compared with today's full-width box: Compact is the same at every width above. Large shows one tile fewer at 1920 (7, was 8) and 2560 (10, was 11), with wider tiles instead. That is the cost of one column per tile: each column carries a box's padding.
+A full-width box shows C tiles across. Compared with today's full-width box: Compact is the same at every width above. Large shows one tile fewer at 1920 (7, was 8), 2560 (10, was 11) and 3840 (15, was 16), with wider tiles instead. That is the cost of one column per tile: each column carries a box's padding.
+
+**Column thresholds** (Large, no classic scrollbar; add the scrollbar's width, usually 15px, when there is one): 5 → 6 columns at a 1,360px viewport, 6 → 7 at about 1,722px. Below 1,536px the frame is the viewport, so W = vw − 32; above, W = 0.92 × vw − 32.
+
+**Tile widths differ by box width** (D-18, #928): a tile is `cw − 32 / w`, so 202px in a one-column box and 229px in a seven-column box at 1920 Large. Accepted.
 
 **Why not keep the 12-column grid.** A span is a share of the row, and a tile is a fixed minimum. They don't line up. At 1920 in Large, three tiles need 592px; a third (4 of 12) is 567px, too narrow, and a half is 859px, so three tiles would stretch to 266px each, or a fourth tile would fit and break "at most 3". Spans of any count 1–12 help a little, but a leftover column is still too narrow for any box, and the tiles still stretch by up to a column's width.
 
@@ -147,17 +156,20 @@ A full-width box shows C tiles across. Compared with today's full-width box: Com
 
 **Wanted tiles across** (W):
 
+First, the **effective setting** s: the box's setting when C ≥ 4; **Auto when C ≤ 3** (#921). (On the phone the setting isn't used at all, D-12.)
+
 | Box | W |
 |---|---|
-| Large or Compact, with apps | `min(setting, apps, C)`, where Auto counts as `apps` |
-| Empty (no apps) | `min(setting or 2, 2, C)`, so "No apps yet" and its button fit |
+| Large or Compact, with n apps, s = 1–6 | `min(s, n, C)` |
+| Large or Compact, with n apps, s = Auto | `ceil(n / ceil(n / min(n, C)))`: the fewest columns that give the same row count as `min(n, C)` (#927). 17 apps at C = 7 → 6 (6/6/5). 3 apps → 3. 8 apps at C = 6 → 4 (4/4). |
+| Empty (no apps) | `min(s or 2, 2, C)`, so "No apps yet" and its button fit |
 | List density | 1 (Q5) |
 
-**Narrowest allowed** (F): the smallest width that keeps the box within `max(4, rows at W)` rows of tiles. So a box that fits in 4 rows or fewer can narrow while it stays within 4. A box that already needs more than 4 rows at W can narrow only if its row count doesn't grow (25 apps at 6 across is 5 rows; at 5 across it is still 5 rows).
+**Narrowest allowed** (F): the smallest w from 1 to W with `ceil(n / w) ≤ max(4, ceil(n / W))`. So a box that fits in 4 rows or fewer can narrow while it stays within 4. A box that already needs more than 4 rows at W can narrow only if its row count doesn't grow (25 apps at 6 across is 5 rows; at 5 across it is still 5 rows). **An empty box has F = W**: it never narrows, so its line and button always fit (AC-012). In List, F = W = 1.
 
-Examples: 3 apps, Auto (W 3): may narrow to 1. 8 apps, setting 4 (W 4, 2 rows): may narrow to 2. 17 apps, setting 2 (W 2, 9 rows): never narrows. 17 apps, Auto at 6 columns (W 6, 3 rows): may narrow to 5.
+Examples: 3 apps, Auto (W 3): may narrow to 1. 8 apps, setting 4 (W 4, 2 rows): may narrow to 2. 17 apps, setting 2 (W 2, 9 rows): never narrows. 17 apps, Auto at 6 columns (W 6, 3 rows): may narrow to 5 (4 rows).
 
-A collapsed box keeps the width it would have open. Its height is its header row (SPEC-group-header-collapse), so later boxes can sit under it.
+A collapsed box has the same W and F as it would open: both come from its app count, never from its height. Its height is its header row (SPEC-group-header-collapse), so later boxes can sit under it.
 
 ### 3.3 The packing rule
 
@@ -170,29 +182,33 @@ for each box, in list order:
     for w from W down to F:
         for x from 0 to C − w:
             top = the highest column bottom among columns x … x+w−1
-            if best is none, or top is lower than best's top:
+            if best is none, or top < best's top:      # a smaller y: higher on screen
                 best = (x, w, top)
     place the box at best, with height = its height at width w (§3.5)
     set the bottoms of columns x … x+w−1 to top + height + 16
 ```
 
-- **Highest first.** A lower top always wins.
+- **Highest first.** A smaller top (y, measured down from the grid's top edge) always wins. "Higher" in this spec always means a smaller y.
 - **On a tie, wider first, then leftmost.** Trying widths from W down and x from left to right, and replacing only on a strictly lower top, gives this order. So a box narrows only when that puts it strictly higher (Caleb's "if screen space drives it to").
 - **A box rests on the tallest box below it.** It can't slip into a hole under another box. A hole stays where no later box fits it.
 - **Pure.** The same boxes, settings, app counts, heights and C give the same layout, every time.
 
-**Worked example.** Caleb's board after the migration (§5.2), plus three later boxes, at 1920 in Large (C = 7). Favorites 3 apps, Auto. External 3 apps, setting 2 (was quarter). Media 17 apps, setting 2 (was quarter). Network 5 apps, setting 3 (was third). Tools 8 apps, setting 4 (was half). Home 2 apps, Auto. Heights from the height model with no uptime lines.
+**Worked example.** Caleb's board after the migration (§5.2), plus three later boxes, at 1920 in Large (C = 7). Favorites 3 apps, Auto. External 3 apps, setting 2 (was quarter). Media 17 apps, setting 2 (was quarter). Network 5 apps, setting 3 (was third). Tools 8 apps, setting 4 (was half). Home 2 apps, Auto. Heights from the height model with no uptime lines: a box is 76px of chrome (16 padding, the 32px header row of D-15, 12 gap, 16 padding) plus its tile rows (124px each, 16px apart).
 
 | Box | Columns | Width in tiles | Top | Height | Note |
 |---|---|---|---|---|---|
-| Favorites | 0–2 | 3 | 0 | 192 | |
-| External | 3–4 | 2 | 0 | 332 | |
-| Media | 5–6 | 2 | 0 | 1,312 | 9 rows, was 17 rows and about 2,430px |
-| Network | 0–2 | 3 | 208 | 332 | under Favorites |
-| Tools | 3–4 | 2 | 348 | 612 | narrowed from 4: at 4 it would start at 556 |
-| Home | 0–1 | 2 | 556 | 192 | |
+| Favorites | 0–2 | 3 | 0 | 200 | |
+| External | 3–4 | 2 | 0 | 340 | |
+| Media | 5–6 | 2 | 0 | 1,320 | 9 rows, was 17 rows and about 2,430px |
+| Network | 0–2 | 3 | 216 | 340 | under Favorites |
+| Tools | 3–4 | 2 | 356 | 620 | narrowed from 4: at 4 it would start at 572 |
+| Home | 0–1 | 2 | 572 | 200 | |
 
-The page is 1,312px tall, set by Media. With Media set to Auto instead, Media takes the full row under Favorites and External, 3 rows, and the three boxes end at 820px (Q3).
+The page is 1,320px tall, set by Media. (Draft 0.1.0 had a 24px view-mode header, so every height was 8px less; Kare's renders use those numbers.) With Media set to Auto instead, Media is 6 across (balanced, #927) under Favorites and External, 3 rows, and the page is 1,408px tall; Tools then bridges column 6, which stays empty beside Media.
+
+**At iPad portrait** (768, C = 3) every box is Auto (#921): Favorites, External, Media (3 across, 6 rows), Network and Tools each take the row; Home is 2 across. No hole; the grid is 2,400px tall (2,912px with the draft's mapping, Kare's measurement on #921).
+
+**At iPad landscape** (1024, C = 4) the settings apply: Favorites 0–2; External narrows to column 3; Media 0–1 under Favorites; Network and Tools 2–3 under External; Home 0–1 under Media.
 
 ### 3.4 Tiles fill their box
 
@@ -212,13 +228,15 @@ The page is 1,312px tall, set by Media. With Media set to Auto instead, Media ta
 - At 640px and below, CSS ignores those variables. Boxes stack in normal flow, in list order (D-12). The breakpoint is CSS's, so a phone never paints the desktop layout first.
 - Before the first pack, or if packing throws, boxes are in normal flow in list order (a plain stack). The page is never blank.
 
-**Heights.** The packer needs a box's height at each width it may take. Height at w = the box's chrome (header, padding, gaps) + rows × the box's tallest tile row + the gaps between rows. Chrome and row height are read from the rendered box. Tile heights are fixed per density, so the model is exact in Compact and List, and in Large unless a row has a taller widget or uptime tile.
+**Heights.** The packer needs a box's height at each width it may take. Height at w = the box's chrome (header, padding, gaps, any rename row or delete confirm) + the height of each tile row at width w + the 16px gaps between rows. A tile row is as tall as its tallest tile. A tile's own height doesn't depend on its width (fixed per density, plus a widget line or the uptime line and strip), so the model reads each tile's natural height once and computes the rows for any w exactly. Chrome is read from the rendered box.
 
 **Before the first paint, in the same task React commits the grid** (a layout effect):
 
 1. Read the width. Work out C. Pack with the height model. Apply.
-2. Read the real heights. If any differs from the model, re-place tops only (D-8). Apply.
-3. Read the width again. With a classic scrollbar, the page may have started or stopped scrolling. If C changed, pack again. If C flips between two values (the scrollbar comes and goes), use the smaller. At most three passes.
+2. Read the real heights. If any differs from the model, **pack again in full** with the measured heights (the model takes the measured tile and chrome heights). Before the first paint nothing has been seen, so a box may change columns here; the result is what §3.3 gives for the real heights, so the placement oracle (AC-003) holds.
+3. Read the width again. With a classic scrollbar, the page may have started or stopped scrolling. If C changed, pack again. If C flips between two values (the scrollbar comes and goes), use the smaller. At most three passes in all.
+
+After the first paint, a height-only change re-places tops only (D-8, §3.6).
 
 The browser paints after that, so the first frame is the final one. `scrollbar-gutter: stable` was considered and not taken: it would change every page with a classic scrollbar, not just the grid.
 
@@ -228,7 +246,7 @@ The browser paints after that, so the first frame is the final one. `scrollbar-g
 
 | Change | What happens |
 |---|---|
-| **Height only:** fold or unfold a box, open its rename row or delete confirm, a font finishes loading, an empty box's line wraps | **Tops only.** Every box keeps its columns and width. In list order, each box drops to rest on the boxes below it. |
+| **Height only:** fold or unfold a box, open its rename row or delete confirm, a font finishes loading, an empty box's line wraps | **Tops only.** Every box keeps its columns and width. In list order, each box drops to rest on the boxes below it. Entering or leaving arrange mode changes no height at all (D-15), so it is not even this. |
 | **Structural:** a setting changes, an app is added, removed or moved, a box is added, deleted or reordered, the density changes, "Show only these" turns on or off, the width crosses a column-count threshold | **Full pack** (§3.3), in one frame. |
 | **A status poll** | Nothing. Tile heights don't depend on status. |
 | **Width changes inside one column count** | Nothing to pack. CSS scales the widths. If a height changes as a result, tops only. |
@@ -262,13 +280,16 @@ Each density has its own column count, so switching density is a structural chan
 
 ### 3.9 Arrange mode and dragging
 
-- Entering or leaving arrange mode moves no box. (The toolbar pushes the grid down once, as today, SPEC-edit-mode-controls AC-024.)
-- **While a box is dragged, every other box stays where it is.** The box strategy shifts nothing; the drop targets are the boxes' frozen places. The box under the pointer shows a drop outline.
-- **Dropping on a box takes that box's place in the list.** Then one full pack. The moved box may land somewhere other than where it was dropped, because its new list place decides where it goes. Afterwards it is scrolled into view, keeps focus on its grip (keyboard), gets the 2-second locate ring (SPEC-health-triage §4.3), and the grid says "Media moved to position 3 of 7."
-- **Keyboard drag moves by list position,** not by screen direction: ← and ↑ one place earlier, → and ↓ one place later. Each step is announced with the position. Escape cancels with no change. (Screen direction would jump around the list in a packed layout.)
-- Tile drag inside a box is unchanged (v28).
+Q6 = A: packed and frozen, with the cues Kare asked for (#924).
 
-Q6 asks Caleb whether the packed, frozen layout is right for arranging, or whether arrange mode should show plain list-order rows.
+- **Entering or leaving arrange mode moves no box, and changes no box's size.** The header row is already arrange height (D-15), and Favorites' "Only you see this" sits in its header row (§3.14). The toolbar pushes the whole grid down once, as today (SPEC-edit-mode-controls AC-024); positions relative to the grid don't change.
+- **List positions.** In arrange mode, each category box's header shows its list position as a plain muted numeral before the title: "1", "2" … (13px, tabular figures, `--muted-foreground`; no pill). The count is the categories' order, the same numbers the announcements use (Favorites and Uncategorized can't move and have none). It is `aria-hidden`; screen readers get positions from the drag announcements. It sits in the header row, so it changes no height.
+- **While a box is dragged, every other box stays where it is.** The box strategy shifts nothing; the drop targets are the boxes' frozen places. The dragged box follows the pointer as an overlay; its own place keeps a dashed outline at 40% opacity.
+- **The drop target** (the box the dragged one would take the place of) gets a 2px `--ring` outline, 2px outside its edge, for a mouse, touch **and keyboard** drag. Contrast measured by Kare: 5.21:1 light, 3.38:1 dark against the card. It stays 2px.
+- **A caption** on the dragged box, on a `--popover` surface: "Move to position {n} of {total}", the same n and total the drop will announce. Over its own place, or over nothing, it says "Position {n} of {total}" (no move).
+- **Dropping on a box takes that box's place in the list.** Then one full pack. The moved box may land somewhere other than where it was dropped, because its new list place decides where it goes. Afterwards it is scrolled into view, keeps focus on its grip (keyboard), gets the 2-second locate ring (SPEC-health-triage §4.3), and the grid says "Media moved to position 3 of 7." Positions count categories only, as today (`AppGrid.tsx`, `onDragEnd`).
+- **Keyboard drag moves by list position,** not by screen direction: ← and ↑ one place earlier, → and ↓ one place later. Each step moves the outline and the caption to the box at that place and announces "Move to position {n} of {total}." Escape cancels with no change. (Screen direction would jump around the list in a packed layout.)
+- Tile drag inside a box is unchanged (v28).
 
 ### 3.10 Reading and focus order
 
@@ -276,6 +297,7 @@ Q6 asks Caleb whether the packed, frozen layout is right for arranging, or wheth
 - Tab and screen readers follow list order. In a packed layout, Tab can go from a box at the top right to one lower left, then up again.
 - **WCAG 2.4.3 (Focus Order).** The rule is that focus order keeps meaning and operation. The admin's list order is the meaningful order, and it is the order in settings, Ctrl-K's groups and the API. A focus order that followed screen position would change every time the width crossed a threshold. So focus follows list order. 1.3.2 (Meaningful Sequence) is met for the same reason.
 - To keep it usable, focus is always visible (2.4.7) and never hidden under the top bar or toolbar (2.4.11): each focused item scrolls into view below them, using the existing `scroll-padding-top`.
+- In arrange mode the list-position numerals (§3.9) show sighted keyboard users why Tab jumps.
 - Boxes stay `<section>` elements labelled by their `<h2>` title. Nothing announces a box's screen position.
 
 ### 3.11 Resize and breakpoints
@@ -293,7 +315,8 @@ The packer must be in the entry chunk. A lazy chunk would arrive after the first
 - **Measured size.** A working draft of the packer and its layout hook (pack, tops-only settle, column count, the observer) minifies to 1,857 B, 1,031 B gzip on its own. Its cost inside the entry is lower, since it shares words with the rest.
 - **Paid for by deleting** `boxWidthPx`, `boxFloorCss`, `CSS_ROUND_OK`, `contentMaxPx`, `rowFillCounts`, `spanRowCounts`, the lone-box map and the `--floor`/`--grow`/`--cap` style code. Together those are 694 B gzip on their own. `frameContentPx` stays (tests use it).
 - **The menu** (Tiles across) is in the lazy `BoxMenu` chunk. No entry cost.
-- **Target:** the entry grows by no more than 700 B gzip. If it still passes 152,000 B, the PR raises the budget with the measurement and the reason, as 18.17.0 and earlier releases did (`tests/infra/bundle-budget.test.ts`). It must not move the packer into a lazy chunk to make the number.
+- **The arrange cues** (§3.9: numerals, outline, overlay and caption) are in the entry, since the grid draws them. They are small; the PR measures them with the packer.
+- **Estimate:** the entry grows by about 700 B gzip net. This is an estimate, not a limit: the PR reports the measured growth. **The budget is the limit:** if the entry passes 152,000 B, the PR raises the budget with the measurement and the reason, as 18.17.0 and earlier releases did (`tests/infra/bundle-budget.test.ts`). It must not move the packer into a lazy chunk to make the number.
 
 ### 3.13 Going back to tile counts
 
@@ -307,9 +330,31 @@ How this spec answers each:
 
 1. **The count is a maximum, not a floor.** It is capped at C, which comes from the screen. A box can't be wider than the screen, and no choice is ever disabled.
 2. **The tile size lives in one constant per density** (`MIN_TILE`). The grid is derived from it. Changing it changes C and the tile widths, and nothing in the data. No migration, no per-box formula.
-3. **Rows fill exactly.** Boxes are whole columns of a grid that divides the frame exactly, and tiles stretch to fill the box.
+3. **The grid fills the frame exactly.** Boxes are whole columns of a grid that divides the frame exactly, and tiles stretch to fill the box, so no box has a dead strip. A column can still be empty where no box fits it (a hole the skyline can't backfill, §3.3; a board of 2-app boxes at C = 7 leaves column 6 empty in each row). That is a hole between boxes, not dead space inside one.
 
 **What remains of the objection.** A box no longer has a fixed share of the row. "Half" doesn't exist any more: the same box is wider in Compact than in Large, and a bigger share on a small screen than on a big one. That is the change Caleb asked for: the setting is about tiles, not about the row. Pane-fill R2's rule that tiles never stretch is also reversed (Caleb, 2026-12-08).
+
+### 3.14 The box header (#922, #923)
+
+**One height in both modes** (D-15). The header row is `min-height: 32px` on a fine pointer and `44px` under `pointer: coarse` (where `⋯` and the grip are 44px), in view and arrange mode alike. The grip, the chevron and `⋯` keep their negative margins, so none of them makes the row taller than that. In view mode the extra height is empty space above and below the title line; the title stays vertically centred.
+
+**Favorites' "Only you see this"** (shown while an admin arranges) leaves its own line. It goes into the Favorites header row, after the count, in place of the status chip, as plain muted text (14px). The status chip comes back on Done. Favorites has no `⋯` and no grip, so the row has room. So the Favorites box is the same height in both modes.
+
+**Narrow boxes** (D-16). The box is a size container (`container-type: inline-size`). Below 280px box width:
+
+```
+≥ 280px                                     < 280px
+┌──────────────────────────────────────┐    ┌─────────────────────────┐
+│ ⠿ 3 Media  17  ✕ 1 down           ⋯ │    │ ⠿ 3 Infrastructure…   ⋯ │  row 1: 32px (44 coarse)
+│                                      │    │     27  ✓ 27 up         │  row 2: 20px, 4px gap
+```
+
+- Row 1: grip (arrange), chevron or Favorites ★, numeral (arrange), title, `⋯` (arrange).
+- Row 2: the count and the status chip (or "Only you see this"), starting at the title's x.
+- The title gets 109px at 1440 and 120px at 768 in arrange mode (Kare's measurement), about 12 characters before the ellipsis. In view mode it gets more (no grip, no `⋯`).
+- The same two-line header in both modes, so arrange mode still changes no height.
+- 280px is the box's width, so the same box can be one line at one screen width and two at another; that is a structural change (§3.6, a re-pack), since it changes the box's height at every width.
+- The phone (one box per row, at least 288px wide at 320) always has the one-line header.
 
 ## 4. Acceptance criteria
 
@@ -321,7 +366,7 @@ Every browser check runs against the built app (`vite preview`) with the mocked 
 |----|-----------|----------|---------------------------|
 | AC-001 | From 641px up, the grid has `C = max(1, floor((W + 16) / (m + 48)))` columns, where W is its inner width and m is 176 (Large), 208 (Compact) or 320 (List). The grid exposes C as `data-columns`. | Must | At 768, 1024, 1280, 1440, 1920, 2560 and 3840, each density: `data-columns` equals the formula from the grid's measured width. |
 | AC-002 | Each box spans whole columns: its left edge is `x × (cw + 16)` and its width `w × cw + (w − 1) × 16` from the grid's left edge, ±1px. | Must | Every box's rect against the formula, same widths and densities. |
-| AC-003 | Each box, in list order, is at the highest top where its width fits; on a tie, the wider width, then the leftmost (§3.3). | Must | The placement oracle passes for three boards (Caleb's from §3.3, the 52-app demo board, a fixed 12-box board) at 1440, 1920 and 2560, Large and Compact, ±1px. |
+| AC-003 | Each box, in list order, is at the highest top (smallest y) where its width fits; on a tie, the wider width, then the leftmost (§3.3). On a fresh load this holds for the measured heights (§3.5 step 2). | Must | The placement oracle passes for three boards (Caleb's from §3.3, the 52-app demo board, a fixed 12-box board) at 1024, 1440, 1920 and 2560, Large and Compact, ±1px, and with "Show uptime display" on in Large. |
 | AC-004 | No two boxes overlap. No box goes past the grid's edges. No horizontal page scroll. | Must | Pairwise rect intersection is 0 and `scrollWidth ≤ clientWidth` at 641, 700, 768, 900, 1024, 1280, 1366, 1440, 1536, 1728, 1920, 2560, 3440, 3840. |
 | AC-005 | Caleb's board at 1920 in Large lands as in §3.3's table: Media at columns 5–6 from the top, Tools at columns 3–4 under External. A later box sits higher than an earlier one where the rule says so. | Must | Fixture from §3.3; each box's columns and top (±1px). |
 | AC-006 | List order is unchanged: the order in settings, Ctrl-K's groups and the API. Only screen position changes. | Must | The `PUT /api/categories/order` body after a drag equals the DOM order. |
@@ -332,11 +377,12 @@ Every browser check runs against the built app (`vite preview`) with the mocked 
 
 | ID | Criterion | Priority | Browser check (built app) |
 |----|-----------|----------|---------------------------|
-| AC-009 | A box wants `min(setting, apps, C)` tiles across (Auto = apps). | Must | A board with settings Auto and 1–6 and app counts 1–12, at 1440 and 2560: tiles in each box's first row as expected. |
+| AC-009 | From C ≥ 4, a box with a setting of 1–6 wants `min(setting, apps, C)` tiles across, and an Auto box wants `ceil(apps / ceil(apps / min(apps, C)))` (§3.2). | Must | A board with settings Auto and 1–6 and app counts 1–17, at 1440 and 2560: tiles in each box's first row as expected (17 apps, Auto, at C = 7: 6 across). Unit: `wantedAcross()` table test. |
 | AC-010 | No box shows more tiles across than its setting, ever. | Must | The same board at every width in AC-004. |
-| AC-011 | A box is narrower than it wants only when that puts its top strictly higher, and never past §3.2's row rule. | Must | Covered by the oracle (AC-003), plus a board where Tools narrows (§3.3) and one where a 17-app box set to 2 must stay 2 wide. |
-| AC-012 | An empty box spans `min(setting or 2, 2, C)` columns, and its "No apps yet" line and button show in full. | Should | At 1024 and 1920: span; the button's rect is inside the box. |
-| AC-013 | A collapsed box keeps its open width and is its header row tall. Later boxes may sit under it. | Must | Fold a box at 1920; its width is unchanged; its height equals a header row. |
+| AC-011 | A box is narrower than it wants only when that puts its top strictly higher, and never to more than `max(4, rows at W)` rows (§3.2). | Must | Covered by the oracle (AC-003), plus a board where Tools narrows (§3.3) and one where a 17-app box set to 2 must stay 2 wide. Unit: `narrowest()` table test, including 25 apps at W 6 → 5. |
+| AC-012 | An empty box spans `min(setting or 2, 2, C)` columns (Auto at C ≤ 3 counts as no setting), never narrower, and its "No apps yet" line and button show in full. | Should | At 1024 and 1920, with a higher one-column gap beside it: span; the button's rect is inside the box. |
+| AC-013 | A collapsed box has the same W and F as open (from its app count) and is its header row tall. Later boxes may sit under it. A reload with the box folded passes the oracle. | Must | Fold a box at 1920; its width is unchanged; its height equals a header row. Reload: the oracle passes. |
+| AC-060 | **At C ≤ 3 every box is Auto** (#921), whatever its setting; from C ≥ 4 the setting applies. | Must | §3.3's board at 768 (C = 3), Large and Compact: every box's width is its Auto width; the oracle passes; no column has a hole taller than one tile row. At 1024 (C = 4): External is 1 across (its setting of 2, narrowed). |
 
 ### 4.3 Tiles fill their box
 
@@ -358,7 +404,7 @@ Every browser check runs against the built app (`vite preview`) with the mocked 
 | AC-022 | A height-only change (fold, unfold, rename row, delete confirm) moves boxes only up or down: no box changes columns or width. The box acted on keeps its header's place on screen. | Must | Fold and unfold a box mid-page at 1920: every box's x and width equal; the folded box's header y in the viewport equal (±1px). |
 | AC-023 | A structural change (§3.6) re-packs in one frame, with no frame in between. After a setting change, that box's header keeps its place on screen. | Must | Record rects every animation frame across the change: one change of layout; the box's header y equal (±1px). |
 | AC-024 | No animation is added. Boxes move to their new place at once. | Must | No `transition` or `animation` on `.app-grid-box` position or size. |
-| AC-025 | Resizing inside one column count changes no box's columns. Crossing a threshold re-packs once. | Must | Step the viewport 1px at a time across two thresholds at 1920 and 1440 (Large): columns per box change only at the thresholds. |
+| AC-025 | Resizing inside one column count changes no box's columns. Crossing a threshold re-packs once. | Must | Step the viewport 1px at a time across the two Large thresholds of §3.1 (about 1,360 and 1,722px, plus the scrollbar's width when there is one, worked out from the formula in the test): columns per box change only at the thresholds, and `data-columns` changes exactly there. |
 
 ### 4.5 Special boxes
 
@@ -368,15 +414,18 @@ Every browser check runs against the built app (`vite preview`) with the mocked 
 | AC-027 | Uncategorized is last in the DOM and Auto. | Must | Fixture with uncategorized apps. |
 | AC-028 | The kid board packs the same way, with no menu. | Must | `kid-board-ipad.spec.ts`: the oracle at iPad landscape (1180) and the 1920 desktop. |
 | AC-029 | "Show only these" packs only the filtered boxes; leaving it packs the full board again. | Must | `health-triage.spec.ts`: the oracle in both states. |
-| AC-030 | A box header is one line in a one-column box at each density's narrowest column (Large 208px box), in view and arrange mode, for any title length. | Must | Extends SPEC-edit-mode-controls AC-007 to that width. |
+| AC-030 | **From 280px box width the header is one line; below 280px the count and status chips are on a second line** (#923), in view and arrange mode alike. In a box under 280px the title shows at least 96px of text before the ellipsis, in arrange mode, with a 27-character title. | Must | One-column boxes at 1440 and 768, Large, both modes, fine and coarse pointer: the title's visible width ≥ 96px; the chips' top is below the title's bottom; at 280px and up, all one line. Extends SPEC-edit-mode-controls AC-007. |
+| AC-062 | **The header row is 32px (fine pointer) or 44px (coarse) in both modes** (#922). The Favorites box shows "Only you see this" in its header row while arranging, not on a line of its own. | Must | Every box's header height at 1440 (fine) and 1024 with `hasTouch` (coarse), view and arrange: equal, 32 or 44 (±0.5px). Favorites' height equal in both modes. |
 
 ### 4.6 Arrange mode and dragging
 
 | ID | Criterion | Priority | Browser check (built app) |
 |----|-----------|----------|---------------------------|
-| AC-031 | Entering or leaving arrange mode moves no box (apart from the toolbar's one shift, edit-mode AC-024). | Must | Rects relative to the grid equal before and after. |
-| AC-032 | While a box is dragged by mouse, touch or keyboard, no other box moves. | Must | Record every other box's rect at each step of a mouse drag, a touch drag (hasTouch) and a keyboard drag: equal (±1px). |
-| AC-033 | Dropping a box on another gives it that box's list place, then one re-pack. The moved box is scrolled into view, keeps focus on its grip after a keyboard drag, gets the locate ring, and the grid says "{box} moved to position {n} of {total}." | Must | `app-grid-rearrange.spec.ts`: order PUT, announcement, focus, the ring, the box in view. |
+| AC-031 | Entering or leaving arrange mode moves no box and changes no box's size: every box rect relative to the grid, and every box height, is equal before and after (the toolbar moves the grid as a whole, edit-mode AC-024). | Must | §3.3's board at 1920 and 1024, fine and coarse pointer: rects relative to the grid equal (±0.5px) before, during and after arrange mode. |
+| AC-032 | While a box is dragged by mouse, touch or keyboard, no other box moves. The current drop target has a 2px `--ring` outline at each step, keyboard steps included. | Must | Record every other box's rect at each step of a mouse drag, a touch drag (hasTouch) and a keyboard drag: equal (±1px). At each step, exactly one box has the target outline, and it is the box at the announced position. |
+| AC-033 | Dropping a box on another gives it that box's list place, then one re-pack. The moved box is scrolled into view, keeps focus on its grip after a keyboard drag, gets the locate ring, and the grid says "{box} moved to position {n} of {total}." (categories only, as today). | Must | `app-grid-rearrange.spec.ts`: order PUT, announcement, focus, the ring, the box in view. |
+| AC-063 | In arrange mode, each category box's header shows its list position (1 … total) as a muted numeral before the title, `aria-hidden`, with no pill. Favorites and Uncategorized show none. Outside arrange mode, none show. | Must | Numerals equal DOM order among `[data-box-id]`; their colour is `--muted-foreground`; no background or border; axe `color-contrast` 0 (light and dark). |
+| AC-064 | During a box drag, a caption on the dragged box reads "Move to position {n} of {total}." with the same n and total as the drop's announcement, or "Position {n} of {total}" over its own place. The box's own place shows a dashed outline at 40% opacity. | Must | Mouse and keyboard drag: the caption text at each step equals the step's announcement; drop, and the final announcement has the same n. |
 | AC-034 | In a keyboard drag, ← and ↑ move one place earlier in the list and → and ↓ one place later, whatever the screen positions. Escape cancels with no change and no PUT. | Must | A board where the next box in the list is up and to the left: → moves one place later. |
 | AC-035 | Tile drag inside a box is unchanged (v28). | Must | Existing tile-drag gates pass. |
 
@@ -393,12 +442,13 @@ Every browser check runs against the built app (`vite preview`) with the mocked 
 
 | ID | Criterion | Priority | Browser check (built app) |
 |----|-----------|----------|---------------------------|
-| AC-040 | The `⋯` menu's Width group becomes **Tiles across**, with radio items Auto, 1, 2, 3, 4, 5, 6 (test ids `across-btn-0` to `across-btn-6`). The current one is checked. Accessible names: "Auto", "1 tile", "2 tiles" … "6 tiles". | Must | `edit-mode-controls.spec.ts` updated: open, check the items and the checked one. |
+| AC-040 | The `⋯` menu's Width group becomes **Tiles across**: a vertical list of seven radio items (#926), with the visible labels and accessible names "Auto", "1 tile", "2 tiles" … "6 tiles" (test ids `across-btn-0` to `across-btn-6`). The current one is checked. Each item is 36px tall on a fine pointer and at least 44px under `pointer: coarse`. ↑ and ↓ move through all seven. | Must | `edit-mode-controls.spec.ts` updated: open, check the items, labels, the checked one, item heights fine and coarse, arrow keys. |
 | AC-041 | Picking one closes the menu, saves it (optimistic, rollback on failure), returns focus to `⋯`, and the grid says "Media now shows up to 3 tiles across." (Auto: "Media is now set to Auto."). A failure says "Couldn't save. Media is back to 2 tiles across." | Must | Mouse and keyboard; the save mocked to fail. |
 | AC-042 | The layout follows at once (a structural re-pack, AC-023). | Must | Tiles across in that box after picking 3. |
 | AC-043 | A new box is Auto. | Must | Add box, then open its menu: Auto checked. |
 | AC-044 | The menu's code stays out of the entry chunk (edit-mode AC-009). | Must | `bundle-budget.test.ts` LAZY_CHUNKS. |
-| AC-045 | In List density the group stays, with a line under the label: "List view shows one column." (if Q5 = A). | Should | Open the menu in List. |
+| AC-045 | In List density the group stays, with a line under the label: "List view shows one column." | Should | Open the menu in List. |
+| AC-065 | When a box with a setting of 1–6 shows fewer tiles across than `min(setting, apps)`, the menu shows a muted line under the label: "Showing {n} here to fit the space." It is tied to the group by `aria-describedby`. Otherwise (Auto, or showing the full amount) there is no line. In List the List line shows instead (#925). | Should | §3.3's board at 1920: Tools (4, showing 2) has "Showing 2 here to fit the space."; Network (3, showing 3) has none; at 768 (C = 3) Tools (4) shows 3 at its Auto width and has "Showing 3 here to fit the space." |
 
 ### 4.9 API, data and rollback
 
@@ -408,9 +458,10 @@ These are checked by Go integration tests and, where a browser can see it, by a 
 |----|-----------|----------|------------|
 | AC-046 | `GET /api/categories` returns `tilesAcross` (0–6, 0 = Auto) and `gridWidth` (the span) for each category. | Must | `api/internal/api/tiles_across_test.go` |
 | AC-047 | `PATCH /api/categories/{id}` takes `tilesAcross`, an integer 0–6. Anything else is 400 "tilesAcross must be 0 (Auto) or 1 to 6". It also sets `grid_width` to the matching span (§5.4). | Must | Go test: each value, junk, a string, a float. |
+| AC-066 | Every `INSERT INTO categories` in the API's Go code names both `tiles_across` and `grid_width`, so no path relies on the two column defaults (which are out of step: 0 and 6, read back as 4). This covers `CreateCategory`, the demo seed (`seed_demo.go`) and the transfer import. | Must | A Go source test that finds every such INSERT outside `_test.go` and fails if one doesn't name both; plus a test that a demo-seeded box reads back as Auto. |
 | AC-048 | A `PATCH` with only `gridWidth` (an 18.17.0 client) is still checked as a span and also sets `tiles_across` (§5.4). With both, `tilesAcross` wins. | Must | Go test. |
 | AC-049 | `POST /api/categories` creates a box with `tiles_across` 0 and `grid_width` 12. | Must | Go test. |
-| AC-050 | Migration `0027` maps 3 → 2, 4 → 3, 6 → 4, 12 → 0; a second run changes nothing; the down file removes the column. | Must | `api/internal/storage/migration_0027_test.go` |
+| AC-050 | Migration `0027` maps 3 → 2, 4 → 3, 6 → 4, 12 → 0; a second run changes nothing; the down file removes the column and deletes its own `schema_migrations` row, so a later 18.18.0 boot adds the column back. | Must | `api/internal/storage/migration_0027_test.go`: up, up again, down, boot again. |
 | AC-051 | 18.17.0 runs on a migrated database: its category SELECT, INSERT and UPDATE work and its constraints hold. A box created or changed by 18.17.0 reads correctly after going forward again (§5.6). | Must | Go test that runs 18.17.0's three category statements against a migrated database, then reads through the new code. |
 | AC-052 | The web app tolerates an API without `tilesAcross`: it maps `gridWidth` (§5.5). A junk `tilesAcross` becomes Auto. Neither throws or overflows. | Must | Unit tests; a gate with the mocked API sending only `gridWidth`. |
 | AC-053 | The web app's `PATCH` sends `tilesAcross` and the matching `gridWidth`, so an 18.17.0 API in a split deploy still saves a span. | Must | Unit test on the request body. |
@@ -421,8 +472,8 @@ These are checked by Go integration tests and, where a browser can see it, by a 
 
 | ID | Criterion | Priority |
 |----|-----------|----------|
-| AC-056 | A new gate, `tests/browser-gate/box-layout-fill.spec.ts`, holds AC-001 to AC-025 and AC-031 to AC-039, with classic scrollbars on, in light and dark. | Must |
-| AC-057 | Entry JS grows by no more than 700 B gzip. If it passes 152,000 B, the PR raises the budget with the measurement and the reason (§3.12). The packer is not lazy. | Must |
+| AC-056 | A new gate, `tests/browser-gate/box-layout-fill.spec.ts`, holds AC-001 to AC-025, AC-030 to AC-039 and AC-060 to AC-064, with classic scrollbars on, in light and dark. | Must |
+| AC-057 | The entry JS stays inside its budget in `bundle-budget.test.ts`, or the PR raises the budget with the measurement and the reason (§3.12). The PR reports the measured growth against the ~700 B estimate. The packer and the arrange cues are not lazy. | Must |
 | AC-058 | The gates listed in §10.2 are updated in the same PR, each with a line saying what the new layout changes. | Must |
 | AC-059 | The screenshot checkpoints in §6.4 pass axe with no serious or critical issues and `color-contrast` 0. | Must |
 
@@ -436,7 +487,7 @@ These are checked by Go integration tests and, where a browser can see it, by a 
 
 ### 5.2 Migration `0027_tiles_across`
 
-Span to tiles across, at a 1920 screen in Large (7 columns), rounded up so no box is capped narrower than it is today:
+Span to tiles across (Q3 = A), sized at a 1920 screen in Large (7 columns) and rounded up, so that no box's setting is below its span's floor there:
 
 | `grid_width` | Share of the row | × 7 columns | `tiles_across` |
 |---|---|---|---|
@@ -444,6 +495,8 @@ Span to tiles across, at a 1920 screen in Large (7 columns), rounded up so no bo
 | 4 (third) | 1/3 | 2.33 | **3** |
 | 6 (half) | 1/2 | 3.5 | **4** |
 | 12 (full) | 1 | 7 | **0 (Auto)**, which fills the row when the box has the apps |
+
+**What this does not promise.** Today a box can show more tiles than its span's floor: it grows with its app count (pane-fill R3), and a box alone in its row fills it (R4). On wider screens a span also holds more tiles. After the mapping those boxes show at most their setting. Examples: a lone Half box with 17 apps at 1920 Large shows 8 across today and 4 after; a Half box at 3840 shows up to 8 today and 4 after; a Third box at 3840, 5 today and 3 after. The admin can set such a box to Auto (or a bigger number). Caleb took the mapping (Q3 = A) over "every box Auto" (B), which would drop every width an admin chose. The release notes say so.
 
 ```sql
 -- 0027_tiles_across.up.sql — SPEC-box-layout-fill §5: a box's width setting
@@ -483,18 +536,21 @@ END $$;
 ```sql
 -- 0027_tiles_across.down.sql — reverse of 0027_tiles_across.up.sql.
 -- grid_width was kept in step, so each box keeps its nearest span.
+-- Run by hand (the runner never runs downs). It deletes its own
+-- schema_migrations row, so a later 18.18.0 boot adds the column back.
 ALTER TABLE categories DROP CONSTRAINT IF EXISTS categories_tiles_across_check;
 ALTER TABLE categories DROP COLUMN IF EXISTS tiles_across;
+DELETE FROM schema_migrations WHERE name = '0027_tiles_across.up.sql';
 ```
 
-The runner records ups in `schema_migrations` and never runs downs. Whoever runs the down by hand must also delete the `0027_tiles_across.up.sql` row, or a later 18.18.0 boot won't add the column back. The file's header says so.
+The runner records ups in `schema_migrations` and never runs downs. So the down file also deletes its own row (its last line), or a later 18.18.0 boot wouldn't add the column back.
 
 ### 5.3 API
 
 | Endpoint | Change |
 |---|---|
 | `GET /api/categories` | Each category gains `tilesAcross` (the effective value, §5.4). `gridWidth` stays. |
-| `POST /api/categories` | Creates with `tiles_across` 0 and `grid_width` 12 (the span that matches Auto, §5.4). |
+| `POST /api/categories` | Creates with `tiles_across` 0 and `grid_width` 12 (the span that matches Auto, §5.4). Every other insert does the same (the demo seed) or writes the pair it imports (the transfer); none relies on the column defaults (AC-066). |
 | `PATCH /api/categories/{id}` | New optional `tilesAcross`: an integer 0–6, else 400 "tilesAcross must be 0 (Auto) or 1 to 6". `name` or `gridWidth` or `tilesAcross` is required. With `tilesAcross`, the API writes both columns (§5.4); a `gridWidth` in the same body is checked as a span and then ignored. With only `gridWidth` (an 18.17.0 client), the API writes the span and the matching `tiles_across`. Admin only, as today. |
 | Storage | `ListCategories`, `CreateCategory`, `RenameCategory`, `SetCategoryWidth` return `tiles_across`. New `SetCategoryTilesAcross`. The transfer queries (`storage/transfer.go`) read and write it. |
 
@@ -512,6 +568,8 @@ Each span maps to a value that maps back to the same span, so the migration leav
 
 That second rule is what makes a rollback lossless (§5.6). It is a few lines in `newCategoryView` and the transfer export.
 
+**The column defaults are out of step** (`tiles_across` 0, `grid_width` 6, which reads back as 4). That is on purpose: a box 18.17.0 creates after a rollback is Half there, and reads back as 4 (Half's mapping) after going forward. So every insert the new code makes names both columns (AC-066).
+
 ### 5.5 The web app's safety net
 
 `clampWidth` is replaced as the main path. Two small functions in `appGridLayout.ts`:
@@ -520,6 +578,8 @@ That second rule is what makes a rollback lossless (§5.6). It is a few lines in
 - `acrossOf(category)`: `tilesAcross` through `clampAcross` when the field is there. When it isn't (an 18.17.0 API in a split deploy), `gridWidth` is snapped to a span by today's `clampWidth`, then mapped span → tiles across. `clampWidth` stays for this one path and goes in 19.0.0.
 
 `saveCategoryWidth` becomes `saveTilesAcross(id, n)` and sends `{tilesAcross: n, gridWidth: span(n)}`. An 18.17.0 API ignores the unknown field and saves the span.
+
+**Known loss in a split deploy** (new web, 18.17.0 API): the span holds less than the setting, so 1 and 2 both come back as 2, and 5 and 6 both come back as Auto, after a reload. Accepted: a split deploy lasts minutes, the layout never breaks, and the admin can set it again once the API is 18.18.0.
 
 ### 5.6 Rollback
 
@@ -550,7 +610,12 @@ An 18.17.0 browser tab left open after the upgrade keeps working the same way as
 
 ### 6.1 The `⋯` menu
 
-Rename…, a separator, the **Tiles across** group (Auto, 1, 2, 3, 4, 5, 6), a separator, Delete box…. The radio items reserve a check slot, as the Width items do (edit-mode AC-039). How the seven items are laid out (a column of seven, or Auto above a row of 1–6) is for the UX update; each stays a radio item with its own name, at least 44px tall on a coarse pointer.
+Rename…, a separator, the **Tiles across** group, a separator, Delete box…. The group is a **vertical list of seven radio items** (#926): "Auto", "1 tile", "2 tiles" … "6 tiles". The visible label is the accessible name. Items are 36px tall on a fine pointer, 44px under `pointer: coarse`; the menu is about 414px and 470px tall, and Base UI's collision flip keeps it on screen. The radio items reserve a check slot, as the Width items do (edit-mode AC-039). No glyph beside the labels in 18.18.0 (Kare marked it optional).
+
+Under the group label, at most one muted line (`aria-describedby` on the group):
+
+- **"Showing {n} here to fit the space."** when the box has a setting of 1–6 and shows fewer tiles across than `min(setting, apps)`: it narrowed (§3.2), the screen has fewer columns, or C ≤ 3 makes it Auto (#925).
+- **"List view shows one column."** in List density, instead.
 
 On a phone the setting is kept and saved, but the phone layout doesn't use it (D-12). The menu doesn't hide it, since the same box is packed on a wider screen.
 
@@ -559,8 +624,12 @@ On a phone the setting is kept and saved, but the phone layout doesn't use it (D
 | Place | Words |
 |---|---|
 | Group label | Tiles across |
-| Items | Auto · 1 · 2 · 3 · 4 · 5 · 6 (names: Auto, 1 tile, 2 tiles … 6 tiles) |
+| Items | Auto · 1 tile · 2 tiles · 3 tiles · 4 tiles · 5 tiles · 6 tiles (visible labels and names) |
+| Fewer shown (#925) | Showing {n} here to fit the space. |
 | List density hint (Q5 = A) | List view shows one column. |
+| Favorites, arranging | Only you see this (now in the header row, §3.14) |
+| Drag caption (#924) | Move to position {n} of {total} · Position {n} of {total} (over its own place) |
+| Keyboard drag step | Move to position {n} of {total}. |
 | Announcement | {box} now shows up to {n} tiles across. · {box} is now set to Auto. |
 | Save failed | Couldn't save. {box} is back to {n} tiles across. · Couldn't save. {box} is back to Auto. |
 | After a drop | {box} moved to position {n} of {total}. (unchanged) |
@@ -569,7 +638,8 @@ On a phone the setting is kept and saved, but the phone layout doesn't use it (D
 
 - **Packed:** 641px and up.
 - **Stacked:** 640px and below, and before the first pack.
-- **Dragging a box:** frozen; drop outline on the box under the pointer.
+- **Arranging:** list-position numerals in the headers; header heights unchanged (D-15).
+- **Dragging a box:** frozen; the dragged box follows the pointer with its caption; its place is dashed at 40%; a 2px `--ring` outline on the target.
 - **Saving a setting:** the box takes the new setting at once; on failure it goes back, and the box re-packs again.
 
 ### 6.4 Screenshot checkpoints
@@ -581,7 +651,9 @@ On a phone the setting is kept and saved, but the phone layout doesn't use it (D
 | 3 | The 52-app demo board, Compact, 2560, light | `tests/screenshots/box-layout-fill/step-03-demo-2560-compact-light.png` |
 | 4 | List density, 1920, dark | `tests/screenshots/box-layout-fill/step-04-list-1920-dark.png` |
 | 5 | The box menu with Tiles across, 3 checked, 1440, light and dark | `tests/screenshots/box-layout-fill/step-05-menu-{theme}.png` |
-| 6 | Mid-drag, a drop outline, 1440, light | `tests/screenshots/box-layout-fill/step-06-drag-1440-light.png` |
+| 6 | Mid-drag: numerals, the target outline, the caption, the dashed origin, 1440, light and dark | `tests/screenshots/box-layout-fill/step-06-drag-1440-{theme}.png` |
+| 9 | A one-column box with a long title, arranging, 1440 and 768, light and dark | `tests/screenshots/box-layout-fill/step-09-narrow-header-{width}-{theme}.png` |
+| 10 | iPad portrait, every box Auto, Large, 768, light | `tests/screenshots/box-layout-fill/step-10-ipad768-large-light.png` |
 | 7 | Phone stack, 390, light (unchanged) | `tests/screenshots/box-layout-fill/step-07-phone-390-light.png` |
 | 8 | Kid board, iPad landscape, light | `tests/screenshots/box-layout-fill/step-08-kid-ipad-light.png` |
 
@@ -592,7 +664,7 @@ On a phone the setting is kept and saved, but the phone layout doesn't use it (D
 **Precondition:** Admin, 1920, Large. Boxes as in §3.3, after the migration.
 **Steps:**
 1. Load the dashboard.
-**Expected Result:** Media sits at the top right, two tiles across, 9 rows. Network sits under Favorites, Tools under External, Home under Network. No box is more than 16px below the box above it in its columns. The page is about 1,312px tall.
+**Expected Result:** Media sits at the top right, two tiles across, 9 rows. Network sits under Favorites, Tools under External, Home under Network. No box is more than 16px below the box above it in its columns. The page is about 1,320px tall.
 **Screenshot Checkpoint:** step 1 of §6.4
 **Maps to:** `box-layout-fill.spec.ts` › "Caleb's board at 1920 lands as §3.3 (AC-003, AC-005)"
 
@@ -602,7 +674,7 @@ On a phone the setting is kept and saved, but the phone layout doesn't use it (D
 **Steps:**
 1. Open Media's `⋯`, choose Auto.
 2. Open it again, choose 3.
-**Expected Result:** Step 1: the menu closes, focus is on `⋯`, the grid says "Media is now set to Auto.", Media's header stays where it was on screen and Media grows to 5 across. Step 2: Media shows 3 across; the grid says "Media now shows up to 3 tiles across." With the save mocked to fail, Media goes back and the failure is announced.
+**Expected Result:** Step 1: the menu closes, focus is on `⋯`, the grid says "Media is now set to Auto.", Media's header stays where it was on screen and Media grows to 5 across (17 apps at C = 5: 5/5/5/2 balances to 5). Step 2: Media shows 3 across; the grid says "Media now shows up to 3 tiles across." With the save mocked to fail, Media goes back and the failure is announced.
 **Screenshot Checkpoint:** step 5 of §6.4
 **Maps to:** `edit-mode-controls.spec.ts` › "tiles across: Auto and 3 apply, are announced, keep focus; a failed save goes back"; `box-layout-fill.spec.ts` › "a setting change re-packs in one frame; the box's header stays put (AC-023)"
 
@@ -657,9 +729,9 @@ On a phone the setting is kept and saved, but the phone layout doesn't use it (D
 **Precondition:** Admin, arranging, 1440, the §3.3 board.
 **Steps:**
 1. Drag Home by its grip over External, and drop.
-**Expected Result:** While dragging, no other box moves; External shows the drop outline. On drop, Home takes External's list place (second category), the board re-packs once, Home is in view with the locate ring, and the grid says "Home moved to position 2 of 6." The order PUT matches the DOM order.
+**Expected Result:** In arrange mode the headers show 1 (External) to 5 (Home); Favorites has none. While dragging, no other box moves; External shows the 2px outline; the caption on Home says "Move to position 1 of 5"; Home's place is dashed. On drop, Home takes External's list place (the first category), the board re-packs once, Home is in view with the locate ring, and the grid says "Home moved to position 1 of 5." The order PUT matches the DOM order.
 **Screenshot Checkpoint:** step 6 of §6.4
-**Maps to:** `app-grid-rearrange.spec.ts` › "mouse: nothing moves while dragging; the drop takes the list place (AC-032, AC-033)"
+**Maps to:** `app-grid-rearrange.spec.ts` › "mouse: nothing moves while dragging; the drop takes the list place (AC-032, AC-033, AC-063, AC-064)"
 
 ### TC-009: Drag a box with the keyboard
 
@@ -668,7 +740,7 @@ On a phone the setting is kept and saved, but the phone layout doesn't use it (D
 1. Focus a box's grip, press Space.
 2. Press → twice, then ←.
 3. Press Space. Repeat, then press Escape.
-**Expected Result:** Each arrow moves one list place and is announced with the position; other boxes don't move during the drag. Space drops (one re-pack, focus on the grip). Escape cancels, with no PUT.
+**Expected Result:** Each arrow moves one list place: the outline and caption move to the box at that place, and "Move to position {n} of {total}." is announced; other boxes don't move during the drag. Space drops (one re-pack, focus on the grip). Escape cancels, with no PUT.
 **Screenshot Checkpoint:** none
 **Maps to:** `app-grid-rearrange.spec.ts` › "keyboard: arrows move by list place; Escape cancels (AC-034)"
 
@@ -719,6 +791,42 @@ On a phone the setting is kept and saved, but the phone layout doesn't use it (D
 **Screenshot Checkpoint:** none
 **Maps to:** `api/internal/transfer/plan_restore_test.go` › the AC-054 cases
 
+### TC-016: iPad portrait ignores the setting
+
+**Precondition:** 768 × 1024, Large, the §3.3 board.
+**Steps:**
+1. Load. 2. Rotate to 1024 × 768.
+**Expected Result:** Step 1: every box at its Auto width (Media 3 across, 6 rows); no one-column strip. Step 2: the settings apply (External 1 across, narrowed from 2; Media 2 across).
+**Screenshot Checkpoint:** step 10 of §6.4
+**Maps to:** `box-layout-fill.spec.ts` › "C ≤ 3: every box is Auto (AC-060)"
+
+### TC-017: Arrange mode moves nothing
+
+**Precondition:** Admin, 1920 (fine pointer) and 1024 with touch (coarse), the §3.3 board.
+**Steps:**
+1. Record every box rect relative to the grid. 2. Enter arrange mode. 3. Leave it.
+**Expected Result:** Every rect and height equal in all three states. Header rows are 32px (fine) or 44px (coarse) throughout. Favorites says "Only you see this" in its header row while arranging.
+**Screenshot Checkpoint:** none
+**Maps to:** `box-layout-fill.spec.ts` › "arrange mode moves and resizes nothing (AC-031, AC-062)"
+
+### TC-018: A narrow box keeps a readable title
+
+**Precondition:** Admin, a box named "Infrastructure & Monitoring" set to 1 tile across, 1440 and 768, Large.
+**Steps:**
+1. View it. 2. Enter arrange mode.
+**Expected Result:** The count and status chips are on a second header line; the title shows at least 96px of text (about 12 characters) in arrange mode; the box's height is equal in both modes.
+**Screenshot Checkpoint:** step 9 of §6.4
+**Maps to:** `box-layout-fill.spec.ts` › "narrow header: chips on a second line, title ≥ 96px (AC-030)"
+
+### TC-019: The menu says when it shows fewer
+
+**Precondition:** Admin, arranging, 1920, Large, the §3.3 board.
+**Steps:**
+1. Open Tools' `⋯`. 2. Open Network's `⋯`.
+**Expected Result:** Tools: "4 tiles" checked, and "Showing 2 here to fit the space." under the label. Network: "3 tiles" checked, no line. The items are a vertical list, 36px each.
+**Screenshot Checkpoint:** step 5 of §6.4
+**Maps to:** `edit-mode-controls.spec.ts` › "tiles across: the fewer-shown line (AC-065)"
+
 ### TC-015: A new web app on an old API
 
 **Precondition:** The mocked API returns categories with `gridWidth` only.
@@ -740,6 +848,9 @@ On a phone the setting is kept and saved, but the phone layout doesn't use it (D
 | A box's height changes while a drag is in progress (a poll adds an app) | The drag keeps the frozen layout. The change applies after the drop or cancel. |
 | A drop while the order save fails | The order goes back (as today), and the board re-packs to the old order. |
 | The width crosses a threshold while a menu is open | The menu closes, as it does for any layout change under it; focus returns to `⋯`. |
+| C drops to 3 or below (iPad rotates to portrait) | Every box is Auto (#921); a full pack. Rotating back applies the settings again. |
+| A box crosses 280px wide | Its header goes to one or two lines (D-16): a structural change, a full pack. |
+| A keyboard drag past the first or last place | It stays at the first or last place; the announcement repeats the position. |
 | Uptime display on (Large) | Rows with an uptime line are taller; the real heights are read, and tops are fixed before paint (§3.5 step 2). |
 | A font loads late | A height-only change: tops only. No one acted on a box, so the page doesn't scroll to hold one in place. |
 | An empty dashboard | No boxes, no packing. The empty states show as today. |
@@ -750,8 +861,8 @@ On a phone the setting is kept and saved, but the phone layout doesn't use it (D
 
 ## 9. Dependencies and infrastructure
 
-- **UX update before build:** `specs/ux/edit-mode-controls-ux.md` §2 (the `⋯` menu) via `/add:ux`, once Q1, Q2 and Q5 are answered. It decides the layout of the seven radio items and the List hint, light and dark, at 390 and 1440. Kare's design check of the packed board (screenshots in §6.4) is part of it.
-- **Plan:** `docs/plans/SPEC-box-layout-fill-plan.md` via `/add:plan`, after approval. Suggested order: API and migration first (they work with today's web app), then the packer with its unit tests, then the grid, the menu, the gates.
+- **UX:** `specs/ux/box-layout-fill-ux.md` (APPROVED with this version). It draws the menu (#925, #926), the header in both modes and below 280px (#922, #923), and the arrange cues (#924), from Kare's renders in `docs/design/assets/box-layout-fill/`.
+- **Plan:** `docs/plans/box-layout-fill-plan.md`. Order: API and migration first (they work with today's web app), then the packer with its unit tests, then the grid, the header, the menu, the arrange cues, the gates.
 - SPEC-dashboard-empty-loading (skeleton, AC-002, AC-003), SPEC-group-header-collapse (folding), SPEC-favorites-recents (the Favorites box), SPEC-edit-mode-controls (the menu, the toolbar, AC-007), SPEC-health-triage (the locate ring, "Show only these"), v28 (drag), SPEC-backup-import.
 
 | Category | Requirement |
@@ -776,8 +887,8 @@ On a phone the setting is kept and saved, but the phone layout doesn't use it (D
 | `SPEC-pane-fill-reflow.md` | R1 (the grid fills the frame) stays. **R2** (tiles never stretch) is reversed. **R3** (weighted grow, content-max cap) and **R4** (lone box 100%) are superseded by §3.2: the app-count cap survives as "never wider than its apps", and Auto fills the row as R4 did. AC-G1 (phone) stays. AC-G2 (≤1024 unchanged) and AC-G3 (the width selector) are superseded. `contentMaxPx` and `rowFillCounts` are deleted. |
 | `SPEC-ultrawide-fluid-frame.md` | The frame is unchanged. R6 and AC-R6-1 (centre a row of capped boxes at 1671px and up) are retired: the packed layout starts at the left edge. |
 | `SPEC-tile-density.md` | Compact is no longer a fixed 236px tile: at least 208px, filling its box. Large is no longer a fixed 190px tile: at least 176px. AC-DEN-007 (List is one column) stays (Q5 = A). AC-DEN-013 (Large unchanged) now means the tile's look, not its width. |
-| `SPEC-edit-mode-controls.md` | AC-003, AC-005 and the copy in §6.2: the Width group (Quarter, Third, Half, Full) becomes Tiles across (Auto, 1–6), with new announcements. AC-007 gains the one-column box width (AC-030 here). TC-004 changes. |
-| `ux/edit-mode-controls-ux.md` | §2's menu drawing and the "Width in the menu" note change (§9). |
+| `SPEC-edit-mode-controls.md` | AC-003, AC-005 and the copy in §6.2: the Width group (Quarter, Third, Half, Full) becomes Tiles across (Auto, 1–6), with new announcements. AC-007 gains the two-line header below 280px (AC-030 here). The header row is arrange height in both modes (AC-062). TC-004 changes. |
+| `ux/edit-mode-controls-ux.md` | §2's menu drawing and the "Width in the menu" note are superseded by `ux/box-layout-fill-ux.md`. |
 | `SPEC-favorites-recents.md` OQ-4 | "Half the row as a floor" becomes Auto. |
 | `SPEC-dashboard-empty-loading.md` | The cache is version 2 (§5.8); the fallback shape is three Auto boxes. AC-002 and AC-003 are unchanged in what they ask. |
 | `SPEC-group-header-collapse.md` | Folding a box moves the boxes under it up, in its columns (it no longer leaves a row as tall as before). |
@@ -818,15 +929,58 @@ Unit and source tests that change: `src/grid/appGridLayout.test.ts`, `src/grid/A
 
 | # | Question | Recommended | Alternatives |
 |---|---|---|---|
-| Q1 | The `⋯` menu's width setting: what should it be now that tiles fill their box? | **A: "Tiles across: Auto, 1, 2, 3, 4, 5, 6", the most tiles a box shows in one row.** The layout uses the width that many tiles need on the current screen, never wider; it may narrow the box (change 2) and shows fewer when the screen can't fit them. Auto sizes by app count. Auto is the default for new boxes. This goes back to tile counts, reversing the reason for §10.4's spans; §3.13 says why that reason mostly no longer applies. | B: keep Quarter, Third, Half and Full as the most a box may take, in the new layout. Simpler words, but a quarter holds a different number of tiles on each screen and density. C: offer both. |
-| Q2 | What does Auto mean for a box with many apps? | **A: as many across as the screen fits, up to its app count.** A 3-app box is 3 across; a 17-app box fills the row on most screens, then narrows if that puts it higher. | B: a fixed cap, such as 6 (then Auto and 6 are the same for big boxes). C: aim for a box about as tall as it is wide. |
-| Q3 | How do existing widths carry over? | **A: map them: Quarter → 2, Third → 3, Half → 4, Full → Auto.** No box is capped narrower than it is today on a 1920 screen. Your Media box becomes "2 across": 9 rows instead of 17, but still beside Favorites and External. Set it to Auto to make it fill the row under them (§3.3). | B: set every box to Auto. Fills best, but drops every width an admin chose. |
-| Q4 | How narrow may a box get to sit higher? | **A: only while it stays within 4 rows of tiles** (or the rows it already has, if more). Small boxes can fill narrow gaps; big boxes never become tall single columns. It modelled best (§2.2). | B: down to half its wanted width. C: down to one column (makes the tall columns this spec is fixing). |
-| Q5 | List view: how wide is a box? | **A: one column of rows per box. "Tiles across" doesn't apply in List.** List stays a list; boxes pack like newspaper columns. | B: rows flow N across like tiles, so the setting applies to List too. |
-| Q6 | Arranging: should boxes stay packed while you drag one? | **A: yes, packed and frozen while you drag.** Dropping on a box takes its place in the list; the board re-packs once, and the moved box is shown with a ring. The page doesn't change shape when you start arranging. | B: arrange mode shows boxes in plain list-order rows, so where you drop is where it lands. The page changes shape each time you enter or leave arrange mode. |
+**Answered by Caleb, 2026-12-08: every question as recommended, with Kare's amendments.** The answers are folded into §3 and §4; this table is the record.
+
+| # | Question | Answer | Where it lands |
+|---|---|---|---|
+| Q1 | The `⋯` menu's width setting | **A: "Tiles across": Auto, 1–6, a maximum; Auto is the default.** The menu is a vertical list of seven items with labels "Auto", "1 tile" … "6 tiles" (#926), and says when the box shows fewer (#925). | D-3, §6.1, AC-040, AC-065 |
+| Q2 | Auto for a box with many apps | **A + #927: as many across as the screen fits, up to the app count, balanced**: the fewest columns giving the same row count (17 apps at C = 7 → 6/6/5). | D-4, §3.2, AC-009 |
+| Q3 | How existing widths carry over | **A + #921: map them (Quarter → 2, Third → 3, Half → 4, Full → Auto), and the setting applies only from C ≥ 4**; at C ≤ 3 every box is Auto. The mapping does not keep every box as wide as today: see §5.2, "What this does not promise". | D-3, §3.2, §5.2, AC-060 |
+| Q4 | How narrow a box may get | **A: only to sit strictly higher, within `max(4, rows at W)` rows.** | D-5, §3.2, AC-011 |
+| Q5 | List view | **A: one column of rows per box; the setting doesn't apply.** | D-13, AC-045 |
+| Q6 | Arranging | **A + #924: packed and frozen while dragging**, with list-position numerals, a target outline for every input, and a "Move to position N of M" caption. With #922, entering arrange mode moves nothing. | §3.9, §3.14, AC-031, AC-032, AC-062–AC-064 |
+
+### 12.1 Kare's design review (#920, issues #921–#928)
+
+| Issue | Severity | Finding | Where it's folded in |
+|---|---|---|---|
+| #921 | major | iPad portrait (C = 3) leaves a 1,660px one-column hole under the mapping | D-3, §3.2 (effective setting), §3.3 (768 example), AC-060, TC-016 |
+| #922 | major | Arrange mode grows headers 24 → 32px; packed boxes shift unevenly; AC-031 couldn't pass | D-15, §3.14, §3.9, AC-031 (amended), AC-062, TC-017; §3.3 heights now use the 32px header |
+| #923 | major | A one-column box shows 10–21px of title in arrange mode | D-16, §3.14, AC-030 (amended), TC-018 |
+| #924 | major | A packed, frozen drag doesn't show where a box will land; no keyboard target | D-17, §3.9, AC-032 (amended), AC-063, AC-064, TC-008, TC-009 |
+| #925 | minor | The menu says "4 tiles" while the box shows 2 | §6.1, §6.2, AC-065, TC-019 |
+| #926 | minor | Menu layout: vertical list, visible "N tiles" labels, 36/44px items | §6.1, §6.2, AC-040 (amended) |
+| #927 | advisory | Auto leaves a short last row | D-4, §3.2, AC-009 (amended) |
+| #928 | advisory | Tile widths differ by box width (202–229px at 1920); near-miss alignment | D-18, §3.1 (accepted; no AC) |
+
+### 12.2 Code-review findings on the 0.1.0 draft (#920)
+
+| Finding | Fixed in |
+|---|---|
+| Inserts that name neither width column read back as 4, not Auto (the demo seed) | §5.3, §5.4, AC-066 |
+| The mapping narrows Half and Third boxes on wide screens and boxes that grew past their floor | §5.2 "What this does not promise", Q3 |
+| TC-008's announcement counted Favorites | §3.9, TC-008 ("position 1 of 5") |
+| D-5 and §3.2 disagreed on the row rule | D-5, AC-011 |
+| AC-057 capped growth below the point where its own raise could apply | §3.12, AC-057 |
+| An empty box could narrow to one column | §3.2 (F = W), AC-012 |
+| A tops-only settle could break the oracle when the model was wrong | §3.5 step 2 (full re-pack before first paint), AC-003 |
+| AC-025's thresholds weren't thresholds | §3.1, AC-025 |
+| 3840 also loses a Large tile | §3.1 |
+| "Lower top" could be read backwards | §3.3 |
+| "Rows fill exactly" overstated | §3.13 |
+| Split deploy loses 1 vs 2 and 5–6 vs Auto | §5.5 |
+| Collapsed boxes: which height decides narrowing | §3.2, AC-013 |
 
 ## 13. Revision history
 
 | Date | Version | Author | Changes |
 |------|---------|--------|---------|
 | 2026-12-08 | 0.1.0 | Claude | First draft for M15 from Caleb's 2026-12-08 calls: skyline packing, narrowing, tiles that fill. Checked against `42148e6`. Minimum tiles measured (Large 176, Compact 208, List 320). Migration `0027` with a new column; rollback without a down migration. 59 ACs, 15 test cases, six questions for Caleb. |
+| 2026-12-08 | 1.0.0 | Claude | APPROVED. Caleb's answers (Q1–Q6 = A) and Kare's review folded in: the setting applies from C ≥ 4 (#921), arrange-height header in both modes (#922), two-line header below 280px (#923), arrange cues (#924), the fewer-shown line (#925), the vertical menu (#926), balanced Auto (#927), the tile-width near-miss accepted (#928). The 0.1.0 code-review findings fixed (§12.2). §3.3 heights now use the 32px header. The down migration deletes its own `schema_migrations` row. New: D-15–D-18, §3.14, AC-060–AC-066, TC-016–TC-019. 66 ACs, 19 test cases. |
+
+## 14. Sign-off
+
+| Role | Who | Status |
+|---|---|---|
+| Product (owner) | Caleb | Approved 2026-12-08 (Q1–Q6 = A, with Kare's amendments) |
+| Design | Kare | Asked to re-check 1.0.0 and co-sign (#921–#928 folded in). Changes from her renders to check: the numerals count categories only, so they start at 1 on the first category (her render numbered Favorites 1); "Only you see this" moves into the Favorites header row in place of the status chip. |

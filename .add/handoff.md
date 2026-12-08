@@ -62,7 +62,14 @@ L-022…L-026: one clear owner ask plus a workaround, then slow the check; reser
 
 ## 2026-12-08 — M15 added: box layout fill
 - Caleb approved three layout changes as one spec: boxes pack into gaps (skyline, list order), narrow when that puts them higher, and tiles stretch to fill their box. M15 is the active milestone (`.add/config.json`), target 18.18.0.
-- Draft: `specs/SPEC-box-layout-fill.md` 0.1.0 on branch `spec/box-layout-fill` (not pushed). Six questions for Caleb in §12; Q1 is the width setting ("Tiles across: Auto, 1–6", a maximum).
+- Draft: `specs/SPEC-box-layout-fill.md` 0.1.0, merged in PR #920. Six questions for Caleb in §12; Q1 is the width setting ("Tiles across: Auto, 1–6", a maximum).
 - Measured minimum tiles on the built app: Large 176, Compact 208, List 320. The packer must sit in the entry chunk (about 1.1 kB of budget left); the old row code it replaces pays for most of it.
 - Migration `0027` adds `tiles_across` and keeps `grid_width` in step, so 18.17.0 runs on a migrated database with no down migration.
 - Next: Caleb's answers, then the UX update for the `⋯` menu (`ux/edit-mode-controls-ux.md`), a DECISIONS.md entry, then `/add:plan`.
+
+## 2026-12-08 — M15 spec approved
+- Caleb answered Q1–Q6 = A. Kare's design check on #920 (CHANGES REQUIRED, direction GO) filed #921–#928; all folded into `SPEC-box-layout-fill` 1.0.0 APPROVED, with the 0.1.0 code-review findings (§12.2).
+- Key changes: the setting applies only from 4 columns (iPad portrait is all Auto); the header row is arrange height (32/44px) in both modes; chips go to a second line below 280px; arrange mode shows list-position numerals, a target outline for every input and a "Move to position N of M" caption; Auto is balanced; the down migration deletes its own `schema_migrations` row; every category insert names both width columns.
+- New: `specs/ux/box-layout-fill-ux.md` (APPROVED), `docs/plans/box-layout-fill-plan.md`, a DECISIONS.md entry.
+- Waiting on: Kare's re-check and co-sign of 1.0.0 (asked on the spec PR). #921–#928 stay open until she confirms.
+- Next: the build (`feat/box-layout-fill`), per the plan.
