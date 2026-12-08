@@ -36,7 +36,7 @@ Large. Most items are a cycle or more each. Plan them one at a time, not as one 
 
 | Feature | From | Position | Status | Cycle |
 |---------|------|----------|--------|-------|
-| Edit-mode controls: Rename/Delete in an overflow menu, a sticky "Editing · Done" toolbar, and one SVG icon set replacing the text glyphs (⠿ ✎ ★ ✕ ▢) | #723 | SHAPED | Spec in draft; UX next | — |
+| Edit-mode controls: Rename/Delete in an overflow menu, a sticky "Editing · Done" toolbar, and one SVG icon set replacing the text glyphs (⠿ ✎ ★ ✕ ▢) | #723 | SPECCED | Spec and UX approved 2026-12-07; plan next | — |
 | Saved views (Home / Ops / Media as personal overlays) | #726 §1 | IDEA | DECLINED 2026-12-07 | — |
 | Incident focus mode (show only affected groups during an outage) | #726 §2 | IDEA | DECLINED 2026-12-07 (Show only these covers it) | — |
 | Latency and uptime trends (24h/7d/30d) | #726 §3 | IDEA | DECLINED 2026-12-07 (shipped in 18.16.0 status panel) | — |

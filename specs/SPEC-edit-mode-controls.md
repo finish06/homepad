@@ -1,10 +1,10 @@
 # Spec: Edit-mode controls: a box menu, a sticky toolbar and one icon set
 
 **Spec ID:** SPEC-edit-mode-controls
-**Version:** 0.1.0
+**Version:** 0.3.0
 **Created:** 2026-12-07
 **Author:** Claude (spec agent for M12).
-**Status:** DRAFT. Waiting on Caleb's answers (§12) and an approved UX artifact, [`ux/edit-mode-controls-ux.md`](./ux/edit-mode-controls-ux.md) (`/add:ux`, not written yet). No build starts before both.
+**Status:** APPROVED. Caleb answered §12 on 2026-12-07 (Q1 A, Q2 A, Q3 A). UI design approved 2026-12-07 — see [`ux/edit-mode-controls-ux.md`](./ux/edit-mode-controls-ux.md). Ready for `/add:plan`.
 **PRD reference:** `docs/prd.md`
 **Issue:** #723 (closed when it moved to the roadmap; the text is still readable). Related: #149 (quick exit, shipped), #393 (tile drag), #718 (group header, shipped).
 **Milestone:** M12, target 18.17.0
@@ -160,7 +160,7 @@ Checked at `744008d` (gitea/main, 18.16.0 plus one CI change) on 2026-12-07.
 | ID | Criterion | Priority |
 |----|-----------|----------|
 | AC-035 | Admin: everything in §4.1 to §4.4. | Must |
-| AC-036 | Member arranging: the ★ toggle as today; no `⋯`, grip, pencil, Add apps or Add box, in the DOM or the accessibility tree (v29 AC-006). Whether a member gets a toolbar with Done is Q2. | Must |
+| AC-036 | Member arranging: the ★ toggle as today; no `⋯`, grip, pencil, Add apps or Add box, in the DOM or the accessibility tree (v29 AC-006). A member gets the toolbar with a short label and Done (Q2 = A). | Must |
 | AC-037 | Kid: no toolbar (D-10) and no `⋯`. The tile star and the header toggle use the new star icon. "Pick favorites" works as today. | Must |
 | AC-038 | Ctrl-K's "Arrange apps" / "Done arranging" still works for every role that has it, and its focus rule points at the toolbar's Done. | Must |
 
@@ -196,7 +196,7 @@ None. Rename, width, delete, Add box and Add apps call the same endpoints as tod
 - **Width saving:** the box takes the new width at once; on failure it goes back and the existing failure path runs.
 - **Rename open / Delete confirm open:** under the header, as today.
 - **Deleting:** the box leaves at once; on failure it comes back (today's rollback).
-- **Toolbar:** shown only while arranging (admins; members per Q2).
+- **Toolbar:** shown only while arranging (admins; members get a label and Done, Q2 = A).
 
 ### 6.2 Copy
 
@@ -206,8 +206,8 @@ None. Rename, width, delete, Add box and Add apps call the same endpoints as tod
 | Menu items | Rename… · Width: Quarter, Third, Half, Full · Delete box… |
 | Width announcement | {box} is now {quarter / third / half / full} width. |
 | Delete confirm | Delete **{box}**? Its apps move to Uncategorized. · Delete box · Cancel (unchanged) |
-| Toolbar, admin | Set by the UX artifact. It must say the changes are for everyone. Buttons: Add apps · Add box · Done |
-| Toolbar, member (if Q2 = A) | Set by the UX artifact. It must not say "everyone". Button: Done |
+| Toolbar, admin | Editing for everyone · Add apps · Add box · Done. Below 640px: For everyone · + Apps · + Box · Done (accessible names unchanged) |
+| Toolbar, member | Picking favorites · Done |
 
 Copy follows the house style: plain words, short sentences.
 
@@ -327,7 +327,7 @@ Copy follows the house style: plain words, short sentences.
 **Steps:**
 1. Gear → Arrange apps.
 2. Pin an app.
-**Expected Result:** Step 1: tiles show the star toggle only; no `⋯`, grip, pencil, Add apps or Add box. The toolbar follows Q2. Step 2 pins it; it shows in Favorites.
+**Expected Result:** Step 1: tiles show the star toggle only; no `⋯`, grip, pencil, Add apps or Add box. The toolbar shows a short label and Done. Step 2 pins it; it shows in Favorites.
 **Screenshot Checkpoint:** step 7 of §6.3
 **Maps to:** TBD
 
@@ -380,7 +380,7 @@ Copy follows the house style: plain words, short sentences.
 - **UX artifact required before build:** `specs/ux/edit-mode-controls-ux.md` via `/add:ux`. It decides the toolbar's words and layout per width, the `⋯` and toolbar look in both themes, and confirms the icon sizes. Not written yet.
 - SPEC-design-system-v2-migration §3.1 (one shape, no movement), §4.6 (glass only on the top bar), §5 (registry `dropdown-menu`) and §11.1 (the tile ★, pencil and grips stay local buttons; this spec keeps them local and changes only what they draw).
 - SPEC-favorites-recents (the Favorites box), SPEC-remove-tile (Remove app stays in the dialog), SPEC-group-header-collapse (the header group), SPEC-command-palette-actions D-11 (focus after "Arrange apps").
-- **M5 (non-admin arrange) boundary.** M5 will let members drag their own tiles. This spec does not. If Q2 = A, the member toolbar is the place M5's controls would join, so M5 should build on it. This spec gives members no grip, no `⋯` and nothing that writes the shared catalog.
+- **M5 (non-admin arrange) boundary.** M5 will let members drag their own tiles. This spec does not. The member toolbar (Q2 = A) is the place M5's controls would join, so M5 should build on it. This spec gives members no grip, no `⋯` and nothing that writes the shared catalog.
 
 | Category | Requirement |
 |----------|-------------|
@@ -399,7 +399,7 @@ Copy follows the house style: plain words, short sentences.
 | Spec | What changes |
 |---|---|
 | `SPEC-149-quick-exit-edit-mode.md` | Done moves from the banner to the sticky toolbar. The banner goes. |
-| `SPEC-app-grid.md` AC-014 and the #241 box controls | The width selector, Rename and Delete move into the box menu. Same gate (admin, arrange mode, real category box). The "+ Add box" row changes per Q3. |
+| `SPEC-app-grid.md` AC-014 and the #241 box controls | The width selector, Rename and Delete move into the box menu. Same gate (admin, arrange mode, real category box). The "+ Add box" grid row is removed; Add box lives in the toolbar only (Q3 = A). |
 | `v19-a11y-touch-pass.md` §4.5 | The shared-catalog warning moves from the banner into the toolbar's label. |
 | `v28-tile-drag-reorder.md` §8.1, §8.2 | The tile grip draws an SVG icon instead of `⠿`. Size, place and hit area unchanged. |
 | `v21-tile-edit-modal.md` §8.1 | The pencil draws an SVG icon instead of `✎`. |
@@ -420,16 +420,20 @@ Copy follows the house style: plain words, short sentences.
 - Any API or database change.
 - A registry tooltip component (D-11).
 
-## 12. Open questions for Caleb
+## 12. Questions — answered by Caleb 2026-12-07
 
-| # | Question | Recommended answer | Why |
+Caleb took A on all three.
+
+| # | Question | Answer | Why |
 |---|---|---|---|
-| Q1 | Where does box width go? A: in the `⋯` menu, as four choices. B: its own small button beside `⋯` showing the current width ("½"), opening a picker. | **A: in the `⋯` menu.** | One button per header always fits one line at 360, and width is set rarely once a dashboard is laid out. |
-| Q2 | Do members get the sticky toolbar with Done while arranging? A: yes, a short label and Done only. B: no, members keep leaving through the Gear. | **A: yes, label and Done.** | Today a member has no visible way out of the mode at all, and M5 will add member controls that need the same bar. |
-| Q3 | "+ Add box" at the end of the grid shows to admins even outside arrange mode. A: move it into the toolbar and remove the grid row. B: keep the grid row as well. | **A: toolbar only.** | Every shared-catalog box change then happens in one mode, under the "for everyone" label, and view mode loses a control nobody else has. |
+| Q1 | Where does box width go? A: in the `⋯` menu, as four choices. B: its own small button beside `⋯` showing the current width ("½"), opening a picker. | **A: in the `⋯` menu** (Caleb). | One button per header always fits one line at 360, and width is set rarely once a dashboard is laid out. |
+| Q2 | Do members get the sticky toolbar with Done while arranging? A: yes, a short label and Done only. B: no, members keep leaving through the Gear. | **A: yes, label and Done** (Caleb). | Today a member has no visible way out of the mode at all, and M5 will add member controls that need the same bar. |
+| Q3 | "+ Add box" at the end of the grid shows to admins even outside arrange mode. A: move it into the toolbar and remove the grid row. B: keep the grid row as well. | **A: toolbar only** (Caleb). | Every shared-catalog box change then happens in one mode, under the "for everyone" label, and view mode loses a control nobody else has. |
 
 ## 13. Revision history
 
 | Date | Version | Author | Changes |
 |------|---------|--------|---------|
 | 2026-12-07 | 0.1.0 | Claude | First draft for M12 from #723: checked against 18.16.0, 47 ACs, 13 test cases, three questions for Caleb. |
+| 2026-12-07 | 0.2.0 | Caleb Dunn (via Claude) | §12 answered: Q1 A (width in the `⋯` menu), Q2 A (members get label and Done), Q3 A (Add box in the toolbar only). Next: UX artifact. |
+| 2026-12-07 | 0.3.0 | Caleb Dunn (via Claude) | UX approved (`ux/edit-mode-controls-ux.md`). §6.2 toolbar copy filled in. |
