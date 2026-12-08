@@ -1,15 +1,15 @@
 # homepad — Product Requirements Document
 
-**Version:** 0.4.10
+**Version:** 0.4.11
 **Created:** 2026-09-15
-**Updated:** 2026-12-08 (M12 complete; 18.17.0 in production)
+**Updated:** 2026-12-08 (M15 added and active: box layout fill; M12 complete, 18.17.0 in production)
 **Author:** Caleb Dunn
 **Status:** Adopted (retroactive — written at ADD adoption, v16.2.0 already in production; §1–5 and §7–9 updated for 18.0.0, checked against 18.6.0 on 2026-11-25, and the 18.7.0 UI changes added to §7 on 2026-11-26)
 
 > This PRD was generated during `/add:init` adoption of an existing, shipped
 > project. It documents what homepad *is*, now at 18.11.0, rather than proposing
 > something new. The authoritative feature-level source of truth remains
-> `specs/` (70 specs, indexed in `specs/README.md`).
+> `specs/` (72 specs, indexed in `specs/README.md`).
 
 ## 1. Problem Statement
 
@@ -216,6 +216,7 @@ status and detail.
 
 | Horizon | Milestone | Goal | Status |
 |---|---|---|---|
+| **Now** | [M15 — Box layout that fills the gaps (18.18.0)](milestones/M15-box-layout.md) | Boxes pack into the gaps tall boxes leave, narrow when that puts them higher, and tiles fill their box; the width setting becomes tiles across (Caleb, 12-08) | IN_PROGRESS (spec drafted, six questions for Caleb) |
 | **Later** | [M7 — Growth: install funnel + launch](milestones/M7-growth-install-funnel.md) | Organic growth plus the launch posts. The 3× by 11-12 target was missed (accepted by Caleb 11-07) | PAUSED (funnel done; launch posts wait on Caleb) |
 | **Later** | [M5 — Non-admin arrange](milestones/M5-non-admin-arrange.md) | Per-user tile drag for non-admins (v29 §3.3) — needs a spec first | NOT_STARTED |
 | **Done** | [M12 — Edit-mode controls (#723), 18.17.0](milestones/M12-ui-review-bigger-features.md) | Rename and Delete in a box ⋯ menu, a sticky arrange toolbar with Done, one SVG icon set. The four #726 ideas were declined (Caleb, 12-07) | COMPLETE (2026-12-08 — 18.17.0 in production) |
@@ -251,6 +252,8 @@ M2, M3 and M9.
 **M12 made active 2026-12-07** (Caleb): M7 moved to Later and M12 to Now. Caleb's calls on M12: build #723 (edit-mode controls), spec first. Decline all four #726 ideas: incident focus mode (Health's "Show only these", 18.10.0, covers it), latency and uptime trends (the 18.16.0 status panel shows 24 h, 7 d and 30 d uptime and the last 20 checks), saved views and live status updates.
 
 **M12 closed 2026-12-08:** 18.17.0 (#915; release #916) is in production. No milestone is active. Open: M7 (launch posts, Caleb) and M5 (non-admin arrange, needs a spec).
+
+**M15 added 2026-12-08** (Caleb): a new milestone under Now, made active. Caleb approved three layout changes, to be specced together: boxes fill the gaps (skyline packing in list order), a box can get narrower when that puts it higher, and tiles stretch to fill their box. He asked whether the width setting should become the most tiles in a row; the draft spec (`SPEC-box-layout-fill`) proposes yes and puts it to him with five other questions. Target 18.18.0.
 
 **Decisions are folded into milestones**, not held in a separate queue (Caleb,
 2026-10-11): #368 #172 #295 #449 #200 → M1; #487 → M2; #488 #477 → M4; #403 → M6.
@@ -365,3 +368,4 @@ User docs: `docs/accounts.md`, `docs/kid-accounts.md`,
 | 2026-12-07 | 0.4.8 | roadmap | M14 COMPLETE: 18.16.0 in production (`f3c94e7`, homelab fca0cd6e). M14 Now → Done. M7 stays Now; no build milestone active |
 | 2026-12-07 | 0.4.9 | roadmap | M7 Now → Later (paused). M12 Later → Now and active, scoped to #723 (Caleb). The four #726 ideas declined. Draft SPEC-edit-mode-controls |
 | 2026-12-08 | 0.4.10 | roadmap | M12 COMPLETE: 18.17.0 in production (`07e45eb`, homelab 3047949d). M12 Now → Done; no milestone active |
+| 2026-12-08 | 0.4.11 | roadmap | M15 (box layout fill) added under Now and made active (Caleb). Draft SPEC-box-layout-fill, target 18.18.0. Spec count 70 → 72 (SPEC-edit-mode-controls had not been counted) |

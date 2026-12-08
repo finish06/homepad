@@ -1,0 +1,51 @@
+# Milestone: M15 — Box layout that fills the gaps
+
+**Target Maturity:** GA (maintain)
+**Status:** IN_PROGRESS
+**Horizon:** NOW
+**Started:** 2026-12-08
+**Created:** 2026-12-08, on Caleb's call. He approved three layout changes, to be specced together as one spec ("100%. This is important").
+
+## Goal
+
+Stop wasting the dashboard's space. Boxes pack into the gaps that tall boxes leave, a box can get narrower when that puts it higher, and tiles stretch to fill their box. Ships as 18.18.0.
+
+## Success Criteria
+
+- [ ] Each box, in list order, sits at the highest place its width fits (leftmost on a tie). Rows no longer force equal heights. The order in settings is unchanged
+- [ ] A box gets narrower only when that puts it higher, and never wider than its setting
+- [ ] Tiles fill their box's width in every density, with no strip of empty card beside them, and never go below the measured minimum
+- [ ] The width setting is settled with Caleb (proposed: "Tiles across: Auto, 1–6", a maximum), and existing widths carry over by a migration that a rollback to 18.17.0 survives
+- [ ] No layout shift after the first paint, with classic scrollbars, at phone, laptop and wide-screen sizes
+- [ ] Keyboard and screen-reader order stays list order; focus is never hidden
+- [ ] The phone layout is unchanged
+- [ ] An approved spec (`/add:spec`) and an approved UX update for the `⋯` menu (`/add:ux`) before code
+- [ ] Real-browser gate tests measure the built app, light and dark; the entry JS stays in its budget or the raise is measured and explained
+- [ ] 18.18.0 is in production
+
+## Appetite
+
+Medium to large. One spec covers web and API. About two cycles: answers and UX first, then the API and migration, then the packer and the grid.
+
+## Features
+
+| Feature | From | Position | Status | Cycle |
+|---------|------|----------|--------|-------|
+| Box layout fill: packing, narrowing, tiles that fill, "Tiles across" ([`SPEC-box-layout-fill.md`](../../specs/SPEC-box-layout-fill.md)) | Caleb, 2026-12-08 | NOW | SPECCED (draft 0.1.0; six questions for Caleb in §12) | — |
+
+## Dependencies
+
+- SPEC-edit-mode-controls (18.17.0): the `⋯` menu and the toolbar that this changes.
+- SPEC-dashboard-empty-loading: the skeleton and its cache, which move to a new version.
+- SPEC-app-grid §10.4 and SPEC-pane-fill-reflow R2–R4: superseded by this spec.
+
+## Risks
+
+- **This reverses §10.4's move to spans.** The spec puts the tile count in a new column and keeps `grid_width` in step, so the meaning of an existing column doesn't change a third time.
+- **Bundle.** Entry JS has about 1.1 kB of headroom. The packer must be in the entry (a lazy chunk would paint unpacked first). It is paid for by deleting the old row code; a raise may still be needed.
+- **First paint.** A JS layout must not bring back the #773 jump. The spec settles the layout before the browser paints.
+- **Arranging.** Drop targets in a packed layout could move under the pointer. The spec freezes the layout while dragging (Q6).
+
+## Production
+
+- Not released.

@@ -59,3 +59,10 @@ L-022…L-026: one clear owner ask plus a workaround, then slow the check; reser
 ## 2026-12-08 — M12 complete
 - 18.17.0 is in prod (07e45eb, homelab 3047949d). Rollback is f3c94e7-beta / fca0cd6e. M12 is COMPLETE, and no milestone is active.
 - Next candidate: M5, non-admin arrange (needs a spec). M7 launch posts wait on Caleb. Carried bug: the grip overlaps the icon corner in Compact and List views.
+
+## 2026-12-08 — M15 added: box layout fill
+- Caleb approved three layout changes as one spec: boxes pack into gaps (skyline, list order), narrow when that puts them higher, and tiles stretch to fill their box. M15 is the active milestone (`.add/config.json`), target 18.18.0.
+- Draft: `specs/SPEC-box-layout-fill.md` 0.1.0 on branch `spec/box-layout-fill` (not pushed). Six questions for Caleb in §12; Q1 is the width setting ("Tiles across: Auto, 1–6", a maximum).
+- Measured minimum tiles on the built app: Large 176, Compact 208, List 320. The packer must sit in the entry chunk (about 1.1 kB of budget left); the old row code it replaces pays for most of it.
+- Migration `0027` adds `tiles_across` and keeps `grid_width` in step, so 18.17.0 runs on a migrated database with no down migration.
+- Next: Caleb's answers, then the UX update for the `⋯` menu (`ux/edit-mode-controls-ux.md`), a DECISIONS.md entry, then `/add:plan`.

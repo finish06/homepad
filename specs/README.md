@@ -1,12 +1,12 @@
 # homepad — Spec Index
 
-**Current as of:** 2026-12-03 (design-system-v2-migration implemented, pending 18.15.0; favorites-recents approved at 0.3.0; health-triage shipped in 18.10.0 and remove-tile in 18.11.0; earlier rows as of 2026-11-29)  **Maintainer:** Walt (product lead)
+**Current as of:** 2026-12-08 (box-layout-fill drafted for M15; spec count corrected to 72. Before that, 2026-12-03: design-system-v2-migration implemented, pending 18.15.0; favorites-recents approved at 0.3.0; health-triage shipped in 18.10.0 and remove-tile in 18.11.0; earlier rows as of 2026-11-29)  **Maintainer:** Walt (product lead)
 
 This directory holds the **current, authoritative** product specs and decisions for
 homepad. Historical specs for shipped versions v2–v10 are in
 [`specs/archive/`](./archive/).
 
-**Spec count.** "N specs" in `CLAUDE.md` and `docs/prd.md` means the feature specs indexed below: the top-level `specs/*.md` files other than `README.md`, `DECISIONS.md` and `test-plan-v1.md`. Count them with `ls specs/*.md | grep -v -e README -e DECISIONS -e test-plan-v1 | wc -l`. Subfolders (`specs/archive/`, `specs/ux/`) are not counted. On 2026-12-05 it is 70, and the section counts in the headings below add up to it (2 + 2 + 3 + 9 + 9 + 39 + 5 + 1).
+**Spec count.** "N specs" in `CLAUDE.md` and `docs/prd.md` means the feature specs indexed below: the top-level `specs/*.md` files other than `README.md`, `DECISIONS.md` and `test-plan-v1.md`. Count them with `ls specs/*.md | grep -v -e README -e DECISIONS -e test-plan-v1 | wc -l`. Subfolders (`specs/archive/`, `specs/ux/`) are not counted. On 2026-12-08 it is 72, and the section counts in the headings below add up to it (2 + 2 + 3 + 9 + 9 + 39 + 7 + 1). It read 70 until then: SPEC-edit-mode-controls (2026-12-07) was added to the index without the count.
 
 **Not counted:** [`DECISIONS.md`](./DECISIONS.md) is the decision record. [`test-plan-v1.md`](./test-plan-v1.md) is the AC-to-test methodology reference, not a feature spec.
 
@@ -145,12 +145,13 @@ One part of a shipped spec is also open: Phase 2 of
 Proxmox VE widgets) is not built.
 
 
-## Open — not shipped (6)
+## Open — not shipped (7)
 
 Drafts waiting on answers, and approved specs not built yet.
 
 | File | Feature | Status |
 |---|---|---|
+| [`SPEC-box-layout-fill.md`](./SPEC-box-layout-fill.md) | M15, Caleb 2026-12-08: boxes pack into the highest place their width fits (a skyline, in list order), may narrow when that puts them higher, and tiles stretch to fill their box (minimum tile measured: Large 176, Compact 208, List 320). The `⋯` width becomes "Tiles across: Auto, 1–6", a maximum. Supersedes pane-fill R2–R4 and the span layout of SPEC-app-grid §10.4. New column `tiles_across` (migration `0027`); `grid_width` kept in step for rollback | DRAFT 0.1.0 — target 18.18.0; six questions for Caleb (§12) |
 | [`SPEC-edit-mode-controls.md`](./SPEC-edit-mode-controls.md) | #723 (M12): in arrange mode, Rename / width / Delete move into one `⋯` box menu so the header fits one line; a sticky solid toolbar under the top bar replaces the arrange banner (Done, plus Add apps and Add box for admins); the text glyphs `⠿ ✎ ☆ ★ ▢ ✕` on controls become SVG icons from one local module on `lucide-react`. Status symbols stay text (registry badge). UX: `ux/edit-mode-controls-ux.md` (approved). Web only, no API change | SHIPPED 18.17.0 (PR #915; approved 2026-12-07, Caleb Q1–Q3 = A, UX approved) |
 | [`SPEC-tile-status-history.md`](./SPEC-tile-status-history.md) | #719 (M14): pressing a tile's status opens a status panel (popover from 640px, bottom sheet on phones) with 24h / 7d / 30d uptime, response time, last check and the last 20 checks as a strip and a list. Supersedes `uptime-sparkline.md` for tile history. UX: [`ux/tile-status-history-ux.md`](./ux/tile-status-history-ux.md); mock `docs/mocks/m14/status-history.html`. Additive API change: `durationMs` and `slow` per check. Plan: [`tile-status-history-plan.md`](../docs/plans/tile-status-history-plan.md) | SHIPPED 18.16.0 (PR #903, follow-up #906; approved 2026-12-05, Caleb Q1–Q4 = A) |
 | [`SPEC-command-palette-actions.md`](./SPEC-command-palette-actions.md) | #721 (M14): Ctrl-K also runs role-aware actions, jumps to groups, takes `status:` / `group:` / `is:favorite` filters and `>` for actions only. No Recent (Caleb). Keeps the combobox model and the announced count. UX: [`ux/command-palette-actions-ux.md`](./ux/command-palette-actions-ux.md); mock `docs/mocks/m14/command-palette.html`. Web only, no API change. Plan: [`command-palette-actions-plan.md`](../docs/plans/command-palette-actions-plan.md) | SHIPPED 18.16.0 (PR #902; approved 2026-12-05, Caleb: no Recent, empty box as today, jump to a group) |
