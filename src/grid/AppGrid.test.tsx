@@ -549,6 +549,18 @@ describe('AppGrid Edit Dashboard mode (AG-EDIT-1/2)', () => {
     expect(screen.getAllByTestId('box-position').map((n) => n.textContent)).toEqual(['1', '2']);
     for (const n of screen.getAllByTestId('box-position')) expect(n).toHaveAttribute('aria-hidden', 'true');
   });
+  // #935 — the numeral sits beside the grip, not inside its row-1 group, so
+  // below 280px CSS can drop it to row 2 under the grip and give the title its
+  // place. In order it still comes after the grip and before the title.
+  it('puts the numeral after the grip group and before the title (#935)', async () => {
+    await renderGridEdit(true, true);
+    for (const n of screen.getAllByTestId('box-position')) {
+      expect(n.closest('.app-grid-box-lead')).toBeNull();
+      expect(n.previousElementSibling).toHaveClass('app-grid-box-lead');
+      expect(n.previousElementSibling!.querySelector('[data-testid="box-drag-handle"]')).not.toBeNull();
+      expect(n.nextElementSibling).toHaveClass('app-grid-box-title');
+    }
+  });
   it('shows no numerals outside arrange mode', async () => {
     await renderGridEdit(true, false);
     expect(screen.queryByTestId('box-position')).not.toBeInTheDocument();

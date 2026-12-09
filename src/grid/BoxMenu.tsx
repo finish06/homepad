@@ -105,10 +105,11 @@ export default function BoxMenu({
 
 // The Tiles across group. It mounts when the menu opens, so the "Showing N
 // here" line reads the box as it is then (#925, AC-065): a setting of 1–6
-// with a different number across than min(setting, apps) — fewer (it
-// narrowed, or the screen has fewer columns), or more (at 3 columns or fewer
-// every box is Auto, #921). In List the line says the setting doesn't apply
-// there (AC-045).
+// with a different number across than min(setting, apps). Fewer: it
+// narrowed, or the screen has fewer columns, so it fits the space. More: at 3
+// columns or fewer every box is Auto (#921), so nothing had to fit and the
+// line says where the setting applies (#936). In List the line says the
+// setting doesn't apply there (AC-045).
 function AcrossGroup({
   across,
   count,
@@ -126,12 +127,15 @@ function AcrossGroup({
 }) {
   const noteId = useId();
   const now = shown();
+  const set = Math.min(across, count);
   const note =
     density === 'list'
       ? 'List view shows one column.'
-      : across > 0 && count > 0 && now !== null && now !== Math.min(across, count)
-        ? `Showing ${now} here to fit the space.`
-        : null;
+      : across === 0 || count === 0 || now === null || now === set
+        ? null
+        : now > set
+          ? `Showing ${now} here. Tiles across applies on wider screens.`
+          : `Showing ${now} here to fit the space.`;
   return (
     <DropdownMenuGroup aria-describedby={note ? noteId : undefined}>
       <DropdownMenuLabel>Tiles across</DropdownMenuLabel>

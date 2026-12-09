@@ -1,6 +1,6 @@
 # UX Design: Box layout fill
 
-**Spec:** [`specs/SPEC-box-layout-fill.md`](../SPEC-box-layout-fill.md) 1.0.0
+**Spec:** [`specs/SPEC-box-layout-fill.md`](../SPEC-box-layout-fill.md) 1.0.1
 **Status:** APPROVED
 **Approved:** 2026-12-08 (Caleb, Q1–Q6 = A, with Kare's amendments #921–#928). Kare's co-sign of 1.0.0 is asked for on the spec-approval PR.
 **Iterations:** 1 (Kare's design check on #920, folded in)
@@ -53,14 +53,15 @@ View, ≥ 280px                               Arrange, ≥ 280px
 
 View, < 280px                               Arrange, < 280px
 ┌─────────────────────────┐                 ┌─────────────────────────┐
-│ ˅ Infrastructure & Mo…  │                 │ ⠿ 1 Infrastructure…   ⋯ │  row 1: 32px (44 coarse)
-│   27  ✓ 27 up           │                 │     27  ✓ 27 up         │  row 2: 20px, 4px above
+│ ˅ Infrastructure & Mo…  │                 │ ⠿  Infrastructure &…  ⋯ │  row 1: 32px (44 coarse)
+│   27  ✓ 27 up           │                 │  1 27  ✓ 27 up          │  row 2: 20px, 4px above
 │ [tile]                  │                 │ [tile]                  │
 ```
 
 Renders: `09-narrow-header-1440-arrange-drafted.png` (10px of title) and `09-narrow-header-1440-arrange-proposed.png` (109px); `09-narrow-header-ipad768-arrange-{drafted,proposed}-dark.png` (21px → 120px).
 
-- Below 280px box width (a container query), the count and status chips go to a second line, starting at the title's x. Same in both modes.
+- Below 280px box width (a container query), the count and status chips go to a second line, starting at the title's x and running under `⋯` to the content edge, so no chip is cut off. Same in both modes.
+- **Arranging, below 280px (#935):** the numeral goes to row 2, right-aligned under the grip, and takes no pointer, so the grip owns its whole 44px square and the title keeps at least 96px on a coarse pointer and 104px on a fine one at every box width (measured over a 660–2000px sweep; the 109px and 120px above were measured at 1440 and 768 only). Kare's comparison: `c-narrow-header-compare.png` on #935.
 - The title keeps the ellipsis and its `title` attribute (full name on hover).
 - **Favorites, arranging:** "Only you see this" sits in the header row, after the count, in place of the status chip (muted, 14px). It used to be a line of its own, which made the box 24px taller in arrange mode. The status chip comes back on Done.
 
@@ -84,6 +85,7 @@ Renders: `07-arrange-drag-1920-{light,dark}.png`, `07-arrange-drag-ipad1024-ligh
 
 - **Numerals:** each category box's list position, before the title: 13px, tabular figures, `--muted-foreground` (5.92:1 light, 8.48:1 dark on the card). Plain text, no pill. Favorites and Uncategorized have none, so the numbers match the announcements ("position 1 of 5" is the first category). Kare's render numbered Favorites 1; 1.0.0 counts categories only.
 - **Frozen:** no other box moves while one is dragged.
+- **Clipped at the viewport (#937):** the dragged box's picture keeps its width and is drawn in a fixed layer that clips at the screen's edge. Dragging a wide box to the right never widens the page, so no scrollbar appears mid-drag and an iPad page can't pan sideways under the finger.
 - **Target outline:** 2px `--ring`, 2px offset, for mouse, touch and keyboard (5.21:1 light, 3.38:1 dark against the card; keep it 2px).
 - **Caption:** "Move to position N of M", the same N and M the drop announces. Over its own place: "Position N of M".
 - **Drop:** the box takes the target's list place, the board re-packs once, the box scrolls into view with the locate ring, and "Home moved to position 1 of 5." is announced.
@@ -99,7 +101,7 @@ Renders: `08-menu-tiles-across-1920-{light,dark}.png`, `08-menu-tiles-across-ipa
           │ ✎ Rename…                 │
           │───────────────────────────│
           │ Tiles across              │ ← group label
-          │ Showing 2 here to fit     │ ← muted; only when it shows fewer (#925)
+          │ Showing 2 here to fit     │ ← muted; only when it shows fewer (#925) or more (#936)
           │ the space.                │
           │   Auto                    │ ← 36px items (44px coarse)
           │   1 tile                  │
@@ -117,6 +119,7 @@ Renders: `08-menu-tiles-across-1920-{light,dark}.png`, `08-menu-tiles-across-ipa
 - The visible label is the accessible name: "Auto", "1 tile" … "6 tiles".
 - No glyph beside the labels in 18.18.0.
 - About 414px tall at fine, 470px at coarse; Base UI's collision flip keeps it on screen at iPad landscape.
+- When the box shows more than its setting (only at 3 columns or fewer, where every box is Auto), the line reads "Showing N here. Tiles across applies on wider screens." (#936). Nothing had to fit, so "to fit the space" would give the wrong reason.
 - In List density the muted line reads "List view shows one column." instead.
 
 ## State Matrix
@@ -131,8 +134,9 @@ Renders: `08-menu-tiles-across-1920-{light,dark}.png`, `08-menu-tiles-across-ipa
 | Success: setting changed | One re-pack in one frame; the box's header keeps its place on screen. | AC-023 |
 | Folded box | Its header row, at its open width; boxes below move up in its columns. | AC-013, AC-022 |
 | Arranging | Numerals; no box moves or resizes on entering. | AC-031, AC-062, AC-063 |
-| Dragging | Frozen; target outline; caption; dashed origin. | AC-032, AC-064 |
+| Dragging | Frozen; target outline; caption; dashed origin; the picture clips at the viewport, the page never widens. | AC-032, AC-064, AC-067 |
 | Fewer shown than set | The menu's "Showing N here to fit the space." | AC-065 |
+| More shown than set (C ≤ 3) | The menu's "Showing N here. Tiles across applies on wider screens." | AC-065, #936 |
 
 ## Flow
 
