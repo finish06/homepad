@@ -2,7 +2,7 @@
 
 **Spec:** [`specs/SPEC-box-layout-fill.md`](../SPEC-box-layout-fill.md) 1.0.0
 **Status:** APPROVED
-**Approved:** 2026-12-08 (Caleb, Q1–Q6 = A, with Kare's amendments #921–#928). Kare's co-sign of 1.0.0 is asked for on the spec-approval PR.
+**Approved:** 2026-12-08 (Caleb, Q1–Q6 = A, with Kare's amendments #921–#928). Kare co-signed 1.0.0 on 2026-12-09 (spec §14); narrow-header follow-up #935.
 **Iterations:** 1 (Kare's design check on #920, folded in)
 **Renders:** Kare's, in [`docs/design/assets/box-layout-fill/`](../../docs/design/assets/box-layout-fill/). They were made from the 0.1.0 draft with an in-page prototype of the packer, so their heights are 8px less per box than 1.0.0 (the view-mode header is now 32px, D-15). Magenta marks are Kare's notes, not UI.
 **Supersedes:** the "Width" group in [`edit-mode-controls-ux.md`](edit-mode-controls-ux.md) §2.
