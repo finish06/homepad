@@ -21,7 +21,7 @@ import * as api from '../api';
 vi.mock('../api', () => ({
   categories: vi.fn(),
   services: vi.fn(),
-  saveCategoryWidth: vi.fn(),
+  saveTilesAcross: vi.fn(),
   setCategoryOrder: vi.fn(),
   createCategory: vi.fn(),
   renameCategory: vi.fn(),
@@ -62,7 +62,7 @@ beforeEach(() => {
     svc('plain', 'Plain App', false),
   ]);
   vi.mocked(api.setFavorite).mockResolvedValue(true);
-  vi.mocked(api.saveCategoryWidth).mockResolvedValue(true);
+  vi.mocked(api.saveTilesAcross).mockResolvedValue(true);
   vi.mocked(api.setLayout).mockResolvedValue(true);
   vi.mocked(api.getCollapsedCategories).mockResolvedValue([]);
   vi.mocked(api.setCollapsedCategories).mockResolvedValue(true);

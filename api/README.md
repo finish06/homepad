@@ -362,10 +362,19 @@ snapshot and its `as_of` stand).
 `compact`) alongside `themePref`. PATCH takes either or both fields; only the
 fields present are validated and written.
 
-`categories.gridWidth` is a **12-column span** — `3` (quarter), `4` (third), `6`
-(half) or `12` (full); default `6`. `PATCH /api/categories/{id} {gridWidth}` rejects
-anything else with 400. Migration `0013` remapped the old 1–8 tile counts
-(1→3, 2→4, 3→6, 4→6, 5→12, 6–8→12) and kept the old value in `grid_width_legacy`.
+`categories.tilesAcross` is a box's width setting, the most tiles in one row:
+`0` (Auto) or `1`–`6`; a new box is Auto (SPEC-box-layout-fill §5).
+`PATCH /api/categories/{id} {tilesAcross}` rejects anything else with 400
+("tilesAcross must be 0 (Auto) or 1 to 6"). Migration `0027` added it and mapped
+each span (3→2, 4→3, 6→4, 12→Auto).
+
+`categories.gridWidth` is the older **12-column span** — `3`, `4`, `6` or `12` —
+kept in step with `tilesAcross` until 19.0.0 so an 18.17.0 web app still works
+(0→12, 1–2→3, 3→4, 4→6, 5–6→12). `PATCH {gridWidth}` (an 18.17.0 client) still
+takes a span and sets the matching `tilesAcross`; with both fields,
+`tilesAcross` wins. When the two disagree on read (18.17.0 changed the span
+after a rollback), `gridWidth` wins. Migration `0013` remapped the old 1–8 tile
+counts to spans and kept the old value in `grid_width_legacy`.
 
 ## Demo mode
 

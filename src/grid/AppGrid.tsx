@@ -1,4 +1,5 @@
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { safeHref } from '../lib/safeUrl';
 import Modal from '../ui/Modal';
 import {
@@ -10,8 +11,10 @@ import {
   useSensor,
   useSensors,
   type DragEndEvent,
+  type DragMoveEvent,
   type DragOverEvent,
   type DragStartEvent,
+  type KeyboardCoordinateGetter,
 } from '@dnd-kit/core';
 import {
   SortableContext,
@@ -19,6 +22,7 @@ import {
   rectSortingStrategy,
   sortableKeyboardCoordinates,
   useSortable,
+  type SortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import {
@@ -28,7 +32,7 @@ import {
   deleteService,
   getCollapsedCategories,
   renameCategory,
-  saveCategoryWidth,
+  saveTilesAcross,
   setCategoryOrder,
   setCollapsedCategories,
   setFavorite,
@@ -40,17 +44,16 @@ import {
   type UptimeCheck,
 } from '../api';
 import {
+  acrossOf,
   boxesFromData,
-  boxFloorCss,
-  contentMaxPx,
   favoritesBox,
-  DEFAULT_WIDTH,
   isCategoryBox,
   isFavoritesBox,
   moveCategory,
-  spanRowCounts,
+  spanOf,
   type Box,
 } from './appGridLayout';
+import { useBoxPack, type PackBox } from './useBoxPack';
 import { iconSrc, initialBadge } from '../lib/icons';
 import { useServicesContext } from '../services';
 import {
@@ -76,7 +79,7 @@ import { widgetLine, type WidgetLine } from '../widgets/format';
 import { ShowWidgetsContext } from '../widgets/context';
 import { TOAST_SURFACE, ToastGlyph } from '../alerts/toastSurface';
 import { ChevronDownIcon, GripIcon, ICON_SIZE, MoreIcon, PencilIcon, StarIcon } from '@/components/local/icons';
-import { BOX_MENU_BUTTON, SPAN_WORD } from './boxMenuShared';
+import { acrossPhrase, BOX_MENU_BUTTON } from './boxMenuShared';
 
 // v14.0.1 optimize — both overlays mount only on a user action (open a tile's
 // Edit modal, or open a clickAction='iframe' tile), never during the grid's
@@ -455,6 +458,8 @@ export default function AppGrid({
   // notice is for a fold the user made, so a locate never shows it.
   const toggleCollapsed = useCallback(
     (box: Box, byLocate = false) => {
+      // A locate scrolls to its tile itself; holding the header would undo it.
+      if (!byLocate) holdBox(box.id);
       const next = new Set(desiredRef.current);
       const collapsing = !next.has(box.id);
       if (collapsing) next.add(box.id);
@@ -571,6 +576,13 @@ export default function AppGrid({
   // SPEC-health-triage §4.3 — locate. AppGrid does it because it owns the
   // folds. The tile is looked up in its own box, never the Favorites copy.
   const gridRef = useRef<HTMLDivElement>(null);
+  // SPEC-box-layout-fill §3.6 — the box a fold or a new setting acts on keeps
+  // its header where it is on screen through the re-pack (AC-022, AC-023).
+  const packAnchor = useRef<{ key: string; y: number; at: number } | null>(null);
+  const holdBox = (id: string) => {
+    const el = findBox(gridRef.current, id);
+    if (el) packAnchor.current = { key: id, y: el.getBoundingClientRect().top, at: performance.now() };
+  };
   const located = useRef<{ el: HTMLElement; timer: ReturnType<typeof setTimeout> } | null>(null);
   const [pendingLocate, setPendingLocate] = useState<{ id: string; seq: number } | null>(null);
   const locateTile = useCallback((id: string): boolean => {
@@ -757,6 +769,8 @@ export default function AppGrid({
   >(null);
   // The boxes this render drew, read at press time (a fresh array each render).
   const boxesNow = useRef(viewBoxes);
+  const catsNow = useRef(cats);
+  catsNow.current = cats;
   boxesNow.current = viewBoxes;
   const removeService = useCallback(
     async (id: string) => {
@@ -894,28 +908,54 @@ export default function AppGrid({
     target?.focus({ preventScroll: true });
   });
 
-  // Optimistic width change: update local state immediately (AC-015 — no
-  // reload), persist, and roll back on failure (§4A persist).
-  // SPEC-edit-mode-controls AC-005 — and say it: "Media is now half width."
-  const changeWidth = useCallback(
-    async (id: string, width: number) => {
-      let prev = 3;
-      setCats((cs) =>
-        cs.map((c) => {
-          if (c.id === id) prev = c.gridWidth ?? DEFAULT_WIDTH;
-          return c.id === id ? { ...c, gridWidth: width } : c;
-        }),
-      );
+  // SPEC-box-layout-fill §6.1, AC-041 — a new Tiles across setting. Optimistic
+  // (no reload), saved with the matching span (AC-053), rolled back on failure,
+  // and said: "Media now shows up to 3 tiles across." The box's header keeps
+  // its place on screen through the re-pack (AC-023).
+  // Per box: the latest request, and the value the server last accepted.
+  // Saves can overlap; only the latest one's failure rolls back, and it rolls
+  // back to what the server holds, never to another unsaved pick. An older
+  // save that lands after the latest one failed is what the server holds, so
+  // the box shows it.
+  // `saved` is re-read from the categories whenever no save is out, so a
+  // reload (another tab, an import) is what a later failure goes back to;
+  // `okSeq` keeps an older success that lands late from overwriting a newer.
+  const acrossSaves = useRef(
+    new Map<string, { seq: number; okSeq: number; inFlight: number; saved: number; latestFailed: boolean }>(),
+  );
+  const changeAcross = useCallback(
+    async (id: string, across: number) => {
+      const cat = catsNow.current.find((c) => c.id === id);
+      const st = acrossSaves.current.get(id) ?? { seq: 0, okSeq: 0, inFlight: 0, saved: 0, latestFailed: false };
+      if (st.inFlight === 0) st.saved = cat ? acrossOf(cat) : 0;
+      const seq = ++st.seq;
+      st.inFlight += 1;
+      st.latestFailed = false;
+      acrossSaves.current.set(id, st);
+      const show = (n: number) =>
+        setCats((cs) => cs.map((c) => (c.id === id ? { ...c, tilesAcross: n, gridWidth: spanOf(n) } : c)));
+      holdBox(id);
+      show(across);
       const name = boxesNow.current.find((b) => b.id === id)?.title;
-      const word = (w: number) => SPAN_WORD[w as keyof typeof SPAN_WORD]?.toLowerCase();
-      if (name && word(width)) setAnnounce(`${name} is now ${word(width)} width.`);
-      const ok = await saveCategoryWidth(id, width);
-      if (!ok) {
-        setCats((cs) => cs.map((c) => (c.id === id ? { ...c, gridWidth: prev } : c)));
-        // The region said the new width: correct it (review of #915).
-        if (aliveRef.current && name && word(prev)) setAnnounce(`Couldn't save. ${name} is back to ${word(prev)} width.`);
+      if (name) setAnnounce(acrossSaid(name, across));
+      const ok = await saveTilesAcross(id, across);
+      st.inFlight -= 1;
+      if (ok && seq > st.okSeq) {
+        st.okSeq = seq;
+        st.saved = across;
+      }
+      if (seq === st.seq) {
+        if (ok) return;
+        st.latestFailed = true;
+        holdBox(id);
+        show(st.saved);
+        // The region said the new setting: correct it (review of #915).
+        if (aliveRef.current && name) setAnnounce(`Couldn't save. ${name} is back to ${acrossWords(st.saved)}.`);
+      } else if (ok && st.latestFailed && seq === st.okSeq) {
+        show(across);
       }
     },
+    // holdBox reads refs only.
     [],
   );
 
@@ -926,13 +966,44 @@ export default function AppGrid({
   // Optimistic with rollback if the PUT fails. The synthetic Uncategorized box
   // (empty id) is outside the sortable context, so it can't be a drag source or
   // target here.
+  // SPEC-box-layout-fill §3.9 (Q6 = A, #924) — while a box is dragged the
+  // board is frozen (D-9): nothing re-packs, and the box strategy shifts
+  // nothing, so every drop target stays where it is. The dragged box follows
+  // the pointer as an overlay with a "Move to position N of M" caption; the
+  // target gets a 2px ring; the box's own place is dashed.
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [overId, setOverId] = useState<string | null>(null);
+  // Where the picture of the dragged box starts (page coordinates); the drag's
+  // moves translate it without a render.
+  const [ghostAt, setGhostAt] = useState<{ left: number; top: number; width: number } | null>(null);
+  const ghostRef = useRef<HTMLDivElement>(null);
+  // After a drop the moved box is shown and ringed once the board re-packs.
+  const ringBox = useRef<string | null>(null);
+  const endDrag = () => {
+    setDragId(null);
+    setOverId(null);
+    setGhostAt(null);
+  };
+  const onDragStart = useCallback((e: DragStartEvent) => {
+    const id = String(e.active.id);
+    const r = findBox(gridRef.current, id)?.getBoundingClientRect();
+    setDragId(id);
+    setOverId(null);
+    if (r) setGhostAt({ left: r.left + window.scrollX, top: r.top + window.scrollY, width: r.width });
+  }, []);
+  const onDragMove = useCallback((e: DragMoveEvent) => {
+    if (ghostRef.current) ghostRef.current.style.transform = `translate(${e.delta.x}px, ${e.delta.y}px)`;
+  }, []);
+  const onDragOver = useCallback((e: DragOverEvent) => setOverId(e.over ? String(e.over.id) : null), []);
   const onDragEnd = useCallback(
     async (e: DragEndEvent) => {
+      endDrag();
       const { active, over } = e;
       if (!over || active.id === over.id) return;
       const prev = cats;
       const next = moveCategory(prev, active.id as string, over.id as string);
       if (next === prev) return;
+      ringBox.current = String(active.id);
       setCats(next);
       const name = prev.find((c) => c.id === active.id)?.name ?? 'Box';
       const pos = next.findIndex((c) => c.id === active.id) + 1;
@@ -1064,7 +1135,8 @@ export default function AppGrid({
   const onCreate = useCallback(async (title: string) => {
     const r = await createCategory(title);
     if (r.ok && r.category) {
-      setCats((cs) => [...cs, { ...r.category!, gridWidth: r.category!.gridWidth ?? DEFAULT_WIDTH }]);
+      // AC-043 — a new box is Auto (the API sends tilesAcross 0).
+      setCats((cs) => [...cs, { ...r.category!, tilesAcross: acrossOf(r.category!) }]);
       onAddBoxClose?.();
       return true;
     }
@@ -1073,6 +1145,44 @@ export default function AppGrid({
   // The Add box dialog draws while the grid loads too (review of #915): a
   // press on the toolbar's Add box always opens it.
   const addBoxModal = addBoxOpen && isAdmin && <AddBoxModal onCreate={onCreate} onClose={() => onAddBoxClose?.()} />;
+
+  // SPEC-box-layout-fill §3.3, §3.5 — the packed layout, in list order: the
+  // DOM order of the boxes below is viewBoxes' order (D-10).
+  // Arranging draws every box (the filter is off then, §4.4), so it packs them all.
+  const packBoxes: PackBox[] = (editing ? allBoxes : viewBoxes).map((b) => ({
+    key: b.id || '__uncat__',
+    across: b.across,
+    count: b.tools.length,
+  }));
+  useBoxPack(gridRef, packBoxes, density, {
+    frozen: dragId !== null,
+    anchor: packAnchor,
+    onPacked: () => {
+      const id = ringBox.current;
+      ringBox.current = null;
+      if (id) ringMovedBox(findBox(gridRef.current, id));
+    },
+  });
+  // The box drag's list order (categories only, the announcements' numbers).
+  const sortableIds = loading ? [] : boxes.filter(isCategoryBox).map((b) => b.id);
+  const orderRef = useRef(sortableIds);
+  orderRef.current = sortableIds;
+  const boxSensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: useMemo(() => listOrderCoordinates(orderRef), []) }),
+  );
+  const nameOfBox = (id: unknown) => cats.find((c) => c.id === id)?.name ?? 'Box';
+  const posOf = (id: unknown) => orderRef.current.indexOf(String(id)) + 1;
+  const boxAnnouncements = {
+    onDragStart: ({ active }: { active: { id: unknown } }) =>
+      `Picked up ${nameOfBox(active.id)}. Position ${posOf(active.id)} of ${orderRef.current.length}.`,
+    onDragOver: ({ active, over }: { active: { id: unknown }; over: { id: unknown } | null }) =>
+      over ? `${dragCaption(posOf(active.id), posOf(over.id), active.id === over.id, orderRef.current.length)}.` : undefined,
+    onDragEnd: () => undefined,
+    onDragCancel: ({ active }: { active: { id: unknown } }) =>
+      `Cancelled. ${nameOfBox(active.id)} stays at position ${posOf(active.id)} of ${orderRef.current.length}.`,
+  };
 
   if (loading) {
     return (
@@ -1088,12 +1198,6 @@ export default function AppGrid({
     );
   }
 
-  // R4 — mark boxes alone in their visual row so BoxCard lifts their cap to 100%.
-  // A row is full when its spans add up to 12 (spanRowCounts, #854); a row of one
-  // is a lone box. No width goes in, so the answer is the browser's at any width,
-  // and a width-selector edit re-renders it.
-  const rowCounts = spanRowCounts(viewBoxes.map((b) => b.width));
-  const loneById = new Map(viewBoxes.map((b, i) => [b.id, rowCounts[i] === 1]));
   // Edit Dashboard is admin-only + client-ephemeral (a reload returns to view
   // mode). Only REAL category boxes rearrange; the synthetic Uncategorized box
   // (empty id) stays pinned last, outside the sortable context.
@@ -1102,6 +1206,7 @@ export default function AppGrid({
   const canFold = (b: Box) => !isKid && foldable(b);
   const sortableBoxes = boxes.filter(isCategoryBox);
   const uncatBox = boxes.find((b) => b.id === '');
+  const dragBox = dragId ? sortableBoxes.find((b) => b.id === dragId) : undefined;
   // AC-009 / AC-022 — the empty-box button is the admin's, and hides while the
   // dashboard empty state shows (OQ-3). A member or kid never gets it, even if
   // a caller passes onAddToBox.
@@ -1125,22 +1230,43 @@ export default function AppGrid({
             {/* §4.2 — first, and outside the drag area: it can't be dragged
                 and no box can be dropped before it. */}
             {favBox && (
-              <BoxCard key={favBox.id} box={favBox} isAdmin={isAdmin} editing={editing} arranging={arranging} lone={loneById.get(favBox.id) ?? false} onWidth={changeWidth} onToggleFavorite={onToggleFavorite} onEdit={openEdit} onOpenIframe={openIframe} onRename={onRenameBox} onDelete={onDeleteBox} showUptimeDisplay={showUptimeDisplay} density={density} />
+              <BoxCard key={favBox.id} box={favBox} isAdmin={isAdmin} editing={editing} arranging={arranging} onAcross={changeAcross} onToggleFavorite={onToggleFavorite} onEdit={openEdit} onOpenIframe={openIframe} onRename={onRenameBox} onDelete={onDeleteBox} showUptimeDisplay={showUptimeDisplay} density={density} />
             )}
-            <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-              <SortableContext items={sortableBoxes.map((b) => b.id)} strategy={rectSortingStrategy}>
-                {sortableBoxes.map((box) => (
-                  <SortableBox key={box.id} box={box} isAdmin={isAdmin} editing={editing} arranging={arranging} lone={loneById.get(box.id) ?? false} onWidth={changeWidth} onToggleFavorite={onToggleFavorite} onEdit={openEdit} onOpenIframe={openIframe} onRename={onRenameBox} onDelete={onDeleteBox} showUptimeDisplay={showUptimeDisplay} density={density} sensors={sensors} onTileDragEnd={onTileDragEnd} setAnnounce={setAnnounce} {...emptyProps} />
+            <DndContext
+              sensors={boxSensors}
+              collisionDetection={closestCenter}
+              onDragStart={onDragStart}
+              onDragMove={onDragMove}
+              onDragOver={onDragOver}
+              onDragEnd={onDragEnd}
+              onDragCancel={endDrag}
+              accessibility={{ announcements: boxAnnouncements as never }}
+            >
+              <SortableContext items={sortableBoxes.map((b) => b.id)} strategy={frozenStrategy}>
+                {sortableBoxes.map((box, i) => (
+                  <SortableBox key={box.id} box={box} isAdmin={isAdmin} editing={editing} arranging={arranging} position={i + 1} dropTarget={dragId !== null && overId === box.id && overId !== dragId} onAcross={changeAcross} onToggleFavorite={onToggleFavorite} onEdit={openEdit} onOpenIframe={openIframe} onRename={onRenameBox} onDelete={onDeleteBox} showUptimeDisplay={showUptimeDisplay} density={density} sensors={sensors} onTileDragEnd={onTileDragEnd} setAnnounce={setAnnounce} {...emptyProps} />
                 ))}
               </SortableContext>
+              {dragBox &&
+                ghostAt &&
+                createPortal(
+                  <div ref={ghostRef} className="box-drag-ghost" style={ghostAt}>
+                    <BoxDragGhost
+                      box={dragBox}
+                      position={posOf(dragBox.id)}
+                      caption={dragCaption(posOf(dragBox.id), overId ? posOf(overId) : 0, !overId || overId === dragBox.id, sortableBoxes.length)}
+                    />
+                  </div>,
+                  document.body,
+                )}
             </DndContext>
             {uncatBox && (
-              <BoxCard key="__uncat__" box={uncatBox} isAdmin={isAdmin} editing={editing} arranging={arranging} lone={loneById.get(uncatBox.id) ?? false} onWidth={changeWidth} onToggleFavorite={onToggleFavorite} onEdit={openEdit} onOpenIframe={openIframe} onRename={onRenameBox} onDelete={onDeleteBox} showUptimeDisplay={showUptimeDisplay} density={density} sensors={sensors} onTileDragEnd={onTileDragEnd} setAnnounce={setAnnounce} {...emptyProps} />
+              <BoxCard key="__uncat__" box={uncatBox} isAdmin={isAdmin} editing={editing} arranging={arranging} onAcross={changeAcross} onToggleFavorite={onToggleFavorite} onEdit={openEdit} onOpenIframe={openIframe} onRename={onRenameBox} onDelete={onDeleteBox} showUptimeDisplay={showUptimeDisplay} density={density} sensors={sensors} onTileDragEnd={onTileDragEnd} setAnnounce={setAnnounce} {...emptyProps} />
             )}
           </>
         ) : (
           viewBoxes.map((box) => (
-            <BoxCard key={box.id || '__uncat__'} box={box} isAdmin={isAdmin} editing={editing} arranging={arranging} lone={loneById.get(box.id) ?? false} onWidth={changeWidth} onToggleFavorite={onToggleFavorite} onEdit={openEdit} onOpenIframe={openIframe} onRename={onRenameBox} onDelete={onDeleteBox} showUptimeDisplay={showUptimeDisplay} density={density} collapsed={isCollapsed(box)} onToggleCollapse={canFold(box) ? toggleCollapsed : undefined} {...emptyProps} />
+            <BoxCard key={box.id || '__uncat__'} box={box} isAdmin={isAdmin} editing={editing} arranging={arranging} onAcross={changeAcross} onToggleFavorite={onToggleFavorite} onEdit={openEdit} onOpenIframe={openIframe} onRename={onRenameBox} onDelete={onDeleteBox} showUptimeDisplay={showUptimeDisplay} density={density} collapsed={isCollapsed(box)} onToggleCollapse={canFold(box) ? toggleCollapsed : undefined} {...emptyProps} />
           ))
         )}
       </div>
@@ -1241,39 +1367,100 @@ function emptyBoxLine(isAdmin: boolean, dashboardEmpty: boolean): string {
   return dashboardEmpty ? 'No apps here yet.' : 'No apps here yet. Ask an admin to add some.';
 }
 
-// The flex variables that size a box (SPEC-pane-fill-reflow, SPEC-app-grid
-// §10.4), shared by BoxCard and the loading skeleton so the two can never size
-// a box differently (SPEC-dashboard-empty-loading AC-002/AC-003).
-//   --w     : the RAW configured span (drives the width selector state).
-//   --floor : boxWidthPx(--w) — the box's minimum (the admin width is a FLOOR).
-//   --grow  : app count (0 if empty) — a box that can USE extra width (more
-//             tile columns) claims proportionally more of it.
-//   --cap   : content-max — the width to show every app in one row, never below
-//             the floor. A LONE box (alone in its row, R4) lifts this to 100%; an
-//             EMPTY box keeps grow 0 + floor cap so it never balloons.
-// The ≤640px mobile behavior (full-width box, 2-col shrink) is pure CSS (D-4).
-// The floor is boxFloorCss: boxWidthPx in CSS, over the row's real width. The
-// skeleton (#773) and the loaded grid (#842) both use it, so neither's first
-// frame depends on a width read at mount, before a classic scrollbar appears.
-function boxFlexStyle(span: number, count: number, lone: boolean): React.CSSProperties {
-  const hasApps = count > 0;
-  const floor = boxFloorCss(span);
-  return {
-    ['--w' as string]: span,
-    ['--floor' as string]: floor,
-    ['--grow' as string]: hasApps ? count : 0,
-    ['--cap' as string]: lone && hasApps ? '100%' : `max(${floor}, ${contentMaxPx(count)}px)`,
+// SPEC-box-layout-fill §3.9 (D-9) — the box strategy shifts nothing while a
+// box is dragged: every drop target stays where it is.
+const frozenStrategy: SortingStrategy = () => null;
+
+// §6.2, #924 — the caption on a dragged box, the same words and numbers as
+// the step's announcement and the drop's.
+function dragCaption(from: number, to: number, self: boolean, total: number): string {
+  return self ? `Position ${from} of ${total}` : `Move to position ${to} of ${total}`;
+}
+
+// §6.2 — what the grid says after a new Tiles across setting (AC-041).
+function acrossSaid(name: string, n: number): string {
+  return n === 0 ? `${name} is now set to Auto.` : `${name} now shows up to ${acrossWords(n)}.`;
+}
+// "Auto" or "3 tiles across": how the live region names a setting.
+function acrossWords(n: number): string {
+  return n === 0 ? 'Auto' : `${acrossPhrase(n)} across`;
+}
+
+// §3.9, AC-034 — a keyboard box drag moves by list position, whatever the
+// screen positions: ← and ↑ one place earlier, → and ↓ one place later. The
+// coordinates put the dragged box's centre on the target's, so the
+// closest-centre collision picks exactly that box.
+function listOrderCoordinates(order: { current: string[] }): KeyboardCoordinateGetter {
+  return (event, { context: { active, over, collisionRect, droppableRects } }) => {
+    const step = event.code === 'ArrowRight' || event.code === 'ArrowDown' ? 1 : event.code === 'ArrowLeft' || event.code === 'ArrowUp' ? -1 : 0;
+    if (!step || !active || !collisionRect) return undefined;
+    event.preventDefault();
+    const ids = order.current;
+    const from = ids.indexOf(String(over?.id ?? active.id));
+    const to = ids[Math.max(0, Math.min(ids.length - 1, from + step))];
+    const rect = to === undefined ? undefined : droppableRects.get(to);
+    if (!rect) return undefined;
+    return {
+      x: rect.left + rect.width / 2 - collisionRect.width / 2,
+      y: rect.top + rect.height / 2 - collisionRect.height / 2,
+    };
   };
+}
+
+// §3.9 — after a drop the moved box is shown and ringed for 2 s (the locate
+// ring, SPEC-health-triage §4.3).
+const ringTimers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
+function ringMovedBox(el: HTMLElement | undefined) {
+  if (!el) return;
+  el.scrollIntoView?.({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+  // An attribute, not a class: React owns className and would drop the ring
+  // on the next render that changes it. A second ring restarts the 2 s.
+  clearTimeout(ringTimers.get(el));
+  el.setAttribute('data-located', '');
+  ringTimers.set(
+    el,
+    setTimeout(() => el.removeAttribute('data-located'), 2000),
+  );
+}
+
+// §3.9, #924 — what follows the pointer while a box is dragged: the box's
+// header and the caption. It is a picture of the box, not the box: hidden from
+// screen readers (the announcements speak for it), nothing in it focusable.
+function BoxDragGhost({ box, position, caption }: { box: Box; position: number; caption: string }) {
+  return (
+    <div className="app-grid-box is-drag-ghost" data-testid="box-drag-overlay" aria-hidden="true">
+      <p className="app-grid-box-caption" data-testid="box-drag-caption">
+        {caption}
+      </p>
+      <div className="app-grid-box-header">
+        <div className="app-grid-box-meta">
+          <span className="app-grid-box-lead">
+            <span className="app-grid-box-grip">
+              <GripIcon />
+            </span>
+            <span className="app-grid-box-pos">{position}</span>
+          </span>
+          <span className="app-grid-box-title">{box.title}</span>
+          <span className="app-grid-box-chips">
+            <Badge variant="secondary" className="app-grid-box-count tabular-nums">
+              {box.tools.length}
+            </Badge>
+          </span>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 // SPEC-dashboard-empty-loading AC-001..AC-008 — the loading skeleton. It is
 // built from the real grid classes (.app-grid, .app-grid-box, -header, -tools,
-// .app-grid-tool) with --floor/--grow/--cap from the same helpers BoxCard uses,
-// so every density and breakpoint rule sizes it exactly as the loaded grid
-// (AC-002). With a cached shape that matches, nothing moves when the apps
-// arrive (AC-003). The shapes are aria-hidden and hold nothing focusable; one
-// polite status line speaks for them (AC-008). Motion and contrast live in
-// index.css (.app-grid-skeleton).
+// .app-grid-tool) and packed by the same hook as the loaded grid, from the
+// cached shape (SPEC-box-layout-fill §3.5, §5.8), so every density and
+// breakpoint rule sizes and places it exactly as the loaded grid (AC-002).
+// With a cached shape that matches, nothing moves when the apps arrive
+// (AC-003). The shapes are aria-hidden and hold nothing focusable; one polite
+// status line speaks for them (AC-008). Motion and contrast live in index.css
+// (.app-grid-skeleton).
 function GridSkeleton({
   shape,
   density,
@@ -1294,7 +1481,12 @@ function GridSkeleton({
   const shown: GridShape = dashboardEmpty
     ? { boxes: (shape?.boxes ?? []).filter((b) => !b.favorites).map((b) => ({ ...b, count: 0 })) }
     : (shape ?? FALLBACK_SHAPE);
-  const rowCounts = spanRowCounts(shown.boxes.map((b) => b.span));
+  const gridRef = useRef<HTMLDivElement>(null);
+  useBoxPack(
+    gridRef,
+    shown.boxes.map((b, i) => ({ key: String(i), across: b.across, count: b.count })),
+    density,
+  );
   // An empty box draws its real line, unseen, so a line that wraps in a narrow
   // box wraps here too. The admin's line carries a button, except while
   // admin-empty shows; a shape whose every box is empty is taken as that case
@@ -1307,21 +1499,23 @@ function GridSkeleton({
       <p className="sr-only" role="status" aria-live="polite">
         Loading dashboard…
       </p>
-      <div className="app-grid" data-density={density} aria-hidden="true">
+      <div ref={gridRef} className="app-grid" data-density={density} aria-hidden="true">
         {shown.boxes.map((b, i) => {
           const hasApps = b.count > 0;
-          // #773 — the floor is CSS (boxFlexStyle); #854 — which boxes are
-          // alone in their row comes from the spans, as in the loaded grid.
-          const style = boxFlexStyle(b.span, b.count, rowCounts[i] === 1);
           return (
             <section
               key={i}
               className={`app-grid-box${b.collapsed ? ' is-skel-collapsed' : ''}`}
               data-testid="skeleton-box"
-              style={style}
             >
+              {/* The real header's rows: the chips' row below 280px (D-16)
+                  is reserved by the empty chips slot. */}
               <header className="app-grid-box-header">
-                <span className="app-grid-box-title app-grid-skel-bar">&nbsp;</span>
+                <div className="app-grid-box-meta">
+                  <span className="app-grid-box-lead" />
+                  <span className="app-grid-box-title app-grid-skel-bar">&nbsp;</span>
+                  <span className="app-grid-box-chips" />
+                </div>
               </header>
               {/* AC-020 — a folded box is its header row only, at its width. */}
               {!b.collapsed &&
@@ -1379,8 +1573,9 @@ function BoxCard({
   isAdmin,
   editing,
   arranging,
-  lone,
-  onWidth,
+  position,
+  dropTarget = false,
+  onAcross,
   onToggleFavorite,
   onEdit,
   onOpenIframe,
@@ -1402,8 +1597,12 @@ function BoxCard({
   editing: boolean;
   // v29 — arrange mode (ANY user). Gates the personal ★ control.
   arranging: boolean;
-  lone: boolean;
-  onWidth: (id: string, width: number) => void;
+  // SPEC-box-layout-fill §3.9 (#924) — the box's list position (categories
+  // only), shown while an admin arranges; and whether it is the current drop
+  // target of a box drag.
+  position?: number;
+  dropTarget?: boolean;
+  onAcross: (id: string, across: number) => void;
   onToggleFavorite: (id: string) => void;
   onEdit: (service: Service, opener: HTMLElement | null) => void;
   onOpenIframe: (service: Service) => void;
@@ -1474,14 +1673,15 @@ function BoxCard({
     focusAfter.current = 'menu';
     setConfirming(false);
   };
-  // --w / --floor / --grow / --cap — see boxFlexStyle. §10.4: the floor is the
-  // span's share of the row, in CSS, so it tracks resizes and the scrollbar
-  // from the first frame (#842).
-  const style = boxFlexStyle(box.width, box.tools.length, lone);
-  if (sortable) {
-    style.transform = CSS.Transform.toString(sortable.transform);
-    style.transition = sortable.transition;
-  }
+  // SPEC-box-layout-fill — the box's place (--x, --w, --top) is written by
+  // useBoxPack, not here, so a re-render never moves it. While a box is
+  // dragged it stays in its place (frozen, D-9): the overlay follows the
+  // pointer, so no sortable transform is applied.
+  const shownAcross = () => {
+    if (!sectionRef.current?.closest('[data-packed]')) return null;
+    const w = Number(sectionRef.current.style.getPropertyValue('--w'));
+    return Number.isFinite(w) && w > 0 ? w : null;
+  };
 
   // AC-015 — one of the two at a time: opening one closes the other, unsaved.
   const startRename = () => {
@@ -1508,20 +1708,24 @@ function BoxCard({
   return (
     <section
       ref={setSection}
-      className={`app-grid-box${sortable?.isDragging ? ' is-grabbed' : ''}${collapsed ? ' is-collapsed' : ''}${fav ? ' is-favorites' : ''}`}
+      className={`app-grid-box${sortable?.isDragging ? ' is-grabbed' : ''}${dropTarget ? ' is-drop-target' : ''}${collapsed ? ' is-collapsed' : ''}${fav ? ' is-favorites' : ''}`}
       data-testid={fav ? 'favorites-box' : 'app-grid-box'}
       data-box-id={fav ? undefined : box.id}
       aria-labelledby={fav ? titleId : undefined}
       aria-describedby={onlyYou ? FAVORITES_ONLY_YOU_ID : undefined}
-      style={style}
     >
       <header className="app-grid-box-header">
-        {/* §3.1 — one group that never wraps: grip, chevron, title, count and
-            status badge (R5, U-2: the badge is outside the chevron button).
+        {/* §3.1 — one group: grip, chevron, title, count and status badge
+            (R5, U-2: the badge is outside the chevron button).
             SPEC-edit-mode-controls AC-007 — the box menu after it is the only
-            edit control left, so the whole header is one line; only the
-            title shrinks (ellipsis). */}
+            edit control left; only the title shrinks (ellipsis).
+            SPEC-box-layout-fill §3.14 — the row is arrange height in both
+            modes (D-15), and below 280px box width the chips (count, status,
+            Favorites' "Only you see this") take a second line at the title's
+            x (D-16). The lead and chips wrappers are display: contents until
+            then, so the one-line header lays out as before. */}
         <div className="app-grid-box-meta">
+        <span className="app-grid-box-lead">
         {sortable && (
           // The sole drag origin (a real <button>, keyboard-operable). #35 gate:
           // it lives inside the sortable subtree but must never contest a pixel
@@ -1565,12 +1769,31 @@ function BoxCard({
             <StarIcon filled size={ICON_SIZE.tile} />
           </span>
         )}
+        {position !== undefined && editing && (
+          // #924 — the list position, plain muted text, no pill (AC-063).
+          // Screen readers get positions from the drag announcements.
+          <span className="app-grid-box-pos tabular-nums" data-testid="box-position" aria-hidden="true">
+            {position}
+          </span>
+        )}
+        </span>
         {/* tabIndex -1: App.tsx moves focus here after the Library closes when
             the added app's tile is not rendered (§3.4, AC-011). */}
         <h2 id={titleId} className="app-grid-box-title" data-testid={fav ? 'favorites-box-title' : 'box-title'} title={box.title} tabIndex={-1}>
           {box.title}
         </h2>
-        <BoxStatusMeta tools={box.tools} />
+        <span className="app-grid-box-chips">
+          <BoxStatusMeta tools={box.tools} badge={!onlyYou} />
+          {onlyYou && (
+            // Kare 2.1-2.5, SPEC-box-layout-fill §3.14 (#922) — in the header
+            // row, in place of the status chip, so arranging doesn't make the
+            // Favorites box taller. Not a live region: it never changes while
+            // shown.
+            <span id={FAVORITES_ONLY_YOU_ID} className="app-grid-box-only-you" data-testid="favorites-only-you">
+              Only you see this
+            </span>
+          )}
+        </span>
         </div>
         {canManage && (
           // SPEC-edit-mode-controls §4.1 — Rename, width and Delete, in one
@@ -1579,18 +1802,11 @@ function BoxCard({
           // a reload button in the same box, as the Gear does.
           <ChunkErrorBoundary fallback={<BoxMenuFailed title={box.title} />}>
             <Suspense fallback={<span className={`${buttonVariants({ variant: 'ghost', size: 'icon' })} ${BOX_MENU_BUTTON}`} data-testid="box-menu-pending" aria-hidden="true"><MoreIcon /></span>}>
-              <BoxMenu title={box.title} width={box.width} onRename={startRename} onWidth={(w) => onWidth(box.id, w)} onDelete={startDelete} />
+              <BoxMenu title={box.title} across={box.across} count={box.tools.length} density={density} shown={shownAcross} onRename={startRename} onAcross={(n) => onAcross(box.id, n)} onDelete={startDelete} />
             </Suspense>
           </ChunkErrorBoundary>
         )}
       </header>
-      {onlyYou && (
-        // Kare 2.1-2.5 — its own line under the title row, starting at the
-        // title's x. Not a live region: it never changes while shown.
-        <p id={FAVORITES_ONLY_YOU_ID} className="app-grid-box-only-you" data-testid="favorites-only-you">
-          Only you see this
-        </p>
-      )}
       {canManage && renaming && (
         // Rename editor (kept below the header so the h2 box-title stays present).
         <div className="app-grid-box-rename">
@@ -1755,7 +1971,7 @@ function BoxCard({
 // own symbol; it is aria-hidden, and the hidden line gives the exact split in
 // the tiles' words. Status colours are the status tokens, never the category
 // hue (#352). They follow the live poll; changes are not announced.
-function BoxStatusMeta({ tools }: { tools: Service[] }) {
+function BoxStatusMeta({ tools, badge: showBadge = true }: { tools: Service[]; badge?: boolean }) {
   const n = tools.length;
   const statuses = tools.map((t) => t.status);
   const badge = groupBadge(statuses);
@@ -1770,7 +1986,7 @@ function BoxStatusMeta({ tools }: { tools: Service[] }) {
           {statusLine(statuses)}
         </span>
       )}
-      {badge && (
+      {badge && showBadge && (
         <Badge
           variant={badge.variant}
           className="app-grid-box-status tabular-nums"
@@ -1930,8 +2146,9 @@ function SortableBox({
   isAdmin,
   editing,
   arranging,
-  lone,
-  onWidth,
+  position,
+  dropTarget = false,
+  onAcross,
   onToggleFavorite,
   onEdit,
   onOpenIframe,
@@ -1950,8 +2167,12 @@ function SortableBox({
   editing: boolean;
   // v29 — arrange mode (ANY user). Gates the personal ★ control.
   arranging: boolean;
-  lone: boolean;
-  onWidth: (id: string, width: number) => void;
+  // SPEC-box-layout-fill §3.9 (#924) — the box's list position (categories
+  // only), shown while an admin arranges; and whether it is the current drop
+  // target of a box drag.
+  position?: number;
+  dropTarget?: boolean;
+  onAcross: (id: string, across: number) => void;
   onToggleFavorite: (id: string) => void;
   onEdit: (service: Service, opener: HTMLElement | null) => void;
   onOpenIframe: (service: Service) => void;
@@ -1973,8 +2194,9 @@ function SortableBox({
       box={box}
       isAdmin={isAdmin}
       editing={editing} arranging={arranging}
-      lone={lone}
-      onWidth={onWidth}
+      position={position}
+      dropTarget={dropTarget}
+      onAcross={onAcross}
       onToggleFavorite={onToggleFavorite}
       onEdit={onEdit}
       onOpenIframe={onOpenIframe}

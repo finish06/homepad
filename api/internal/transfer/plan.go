@@ -144,10 +144,10 @@ type ops struct {
 }
 
 type sectionOp struct {
-	id        string // "" = create
-	name      string
-	sortIndex int
-	gridWidth int
+	id          string // "" = create
+	name        string
+	sortIndex   int
+	tilesAcross int
 }
 
 type offerOp struct {
@@ -454,7 +454,7 @@ func PlanRestore(st *storage.TransferState, d *Decoded, mode string) *Plan {
 			p.add(skip(KindSection, s.Name, ReasonNoName))
 		case seenSec[s.Name]:
 			p.add(skip(KindSection, s.Name, ReasonDuplicate))
-		case !validWidths[s.GridWidth] || !cleanText(s.Name):
+		case !validSectionWidth(s) || !cleanText(s.Name):
 			p.add(skip(KindSection, s.Name, ReasonInvalidItem))
 		default:
 			seenSec[s.Name] = true
@@ -480,12 +480,12 @@ func PlanRestore(st *storage.TransferState, d *Decoded, mode string) *Plan {
 		cur, ok := curSecByName[s.Name]
 		if !ok {
 			p.add(Item{Kind: KindSection, Name: s.Name, Action: ActionCreate})
-			o.sections = append(o.sections, sectionOp{name: s.Name, sortIndex: targets[i], gridWidth: s.GridWidth})
+			o.sections = append(o.sections, sectionOp{name: s.Name, sortIndex: targets[i], tilesAcross: sectionAcross(s)})
 			continue
 		}
 		var fields []string
-		if cur.GridWidth != s.GridWidth {
-			fields = append(fields, "gridWidth")
+		if cur.TilesAcross != sectionAcross(s) {
+			fields = append(fields, "tilesAcross")
 		}
 		if cur.SortIndex != targets[i] {
 			fields = append(fields, "order")
@@ -495,7 +495,7 @@ func PlanRestore(st *storage.TransferState, d *Decoded, mode string) *Plan {
 			continue
 		}
 		p.add(Item{Kind: KindSection, Name: s.Name, Action: ActionUpdate, Fields: fields})
-		o.sections = append(o.sections, sectionOp{id: cur.ID, name: s.Name, sortIndex: targets[i], gridWidth: s.GridWidth})
+		o.sections = append(o.sections, sectionOp{id: cur.ID, name: s.Name, sortIndex: targets[i], tilesAcross: sectionAcross(s)})
 	}
 
 	// Apps and their uploaded icons.
@@ -1158,7 +1158,8 @@ func PlanImport(st *storage.TransferState, hp *Homepage, gatusKeys map[string]bo
 		if creates > 0 && sectionPtr != nil && !curSec[sec.Name] {
 			maxSort++
 			p.add(Item{Kind: KindSection, Name: sec.Name, Action: ActionCreate})
-			o.sections = append(o.sections, sectionOp{name: sec.Name, sortIndex: maxSort, gridWidth: 6})
+			// SPEC-box-layout-fill §5.7 — Homepage import creates Auto sections.
+			o.sections = append(o.sections, sectionOp{name: sec.Name, sortIndex: maxSort, tilesAcross: 0})
 			curSec[sec.Name] = true
 		}
 		for _, it := range appItems {
@@ -1195,4 +1196,22 @@ func uniqueSlug(base string, used map[string]bool) string {
 	}
 	used[slug] = true
 	return slug
+}
+
+// validSectionWidth — SPEC-box-layout-fill §5.7: a file's tilesAcross, when
+// there, must be an integer 0–6 (it wins, and gridWidth is derived from it).
+// Without it (an 18.17.0 file), gridWidth must be a span, as before.
+func validSectionWidth(s Section) bool {
+	if s.TilesAcross != nil {
+		return !s.TilesAcross.Bad
+	}
+	return validWidths[s.GridWidth]
+}
+
+// sectionAcross is a valid section's tiles across: its own, else its span's.
+func sectionAcross(s Section) int {
+	if s.TilesAcross != nil {
+		return s.TilesAcross.N
+	}
+	return storage.AcrossOfSpan(s.GridWidth)
 }

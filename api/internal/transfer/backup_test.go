@@ -40,8 +40,8 @@ func populatedState() *storage.TransferState {
 	return &storage.TransferState{
 		CallerID: "0b7f6c0e-0000-4c1e-9d1a-00000000000a",
 		Sections: []storage.TransferSection{
-			{ID: media, Name: "Media", SortIndex: 0, GridWidth: 6},
-			{ID: network, Name: "Network", SortIndex: 1, GridWidth: 3},
+			{ID: media, Name: "Media", SortIndex: 0, GridWidth: 6, TilesAcross: 4},
+			{ID: network, Name: "Network", SortIndex: 1, GridWidth: 3, TilesAcross: 2},
 		},
 		Apps: []storage.TransferApp{
 			{ID: jelly, Slug: "jellyfin", Name: "Jellyfin", Description: "Movies and TV", URL: "https://jellyfin.example.com",
@@ -114,7 +114,7 @@ func TestBackup_HoldsTheWholeCatalog(t *testing.T) {
 	assert.Equal(t, 2, f.SchemaVersion, "18.0.0 writes schema version 2 (SPEC-household-catalog-owner AC-012)")
 	assert.Equal(t, "2026-11-07T18:04:11Z", f.ExportedAt)
 	assert.Equal(t, "17.1.0", f.HomepadVersion)
-	assert.Equal(t, []transfer.Section{{Name: "Media", GridWidth: 6}, {Name: "Network", GridWidth: 3}}, f.Sections)
+	assert.Equal(t, []transfer.Section{{Name: "Media", GridWidth: 6, TilesAcross: &transfer.Across{N: 4}}, {Name: "Network", GridWidth: 3, TilesAcross: &transfer.Across{N: 2}}}, f.Sections)
 
 	require.Len(t, f.Apps, 3)
 	assert.Equal(t, []string{"jellyfin", "router", "sonarr"}, []string{f.Apps[0].Slug, f.Apps[1].Slug, f.Apps[2].Slug}, "apps by slug")

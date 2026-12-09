@@ -19,7 +19,7 @@ import type { Category, Service } from '../api';
 vi.mock('../api', () => ({
   categories: vi.fn(),
   services: vi.fn(),
-  saveCategoryWidth: vi.fn(),
+  saveTilesAcross: vi.fn(),
   setCategoryOrder: vi.fn(),
   createCategory: vi.fn(),
   setFavorite: vi.fn(),
@@ -83,7 +83,7 @@ beforeEach(() => {
     svc('a3', 'Charlie', 'c1'),
     svc('b1', 'Delta', 'c2'),
   ]);
-  vi.mocked(api.saveCategoryWidth).mockResolvedValue(true);
+  vi.mocked(api.saveTilesAcross).mockResolvedValue(true);
   vi.mocked(api.setCategoryOrder).mockResolvedValue(true);
   vi.mocked(api.createCategory).mockResolvedValue({ ok: true, status: 201, category: cat('c3', 'New', 2) });
   vi.mocked(api.setFavorite).mockResolvedValue(true);

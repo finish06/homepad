@@ -214,6 +214,9 @@ test.describe('keys and actions', () => {
 
   // TC-007
   test('jump to a group', async ({ page }) => {
+    // SPEC-box-layout-fill — the packed grid is shorter, so the folded box
+    // starts below the fold only on a shorter window.
+    await page.setViewportSize({ width: 1440, height: 560 });
     const mock = await boot(page, 'member', { collapsed: ['cat-net'] });
     const net = page.locator('[data-box-id="cat-net"]');
     const heading = net.getByTestId('box-title');

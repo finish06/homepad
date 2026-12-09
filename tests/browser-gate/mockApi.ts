@@ -24,7 +24,9 @@ const SERVICE = {
 
 // A minimal Category literal for the fixture (camelCase, as api.categories()
 // consumes it; gridWidth defaults to 3 via the client backfill when omitted).
-type FixtureCategory = { id: string; name: string; sortIndex: number; gridWidth?: number };
+// SPEC-box-layout-fill — tilesAcross (0 = Auto, 1–6) is the box's setting; a
+// fixture without it is an 18.17.0 API, and the grid maps gridWidth (§5.5).
+type FixtureCategory = { id: string; name: string; sortIndex: number; gridWidth?: number; tilesAcross?: number };
 
 // makeBoxes builds the exact A1 layout fixture: one box per spec, at the given
 // `width` (--w), each filled with `tools` named verbatim (so a spec can hand a box
@@ -46,6 +48,47 @@ export function makeBoxes(
   });
   return { services, categories };
 }
+
+// SPEC-box-layout-fill — a board of named boxes, each with a Tiles across
+// setting (0 = Auto) and an app count; `fav` stars that many of the box's
+// apps, which the Favorites box copies (first, Auto). Caleb's board (§3.3)
+// is CALEB_BOARD below.
+export type BoardBox = { name: string; apps: number; across?: number; fav?: number; appNames?: string[] };
+export function makeBoard(
+  specs: BoardBox[],
+  { withAcross = true }: { withAcross?: boolean } = {},
+): { services: (typeof SERVICE)[]; categories: FixtureCategory[] } {
+  const span = (n: number) => (n === 1 || n === 2 ? 3 : n === 3 ? 4 : n === 4 ? 6 : 12);
+  const categories: FixtureCategory[] = [];
+  const services: (typeof SERVICE)[] = [];
+  let sid = 0;
+  specs.forEach((spec, c) => {
+    const cid = `cat-${c + 1}`;
+    const across = spec.across ?? 0;
+    categories.push({
+      id: cid,
+      name: spec.name,
+      sortIndex: c,
+      gridWidth: span(across),
+      ...(withAcross ? { tilesAcross: across } : {}),
+    });
+    for (let i = 0; i < spec.apps; i++) {
+      sid += 1;
+      const name = spec.appNames?.[i] ?? `${spec.name} ${i + 1}`;
+      services.push({ ...SERVICE, id: `svc-${sid}`, slug: `svc-${sid}`, name, categoryId: cid, favorite: i < (spec.fav ?? 0) });
+    }
+  });
+  return { services, categories };
+}
+// §3.3 — Favorites (3, copied from External's three), External 3 (2 across),
+// Media 17 (2), Network 5 (3), Tools 8 (4), Home 2 (Auto).
+export const CALEB_BOARD: BoardBox[] = [
+  { name: 'External', apps: 3, across: 2, fav: 3 },
+  { name: 'Media', apps: 17, across: 2 },
+  { name: 'Network', apps: 5, across: 3 },
+  { name: 'Tools', apps: 8, across: 4 },
+  { name: 'Home', apps: 2, across: 0 },
+];
 
 // SPEC-242 fixture: one width-8 box holding one tile per given status, so the
 // per-tile status-dot gate can measure the pip's colour/position for every state

@@ -25,7 +25,7 @@ import {
   setFavorite,
   setLayout,
   setLibraryOrder,
-  saveCategoryWidth,
+  saveTilesAcross,
   systemConfig,
   saveSystemSettings,
   refreshStatus,
@@ -386,11 +386,12 @@ describe('categories (v4)', () => {
     expect(fn).toHaveBeenCalledWith('/api/categories', { credentials: 'include' });
   });
 
-  it('passes through a server-provided gridWidth (SPEC-app-grid §3B)', async () => {
-    const list = [{ id: 'c1', name: 'Media', sortIndex: 0, gridWidth: 6 }];
+  it('passes through a server-provided gridWidth and tilesAcross (SPEC-box-layout-fill §5.3)', async () => {
+    const list = [{ id: 'c1', name: 'Media', sortIndex: 0, gridWidth: 12, tilesAcross: 5 }];
     mockFetch(JSON.stringify({ categories: list }), 200);
     const got = await categories();
-    expect(got[0].gridWidth).toBe(6);
+    expect(got[0].gridWidth).toBe(12);
+    expect(got[0].tilesAcross).toBe(5);
   });
 
   it('returns [] on a non-200 (falls back to flat render)', async () => {
@@ -463,19 +464,25 @@ describe('renameCategory (v4)', () => {
   });
 });
 
-describe('saveCategoryWidth (SPEC-app-grid §3B)', () => {
-  it('PATCHes only { gridWidth } to the category and returns true on 200', async () => {
-    const fn = mockFetch(JSON.stringify({ id: 'c1', name: 'Media', sortIndex: 0, gridWidth: 5 }), 200);
-    await expect(saveCategoryWidth('c1', 5)).resolves.toBe(true);
+describe('saveTilesAcross (SPEC-box-layout-fill §5.5, AC-053)', () => {
+  it('PATCHes { tilesAcross, gridWidth } with the matching span and returns true on 200', async () => {
+    const fn = mockFetch(JSON.stringify({ id: 'c1', name: 'Media', sortIndex: 0, gridWidth: 4, tilesAcross: 3 }), 200);
+    await expect(saveTilesAcross('c1', 3)).resolves.toBe(true);
     const [url, opts] = fn.mock.calls[0];
     expect(url).toBe('/api/categories/c1');
     expect(opts).toMatchObject({ method: 'PATCH', credentials: 'include' });
-    expect(JSON.parse(opts!.body as string)).toEqual({ gridWidth: 5 });
+    expect(JSON.parse(opts!.body as string)).toEqual({ tilesAcross: 3, gridWidth: 4 });
+  });
+
+  it('sends Auto as tilesAcross 0 with span 12', async () => {
+    const fn = mockFetch('{}', 200);
+    await saveTilesAcross('c1', 0);
+    expect(JSON.parse(fn.mock.calls[0][1]!.body as string)).toEqual({ tilesAcross: 0, gridWidth: 12 });
   });
 
   it('returns false on a non-200 (e.g. 403 non-admin / 400 out of range)', async () => {
-    mockFetch('gridWidth must be between 1 and 6', 400);
-    await expect(saveCategoryWidth('c1', 9)).resolves.toBe(false);
+    mockFetch('tilesAcross must be 0 (Auto) or 1 to 6', 400);
+    await expect(saveTilesAcross('c1', 9)).resolves.toBe(false);
   });
 });
 
@@ -722,11 +729,12 @@ describe('categories (v4)', () => {
     expect(fn).toHaveBeenCalledWith('/api/categories', { credentials: 'include' });
   });
 
-  it('passes through a server-provided gridWidth (SPEC-app-grid §3B)', async () => {
-    const list = [{ id: 'c1', name: 'Media', sortIndex: 0, gridWidth: 6 }];
+  it('passes through a server-provided gridWidth and tilesAcross (SPEC-box-layout-fill §5.3)', async () => {
+    const list = [{ id: 'c1', name: 'Media', sortIndex: 0, gridWidth: 12, tilesAcross: 5 }];
     mockFetch(JSON.stringify({ categories: list }), 200);
     const got = await categories();
-    expect(got[0].gridWidth).toBe(6);
+    expect(got[0].gridWidth).toBe(12);
+    expect(got[0].tilesAcross).toBe(5);
   });
 
   it('returns [] on a non-200 (falls back to flat render)', async () => {
@@ -799,19 +807,25 @@ describe('renameCategory (v4)', () => {
   });
 });
 
-describe('saveCategoryWidth (SPEC-app-grid §3B)', () => {
-  it('PATCHes only { gridWidth } to the category and returns true on 200', async () => {
-    const fn = mockFetch(JSON.stringify({ id: 'c1', name: 'Media', sortIndex: 0, gridWidth: 5 }), 200);
-    await expect(saveCategoryWidth('c1', 5)).resolves.toBe(true);
+describe('saveTilesAcross (SPEC-box-layout-fill §5.5, AC-053)', () => {
+  it('PATCHes { tilesAcross, gridWidth } with the matching span and returns true on 200', async () => {
+    const fn = mockFetch(JSON.stringify({ id: 'c1', name: 'Media', sortIndex: 0, gridWidth: 4, tilesAcross: 3 }), 200);
+    await expect(saveTilesAcross('c1', 3)).resolves.toBe(true);
     const [url, opts] = fn.mock.calls[0];
     expect(url).toBe('/api/categories/c1');
     expect(opts).toMatchObject({ method: 'PATCH', credentials: 'include' });
-    expect(JSON.parse(opts!.body as string)).toEqual({ gridWidth: 5 });
+    expect(JSON.parse(opts!.body as string)).toEqual({ tilesAcross: 3, gridWidth: 4 });
+  });
+
+  it('sends Auto as tilesAcross 0 with span 12', async () => {
+    const fn = mockFetch('{}', 200);
+    await saveTilesAcross('c1', 0);
+    expect(JSON.parse(fn.mock.calls[0][1]!.body as string)).toEqual({ tilesAcross: 0, gridWidth: 12 });
   });
 
   it('returns false on a non-200 (e.g. 403 non-admin / 400 out of range)', async () => {
-    mockFetch('gridWidth must be between 1 and 6', 400);
-    await expect(saveCategoryWidth('c1', 9)).resolves.toBe(false);
+    mockFetch('tilesAcross must be 0 (Auto) or 1 to 6', 400);
+    await expect(saveTilesAcross('c1', 9)).resolves.toBe(false);
   });
 });
 

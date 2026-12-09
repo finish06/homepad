@@ -13,7 +13,7 @@ import * as api from '../api';
 vi.mock('../api', () => ({
   categories: vi.fn(),
   services: vi.fn(),
-  saveCategoryWidth: vi.fn(),
+  saveTilesAcross: vi.fn(),
   setCategoryOrder: vi.fn(),
   createCategory: vi.fn(),
   setFavorite: vi.fn(),
@@ -52,7 +52,7 @@ beforeEach(() => {
     svc('unmon', 'Unmonitored App'),
     svc('empty', 'Empty Windows App', {}),
   ]);
-  vi.mocked(api.saveCategoryWidth).mockResolvedValue(true);
+  vi.mocked(api.saveTilesAcross).mockResolvedValue(true);
   vi.mocked(api.setFavorite).mockResolvedValue(true);
 });
 

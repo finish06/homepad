@@ -88,22 +88,14 @@ describe('"Only you see this" (Kare 2.3, 2.4, AC-017)', () => {
     expect(decl('.dark .app-grid-box-only-you', 'color')).toBe('var(--muted-foreground)'); // R11: was the --v-muted alias
   });
 
-  it('4px under the title row: the box gap (12px) less 8px', () => {
-    expect(decl('.app-grid-box', 'gap')).toBe('12px');
-    expect(decl('.app-grid-box-only-you', 'margin')).toBe('-8px 0 0');
-  });
-
-  it('the indent is the ★ slot laid out plus the 8px gap: 22px fine, 28px coarse or Large', () => {
-    const laidOut = (margin: string, width: string) => {
-      const [, right, , left] = margin.split(' ').map((v) => parseFloat(v));
-      return parseFloat(width) + right + left;
-    };
-    const gap = parseFloat(decl('.app-grid-box-meta', 'gap')!);
-    const fine = laidOut(decl('.app-grid-box-fav-star', 'margin')!, decl('.app-grid-box-fav-star', 'width')!) + gap;
-    const large =
-      laidOut(decl("[data-density='large'] .app-grid-box-fav-star", 'margin')!, decl("[data-density='large'] .app-grid-box-fav-star", 'width')!) + gap;
-    expect(decl('.app-grid-box-only-you', 'padding-left')).toBe(`${fine}px`);
-    expect(decl("[data-density='large'] .app-grid-box-only-you", 'padding-left')).toBe(`${large}px`);
-    expect(css).toMatch(new RegExp(`@media \\(pointer: coarse\\)\\s*\\{[^@]*\\.app-grid-box-only-you\\s*\\{\\s*padding-left:\\s*${large}px;`));
+  // SPEC-box-layout-fill §3.14 (#922) — it moved into the header row, in
+  // place of the status chip, so arranging doesn't make the box taller: no
+  // margin pulling it under the title, no indent; it shrinks with an ellipsis.
+  it('sits in the header row: no negative margin, no indent, one line with an ellipsis', () => {
+    expect(decl('.app-grid-box-only-you', 'margin')).toBeUndefined();
+    expect(decl('.app-grid-box-only-you', 'padding-left')).toBeUndefined();
+    expect(decl('.app-grid-box-only-you', 'white-space')).toBe('nowrap');
+    expect(decl('.app-grid-box-only-you', 'text-overflow')).toBe('ellipsis');
+    expect(css).not.toMatch(/\.app-grid-box-only-you\s*\{\s*padding-left/);
   });
 });

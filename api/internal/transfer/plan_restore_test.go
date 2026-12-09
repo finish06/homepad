@@ -74,7 +74,13 @@ func TestRestore_OntoAFreshInstall(t *testing.T) {
 	out := transfer.BuildFile(after, true, "17.1.0", exportTime)
 	want := d.File
 	assert.Equal(t, want.Settings, out.Settings)
-	assert.Equal(t, want.Sections, out.Sections)
+	// SPEC-box-layout-fill §5.7 — the fixture predates tilesAcross; the
+	// export writes it, mapped from each span.
+	wantSecs := append([]transfer.Section(nil), want.Sections...)
+	for i := range wantSecs {
+		wantSecs[i].TilesAcross = &transfer.Across{N: storage.AcrossOfSpan(wantSecs[i].GridWidth)}
+	}
+	assert.Equal(t, wantSecs, out.Sections)
 	// The v1 file has no iframeSameOrigin; the export writes it, off for
 	// every app the restore created (SPEC-iframe-sandbox-optin AC-011).
 	wantApps := append([]transfer.App(nil), want.Apps...)
@@ -150,8 +156,8 @@ func TestRestore_MergeUpdatesMatchesAndLeavesTheRest(t *testing.T) {
 	st := freshState()
 	old, media := "sec-old", "sec-media"
 	st.Sections = []storage.TransferSection{
-		{ID: old, Name: "Old", SortIndex: 0, GridWidth: 4},
-		{ID: media, Name: "Media", SortIndex: 5, GridWidth: 3},
+		{ID: old, Name: "Old", SortIndex: 0, GridWidth: 4, TilesAcross: 3},
+		{ID: media, Name: "Media", SortIndex: 5, GridWidth: 3, TilesAcross: 2},
 	}
 	st.Apps = []storage.TransferApp{
 		{ID: "app-j", Slug: "jellyfin", Name: "Jelly", Description: "Movies and TV", URL: "https://jellyfin.example.com",
@@ -175,7 +181,7 @@ func TestRestore_MergeUpdatesMatchesAndLeavesTheRest(t *testing.T) {
 	assert.ElementsMatch(t, []string{"name", "section"}, j.Fields)
 	mediaItem := item(t, p, transfer.KindSection, "Media")
 	assert.Equal(t, transfer.ActionUpdate, mediaItem.Action)
-	assert.Equal(t, []string{"gridWidth"}, mediaItem.Fields)
+	assert.Equal(t, []string{"tilesAcross"}, mediaItem.Fields, "SPEC-box-layout-fill §5.7: the preview names tilesAcross")
 	imm := item(t, p, transfer.KindOffer, "Immich")
 	assert.Equal(t, transfer.ActionUpdate, imm.Action)
 	assert.Contains(t, imm.Fields, "description")
@@ -204,9 +210,9 @@ func TestRestore_MergeUpdatesMatchesAndLeavesTheRest(t *testing.T) {
 func TestRestore_MergeSectionOrder(t *testing.T) {
 	st := freshState()
 	st.Sections = []storage.TransferSection{
-		{ID: "s-a", Name: "A", SortIndex: 0, GridWidth: 6},
-		{ID: "s-x", Name: "X", SortIndex: 1, GridWidth: 6},
-		{ID: "s-b", Name: "B", SortIndex: 2, GridWidth: 6},
+		{ID: "s-a", Name: "A", SortIndex: 0, GridWidth: 6, TilesAcross: 4},
+		{ID: "s-x", Name: "X", SortIndex: 1, GridWidth: 6, TilesAcross: 4},
+		{ID: "s-b", Name: "B", SortIndex: 2, GridWidth: 6, TilesAcross: 4},
 	}
 	f := decodeFixture(t).File
 	f.Sections = []transfer.Section{{Name: "B", GridWidth: 6}, {Name: "A", GridWidth: 6}, {Name: "C", GridWidth: 6}}
@@ -226,7 +232,7 @@ func TestRestore_ReplaceDeletesEverythingFirst(t *testing.T) {
 	d := decodeFixture(t)
 	st := freshState()
 	old := "sec-old"
-	st.Sections = []storage.TransferSection{{ID: old, Name: "Infra", SortIndex: 0, GridWidth: 4}, {ID: "sec-m", Name: "Media", SortIndex: 1, GridWidth: 6}}
+	st.Sections = []storage.TransferSection{{ID: old, Name: "Infra", SortIndex: 0, GridWidth: 4, TilesAcross: 3}, {ID: "sec-m", Name: "Media", SortIndex: 1, GridWidth: 6, TilesAcross: 4}}
 	st.Apps = []storage.TransferApp{
 		{ID: "app-old", Slug: "old-thing", Name: "Old thing", URL: "https://old.example.com", ClickAction: "new_tab", SectionID: &old},
 		{ID: "app-j", Slug: "jellyfin", Name: "Jellyfin", URL: "https://jellyfin.example.com", ClickAction: "new_tab"},

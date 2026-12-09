@@ -17,7 +17,7 @@ vi.mock('../api', () => ({
   getCollapsedCategories: vi.fn(),
   setCollapsedCategories: vi.fn(),
   setFavorite: vi.fn(),
-  saveCategoryWidth: vi.fn(),
+  saveTilesAcross: vi.fn(),
   setCategoryOrder: vi.fn(),
   createCategory: vi.fn(),
   renameCategory: vi.fn(),

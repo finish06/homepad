@@ -1,32 +1,37 @@
 import type { Category, Service } from '../api';
 
-// SPEC-app-grid (Amendment A1) — pure layout helpers. The flex-wrap page pack and
-// the fixed-190px auto-fill tools track are pure CSS (see AppGrid.tsx / index.css);
-// these functions own the JS-side math the component and its tests rely on.
+import type { TileDensity } from './tileDensity';
+import { acrossOfSpan } from '../lib/tilesAcross';
 
-// Kare's finalized tokens (A1 D-1) — the same values the retired v14 floating
-// panel used.
-export const TILE_PX = 190;
+export { acrossOfSpan, spanOf } from '../lib/tilesAcross';
+
+// SPEC-box-layout-fill — pure layout helpers. The page is a grid of C
+// tile-wide columns (§3.1); boxes pack into it in list order, each at the
+// highest place its width fits (a skyline, §3.3), and may narrow to sit higher
+// (§3.2). JavaScript picks each box's column, width in columns and top; CSS
+// turns columns into pixels (index.css, .app-grid[data-packed]). The old
+// flex-wrap rows of 12-column spans (SPEC-app-grid §10.4, pane-fill R3/R4)
+// are gone.
+
 export const GAP_PX = 16;
 export const PADDING_PX = 16;
-// SPEC-app-grid §10.4 (Caleb, 2026-09-12, OQ-3) — boxes snap to a 12-COLUMN
-// GRID. A box's `gridWidth` is a SPAN: 3 (quarter), 4 (third), 6 (half) or 12
-// (full). This replaces the 1–8 tile-count model: a box's floor is now a
-// FRACTION of the frame, not N×190px, so it no longer depends on the tile size
-// (which is why the 190→236px compact tile did not have to land here too).
-export const COLUMNS = 12;
+
+// §2.1 — the narrowest tile per density, measured on the built app with the
+// 52 seed names and the widest status lines. Changing one changes the column
+// count and nothing in the data (§3.13).
+export const MIN_TILE: Record<TileDensity, number> = { large: 176, compact: 208, list: 320 };
+
+// SPEC-app-grid §10.4 — the four 12-column spans grid_width still holds. They
+// stay for one path only: an 18.17.0 API that sends no tilesAcross (§5.5).
+// clampWidth and SPANS go in 19.0.0.
 export const SPANS = [3, 4, 6, 12] as const;
 export type Span = (typeof SPANS)[number];
-// Half width — the same share of the row the old default (3 of 6) had.
-export const DEFAULT_WIDTH: Span = 6;
+const DEFAULT_SPAN: Span = 6;
 
-// clampWidth snaps a stored width to a legal span. A legal span passes through.
-// Anything else — a legacy 1–8 tile count from a backend that has not run
-// migration 0013 yet, or junk — snaps to the NEAREST span (ties go narrower), so
-// a bad stored value never breaks the layout. The backend migration is the
-// authoritative remap (SPEC-app-grid §10.4 table); this is only the safety net.
+// clampWidth snaps a stored width to a legal span. A legal span passes through;
+// anything else snaps to the NEAREST span (ties go narrower).
 export function clampWidth(w: number): Span {
-  if (!Number.isFinite(w)) return DEFAULT_WIDTH;
+  if (!Number.isFinite(w)) return DEFAULT_SPAN;
   const r = Math.round(w);
   if ((SPANS as readonly number[]).includes(r)) return r as Span;
   let best: Span = SPANS[0];
@@ -34,110 +39,104 @@ export function clampWidth(w: number): Span {
   return best;
 }
 
-// boxWidthPx is a box's FLOOR width in px for span `w` inside a frame whose
-// inner content width is `contentWidth`: the span's share of the frame, with
-// the flex gaps between boxes in a full row taken out so that 3+3+6 (or
-// 4+4+4, 6+6, 12) fills the row EXACTLY. That is the "snap" the artboard
-// asked for — no dead space to the right of a row of boxes.
-export function boxWidthPx(w: number, contentWidth: number): number {
-  const span = clampWidth(w);
-  return Math.floor(((contentWidth + GAP_PX) * span) / COLUMNS - GAP_PX);
+
+// §5.5 — clampAcross: an integer 0–6 passes; anything else is Auto, which can
+// never overflow, so a bad value can't break the layout.
+export function clampAcross(v: unknown): number {
+  return typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 6 ? v : 0;
 }
 
-// #773 — boxWidthPx as CSS, over the row it sits in (100% is the .app-grid's
-// content width). The loading skeleton uses it: the JS width is read at mount,
-// before the skeleton makes the page scroll, so with a classic scrollbar it is
-// ~15px too wide and two half boxes painted stacked, then reflowed. CSS knows
-// the real width in the first frame. `round(down, …, 1px)` matches
-// boxWidthPx's Math.floor; a browser without round() gets a floor half a pixel
-// under the exact share, so a full row can't wrap on sub-pixel rounding.
-export const CSS_ROUND_OK =
-  typeof globalThis.CSS !== 'undefined' &&
-  typeof globalThis.CSS.supports === 'function' &&
-  globalThis.CSS.supports('width', 'round(down, 10px, 1px)');
-
-export function boxFloorCss(w: number, roundOk: boolean = CSS_ROUND_OK): string {
-  const span = clampWidth(w);
-  return roundOk
-    ? `round(down, calc((100% + ${GAP_PX}px) * ${span} / ${COLUMNS} - ${GAP_PX}px), 1px)`
-    : `calc((100% + ${GAP_PX}px) * ${span} / ${COLUMNS} - ${GAP_PX + 0.5}px)`;
+// acrossOf is a category's setting: its tilesAcross when the API sends one,
+// else (an 18.17.0 API in a split deploy) its span, mapped.
+export function acrossOf(c: { tilesAcross?: unknown; gridWidth?: number }): number {
+  if (c.tilesAcross !== undefined) return clampAcross(c.tilesAcross);
+  return acrossOfSpan(clampWidth(c.gridWidth ?? DEFAULT_SPAN));
 }
 
-// SPEC-pane-fill-reflow (Phase 1, R3) — contentMaxPx is a box's content-max GROW
-// CAP: the exact width to lay all `n` apps out in ONE row (n fixed 190px tiles +
-// (n-1) gaps + 2×16 pad). Same slot formula as boxWidthPx but DELIBERATELY
-// UNCLAMPED: boxWidthPx snaps --w to a span (3/4/6/12), whereas a box can hold
-// more than 8 apps and must report its true single-row width so R3 can grow it to
-// reveal every column. An empty box (0 apps) has no content, so its cap is 0 (the
-// --w floor is the box's minimum; the caller maxes cap against it).
-export function contentMaxPx(n: number): number {
-  const c = Math.max(0, Math.round(n));
-  if (c === 0) return 0;
-  return c * TILE_PX + (c - 1) * GAP_PX + 2 * PADDING_PX;
+// §3.1 — the column count for a grid of inner width W: one column holds one
+// tile plus a box's padding (16 + 16) and the gap between boxes (16).
+export function columnCount(width: number, density: TileDensity): number {
+  return Math.max(1, Math.floor((width + GAP_PX) / (MIN_TILE[density] + 2 * PADDING_PX + GAP_PX)));
 }
 
-// SPEC-pane-fill-reflow (Phase 1, R4) — rowFillCounts bins boxes into the visual
-// flex-wrap rows the browser forms, greedily filling a row by each box's FLOOR
-// width (its --w basis) until the next box won't fit, then wrapping. It returns,
-// per box (input order), how many boxes share its row. A count of 1 marks a LONE
-// box: R4 grows a lone populated box to 100% of the frame rather than stranding it
-// at its content-max. The pack need only tell rows-of-one from rows-of-many (the
-// floor-sum approach does that reliably); it is not a pixel-perfect layout.
-export function rowFillCounts(floors: number[], contentWidth: number, gap: number = GAP_PX): number[] {
-  const counts = new Array<number>(floors.length).fill(1);
-  const rows: number[][] = [];
-  let row: number[] = [];
-  let used = 0;
-  for (let i = 0; i < floors.length; i++) {
-    const next = row.length === 0 ? floors[i] : used + gap + floors[i];
-    if (row.length > 0 && next > contentWidth) {
-      rows.push(row);
-      row = [i];
-      used = floors[i];
-    } else {
-      row.push(i);
-      used = next;
-    }
+// §3.2 (#921) — the setting applies from 4 columns up; below that every box
+// is Auto.
+export function effectiveAcross(setting: number, cols: number): number {
+  return cols <= 3 ? 0 : setting;
+}
+
+// §3.2 — W, the tiles across a box wants. Auto is balanced (#927): the fewest
+// columns that give the same row count as min(apps, C).
+export function wantedAcross(apps: number, setting: number, cols: number, density: TileDensity): number {
+  if (density === 'list') return 1;
+  const s = effectiveAcross(setting, cols);
+  if (apps === 0) return Math.min(s || 2, 2, cols);
+  if (s === 0) {
+    const c = Math.min(apps, cols);
+    return Math.ceil(apps / Math.ceil(apps / c));
   }
-  if (row.length > 0) rows.push(row);
-  for (const r of rows) for (const idx of r) counts[idx] = r.length;
-  return counts;
+  return Math.min(s, apps, cols);
 }
 
-// #854 — R4 from spans alone. Each box's floor is CSS (boxFloorCss): its span's
-// share of the row it sits in, less the gaps, so a row of spans adding up to
-// 12 fills it exactly and one more box of any span wraps. That holds at every
-// width, so the pack needs no width: a 12-column row with no gaps between
-// spans. A width read in JS was read at mount, before a classic scrollbar
-// appears, and could call a box alone when the browser did not wrap it.
-// appGridLayout.test.ts checks this matches the pixel pack at every width.
-export function spanRowCounts(spans: number[]): number[] {
-  const counts: number[] = [];
-  let start = 0;
-  let used = 0;
-  const close = (end: number) => counts.push(...Array<number>(end - start).fill(end - start));
-  spans.forEach((w, i) => {
-    const span = clampWidth(w);
-    if (i > start && used + span > COLUMNS) {
-      close(i);
-      start = i;
-      used = 0;
+// §3.2 — F, the narrowest a box may go to sit higher: the smallest w with no
+// more than max(4, rows at W) rows. An empty box never narrows (AC-012).
+export function narrowest(apps: number, want: number): number {
+  if (apps === 0) return want;
+  const limit = Math.max(4, Math.ceil(apps / want));
+  let f = want;
+  for (let w = want - 1; w >= 1 && Math.ceil(apps / w) <= limit; w--) f = w;
+  return f;
+}
+
+// One box to pack: its widths (W, F) and its height at each width.
+export type PackItem = { want: number; least: number; heightAt: (w: number) => number };
+export type Place = { x: number; w: number; top: number; h: number };
+
+// §3.3 — the skyline. Each box, in list order, goes to the smallest top (y)
+// where its width fits; on a tie the wider width, then the leftmost. It rests
+// on the tallest box below it. Pure: the same input gives the same layout.
+export function pack(items: PackItem[], cols: number): { places: Place[]; height: number } {
+  const bottom = new Array<number>(cols).fill(0);
+  const places = items.map((it) => {
+    let best: { x: number; w: number; top: number } | null = null;
+    const hi = Math.min(it.want, cols);
+    for (let w = hi; w >= Math.min(it.least, hi); w--) {
+      for (let x = 0; x + w <= cols; x++) {
+        const top = Math.max(...bottom.slice(x, x + w));
+        if (!best || top < best.top) best = { x, w, top };
+      }
     }
-    used += span;
+    const p = { ...best!, h: it.heightAt(best!.w) };
+    bottom.fill(p.top + p.h + GAP_PX, p.x, p.x + p.w);
+    return p;
   });
-  close(spans.length);
-  return counts;
+  return { places, height: gridHeight(places) };
+}
+
+// §3.6 — a height-only change: every box keeps its columns and width; in list
+// order each drops to rest on the boxes below it.
+export function settleTops(places: { x: number; w: number }[], heights: number[], cols: number): { places: Place[]; height: number } {
+  const bottom = new Array<number>(cols).fill(0);
+  const out = places.map((p, i) => {
+    const top = Math.max(...bottom.slice(p.x, p.x + p.w));
+    bottom.fill(top + heights[i] + GAP_PX, p.x, p.x + p.w);
+    return { x: p.x, w: p.w, top, h: heights[i] };
+  });
+  return { places: out, height: gridHeight(out) };
+}
+
+function gridHeight(places: Place[]): number {
+  return places.reduce((m, p) => Math.max(m, p.top + p.h), 0);
 }
 
 // SPEC-ultrawide-fluid-frame (Phase 1b) — the JS mirror of the CONTENT_WIDTH
 // frame (src/layout.ts: `max-w-[max(1536px,92vw)] px-4`). The frame caps at
 // 1536px on standard desktops and grows fluidly as 92vw beyond ~1670px, so big
 // monitors (2560/3840) use their width instead of a fixed centered island.
-// frameContentPx returns the INNER width the `.app-grid` flex rows pack into
-// (frame minus the px-4 padding). Since #854 the app reads no width (R4 packs
-// spans), so only tests use it: to check the span pack against the pixel one at
-// real widths. Keep in lock-step with the CSS token; ultrawide-frame.test.ts
-// guards the pairing.
+// frameContentPx returns the INNER width the `.app-grid` packs into (frame
+// minus the px-4 padding). The app reads the grid's real width; tests use this
+// to work out the column count at a viewport width. Keep in lock-step with the
+// CSS token; ultrawide-frame.test.ts guards the pairing.
 export const FRAME_MAX_PX = 1536;
 export const FRAME_FLUID_VW = 0.92;
 export const FRAME_PAD_PX = 32;
@@ -150,10 +149,11 @@ export function frameContentPx(vw: number): number {
 // width selector, no persistence).
 // `kind: 'favorites'` marks the synthetic Favorites box (SPEC-favorites-recents
 // §4.1): the viewer's starred apps, copied from their own boxes.
+// `across` is the box's Tiles across setting: 0 (Auto) or 1–6.
 export type Box = {
   id: string;
   title: string;
-  width: number;
+  across: number;
   tools: Service[];
   kind?: 'favorites';
 };
@@ -176,11 +176,11 @@ export function isFavoritesBox(b: Box): boolean {
 // favoritesBox builds the Favorites box from the category boxes (OQ-3): every
 // favorite app in page order (box order, then the order inside each box,
 // Uncategorized last). Null when there are none (AC-001): never an empty box.
-// Half the row as its floor, like Uncategorized (OQ-4).
+// Auto, like Uncategorized (SPEC-box-layout-fill §3.8; was half the row, OQ-4).
 export function favoritesBox(boxes: Box[]): Box | null {
   const tools = boxes.filter((b) => !isFavoritesBox(b)).flatMap((b) => b.tools.filter((t) => t.favorite));
   if (tools.length === 0) return null;
-  return { id: FAVORITES_BOX_ID, title: FAVORITES_TITLE, width: DEFAULT_WIDTH, tools, kind: 'favorites' };
+  return { id: FAVORITES_BOX_ID, title: FAVORITES_TITLE, across: 0, tools, kind: 'favorites' };
 }
 
 const UNCATEGORIZED_TITLE = 'Uncategorized';
@@ -207,12 +207,12 @@ export function boxesFromData(categories: Category[], services: Service[]): Box[
   const boxes: Box[] = ordered.map((c) => ({
     id: c.id,
     title: c.name,
-    width: clampWidth(c.gridWidth ?? DEFAULT_WIDTH),
+    across: acrossOf(c),
     tools: byCategory.get(c.id) ?? [],
   }));
 
   if (uncategorized.length > 0) {
-    boxes.push({ id: '', title: UNCATEGORIZED_TITLE, width: DEFAULT_WIDTH, tools: uncategorized });
+    boxes.push({ id: '', title: UNCATEGORIZED_TITLE, across: 0, tools: uncategorized });
   }
   return boxes;
 }

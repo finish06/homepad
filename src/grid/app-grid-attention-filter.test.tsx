@@ -11,7 +11,7 @@ import { triageFixture } from './app-grid-triage-fixture';
 vi.mock('../api', () => ({
   categories: vi.fn(),
   services: vi.fn(),
-  saveCategoryWidth: vi.fn(),
+  saveTilesAcross: vi.fn(),
   setCategoryOrder: vi.fn(),
   createCategory: vi.fn(),
   renameCategory: vi.fn(),
@@ -74,7 +74,7 @@ describe('filter on (AC-011, AC-012, TC-010)', () => {
     rerender({ attentionOnly: true });
     rerender({ attentionOnly: false });
     expect(api.setCollapsedCategories).not.toHaveBeenCalled();
-    expect(api.saveCategoryWidth).not.toHaveBeenCalled();
+    expect(api.saveTilesAcross).not.toHaveBeenCalled();
     expect(api.setCategoryOrder).not.toHaveBeenCalled();
     // The saved fold comes back.
     const tools = document.querySelector('[data-box-id="c3"]') as HTMLElement;
@@ -95,7 +95,7 @@ describe('no skeleton shape while filtered (AC-013)', () => {
     // grid, with the saved fold back on Tools.
     const shape = JSON.parse(localStorage.getItem(SHAPE_KEY)!);
     expect(shape.boxes).toHaveLength(6);
-    expect(shape.boxes[0]).toEqual({ span: 6, count: 1, collapsed: false, favorites: true });
+    expect(shape.boxes[0]).toEqual({ across: 0, count: 1, collapsed: false, favorites: true });
     expect(shape.boxes.map((b: { collapsed: boolean }) => b.collapsed)).toEqual([false, false, false, true, false, false]);
   });
 });

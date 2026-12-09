@@ -10,13 +10,16 @@ import (
 )
 
 // categoryView is the wire shape of a category (v4). sortIndex is the
-// admin-controlled order; gridWidth is the App Grid box's 12-column SPAN — 3, 4, 6
-// or 12 (SPEC-app-grid §10.4; was a 1–8 tile count before migration 0013).
+// admin-controlled order. tilesAcross is the box's width setting, the most
+// tiles in one row: 0 (Auto) or 1–6 (SPEC-box-layout-fill §5). gridWidth is
+// the 12-column SPAN — 3, 4, 6 or 12 — kept in step for 18.17.0 web apps
+// until 19.0.0 (SPEC-app-grid §10.4).
 type categoryView struct {
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	SortIndex int    `json:"sortIndex"`
-	GridWidth int    `json:"gridWidth"`
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	SortIndex   int    `json:"sortIndex"`
+	GridWidth   int    `json:"gridWidth"`
+	TilesAcross int    `json:"tilesAcross"`
 }
 
 // validGridSpan — the four legal 12-column spans (quarter, third, half, full).
@@ -31,7 +34,7 @@ func validGridSpan(w int) bool {
 }
 
 func newCategoryView(c storage.Category) categoryView {
-	return categoryView{ID: c.ID, Name: c.Name, SortIndex: c.SortIndex, GridWidth: c.GridWidth}
+	return categoryView{ID: c.ID, Name: c.Name, SortIndex: c.SortIndex, GridWidth: c.GridWidth, TilesAcross: c.TilesAcross}
 }
 
 // handleListCategories serves the shared catalog categories in sort_index order
@@ -122,11 +125,13 @@ func (s *server) handleCreateCategory(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, newCategoryView(c))
 }
 
-// handleUpdateCategory updates a section (unknown id → 404). Two independently
-// optional fields: `name` (rename; a name collision → 409) and `gridWidth` (the
-// App Grid box's 12-column span: 3, 4, 6 or 12 — SPEC-app-grid §10.4). A gridWidth-only PATCH must not
-// require a name, and vice-versa; when both are present, rename then set width.
-// At least one must be present. Admin-only (classCatalogWrite): a non-admin
+// handleUpdateCategory updates a section (unknown id → 404). Three
+// independently optional fields: `name` (rename; a name collision → 409),
+// `tilesAcross` (0 = Auto or 1–6, SPEC-box-layout-fill §5.3) and `gridWidth`
+// (the 12-column span: 3, 4, 6 or 12, from an 18.17.0 client). Either width
+// field writes both columns (§5.4). With both, a gridWidth is still checked
+// as a span and then ignored: tilesAcross wins. Rename runs first. At least
+// one field must be present. Admin-only (classCatalogWrite): a non-admin
 // session gets 403.
 func (s *server) handleUpdateCategory(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.requireAdmin(w, r); !ok {
@@ -134,15 +139,21 @@ func (s *server) handleUpdateCategory(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var in struct {
-		Name      *string `json:"name"`
-		GridWidth *int    `json:"gridWidth"`
+		Name        *string         `json:"name"`
+		GridWidth   *int            `json:"gridWidth"`
+		TilesAcross json.RawMessage `json:"tilesAcross"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		http.Error(w, "invalid JSON body", http.StatusBadRequest)
 		return
 	}
-	if in.Name == nil && in.GridWidth == nil {
-		http.Error(w, "name or gridWidth is required", http.StatusBadRequest)
+	across, hasAcross, ok := parseTilesAcross(in.TilesAcross)
+	if !ok {
+		http.Error(w, "tilesAcross must be 0 (Auto) or 1 to 6", http.StatusBadRequest)
+		return
+	}
+	if in.Name == nil && in.GridWidth == nil && !hasAcross {
+		http.Error(w, "name, gridWidth or tilesAcross is required", http.StatusBadRequest)
 		return
 	}
 	if in.GridWidth != nil && !validGridSpan(*in.GridWidth) {
@@ -175,8 +186,12 @@ func (s *server) handleUpdateCategory(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if in.GridWidth != nil {
-		c, err = s.store.SetCategoryWidth(r.Context(), id, *in.GridWidth)
+	if hasAcross || in.GridWidth != nil {
+		if hasAcross {
+			c, err = s.store.SetCategoryTilesAcross(r.Context(), id, across)
+		} else {
+			c, err = s.store.SetCategoryWidth(r.Context(), id, *in.GridWidth)
+		}
 		if errors.Is(err, storage.ErrNotFound) {
 			http.Error(w, "no such category", http.StatusNotFound)
 			return
@@ -230,4 +245,15 @@ func (s *server) handleDeleteCategory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// parseTilesAcross reads PATCH's tilesAcross: absent or null is "not given";
+// otherwise it must be a JSON integer 0–6 (a string, a fraction, a bool or
+// anything out of range is refused, §5.3).
+func parseTilesAcross(raw json.RawMessage) (n int, given, ok bool) {
+	if len(raw) == 0 || string(raw) == "null" {
+		return 0, false, true
+	}
+	n, ok = storage.ParseAcross(raw)
+	return n, true, ok
 }

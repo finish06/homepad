@@ -14,7 +14,7 @@ import * as api from '../api';
 vi.mock('../api', () => ({
   categories: vi.fn(),
   services: vi.fn(),
-  saveCategoryWidth: vi.fn(),
+  saveTilesAcross: vi.fn(),
   setCategoryOrder: vi.fn(),
   createCategory: vi.fn(),
   setFavorite: vi.fn(),
@@ -52,7 +52,7 @@ beforeEach(() => {
     svc('mon', 'Monitored App', { '24h': 1, '7d': 0.945815, '30d': 0.9981 }),
     svc('unmon', 'Unmonitored App'),
   ]);
-  vi.mocked(api.saveCategoryWidth).mockResolvedValue(true);
+  vi.mocked(api.saveTilesAcross).mockResolvedValue(true);
   vi.mocked(api.setFavorite).mockResolvedValue(true);
 });
 

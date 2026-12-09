@@ -2,6 +2,8 @@
 // session cookie is sent automatically; credentials:'include' keeps that
 // working through the Vite dev proxy too.
 
+import { spanOf } from './lib/tilesAcross';
+
 // The per-user theme preference (v3). `system` follows the OS; `light`/`dark`
 // pin a surface. Stored server-side on the user row, surfaced on every auth
 // touchpoint (`me`/`login`/`register`) so the client never needs an extra read.
@@ -145,10 +147,12 @@ export type Category = {
   id: string;
   name: string;
   sortIndex: number;
-  // The App Grid box span on the 12-column grid (SPEC-app-grid §10.4): 3
-  // (quarter), 4 (third), 6 (half) or 12 (full), driving the box's share of the
-  // row. Optional on the type (fixtures/pre-migration servers may omit it);
-  // `categories()` backfills the default 6 (half).
+  // SPEC-box-layout-fill §5 — the box's width setting, the most tiles in one
+  // row: 0 (Auto) or 1–6. An 18.17.0 API doesn't send it; the grid then maps
+  // gridWidth (acrossOf, appGridLayout.ts).
+  tilesAcross?: number;
+  // The older 12-column span (SPEC-app-grid §10.4): 3, 4, 6 or 12, kept in
+  // step by the API until 19.0.0. `categories()` backfills 6 (half).
   gridWidth?: number;
   // Optional on the type: a pre-migration server omits them and hand-built
   // Category literals (tests, fixtures) needn't set them. `categories()` always
@@ -511,18 +515,23 @@ export async function categories(): Promise<Category[]> {
     name: c.name!,
     sortIndex: c.sortIndex!,
     gridWidth: c.gridWidth ?? 6, // §10.4 — half span is the default (was tile count 3)
+    ...(c.tilesAcross !== undefined ? { tilesAcross: c.tilesAcross } : {}),
     layoutRow: c.layoutRow ?? c.sortIndex!,
     layoutColOrder: c.layoutColOrder ?? 0,
     layoutWidthPct: c.layoutWidthPct ?? 100,
   }));
 }
 
-// saveCategoryWidth persists one box's App Grid width via the category PATCH
-// endpoint (SPEC-app-grid §10.4 — the server validates the 3/4/6/12 spans and
-// admin/owner scope).
-// Returns true on 200 so the caller can roll back an optimistic width change.
-export async function saveCategoryWidth(id: string, gridWidth: number): Promise<boolean> {
-  return boolRequest(`/api/categories/${id}`, 200, { method: 'PATCH', json: { gridWidth } });
+// saveTilesAcross persists one box's Tiles across setting (0 = Auto, 1–6)
+// through the category PATCH (SPEC-box-layout-fill §5.5). It also sends the
+// matching span, so an 18.17.0 API in a split deploy (which ignores the
+// unknown field) still saves a width (AC-053). Admin only, server-side.
+// Returns true on 200 so the caller can roll back an optimistic change.
+export async function saveTilesAcross(id: string, tilesAcross: number): Promise<boolean> {
+  return boolRequest(`/api/categories/${id}`, 200, {
+    method: 'PATCH',
+    json: { tilesAcross, gridWidth: spanOf(tilesAcross) },
+  });
 }
 
 // saveCategoryLayout persists a batch of category layout assignments via the

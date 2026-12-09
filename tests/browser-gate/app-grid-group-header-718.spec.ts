@@ -217,10 +217,11 @@ test.describe('the folded box (§3.4, AC-007)', () => {
       // Its row-mate keeps its x and width.
       expect(Math.abs(after[1].x - before[1].x)).toBeLessThanOrEqual(1);
       expect(Math.abs(after[1].w - before[1].w)).toBeLessThanOrEqual(1);
-      // The header is the title's line height: the chevron, pill, badge and bar
-      // add nothing to it (so the skeleton's header-only box matches).
-      const title = await box(page, 'cat-1').getByTestId('box-title').boundingBox();
-      expect(Math.abs(after[0].header - title!.height)).toBeLessThanOrEqual(0.5);
+      // SPEC-box-layout-fill §3.14 (D-15) — the header row is arrange height
+      // in both modes, 32px (44px on a coarse pointer): the chevron, pill and
+      // badge add nothing to it (so the skeleton's header-only box matches).
+      const coarse = await page.evaluate(() => matchMedia('(pointer: coarse)').matches);
+      expect(Math.abs(after[0].header - (coarse ? 44 : 32))).toBeLessThanOrEqual(0.5);
     });
   }
 
@@ -287,14 +288,29 @@ test.describe('header fits (AC-015)', () => {
                 .filter((e): e is Element => !!e)
                 .map((e) => ({ cls: e.className, r: e.getBoundingClientRect() }));
               const mid = (r: DOMRect) => r.top + r.height / 2;
-              const m0 = mid(meta[0].r);
-              for (const m of meta) {
+              // SPEC-box-layout-fill §3.14 (D-16) — below 280px box width the
+              // count and status go to a second line, at the title's x.
+              const narrow = b.getBoundingClientRect().width < 280;
+              const isChip = (cls: string) => /app-grid-box-(count|status)/.test(cls);
+              const line1 = narrow ? meta.filter((m) => !isChip(m.cls)) : meta;
+              const m0 = mid(line1[0].r);
+              for (const m of line1) {
                 if (Math.abs(mid(m.r) - m0) > 1.5) out.push(`${id}: ${m.cls} is not on the title's line`);
-                if (m.r.width <= 0) out.push(`${id}: ${m.cls} has no width`);
               }
-              // In order, left to right, without overlapping each other.
-              for (let i = 1; i < meta.length; i++) {
-                if (meta[i].r.left < meta[i - 1].r.right - 0.5) out.push(`${id}: ${meta[i].cls} overlaps ${meta[i - 1].cls}`);
+              for (const m of meta) if (m.r.width <= 0) out.push(`${id}: ${m.cls} has no width`);
+              if (narrow) {
+                const title = meta.find((m) => /app-grid-box-title/.test(m.cls))!.r;
+                const chips = meta.filter((m) => isChip(m.cls));
+                for (const c of chips) {
+                  if (c.r.top < title.bottom - 1) out.push(`${id}: ${c.cls} is not on the second line`);
+                }
+                if (chips[0] && Math.abs(chips[0].r.left - title.left) > 1) out.push(`${id}: the chips don't start at the title's x`);
+              }
+              // In order, left to right, without overlapping each other (each line).
+              for (const line of narrow ? [line1, meta.filter((m) => isChip(m.cls))] : [meta]) {
+                for (let i = 1; i < line.length; i++) {
+                  if (line[i].r.left < line[i - 1].r.right - 0.5) out.push(`${id}: ${line[i].cls} overlaps ${line[i - 1].cls}`);
+                }
               }
               const box = b.getBoundingClientRect();
               const badge = b.querySelector('.app-grid-box-status');
@@ -376,8 +392,8 @@ test.describe('arrange mode with a collapsed box in the saved set (AC-013, AC-01
       // The width (in the box menu, SPEC-edit-mode-controls) still works on the
       // formerly folded box.
       await box(page, 'cat-1').getByTestId('box-menu').click();
-      await page.getByTestId('width-btn-12').click();
-      await expect(box(page, 'cat-1')).toHaveAttribute('style', /--w: 12/);
+      await page.getByTestId('across-btn-0').click();
+      await expect(page.getByTestId('app-grid-announce')).toHaveText(/is now set to Auto\./);
       // Leaving the mode brings the saved state back; nothing was PUT.
       await chooseFromGearMenu(page, 'gear-edit-dashboard');
       await expect(box(page, 'cat-1').getByTestId('box-tools')).toHaveCount(0);

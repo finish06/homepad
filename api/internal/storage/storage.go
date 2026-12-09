@@ -127,7 +127,12 @@ type Category struct {
 	ID        string
 	Name      string
 	SortIndex int
+	// GridWidth is the 12-column span 18.17.0 reads (3, 4, 6, 12).
 	GridWidth int
+	// TilesAcross is the box's setting, 0 (Auto) or 1–6, resolved by the
+	// in-step rule (SPEC-box-layout-fill §5.4): grid_width wins when an older
+	// version changed it.
+	TilesAcross int
 }
 
 func Open(ctx context.Context, dsn string) (*Store, error) {

@@ -96,6 +96,7 @@ const FIELD_WORDS: Record<string, string> = {
   iframeSameOrigin: 'keep its sign-in',
   gatusKey: 'status key',
   gridWidth: 'width',
+  tilesAcross: 'tiles across',
   order: 'order',
   favorites: 'favorites',
   collapsedSections: 'folded sections',

@@ -68,7 +68,10 @@ describe('frameContentPx mirrors the CSS token (R4 bin-pack input)', () => {
   });
 });
 
-describe('.app-grid residual centering rides only the fluid band (R3 residual rule)', () => {
+// SPEC-box-layout-fill §3.11 — R6 (centre a row whose boxes are all at their
+// cap) is retired: the packed layout starts at the frame's left edge at every
+// width, lined up with the header.
+describe('.app-grid starts at the left edge at every width (ultrawide R6 retired)', () => {
   const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8');
 
   it('the base .app-grid rule stays left-packed (≤1536-frame layouts byte-identical)', () => {
@@ -76,8 +79,7 @@ describe('.app-grid residual centering rides only the fluid band (R3 residual ru
     expect(base).not.toMatch(/justify-content/);
   });
 
-  it('a ≥1671px media query centers the packed cluster when every box is at content-max', () => {
-    const fluid = css.match(/@media\s*\(min-width:\s*1671px\)\s*\{\s*\.app-grid\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(fluid).toMatch(/justify-content:\s*center/);
+  it('no media query centres the grid any more', () => {
+    expect(css).not.toMatch(/@media\s*\(min-width:\s*1671px\)\s*\{\s*\.app-grid\s*\{/);
   });
 });

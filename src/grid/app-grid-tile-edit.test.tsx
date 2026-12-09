@@ -14,7 +14,7 @@ vi.mock('../api', () => ({
   categories: vi.fn(),
   services: vi.fn(),
   setFavorite: vi.fn(),
-  saveCategoryWidth: vi.fn(),
+  saveTilesAcross: vi.fn(),
   setCategoryOrder: vi.fn(),
   createCategory: vi.fn(),
   renameCategory: vi.fn(),
@@ -34,7 +34,7 @@ beforeEach(() => {
   vi.mocked(api.categories).mockResolvedValue([cat('c1', 'Media', 0, 4)]);
   vi.mocked(api.services).mockResolvedValue([svc('s1', 'Plex', 'c1'), svc('s2', 'Grafana', 'c1')]);
   vi.mocked(api.setFavorite).mockResolvedValue(true);
-  vi.mocked(api.saveCategoryWidth).mockResolvedValue(true);
+  vi.mocked(api.saveTilesAcross).mockResolvedValue(true);
 });
 
 afterEach(() => vi.clearAllMocks());

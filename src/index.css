@@ -1346,51 +1346,48 @@
     border-top-color: rgba(255, 255, 255, 0.07);
   }
 
-  /* ── SPEC-app-grid (Amendment A1): fixed-width tile layout ─────────────
-     Content-sized glass boxes (= categories) that pack left→right with flex-wrap
-     — NOT a repeat(6,1fr) page grid. Each box's --w (the raw configured width,
-     1–8) drives ONLY its content width via calc(); the tile track inside is a
-     fixed 190px auto-fill so a tool tile is the SAME width in every box (Caleb's
-     invariant, AC-001-A1). This corrects the 1fr regression where a tile scaled
-     with box_width ÷ --w. The box model (16px pad, 22px radius, 190px slots) was
-     taken from the retired v14 floating panel, so the product kept one glass
-     look across the switch (§6.1). */
+  /* ── SPEC-box-layout-fill: the packed grid ───────────────────────────
+     The page is C tile-wide columns (§3.1). useBoxPack.ts picks each box's
+     column (--x), width in columns (--w) and top (--top), the column count
+     (--cols) and the grid's height (--grid-h), before the first paint, and
+     marks the grid data-packed. CSS turns columns into pixels at the real
+     width, so a width read in JS can only be wrong about C (D-6).
+     Until the first pack (and if packing fails), and at 640px and below
+     always, the boxes are a plain stack in list order (D-12). The grid's
+     left and right edges are the frame's (the shared
+     max-w-[max(1536px,92vw)] px-4 mx-auto section, #196); the packed layout
+     starts at the left edge at every width (ultrawide R6 retired). */
   .app-grid {
     display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
+    flex-direction: column;
     gap: 16px;
-    /* No inner width cap: the flex row fills the outer CONTENT_WIDTH section
-       (the shared max-w-[max(1536px,92vw)] px-4 mx-auto frame from App.tsx —
-       fluid above 1536px, SPEC-ultrawide-fluid-frame), so its left and right
-       edges align with the header and status-strip content at every viewport
-       (#196). */
   }
-  /* R3 residual rule (SPEC-pane-fill-reflow §R3), active only in the fluid
-     band (92vw > 1536px, i.e. ≥1671px viewports — below that the frame and
-     layout are byte-identical to shipped Phase 1): when every box in a row is
-     already at its content-max and row space still remains (few apps + very
-     wide monitor), the packed cluster CENTERS — a deliberate "this is how much
-     content there is" read, not a ragged left-pack. Rows that can still grow
-     are filled by flex-grow before justify-content ever shows. */
-  @media (min-width: 1671px) {
-    .app-grid {
-      justify-content: center;
+  @media (min-width: 641px) {
+    .app-grid[data-packed] {
+      display: block;
+      position: relative;
+      height: var(--grid-h);
+    }
+    .app-grid[data-packed] > .app-grid-box {
+      position: absolute;
+      left: calc((100% + 16px) * var(--x) / var(--cols));
+      top: var(--top);
+      width: calc((100% + 16px) * var(--w) / var(--cols) - 16px);
+    }
+    /* Whole pixels where round() is supported: a column is rarely a whole
+       number of pixels, and a box (and the tiles and popovers placed from
+       it) on a half pixel can land a pixel apart from one render to the
+       next. In @supports, not as a second declaration: with var() in it, an
+       unsupported round() would be invalid at computed-value time and reset
+       left and width instead of falling back to the calc() above. */
+    @supports (width: round(down, 10px, 1px)) {
+      .app-grid[data-packed] > .app-grid-box {
+        left: round(down, calc((100% + 16px) * var(--x) / var(--cols)), 1px);
+        width: round(down, calc((100% + 16px) * var(--w) / var(--cols) - 16px), 1px);
+      }
     }
   }
   .app-grid-box {
-    /* SPEC-pane-fill-reflow (Phase 1, R3/R4) — the box GROWS to fill row slack.
-       --w is a FLOOR, not the fixed size (Caleb decision (a)): the box's flex
-       basis is --floor (= boxWidthPx(--w)), it grows weighted by --grow (its app
-       count, 0 for an empty box → no growth), and is capped at --cap (its
-       content-max, or 100% when it is alone in its row — R4). flex-shrink:1 is
-       the D-3 backstop that replaces the old max-width:100%: a single box whose
-       floor exceeds the frame shrinks to fit rather than overflowing the page.
-       Because the tile track is a fixed-190px auto-fill (R2), a grown box reveals
-       MORE 190px columns — tiles never stretch (Caleb's invariant, AC-R2-1). */
-    flex: var(--grow, 0) 1 var(--floor, auto);
-    max-width: var(--cap, 100%);
-    width: auto;
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
@@ -1398,26 +1395,45 @@
     min-height: 120px;
     padding: 16px;
     border-radius: 22px;
-    /* Glass v2 (SPEC-glass-v2-accent): alpha drops 0.72→0.65 (0.68→0.60 dark)
-       so the accent blobs actually show through, and saturate(1.5) joins the
-       blur so the color that comes through reads RICHER, not grayer — the
-       material effect. Worst-case composited text contrast stays above the
-       shipped floors (blobs are ≤0.14 alpha over near-extreme bases; titles
-       measure ≥12:1 both modes — spec §4). */
+    /* §3.14 (D-16) — the header's chips take a second line below 280px. */
+    container-type: inline-size;
     /* R2 — a solid card (Caleb's decision 1). The edge stays an INSET ring,
-       not a border: a 1px border would shrink the content box below the
-       N-tiles-wide width auto-fill needs (AC-004–008), and drop the last tile
-       to a second row. */
+       not a border, so the content box is the box less its 16px padding. */
     background: var(--card);
     box-shadow: inset 0 0 0 1px var(--border), var(--elevation-sm);
   }
-  /* SPEC-edit-mode-controls AC-007 — one line at every width: the metadata
-     group, then the box menu (`⋯`), the only edit control left. */
+  /* SPEC-edit-mode-controls AC-007 — the metadata group, then the box menu
+     (`⋯`), the only edit control left.
+     SPEC-box-layout-fill §3.14 (D-15, #922) — the row is arrange height in
+     both modes: 32px, 44px on a coarse pointer (the grip and `⋯` are 44px
+     there). Entering arrange mode adds controls into space that is already
+     there, so no box changes height and nothing moves (AC-031, AC-062). */
   .app-grid-box-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
+    min-height: 32px;
+  }
+  @media (pointer: coarse) {
+    .app-grid-box-header {
+      min-height: 44px;
+    }
+  }
+  /* The wrappers that only matter below 280px (D-16): until then they lay
+     out as if absent. */
+  .app-grid-box-lead,
+  .app-grid-box-chips {
+    display: contents;
+  }
+  /* §3.9 (#924) — the list position while an admin arranges: plain muted
+     text before the title, no pill (AC-063). */
+  .app-grid-box-pos {
+    flex: none;
+    font-size: 13px;
+    line-height: 20px;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted-foreground);
   }
   .app-grid-box-title {
     font-size: 16px;
@@ -1449,6 +1465,58 @@
   }
   .app-grid-box-meta > :not(.app-grid-box-title) {
     flex-shrink: 0;
+  }
+  /* §3.14 (D-16, #923) — below a 280px box (its content box under 248px;
+     useBoxPack.ts HEADER_WRAP_PX), the count and status chips go to a second
+     line, 4px under the first, starting at the title's x. Row 1 keeps the
+     arrange height, so both modes are the same height here too. */
+  @container (width < 248px) {
+    .app-grid-box-header {
+      align-items: flex-start;
+    }
+    .app-grid-box-meta {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-rows: 32px 20px;
+      row-gap: 4px;
+      align-items: center;
+    }
+    .app-grid-box-lead {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      grid-area: 1 / 1;
+    }
+    .app-grid-box-meta > .app-grid-box-title {
+      grid-area: 1 / 2;
+    }
+    .app-grid-box-chips {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      overflow: hidden;
+      grid-area: 2 / 2;
+    }
+    /* The title is the box's identity: the controls' 44px hit areas overlap
+       the plain text beside them a little more here, so the title keeps
+       about 100px (AC-030). */
+    .app-grid-box-lead > .app-grid-box-grip {
+      margin-right: -10px;
+    }
+    .app-grid-box-header > .app-grid-box-menu {
+      margin-left: -6px;
+    }
+    .app-grid-box-lead:not(:empty) {
+      padding-right: 6px;
+    }
+  }
+  @media (pointer: coarse) {
+    @container (width < 248px) {
+      .app-grid-box-meta {
+        grid-template-rows: 44px 20px;
+      }
+    }
   }
   /* §3.4 — the chevron. 24×24 hit area at Compact and List, 44×44 at Large and
      on touch; negative margins (like the box grip) keep the row height. */
@@ -1508,12 +1576,15 @@
     cursor: default;
     pointer-events: none;
   }
-  /* §4.2 (Kare 2.3, 2.4) — "Only you see this", on its own line 4px under the
-     title row (the box's 12px gap less 8), starting at the title's x: the ★
-     slot's laid-out width plus the 8px gap (22px fine, 28px coarse). */
+  /* §4.2 (Kare 2.3, 2.4) — "Only you see this". SPEC-box-layout-fill §3.14
+     (#922): in the header row, in place of the status chip, so arranging
+     doesn't make the Favorites box taller. */
   .app-grid-box-only-you {
-    margin: -8px 0 0;
-    padding-left: 22px;
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
     font-size: 14px;
     line-height: 20px;
     font-weight: 400;
@@ -1527,17 +1598,11 @@
     height: 44px;
     margin: -10px -8px -10px -16px;
   }
-  [data-density='large'] .app-grid-box-only-you {
-    padding-left: 28px;
-  }
   @media (pointer: coarse) {
     .app-grid-box-fav-star {
       width: 44px;
       height: 44px;
       margin: -10px -8px -10px -16px;
-    }
-    .app-grid-box-only-you {
-      padding-left: 28px;
     }
   }
   /* §3.4 — the folded box: its header row only, at its width. The body wrapper
@@ -1570,16 +1635,75 @@
     touch-action: none;
     transition: color 120ms ease, background-color 120ms ease;
   }
-  /* The box being dragged lifts above its siblings + dims slightly. */
+  /* SPEC-box-layout-fill §3.9 (#924) — a box drag. The board is frozen: the
+     dragged box's own place stays, dashed at 40%; a picture of it follows
+     the pointer (.is-drag-ghost) with the caption; the drop target has a
+     2px --ring outline outside its edge, for mouse, touch and keyboard
+     (5.21:1 light, 3.38:1 dark against the card: keep it 2px). */
   .app-grid-box.is-grabbed {
-    z-index: 1;
-    opacity: 0.9;
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6), 0 8px 24px rgba(0, 0, 0, 0.18),
-      0 2px 8px rgba(0, 0, 0, 0.1);
+    opacity: 0.4;
+    outline: 2px dashed var(--muted-foreground);
+    outline-offset: -2px;
+  }
+  .app-grid-box.is-drop-target {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .box-drag-ghost {
+    position: absolute;
+    z-index: 30;
+    pointer-events: none;
+  }
+  .app-grid-box.is-drag-ghost {
+    min-height: 0;
+    height: auto;
+    gap: 8px;
+    pointer-events: none;
+    box-shadow: inset 0 0 0 1px var(--border), var(--elevation-md);
+  }
+  .app-grid-box-caption {
+    align-self: flex-start;
+    margin: 0;
+    padding: 2px 8px;
+    border-radius: var(--radius-md);
+    background: var(--popover);
+    color: var(--popover-foreground);
+    box-shadow: inset 0 0 0 1px var(--border);
+    font-size: 13px;
+    line-height: 20px;
+    white-space: nowrap;
+  }
+  /* §3.9 — the moved box after a drop: the locate ring, for 2 s. */
+  .app-grid-box[data-located] {
+    outline: 3px solid var(--primary);
+    outline-offset: 2px;
+    animation: tile-located 2s ease-out both;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .app-grid-box[data-located] {
+      animation: none;
+    }
   }
   /* SPEC-edit-mode-controls §4.1 — the box menu button: 44×44 (AC-006), pulled
      into the title's line height by negative margins like the grip, so the
      header keeps its height; flush with the box's right padding. */
+  /* SPEC-box-layout-fill §6.1 (#925, #926) — the Tiles across group: the muted
+     line under its label, and items 36px tall (44px on a coarse pointer). */
+  .box-menu-note {
+    margin: 0;
+    padding: 0 8px 4px;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--muted-foreground);
+  }
+  .box-menu-across {
+    min-height: 36px;
+  }
+  @media (pointer: coarse) {
+    .box-menu-across {
+      min-height: 44px;
+    }
+  }
   .app-grid-box-menu {
     flex: none;
     width: 44px;
@@ -1792,11 +1916,25 @@
      columns (Caleb's invariant), and when the box is max-width:100%-clamped below
      its natural width (D-3), the fixed 190px tiles WRAP rather than resize. Never
      1fr (the regression), never repeat(var(--w),…) (wouldn't wrap under clamp). */
+  /* SPEC-box-layout-fill §3.4 — tiles fill their box. Packed, a box of w
+     columns has w equal tracks, edge to edge (AC-014); unpacked (before the
+     first pack) the tracks are at least the density's minimum tile. The
+     measuring pass top-aligns the tiles for one read, so none is stretched
+     to its row (useBoxPack.ts). */
   .app-grid-tools {
+    --min-tile: 176px;
     display: grid;
-    grid-template-columns: repeat(auto-fill, 190px);
+    grid-template-columns: repeat(auto-fill, minmax(var(--min-tile), 1fr));
     gap: 16px;
-    justify-content: start;
+  }
+  .app-grid[data-packed] .app-grid-tools {
+    grid-template-columns: repeat(var(--w), minmax(0, 1fr));
+  }
+  .app-grid.is-measuring .app-grid-tools {
+    align-items: start;
+  }
+  .app-grid.is-measuring > .app-grid-box {
+    min-height: 0;
   }
   /* #240 — the grid cell wraps the tool link + its favorite ★ sibling; the link
      fills the 190px cell, the star is corner-anchored above it. */
@@ -2323,9 +2461,10 @@
 
   /* Tile track per density. */
   .app-grid[data-density='compact'] .app-grid-tools {
-    grid-template-columns: repeat(auto-fill, 236px);
+    --min-tile: 208px;
   }
-  .app-grid[data-density='list'] .app-grid-tools {
+  .app-grid[data-density='list'] .app-grid-tools,
+  .app-grid[data-density='list'][data-packed] .app-grid-tools {
     grid-template-columns: minmax(0, 1fr);
     gap: 6px;
   }
@@ -2832,11 +2971,8 @@
        The Phase-1 grow model sets an explicit flex-basis (--floor), which wins over
        `width`, so the basis itself is reset to 100% here (not just `width`) to force
        the full-width stack; the 2-column tile shrink is untouched. */
-    .app-grid-box {
-      flex: 1 1 100%;
-      max-width: 100%;
-    }
-    .app-grid-tools {
+    .app-grid-tools,
+    .app-grid[data-packed] .app-grid-tools {
       grid-template-columns: repeat(2, minmax(0, 190px));
     }
     /* SPEC-design-system-v2-migration R5b (U-3) — Compact is two per row on a
@@ -2845,7 +2981,8 @@
        over the name, the status line and the strip. A fixed height, as on
        desktop (68px), so a tile never changes size with its contents, and the
        skeleton tile (icon + name only) is the loaded tile's size (#773). */
-    .app-grid[data-density='compact'] .app-grid-tools {
+    .app-grid[data-density='compact'] .app-grid-tools,
+    .app-grid[data-density='compact'][data-packed] .app-grid-tools {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .app-grid[data-density='compact'] .app-grid-tool {

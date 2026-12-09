@@ -227,7 +227,25 @@ import { describe, expect, inject, it } from 'vitest';
 //   entry CSS   21,299 →  21,160 B gzip (−139): the toolbar's rules, paid for
 //              by deleting the width selector's and the "+ Add box" row's.
 // Budgets unchanged: 1,107 B JS and 340 B CSS of headroom remain.
-const ENTRY_JS_GZIP_BUDGET = 152_000;
+// SPEC-box-layout-fill (M15), re-measured 2026-12-08 against gitea/main
+// 0b60e8b (18.17.0 + docs), same method (vite build, node zlib, default level):
+//   entry JS   150,459 → 153,720 B gzip (+3,261): the packer and its layout
+//              hook (useBoxPack: column count, the height model, the skyline,
+//              tops-only settles, the scrollbar flip, the observer, about
+//              1.3 kB), the arrange cues of #924 (the frozen strategy, the
+//              list-order keyboard getter, the per-step announcements, the
+//              dragged box's picture and caption, the ring after a drop), the
+//              two-line header's wrappers and the Tiles across save. It must be
+//              in the entry: a lazy packer would paint unpacked first (§3.12,
+//              D-7). Deleting the span/flex-wrap row code paid back about
+//              700 B. dnd-kit's DragOverlay was measured at +1.5 kB and not
+//              used; the picture is a plain portalled element instead.
+//   entry CSS   21,129 →  21,584 B gzip (+455): the packed-grid placement, the
+//              header's container query (#923), the drag cues and the menu's
+//              item heights, less the flex-row rules they replace.
+// JS budget 152,000 → 156,000 and CSS budget 21,500 → 22,000, keeping about
+// the 2.3 kB and 420 B of headroom earlier raises kept.
+const ENTRY_JS_GZIP_BUDGET = 156_000;
 // SPEC-design-system-v2-migration R1 (Tailwind 4, the @homelab theme), re-measured
 // 2026-12-03 on feat/dsv2-r1-foundation, same method:
 //   entry JS   125,245 → 125,243 B gzip (−2): no runtime code; lib/utils.ts is
@@ -267,7 +285,8 @@ const ENTRY_JS_GZIP_BUDGET = 152_000;
 //              rules (the hand-built menus, the auth spinner) and the alias
 //              layer (hp-aliases.css: every reader names its v2 token).
 // CSS budget 26,000 → 21,500, about the headroom R1 kept.
-const ENTRY_CSS_GZIP_BUDGET = 21_500;
+// SPEC-box-layout-fill: 21,500 → 22,000 (see the JS budget's note above).
+const ENTRY_CSS_GZIP_BUDGET = 22_000;
 
 // Every overlay that must stay OUT of the entry chunk. Same list as
 // code-splitting.test.ts, asserted against the build instead of the source.

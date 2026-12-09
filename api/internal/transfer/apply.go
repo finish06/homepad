@@ -12,8 +12,10 @@ import (
 // (SPEC-household-catalog-owner), so no write names one.
 type Writer interface {
 	DeleteCatalog(ctx context.Context) error
-	CreateSection(ctx context.Context, name string, sortIndex, gridWidth int) (string, error)
-	UpdateSection(ctx context.Context, id string, sortIndex, gridWidth int) error
+	// A section's width is its tiles across (0 = Auto, 1–6); the writer keeps
+	// grid_width in step (SPEC-box-layout-fill §5.4).
+	CreateSection(ctx context.Context, name string, sortIndex, tilesAcross int) (string, error)
+	UpdateSection(ctx context.Context, id string, sortIndex, tilesAcross int) error
 	CreateOffer(ctx context.Context, o storage.TransferOfferRow) (string, error)
 	UpdateOffer(ctx context.Context, id string, o storage.TransferOfferRow) error
 	CreateApp(ctx context.Context, a storage.TransferAppRow) (string, error)
@@ -59,14 +61,14 @@ func Apply(ctx context.Context, w Writer, p *Plan) error {
 	}
 	for _, s := range o.sections {
 		if s.id == "" {
-			id, err := w.CreateSection(ctx, s.name, s.sortIndex, s.gridWidth)
+			id, err := w.CreateSection(ctx, s.name, s.sortIndex, s.tilesAcross)
 			if err != nil {
 				return err
 			}
 			secID[s.name] = id
 			continue
 		}
-		if err := w.UpdateSection(ctx, s.id, s.sortIndex, s.gridWidth); err != nil {
+		if err := w.UpdateSection(ctx, s.id, s.sortIndex, s.tilesAcross); err != nil {
 			return err
 		}
 	}
