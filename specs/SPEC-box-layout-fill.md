@@ -4,7 +4,7 @@
 **Version:** 1.0.0
 **Created:** 2026-12-08
 **Author:** Claude (spec agent for M15).
-**Status:** APPROVED (Caleb, 2026-12-08: Q1–Q6 as recommended, with Kare's amendments #921–#928). Design co-sign: waiting on Kare's re-check of 1.0.0 (§14).
+**Status:** APPROVED (Caleb, 2026-12-08: Q1–Q6 as recommended, with Kare's amendments #921–#928). Design co-sign: Kare, 2026-12-09 (§14).
 **UX:** [`ux/box-layout-fill-ux.md`](ux/box-layout-fill-ux.md) (APPROVED). **Plan:** [`docs/plans/box-layout-fill-plan.md`](../docs/plans/box-layout-fill-plan.md).
 **PRD reference:** `docs/prd.md`
 **Issue:** none. Caleb's request, 2026-12-08 ("100%. This is important"). Design review: Kare on #920, issues #921–#928.
@@ -983,4 +983,4 @@ Unit and source tests that change: `src/grid/appGridLayout.test.ts`, `src/grid/A
 | Role | Who | Status |
 |---|---|---|
 | Product (owner) | Caleb | Approved 2026-12-08 (Q1–Q6 = A, with Kare's amendments) |
-| Design | Kare | Asked to re-check 1.0.0 and co-sign (#921–#928 folded in). Changes from her renders to check: the numerals count categories only, so they start at 1 on the first category (her render numbered Favorites 1); "Only you see this" moves into the Favorites header row in place of the status chip. |
+| Design | Kare | **Design GO, 2026-12-09.** Re-checked 1.0.0: #921–#928 are folded in correctly (D-3/D-4/D-15–D-18, §3.2, §3.3, §3.9, §3.14, §6.1–§6.2, AC-009/030/031/032/040/060/062–065). Both changes from my renders are accepted: numerals count categories only, so they match the announcements, and "Only you see this" sits in the Favorites header row. One amendment comes from the built UI (PR #930 re-check, #935): §3.14's single-row layout can't meet AC-030's 96px at the narrowest box (208px; measured 80px coarse, 88px fine). The "109–120px" was my measurement at 1440/768 only. The fix in #935 (numeral to row 2 under the grip, chips row running under `⋯`) keeps AC-030 as written. |
