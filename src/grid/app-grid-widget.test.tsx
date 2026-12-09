@@ -16,7 +16,7 @@ import { ShowWidgetsContext } from '../widgets/context';
 vi.mock('../api', () => ({
   categories: vi.fn(),
   services: vi.fn(),
-  saveCategoryWidth: vi.fn(),
+  saveTilesAcross: vi.fn(),
   setCategoryOrder: vi.fn(),
   createCategory: vi.fn(),
   setFavorite: vi.fn(),
@@ -59,7 +59,7 @@ const svc = (over: Partial<Service>): Service =>
 
 beforeEach(() => {
   window.innerWidth = 1920;
-  vi.mocked(api.saveCategoryWidth).mockResolvedValue(true);
+  vi.mocked(api.saveTilesAcross).mockResolvedValue(true);
   vi.mocked(api.setFavorite).mockResolvedValue(true);
   vi.mocked(api.categories).mockResolvedValue([cat]);
 });

@@ -81,7 +81,7 @@ func TestImport_WidgetKeyNeverReachesPlanOrWrites(t *testing.T) {
 func TestImport_MergesWithoutTouchingWhatExists(t *testing.T) {
 	st := freshState()
 	media := "sec-media"
-	st.Sections = []storage.TransferSection{{ID: "sec-z", Name: "Zeta", SortIndex: 0, GridWidth: 12}, {ID: media, Name: "Media", SortIndex: 1, GridWidth: 3}}
+	st.Sections = []storage.TransferSection{{ID: "sec-z", Name: "Zeta", SortIndex: 0, GridWidth: 12, TilesAcross: 0}, {ID: media, Name: "Media", SortIndex: 1, GridWidth: 3, TilesAcross: 2}}
 	st.Apps = []storage.TransferApp{
 		{ID: "app-s", Slug: "my-sonarr", Name: "My Sonarr", Description: "mine", URL: "HTTP://Sonarr.Home.Arpa", Icon: "https://i.example.com/s.png", ClickAction: "iframe", SectionID: &media},
 		{ID: "app-k", Slug: "keep", Name: "Keep", URL: "https://keep.example.com", ClickAction: "new_tab"},

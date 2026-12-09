@@ -3,12 +3,11 @@
 // `⋯` button's look, so the placeholder drawn while the chunk loads is the
 // same box as the button that replaces it (AC-040: nothing moves).
 
-import type { Span } from './appGridLayout';
-
-// SPEC-app-grid §10.4 — the four legal spans, as the menu and the live region
-// say them (AC-003, AC-005). Keyed by Span, so a span added to or dropped from
-// SPANS fails the type check here until it has its word.
-export const SPAN_WORD: Record<Span, string> = { 3: 'Quarter', 4: 'Third', 6: 'Half', 12: 'Full' };
+// SPEC-box-layout-fill §6.1, §6.2 — a Tiles across value as the menu and the
+// live region say it: "Auto", "1 tile", "2 tiles" … "6 tiles".
+export function acrossPhrase(n: number): string {
+  return n === 0 ? 'Auto' : n === 1 ? '1 tile' : `${n} tiles`;
+}
 
 // A 44×44 ghost icon button (AC-006), recoloured as a whole while its menu is
 // open (AC-039), with no press nudge (AC-040). .app-grid-box-menu (index.css)

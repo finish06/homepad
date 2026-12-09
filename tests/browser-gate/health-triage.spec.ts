@@ -311,10 +311,13 @@ test.describe('tile status line contrast, pixel-sampled (#817)', () => {
             return {
               status: (e as HTMLElement).dataset.status!,
               color: [m[0], m[1], m[2]] as [number, number, number],
-              // The tile just past the line's end, and just above its start.
+              // The tile just above the line's start and just above its end.
+              // (SPEC-box-layout-fill: List rows are a box column wide now,
+              // so in a narrow row the check strip can start right after
+              // the line; a sample past the line's end could land on it.)
               samples: [
-                [r.right + 3, r.top + r.height / 2],
                 [r.left + 2, r.top - 2],
+                [r.right - 2, r.top - 2],
               ],
             };
           }),

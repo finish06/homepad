@@ -16,7 +16,7 @@ import * as api from '../api';
 vi.mock('../api', () => ({
   categories: vi.fn(),
   services: vi.fn(),
-  saveCategoryWidth: vi.fn(),
+  saveTilesAcross: vi.fn(),
   setCategoryOrder: vi.fn(),
   createCategory: vi.fn(),
   setFavorite: vi.fn(),
@@ -40,7 +40,7 @@ beforeEach(() => {
     svc('s3', 'Hass', 'c3'),
     svc('s4', 'Loose', null),
   ]);
-  vi.mocked(api.saveCategoryWidth).mockResolvedValue(true);
+  vi.mocked(api.saveTilesAcross).mockResolvedValue(true);
   vi.mocked(api.renameCategory).mockImplementation(async (id, name) => ({ ok: true, status: 200, category: cat(id, name, 0, 4) }));
   vi.mocked(api.deleteCategory).mockResolvedValue(true);
 });
@@ -151,7 +151,9 @@ describe('the box menu button (AC-001, AC-002, AC-008)', () => {
 });
 
 describe('the menu (AC-003, AC-004, AC-005, AC-009)', () => {
-  it('AC-003 — Rename…, a Width group with four radios (current checked), a separator, Delete box…', async () => {
+  // SPEC-box-layout-fill §6.1 (#926) — the Width group became Tiles across:
+  // seven radio items in one vertical list, the visible label the name.
+  it('AC-003 — Rename…, a Tiles across group of seven radios (current checked), a separator, Delete box…', async () => {
     const user = userEvent.setup();
     await renderGrid();
     const menu = await openMenu(user, 'Media');
@@ -161,23 +163,58 @@ describe('the menu (AC-003, AC-004, AC-005, AC-009)', () => {
     expect(items).toEqual([
       'menuitem:Rename…',
       'separator:',
-      'label:Width',
-      'menuitemradio:Quarter',
-      'menuitemradio:Third',
-      'menuitemradio:Half',
-      'menuitemradio:Full',
+      'label:Tiles across',
+      'menuitemradio:Auto',
+      'menuitemradio:1 tile',
+      'menuitemradio:2 tiles',
+      'menuitemradio:3 tiles',
+      'menuitemradio:4 tiles',
+      'menuitemradio:5 tiles',
+      'menuitemradio:6 tiles',
       'separator:',
       'menuitem:Delete box…',
     ]);
-    // Media is a Third (span 4).
-    expect(within(menu).getByRole('menuitemradio', { name: 'Third' })).toHaveAttribute('aria-checked', 'true');
-    for (const w of ['Quarter', 'Half', 'Full']) {
+    // Media's span 4 (a third) maps to 3 tiles across.
+    expect(within(menu).getByRole('menuitemradio', { name: '3 tiles' })).toHaveAttribute('aria-checked', 'true');
+    for (const w of ['Auto', '1 tile', '2 tiles', '4 tiles', '5 tiles', '6 tiles']) {
       expect(within(menu).getByRole('menuitemradio', { name: w })).toHaveAttribute('aria-checked', 'false');
     }
     expect(within(menu).getByTestId('box-delete')).toHaveAttribute('data-variant', 'destructive');
-    // The test ids the existing flows used stay on the items.
     expect(within(menu).getByTestId('box-rename')).toHaveTextContent('Rename…');
-    for (const n of [3, 4, 6, 12]) expect(within(menu).getByTestId(`width-btn-${n}`)).toBeInTheDocument();
+    for (let n = 0; n <= 6; n++) expect(within(menu).getByTestId(`across-btn-${n}`)).toBeInTheDocument();
+    // jsdom has no layout, so the grid isn't packed: no "Showing N" line.
+    expect(within(menu).queryByTestId('box-menu-note')).toBeNull();
+  });
+
+  it('AC-065 — "Showing N here to fit the space." when the box shows fewer than its setting allows', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.services).mockResolvedValue([1, 2, 3, 4, 5].map((i) => svc(`m${i}`, `M${i}`, 'c1')));
+    await renderGrid();
+    // As if the packer narrowed Media (setting 3, 5 apps) to 2 across.
+    screen.getByTestId('app-grid').setAttribute('data-packed', '');
+    boxNamed('Media').style.setProperty('--w', '2');
+    const menu = await openMenu(user, 'Media');
+    const note = within(menu).getByTestId('box-menu-note');
+    expect(note).toHaveTextContent('Showing 2 here to fit the space.');
+    expect(note.closest('[data-slot="dropdown-menu-group"]')).toHaveAttribute('aria-describedby', note.id);
+  });
+
+  it('AC-065 — and when it shows more (at 3 columns or fewer every box is Auto, #921)', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.services).mockResolvedValue([1, 2, 3, 4, 5].map((i) => svc(`m${i}`, `M${i}`, 'c1')));
+    await renderGrid();
+    screen.getByTestId('app-grid').setAttribute('data-packed', '');
+    boxNamed('Media').style.setProperty('--w', '5');
+    const menu = await openMenu(user, 'Media');
+    expect(within(menu).getByTestId('box-menu-note')).toHaveTextContent('Showing 5 here to fit the space.');
+  });
+
+  it('AC-045 — in List, the line says List shows one column', async () => {
+    const user = userEvent.setup();
+    render(<AppGrid isAdmin editMode density="list" />);
+    await screen.findByTestId('app-grid');
+    const menu = await openMenu(user, 'Media');
+    expect(within(menu).getByTestId('box-menu-note')).toHaveTextContent('List view shows one column.');
   });
 
   it('AC-039 — every radio item reserves the check slot, checked or not', async () => {
@@ -204,30 +241,29 @@ describe('the menu (AC-003, AC-004, AC-005, AC-009)', () => {
     await waitFor(() => expect(btn).toHaveFocus());
   });
 
-  it('AC-005 — picking a width closes the menu, saves it, announces it and returns focus to Manage', async () => {
+  it('AC-041 — picking a setting closes the menu, saves it, announces it and returns focus to Manage', async () => {
     const user = userEvent.setup();
     await renderGrid();
     const menu = await openMenu(user, 'Media');
-    await user.click(within(menu).getByRole('menuitemradio', { name: 'Half' }));
+    await user.click(within(menu).getByRole('menuitemradio', { name: '4 tiles' }));
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
-    expect(api.saveCategoryWidth).toHaveBeenCalledWith('c1', 6);
-    expect(boxNamed('Media').style.getPropertyValue('--w')).toBe('6');
-    expect(screen.getByTestId('app-grid-announce')).toHaveTextContent('Media is now half width.');
+    expect(api.saveTilesAcross).toHaveBeenCalledWith('c1', 4);
+    expect(screen.getByTestId('app-grid-announce')).toHaveTextContent('Media now shows up to 4 tiles across.');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Manage Media' })).toHaveFocus());
-    // Reopened, Half is the checked one.
+    // Reopened, 4 tiles is the checked one.
     const again = await openMenu(user, 'Media');
-    expect(within(again).getByRole('menuitemradio', { name: 'Half' })).toHaveAttribute('aria-checked', 'true');
+    expect(within(again).getByRole('menuitemradio', { name: '4 tiles' })).toHaveAttribute('aria-checked', 'true');
   });
 
-  it('AC-005 — a failed width save puts the old width back', async () => {
-    vi.mocked(api.saveCategoryWidth).mockResolvedValue(false);
+  it('AC-041 — a failed save puts the old setting back and says so', async () => {
+    vi.mocked(api.saveTilesAcross).mockResolvedValue(false);
     const user = userEvent.setup();
     await renderGrid();
     const menu = await openMenu(user, 'Media');
-    await user.click(within(menu).getByRole('menuitemradio', { name: 'Full' }));
-    await waitFor(() => expect(boxNamed('Media').style.getPropertyValue('--w')).toBe('4'));
-    // The live region said "full"; it is corrected (review of #915).
-    await waitFor(() => expect(screen.getByTestId('app-grid-announce')).toHaveTextContent("Couldn't save. Media is back to third width."));
+    await user.click(within(menu).getByRole('menuitemradio', { name: 'Auto' }));
+    await waitFor(() => expect(screen.getByTestId('app-grid-announce')).toHaveTextContent("Couldn't save. Media is back to 3 tiles across."));
+    const again = await openMenu(user, 'Media');
+    expect(within(again).getByRole('menuitemradio', { name: '3 tiles' })).toHaveAttribute('aria-checked', 'true');
   });
 
   it('AC-009 — the menu code is a lazy chunk; AppGrid never imports the menu statically', () => {

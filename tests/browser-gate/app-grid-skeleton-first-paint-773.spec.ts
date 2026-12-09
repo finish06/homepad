@@ -103,9 +103,10 @@ for (const width of [768, 1100, 1440]) {
     const real: Rect[] = await boxRects(page, '[data-testid="app-grid"] > .app-grid-box');
     // The case only means something when the scrollbar really takes width.
     expect(await page.evaluate(() => window.innerWidth - document.documentElement.clientWidth)).toBeGreaterThan(0);
-    // Two half boxes, side by side.
+    // Two boxes. (Before SPEC-box-layout-fill they were two half boxes side
+    // by side; packed, they sit where §3.3 puts them, which is what the
+    // first-frame comparison below checks.)
     expect(real).toHaveLength(2);
-    expect(real[1].y).toBe(real[0].y);
 
     api.hold();
     await page.reload();
@@ -155,7 +156,6 @@ for (const width of [768, 1100, 1440]) {
     const real: Rect[] = await boxRects(page, '[data-testid="app-grid"] > .app-grid-box');
     expect(await page.evaluate(() => window.innerWidth - document.documentElement.clientWidth)).toBeGreaterThan(0);
     expect(real).toHaveLength(2);
-    expect(real[1].y).toBe(real[0].y);
 
     // No saved shape, and a ResizeObserver that reports late, as on a busy page.
     await page.evaluate((k) => localStorage.removeItem(k), SHAPE_KEY);

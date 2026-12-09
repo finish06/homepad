@@ -136,23 +136,24 @@ test.describe('"Only you see this" (Kare 2.1-2.4, AC-016, AC-017)', () => {
       test.use({ hasTouch: touch });
       for (const width of [390, 1440]) {
         for (const dark of [false, true]) {
-          test(`${width}px, ${dark ? 'dark' : 'light'}: starts at the title's x, 4px under the title row`, async ({ page }) => {
+          // SPEC-box-layout-fill §3.14 (#922) — the line moved into the header
+          // row, in place of the status chip, so arranging doesn't make the box
+          // taller: after the count, centred on the title's line.
+          test(`${width}px, ${dark ? 'dark' : 'light'}: in the header row after the count, the box no taller`, async ({ page }) => {
             await setup(page, { width, role: 'admin', dark });
+            const heightBefore = (await page.getByTestId('favorites-box').boundingBox())!.height;
             await enterArrange(page);
             const line = page.getByTestId('favorites-only-you');
             await expect(line).toHaveText('Only you see this');
-            const textX = await line.evaluate((el) => {
-              const r = document.createRange();
-              r.selectNodeContents(el);
-              return r.getClientRects()[0].left;
-            });
-            expect(Math.abs(textX - (await titleX(page, FAV_TITLE)))).toBeLessThanOrEqual(0.5);
-            const gap = await page.getByTestId('favorites-box').evaluate((box) => {
+            const place = await page.getByTestId('favorites-box').evaluate((box) => {
               const header = box.querySelector('.app-grid-box-header')!.getBoundingClientRect();
+              const count = box.querySelector('[data-testid="box-count"]')!.getBoundingClientRect();
               const p = box.querySelector('[data-testid="favorites-only-you"]')!.getBoundingClientRect();
-              return p.top - header.bottom;
+              return { inHeader: p.top >= header.top - 0.5 && p.bottom <= header.bottom + 0.5, afterCount: p.left >= count.right };
             });
-            expect(Math.abs(gap - 4)).toBeLessThanOrEqual(0.5);
+            expect(place).toEqual({ inHeader: true, afterCount: true });
+            await expect(page.getByTestId('favorites-box').getByTestId('box-status-badge')).toHaveCount(0);
+            expect(Math.abs((await page.getByTestId('favorites-box').boundingBox())!.height - heightBefore)).toBeLessThanOrEqual(0.5);
             const type = await line.evaluate((el) => {
               const c = getComputedStyle(el);
               return { size: c.fontSize, lh: c.lineHeight, weight: c.fontWeight, color: c.color };
@@ -177,15 +178,20 @@ test.describe('"Only you see this" (Kare 2.1-2.4, AC-016, AC-017)', () => {
 });
 
 test.describe('layout (AC-004, AC-023)', () => {
-  test('first box; half the row as its floor at 1440; full width at 390', async ({ page }) => {
+  // SPEC-box-layout-fill §3.8, AC-026 — first in the DOM, packed top left,
+  // Auto (was "half the row as its floor", OQ-4).
+  test('first box, top left; Auto (one favorite, one column) at 1440; full width at 390', async ({ page }) => {
     await setup(page, { width: 1440, favorites: 1 });
     const first = await page.locator('[data-testid="app-grid"] > *').first().getAttribute('data-testid');
     expect(first).toBe('favorites-box');
     const grid = (await page.getByTestId('app-grid').boundingBox())!;
     const fav = (await page.getByTestId('favorites-box').boundingBox())!;
-    // One favorite: it stays at its half-row floor and shares the row.
-    expect(fav.width).toBeGreaterThan(grid.width * 0.45);
-    expect(fav.width).toBeLessThan(grid.width * 0.55);
+    expect(Math.abs(fav.x - grid.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(fav.y - grid.y)).toBeLessThanOrEqual(1);
+    // One favorite: Auto is one column wide, and the next box sits beside it.
+    const cols = Number(await page.getByTestId('app-grid').getAttribute('data-columns'));
+    const cw = (grid.width + 16) / cols - 16;
+    expect(Math.abs(fav.width - cw)).toBeLessThanOrEqual(1);
     const next = (await page.locator('[data-box-id="cat-1"]').boundingBox())!;
     expect(Math.abs(next.y - fav.y)).toBeLessThanOrEqual(1);
 

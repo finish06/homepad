@@ -12,7 +12,7 @@ import (
 // Every user reads the same set (SPEC-household-catalog-owner).
 func (s *Store) ListCategories(ctx context.Context) ([]Category, error) {
 	rows, err := s.pool.Query(ctx,
-		`SELECT id, name, sort_index, grid_width FROM categories ORDER BY sort_index, name`)
+		`SELECT `+categoryCols+` FROM categories ORDER BY sort_index, name`)
 	if err != nil {
 		return nil, err
 	}
@@ -20,8 +20,8 @@ func (s *Store) ListCategories(ctx context.Context) ([]Category, error) {
 
 	out := make([]Category, 0)
 	for rows.Next() {
-		var c Category
-		if err := rows.Scan(&c.ID, &c.Name, &c.SortIndex, &c.GridWidth); err != nil {
+		c, err := scanCategory(rows)
+		if err != nil {
 			return nil, err
 		}
 		out = append(out, c)
@@ -29,17 +29,31 @@ func (s *Store) ListCategories(ctx context.Context) ([]Category, error) {
 	return out, rows.Err()
 }
 
+// categoryCols and scanCategory read a section with its width in both
+// columns, and resolve the box's tiles across by the in-step rule (§5.4).
+const categoryCols = `id, name, sort_index, grid_width, tiles_across`
+
+func scanCategory(row pgx.Row) (Category, error) {
+	var c Category
+	var raw int
+	if err := row.Scan(&c.ID, &c.Name, &c.SortIndex, &c.GridWidth, &raw); err != nil {
+		return Category{}, err
+	}
+	c.TilesAcross = EffectiveAcross(raw, c.GridWidth)
+	return c, nil
+}
+
 // CreateCategory appends a new section at the end (sort_index = max+1, or 0
-// when first). Returns ErrNameTaken when a section already has that name
+// when first). It is Auto: tiles_across 0 and its span, 12 (SPEC-box-layout-fill
+// AC-049); it names both columns, never the defaults (AC-066). Returns ErrNameTaken when a section already has that name
 // (names are unique across the catalog).
 func (s *Store) CreateCategory(ctx context.Context, name string) (Category, error) {
-	var c Category
-	err := s.pool.QueryRow(ctx,
-		`INSERT INTO categories (name, sort_index)
-		 VALUES ($1, COALESCE((SELECT max(sort_index) + 1 FROM categories), 0))
-		 RETURNING id, name, sort_index, grid_width`,
+	c, err := scanCategory(s.pool.QueryRow(ctx,
+		`INSERT INTO categories (name, sort_index, tiles_across, grid_width)
+		 VALUES ($1, COALESCE((SELECT max(sort_index) + 1 FROM categories), 0), 0, 12)
+		 RETURNING `+categoryCols,
 		name,
-	).Scan(&c.ID, &c.Name, &c.SortIndex, &c.GridWidth)
+	))
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
 		return Category{}, ErrNameTaken
@@ -54,12 +68,11 @@ func (s *Store) CreateCategory(ctx context.Context, name string) (Category, erro
 // section (malformed UUID or nonexistent → 404) and ErrNameTaken on a name
 // collision.
 func (s *Store) RenameCategory(ctx context.Context, id, name string) (Category, error) {
-	var c Category
-	err := s.pool.QueryRow(ctx,
+	c, err := scanCategory(s.pool.QueryRow(ctx,
 		`UPDATE categories SET name = $2 WHERE id = $1
-		 RETURNING id, name, sort_index, grid_width`,
+		 RETURNING `+categoryCols,
 		id, name,
-	).Scan(&c.ID, &c.Name, &c.SortIndex, &c.GridWidth)
+	))
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) {
 		if pgErr.Code == "23505" {
@@ -116,17 +129,28 @@ func (s *Store) DeleteCategory(ctx context.Context, id string) error {
 	return err
 }
 
-// SetCategoryWidth sets the App Grid box width (grid_width) of a section
-// (SPEC-app-grid §3B). The caller validates the span; the DB CHECK is the
-// floor. Returns ErrNotFound when id names no section (malformed UUID or
-// nonexistent → 404).
+// SetCategoryWidth sets a section's width from a span (an 18.17.0 client's
+// PATCH {gridWidth}). It writes the span and the tiles across it maps to, so
+// the two stay in step (SPEC-box-layout-fill §5.4). The caller validates the
+// span; the DB CHECK is the floor. Returns ErrNotFound when id names no
+// section (malformed UUID or nonexistent → 404).
 func (s *Store) SetCategoryWidth(ctx context.Context, id string, width int) (Category, error) {
-	var c Category
-	err := s.pool.QueryRow(ctx,
-		`UPDATE categories SET grid_width = $2 WHERE id = $1
-		 RETURNING id, name, sort_index, grid_width`,
-		id, width,
-	).Scan(&c.ID, &c.Name, &c.SortIndex, &c.GridWidth)
+	return s.setWidth(ctx, id, AcrossOfSpan(width), width)
+}
+
+// SetCategoryTilesAcross sets a section's tiles across (0 = Auto, 1–6) and
+// the span it maps to (§5.4). The caller validates the value; the DB CHECK
+// is the floor.
+func (s *Store) SetCategoryTilesAcross(ctx context.Context, id string, across int) (Category, error) {
+	return s.setWidth(ctx, id, across, SpanOf(across))
+}
+
+func (s *Store) setWidth(ctx context.Context, id string, across, span int) (Category, error) {
+	c, err := scanCategory(s.pool.QueryRow(ctx,
+		`UPDATE categories SET tiles_across = $2, grid_width = $3 WHERE id = $1
+		 RETURNING `+categoryCols,
+		id, across, span,
+	))
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "22P02" { // malformed UUID: no such category
 		return Category{}, ErrNotFound

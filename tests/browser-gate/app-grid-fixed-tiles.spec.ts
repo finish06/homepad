@@ -11,17 +11,23 @@ import { mockApi, makeBoxes } from './mockApi';
 //
 // The four checks below ARE the A1 acceptance gate (dispatch PROCESS §browser-gate).
 // Tests are named for the observed symptom, not a theorized cause (retro lesson).
+//
+// SPEC-box-layout-fill (M15) supersedes A1's fixed 190px track: tiles fill
+// their box, at least the density's minimum (Large 176px), and boxes pack as
+// whole columns of a tile-wide grid. The gates below are rewritten for that;
+// the fixed-height module (Gate 4) is unchanged. The packing itself is
+// box-layout-fill.spec.ts's.
 
 test.describe('A1 fixed-tile layout', () => {
-  // Gate 1 — the invariant Caleb requires: a tile in a width-1 box and a tile in a
-  // width-4 box render at IDENTICAL pixel width (AC-001-A1). Under the old 1fr
-  // model they differed (box_width ÷ --w); under fixed 190px tiles they must match.
-  test('a tile in a width-1 box and a tile in a width-4 box are the same pixel width', async ({
+  // Gate 1 — two boxes the same number of columns wide have tiles of the same
+  // width, never under the Large minimum (SPEC-box-layout-fill AC-014, AC-015).
+  // (A1's "the same width in every box" is superseded: D-18.)
+  test('tiles in two one-column boxes are the same pixel width, at least 176px', async ({
     page,
   }) => {
     const { services, categories } = makeBoxes([
-      { width: 1, tools: ['Plex'] },
-      { width: 4, tools: ['Grafana'] },
+      { width: 3, tools: ['Plex'] },
+      { width: 6, tools: ['Grafana'] },
     ]);
     await page.setViewportSize({ width: 1440, height: 900 });
     await mockApi(page, services, categories, 'member');
@@ -33,10 +39,9 @@ test.describe('A1 fixed-tile layout', () => {
     const w4 = await boxes.nth(1).getByTestId('tool-link').first().boundingBox();
     expect(w1).not.toBeNull();
     expect(w4).not.toBeNull();
-    // Same fixed width (allow sub-pixel rounding). This is the whole point of A1.
+    // One app each: one column each, so the same tile width (sub-pixel slack).
     expect(Math.abs(w1!.width - w4!.width)).toBeLessThanOrEqual(1);
-    // …and it is the fixed 190px slot, not a fluid fraction of the box.
-    expect(Math.round(w1!.width)).toBe(190);
+    expect(w1!.width).toBeGreaterThanOrEqual(176);
   });
 
   // Gate 2 — two consecutive width-3 boxes sit two-up at 1440px (AC-003-A2). Each
@@ -61,12 +66,11 @@ test.describe('A1 fixed-tile layout', () => {
     expect(b!.x).toBeGreaterThan(a!.x + a!.width - 1);
   });
 
-  // Gate 3 — a box that does not fit the remaining row wraps WHOLE to the next
-  // row (graceful wrap, AC-003-A2) with NO horizontal page scroll (D-3: (b) is
-  // rejected outright). SPEC-app-grid §10.4: widths are 12-column spans, so a
-  // half (6) followed by a full-width (12) box is the wrap case at any viewport —
-  // 6 + 12 > 12. The box drops down; the document never scrolls sideways.
-  test('at 1280px the second box wraps to the next row with no horizontal page scroll', async ({
+  // Gate 3 — at 1280 (5 columns in Large) two 3-across boxes don't fit side by
+  // side: the second narrows to the 2 columns left, since that puts it higher
+  // and keeps it within 4 rows (SPEC-box-layout-fill §3.2). Never a horizontal
+  // page scroll (D-3).
+  test('at 1280px the second box narrows into the space beside the first, with no horizontal page scroll', async ({
     page,
   }) => {
     const { services, categories } = makeBoxes([
@@ -81,8 +85,10 @@ test.describe('A1 fixed-tile layout', () => {
     await expect(boxes).toHaveCount(2);
     const a = await boxes.nth(0).boundingBox();
     const b = await boxes.nth(1).boundingBox();
-    // Second box wrapped to a new row (its top is below the first box).
-    expect(b!.y).toBeGreaterThan(a!.y + 1);
+    // Beside the first, at the same top, and narrower than the first.
+    expect(Math.abs(b!.y - a!.y)).toBeLessThanOrEqual(1);
+    expect(b!.x).toBeGreaterThan(a!.x + a!.width);
+    expect(b!.width).toBeLessThan(a!.width);
     // No horizontal page scroll — the killer UX D-3 forbids.
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -90,16 +96,12 @@ test.describe('A1 fixed-tile layout', () => {
     expect(overflow).toBeLessThanOrEqual(1);
   });
 
-  // Gate 5 — a width-N box's FLOOR actually packs at least N tiles across its top
-  // row (AC-004–008). Regression guard: a 1px box border shrank the content to 806px
-  // so auto-fill dropped a width-4 box to 3 columns (the 4th tile fell to row 2). The
-  // top row of a width-4 box with ≥4 tools must hold ≥4 tiles.
-  // SPEC-pane-fill-reflow (Phase 1): this box is alone in its row, so R4 grows it to
-  // 100% and it may reveal MORE than 4 columns (tiles stay 190px — R2). The guard is
-  // therefore ≥4 (floor honoured), not ==4 (the pre-Phase-1 fixed-width invariant).
-  test('a width-4 box packs at least 4 tiles across its top row (not 3)', async ({ page }) => {
+  // Gate 5 — a box set to 4 tiles across shows exactly 4 in its top row
+  // (SPEC-box-layout-fill AC-010, AC-016). Regression guard from A1: a 1px box
+  // border once dropped the 4th tile to row 2. A Half span (6) maps to 4.
+  test('a box set to 4 tiles across packs exactly 4 tiles across its top row', async ({ page }) => {
     const { services, categories } = makeBoxes([
-      { width: 4, tools: ['Plex', 'Jellyfin', 'Sonarr', 'Radarr', 'Tautulli'] },
+      { width: 6, tools: ['Plex', 'Jellyfin', 'Sonarr', 'Radarr', 'Tautulli'] },
     ]);
     await page.setViewportSize({ width: 1440, height: 900 });
     await mockApi(page, services, categories, 'member');
@@ -112,7 +114,7 @@ test.describe('A1 fixed-tile layout', () => {
     );
     const topRow = Math.min(...tops);
     const inTopRow = tops.filter((t) => Math.abs(t - topRow) <= 2).length;
-    expect(inTopRow).toBeGreaterThanOrEqual(4);
+    expect(inTopRow).toBe(4);
   });
 
   // Gate 4 — a 1-line-name tile and a 2-line-name tile are the SAME height (D-2:

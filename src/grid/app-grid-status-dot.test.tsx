@@ -14,7 +14,7 @@ import * as api from '../api';
 vi.mock('../api', () => ({
   categories: vi.fn(),
   services: vi.fn(),
-  saveCategoryWidth: vi.fn(),
+  saveTilesAcross: vi.fn(),
   setCategoryOrder: vi.fn(),
   createCategory: vi.fn(),
   setFavorite: vi.fn(),
@@ -51,7 +51,7 @@ beforeEach(() => {
   vi.mocked(api.services).mockResolvedValue(
     ALL_STATES.map((s, i) => svc(`s${i}`, `App ${s}`, s)),
   );
-  vi.mocked(api.saveCategoryWidth).mockResolvedValue(true);
+  vi.mocked(api.saveTilesAcross).mockResolvedValue(true);
   vi.mocked(api.setFavorite).mockResolvedValue(true);
 });
 

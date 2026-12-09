@@ -17,16 +17,17 @@ import { expect } from './fixtures';
 // landed on the box's own place, and nothing moved (#747).
 //
 // So this waits on dnd-kit's own live region instead of the clock. After each
-// arrow it waits for "Draggable item <id> was moved over droppable area <other>"
-// and presses the arrow again only if that has not come. The drop then reads
-// the target dnd-kit has already announced.
+// arrow it waits for the grid's step announcement, "Move to position N of M."
+// (SPEC-box-layout-fill §3.9: a step onto another box; over its own place it
+// says "Position N of M.") and presses the arrow again only if that has not
+// come. The drop then reads the target dnd-kit has already announced.
+// `id` is kept for the callers; the announcement names positions, not ids.
 export async function keyboardMoveBox(page: Page, grip: Locator, id: string, key: 'ArrowRight' | 'ArrowLeft' | 'ArrowDown' | 'ArrowUp' = 'ArrowRight') {
   await grip.focus();
   await page.keyboard.press('Space');
   await expect(grip).toHaveAttribute('aria-pressed', 'true');
-  const overAnother = page
-    .getByRole('status')
-    .filter({ hasText: new RegExp(`^Draggable item ${id} was moved over droppable area (?!${id}\\.)`) });
+  void id;
+  const overAnother = page.getByRole('status').filter({ hasText: /^Move to position \d+ of \d+\.$/ });
   await expect(async () => {
     await page.keyboard.press(key);
     await expect(overAnother).toHaveCount(1, { timeout: 1_000 });

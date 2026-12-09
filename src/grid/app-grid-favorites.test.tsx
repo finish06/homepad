@@ -16,7 +16,7 @@ expect.extend(toHaveNoViolations);
 vi.mock('../api', () => ({
   categories: vi.fn(),
   services: vi.fn(),
-  saveCategoryWidth: vi.fn(),
+  saveTilesAcross: vi.fn(),
   setCategoryOrder: vi.fn(),
   createCategory: vi.fn(),
   renameCategory: vi.fn(),
@@ -62,7 +62,7 @@ function fixture() {
 
 const CATALOG_WRITES = [
   api.setCategoryOrder,
-  api.saveCategoryWidth,
+  api.saveTilesAcross,
   api.renameCategory,
   api.deleteCategory,
   api.createCategory,
@@ -141,11 +141,12 @@ describe('the box (AC-001, AC-002, AC-003, TC-001)', () => {
     expect(favBox()).toBeNull();
   });
 
-  it('half the row as its floor, growing with its apps (AC-004)', async () => {
+  // SPEC-box-layout-fill §3.8 — Auto (OQ-4's "half the row" is superseded),
+  // and first in list order, so it packs first, top left (AC-026).
+  it('is Auto and first in the DOM (SPEC-box-layout-fill AC-026)', async () => {
     await renderGrid();
-    const style = favBox()!.style;
-    expect(style.getPropertyValue('--w')).toBe('6');
-    expect(style.getPropertyValue('--grow')).toBe('4');
+    const sections = Array.from(document.querySelectorAll('.app-grid > .app-grid-box'));
+    expect(sections[0]).toBe(favBox());
   });
 
   it('the box is named by its heading; the title ★ is hidden and not a control', async () => {
@@ -156,8 +157,9 @@ describe('the box (AC-001, AC-002, AC-003, TC-001)', () => {
     expect(star.closest('button, a, [tabindex]')).toBeNull();
     expect(star.querySelector('svg')).toHaveAttribute('width', '18');
     expect(star.querySelector('svg')).toHaveAttribute('height', '18');
-    // The ★ sits before the title, where a chevron would.
-    expect(star.nextElementSibling).toBe(within(favBox()!).getByTestId('favorites-box-title'));
+    // The ★ sits before the title, where a chevron would (in the header's
+    // lead group, SPEC-box-layout-fill §3.14).
+    expect(star.parentElement?.nextElementSibling).toBe(within(favBox()!).getByTestId('favorites-box-title'));
   });
 
   it('after a remount on new data (a restore), the box matches the new favorites (AC-025, TC-014)', async () => {
@@ -178,8 +180,8 @@ describe('no catalog controls, in any mode (AC-005, TC-002)', () => {
     for (const id of [
       'box-chevron',
       'box-drag-handle',
-      'width-btn-3',
-      'width-btn-12',
+      'across-btn-0',
+      'across-btn-3',
       'box-rename',
       'box-delete',
       'box-add-from-library',
@@ -448,14 +450,16 @@ describe('"Only you see this" (Kare 2.1-2.5, AC-016, TC-009)', () => {
   it('while an admin arranges: the line, and the box is described by it', async () => {
     await renderGrid({ isAdmin: true, editMode: true });
     const line = within(favBox()!).getByTestId('favorites-only-you');
-    expect(line.tagName).toBe('P');
+    expect(line.tagName).toBe('SPAN');
     expect(line.id).toBe('favorites-only-you');
     expect(line.textContent).toBe('Only you see this');
     expect(line).not.toHaveAttribute('role');
     expect(favBox()).toHaveAttribute('aria-describedby', 'favorites-only-you');
     expect(favBox()).toHaveAccessibleDescription('Only you see this');
-    // Its own line under the title row, not in the header.
-    expect(line.previousElementSibling?.tagName).toBe('HEADER');
+    // SPEC-box-layout-fill §3.14 (#922) — in the header row, in place of the
+    // status chip, so the box is the same height in both modes.
+    expect(line.closest('header')).not.toBeNull();
+    expect(within(favBox()!).queryByTestId('box-status-badge')).toBeNull();
   });
 
   it.each(MODES.filter((m) => !(m.props.isAdmin && m.props.editMode)))('$label: no line, no description', async ({ props }) => {

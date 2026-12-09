@@ -70,7 +70,8 @@ for (const w of [390, 1440]) {
       // Step 2 — the box menu open, Half checked.
       await page.getByRole('button', { name: 'Manage Media and everything we stream at home' }).click();
       await expect(page.getByTestId('box-menu-content')).toBeVisible();
-      await expect(page.getByRole('menuitemradio', { name: 'Half' })).toHaveAttribute('aria-checked', 'true');
+      // SPEC-box-layout-fill §6.1 — Half (span 6) is now 4 tiles across.
+      await expect(page.getByRole('menuitemradio', { name: '4 tiles' })).toHaveAttribute('aria-checked', 'true');
       await shot(page, `step-02-menu-${w}-${theme}`);
       // Step 5 — the delete confirm, opened from the menu.
       await page.getByRole('menuitem', { name: 'Delete box…' }).click();

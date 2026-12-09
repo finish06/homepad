@@ -51,13 +51,14 @@ test('AC-D02 / AC-D03: pressing the ★ recolours it in place; its box and the t
   const star = page.getByTestId('tile-favorite').first();
   await expect(star).toHaveAttribute('aria-pressed', 'false');
   await page.mouse.move(0, 0);
-  // The star's box relative to its own tile: favouriting also adds the
-  // Favorites group above, which moves the whole group down by design.
+  // The star's box relative to its own tile's top-right corner: favouriting
+  // also adds the Favorites group, which re-packs the board by design, and
+  // since SPEC-box-layout-fill a tile's width follows its box's (D-18).
   const look = () =>
     star.evaluate((el) => {
       const r = el.getBoundingClientRect();
       const t = el.closest('.app-grid-tool-wrap')!.getBoundingClientRect();
-      return { box: [r.x - t.x, r.y - t.y, r.width, r.height, t.width, t.height], color: getComputedStyle(el).color };
+      return { box: [t.right - r.right, r.y - t.y, r.width, r.height, t.height], color: getComputedStyle(el).color };
     });
   const before = await look();
 

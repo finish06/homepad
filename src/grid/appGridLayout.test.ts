@@ -1,22 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import type { Category, Service } from '../api';
 import {
+  acrossOf,
+  acrossOfSpan,
   boxesFromData,
-  boxFloorCss,
-  boxWidthPx,
+  clampAcross,
   clampWidth,
-  contentMaxPx,
-  DEFAULT_WIDTH,
+  columnCount,
+  effectiveAcross,
   FAVORITES_BOX_ID,
   frameContentPx,
   favoritesBox,
   isCategoryBox,
   isFavoritesBox,
   moveCategory,
-  rowFillCounts,
-  spanRowCounts,
+  narrowest,
+  pack,
+  settleTops,
+  spanOf,
   SPANS,
+  wantedAcross,
   type Box,
+  type PackItem,
 } from './appGridLayout';
 
 // SPEC-app-grid §10.4 (12-column grid, 2026-09-12) + Amendment A1 — pure layout
@@ -37,9 +42,8 @@ const svc = (id: string, name: string, categoryId?: string | null): Service =>
   ({ id, name, categoryId, slug: id, description: '', url: 'https://x', icon: '', status: 'UNKNOWN', favorite: false, iconLight: false, iconDark: false }) as Service;
 
 describe('clampWidth (§10.4 — snap to a legal 12-column span)', () => {
-  it('exposes exactly the four spans, half as the default', () => {
+  it('exposes exactly the four spans', () => {
     expect(SPANS).toEqual([3, 4, 6, 12]);
-    expect(DEFAULT_WIDTH).toBe(6);
   });
 
   it('passes a legal span through untouched', () => {
@@ -57,127 +61,8 @@ describe('clampWidth (§10.4 — snap to a legal 12-column span)', () => {
     expect(clampWidth(0)).toBe(3);
     expect(clampWidth(-3)).toBe(3);
     expect(clampWidth(99)).toBe(12);
-    expect(clampWidth(NaN)).toBe(DEFAULT_WIDTH);
+    expect(clampWidth(NaN)).toBe(6);
     expect(clampWidth(5.6)).toBe(6);
-  });
-});
-
-describe('boxWidthPx (§10.4 — a span is a fraction of the frame)', () => {
-  // floor = (content + gap) × span / 12 − gap, so a full row of spans fills the
-  // frame EXACTLY once the (n−1) flex gaps between them are counted.
-  const content = 1504; // frameContentPx(1536)
-  it('fills the row exactly for every legal combination that sums to 12', () => {
-    const gap = 16;
-    const row = (spans: number[]) => spans.reduce((a, s) => a + boxWidthPx(s, content), 0) + gap * (spans.length - 1);
-    // Math.floor per box can leave ≤ (n−1) px of slack, never overflow.
-    for (const spans of [[12], [6, 6], [4, 4, 4], [3, 3, 3, 3], [3, 3, 6], [6, 3, 3]]) {
-      expect(row(spans)).toBeLessThanOrEqual(content);
-      expect(row(spans)).toBeGreaterThan(content - spans.length);
-    }
-  });
-
-  it('is proportional: half is twice a quarter plus one gap', () => {
-    expect(boxWidthPx(6, content)).toBe(2 * boxWidthPx(3, content) + 16);
-    expect(boxWidthPx(12, content)).toBe(content);
-  });
-
-  it('tracks the frame — a wider monitor gets wider boxes for the same span', () => {
-    expect(boxWidthPx(3, 3500)).toBeGreaterThan(boxWidthPx(3, 1504));
-  });
-
-  it('snaps a legacy value before sizing', () => {
-    expect(boxWidthPx(8, content)).toBe(boxWidthPx(6, content));
-  });
-});
-
-// SPEC-pane-fill-reflow (Phase 1, R3) — contentMaxPx is the box's content-max
-// GROW CAP: the width to show all n apps in ONE row (n fixed tiles + gaps +
-// padding). It is tile-count based and unclamped, independent of the span floor:
-// a box grows from its span floor up to this cap.
-describe('contentMaxPx (R3 content-max grow cap)', () => {
-  it('computes the single-row content width for n apps (n × 190 + (n−1) × 16 + 32)', () => {
-    expect(contentMaxPx(1)).toBe(222);
-    expect(contentMaxPx(3)).toBe(634);
-    expect(contentMaxPx(5)).toBe(1046);
-  });
-
-  it('is 0 for an empty box (0 apps) — the box stays at its --w floor, never grows (AC-R3-5)', () => {
-    expect(contentMaxPx(0)).toBe(0);
-  });
-
-  it('is unclamped: a 10-app box reports its true single-row width', () => {
-    expect(contentMaxPx(10)).toBe(2076); // 10×190 + 9×16 + 32
-  });
-});
-
-// SPEC-pane-fill-reflow (Phase 1, R4) — rowFillCounts bins the boxes into the
-// visual flex-wrap rows the browser would form (greedy fill by each box's --w
-// FLOOR width until the next won't fit, then wrap) and returns, per box, how many
-// boxes share its row. A count of 1 marks a LONE box, which R4 grows to 100% of
-// the frame instead of stopping at its content-max cap.
-describe('rowFillCounts (R4 lone-box detection)', () => {
-  it('marks both boxes as sharing a row when they fit the content width', () => {
-    // 812 + 16 + 396 = 1224 ≤ 1504 → one row of two.
-    expect(rowFillCounts([812, 396], 1504)).toEqual([2, 2]);
-  });
-
-  it('marks each box lone when the second wraps to its own row', () => {
-    // 634 + 16 + 634 = 1284 > 1248 → the second box wraps → two rows of one.
-    expect(rowFillCounts([634, 634], 1248)).toEqual([1, 1]);
-  });
-
-  it('handles a mixed pack: a lone first row then a shared second row', () => {
-    // 812 alone (812 + 16 + 812 = 1640 > 1504), then 812 + 16 + 300 = 1128 fits.
-    expect(rowFillCounts([812, 812, 300], 1504)).toEqual([1, 2, 2]);
-  });
-
-  it('marks a single box as lone (count 1)', () => {
-    expect(rowFillCounts([500], 1504)).toEqual([1]);
-  });
-
-  it('returns [] for no boxes', () => {
-    expect(rowFillCounts([], 1504)).toEqual([]);
-  });
-});
-
-// #854 — R4 from spans alone. A box's floor is CSS (boxFloorCss): its span's
-// share of the row it sits in, less the gaps. So boxes share a row exactly
-// when their spans add up to 12 or less, whatever the row's width. No width
-// read in JS (stale before a classic scrollbar appears) goes into the result.
-describe('spanRowCounts (R4 lone-box detection by spans, #854)', () => {
-  it('fills a row up to 12 columns, then wraps', () => {
-    expect(spanRowCounts([6, 6])).toEqual([2, 2]);
-    expect(spanRowCounts([6, 6, 6])).toEqual([2, 2, 1]);
-    expect(spanRowCounts([4, 4, 4, 3])).toEqual([3, 3, 3, 1]);
-    expect(spanRowCounts([3, 3, 6, 12, 3])).toEqual([3, 3, 3, 1, 1]);
-    // 3 + 4 = 7; a 6 would make 13, so it starts the next row.
-    expect(spanRowCounts([3, 4, 6])).toEqual([2, 2, 1]);
-  });
-
-  it('marks a full-width box, a single box and no boxes', () => {
-    expect(spanRowCounts([12, 6])).toEqual([1, 1]);
-    expect(spanRowCounts([3])).toEqual([1]);
-    expect(spanRowCounts([])).toEqual([]);
-  });
-
-  it('snaps an off-scale width to its span first, as the floor does', () => {
-    expect(spanRowCounts([7, 6])).toEqual([2, 2]); // 7 snaps to 6
-    expect(spanRowCounts([11, 3])).toEqual([1, 1]); // 11 snaps to 12
-  });
-
-  // The pixel pack this replaces gives the same answer at every real width,
-  // so dropping the width changes no layout; it only stops depending on when
-  // the width was read.
-  it('agrees with the pixel-floor pack at every frame width from 320px to 3840px', () => {
-    const seqs: number[][] = [[]];
-    for (let len = 0; len < 4; len++)
-      for (const s of seqs.filter((q) => q.length === len)) for (const span of SPANS) seqs.push([...s, span]);
-    for (let vw = 320; vw <= 3840; vw += 7) {
-      const c = frameContentPx(vw);
-      const bySpans = seqs.map((spans) => spanRowCounts(spans));
-      const byPixels = seqs.map((spans) => rowFillCounts(spans.map((s) => boxWidthPx(s, c)), c));
-      expect(bySpans, `at ${vw}px`).toEqual(byPixels);
-    }
   });
 });
 
@@ -191,27 +76,33 @@ describe('boxesFromData', () => {
     ];
     const boxes = boxesFromData(cats, services);
     expect(boxes.map((b) => b.title)).toEqual(['Media', 'Infra']);
-    expect(boxes[0]).toMatchObject({ id: 'c1', width: 4 });
+    expect(boxes[0]).toMatchObject({ id: 'c1', across: 3 });
     expect(boxes[0].tools.map((t) => t.name)).toEqual(['Plex', 'Jellyfin']);
-    expect(boxes[1]).toMatchObject({ id: 'c2', width: 3 });
+    expect(boxes[1]).toMatchObject({ id: 'c2', across: 2 });
     expect(boxes[1].tools.map((t) => t.name)).toEqual(['Grafana']);
   });
 
   it('keeps an empty category as a box with no tools (AC-012)', () => {
     const boxes = boxesFromData([cat('c1', 'Empty', 0, 3)], []);
     expect(boxes).toHaveLength(1);
-    expect(boxes[0]).toMatchObject({ id: 'c1', title: 'Empty', width: 3 });
+    expect(boxes[0]).toMatchObject({ id: 'c1', title: 'Empty', across: 2 });
     expect(boxes[0].tools).toEqual([]);
   });
 
-  it('defaults a category with no gridWidth to the half span (6)', () => {
-    const boxes = boxesFromData([cat('c1', 'Media', 0)], []);
-    expect(boxes[0].width).toBe(6);
+  it('reads tilesAcross when the API sends it (SPEC-box-layout-fill §5.5)', () => {
+    const boxes = boxesFromData([{ ...cat('c1', 'Media', 0, 12), tilesAcross: 5 }], []);
+    expect(boxes[0].across).toBe(5);
   });
 
-  it('snaps a legacy tile-count width from an un-migrated backend to a span', () => {
-    const boxes = boxesFromData([cat('c1', 'Media', 0, 8)], []);
-    expect(boxes[0].width).toBe(6);
+  it('maps gridWidth from an API without tilesAcross; no width at all is Half → 4', () => {
+    expect(boxesFromData([cat('c1', 'Media', 0)], [])[0].across).toBe(4);
+    expect(boxesFromData([cat('c1', 'Media', 0, 8)], [])[0].across).toBe(4); // 8 snaps to 6
+    expect(boxesFromData([cat('c1', 'Media', 0, 12)], [])[0].across).toBe(0);
+  });
+
+  it('Uncategorized is Auto', () => {
+    const boxes = boxesFromData([], [svc('s', 'Loose', null)]);
+    expect(boxes[0]).toMatchObject({ id: '', across: 0 });
   });
 
   it('collects uncategorized services into a trailing box, only when present', () => {
@@ -276,7 +167,7 @@ describe('favoritesBox', () => {
     const svcs = [s('loose', null, true), s('c3b', 'c3', true), s('c1a', 'c1', false), s('c1b', 'c1', true), s('c3a', 'c3', true)];
     const fav = favoritesBox(boxesFromData(cats, svcs))!;
     expect(fav.tools.map((t) => t.id)).toEqual(['c1b', 'c3b', 'c3a', 'loose']);
-    expect(fav).toMatchObject({ id: FAVORITES_BOX_ID, title: 'Favorites', width: DEFAULT_WIDTH, kind: 'favorites' });
+    expect(fav).toMatchObject({ id: FAVORITES_BOX_ID, title: 'Favorites', across: 0, kind: 'favorites' });
   });
 
   it('is null with no favorites: never an empty box', () => {
@@ -292,7 +183,7 @@ describe('favoritesBox', () => {
 });
 
 describe('isCategoryBox / isFavoritesBox (§4.1, AC-005)', () => {
-  const box = (over: Partial<Box>): Box => ({ id: 'c1', title: 'T', width: 6, tools: [], ...over });
+  const box = (over: Partial<Box>): Box => ({ id: 'c1', title: 'T', across: 4, tools: [], ...over });
   it('a real category is a category box', () => {
     expect(isCategoryBox(box({}))).toBe(true);
     expect(isFavoritesBox(box({}))).toBe(false);
@@ -307,17 +198,193 @@ describe('isCategoryBox / isFavoritesBox (§4.1, AC-005)', () => {
   });
 });
 
-// #773 — the skeleton's floor in CSS, so the first frame sizes against the
-// row's real width (scrollbar and all), not a width read before it appeared.
-describe('boxFloorCss (#773)', () => {
-  it('is boxWidthPx as a CSS length over the row: the span share minus the gaps, floored to a pixel', () => {
-    expect(boxFloorCss(6, true)).toBe('round(down, calc((100% + 16px) * 6 / 12 - 16px), 1px)');
-    expect(boxFloorCss(4, true)).toBe('round(down, calc((100% + 16px) * 4 / 12 - 16px), 1px)');
+
+// SPEC-box-layout-fill — the packer (§3.1–§3.3, §3.6) and the setting (§5.5).
+describe('tiles across: clampAcross, acrossOf and the span maps (§5.4, §5.5, AC-052)', () => {
+  it('passes 0–6 and turns anything else into Auto', () => {
+    for (let n = 0; n <= 6; n++) expect(clampAcross(n)).toBe(n);
+    for (const bad of [-1, 7, 2.5, NaN, '3', null, undefined, true]) expect(clampAcross(bad)).toBe(0);
   });
-  it('snaps a bad stored width the way boxWidthPx does', () => {
-    expect(boxFloorCss(5, true)).toBe('round(down, calc((100% + 16px) * 4 / 12 - 16px), 1px)');
+  it('maps span ↔ tiles across both ways, and each span round-trips', () => {
+    expect([3, 4, 6, 12].map(acrossOfSpan)).toEqual([2, 3, 4, 0]);
+    expect([0, 1, 2, 3, 4, 5, 6].map(spanOf)).toEqual([12, 3, 3, 4, 6, 12, 12]);
+    for (const s of SPANS) expect(spanOf(acrossOfSpan(s))).toBe(s);
   });
-  it("without CSS round(), half a pixel under, so a full row never wraps on rounding", () => {
-    expect(boxFloorCss(6, false)).toBe('calc((100% + 16px) * 6 / 12 - 16.5px)');
+  it('acrossOf prefers tilesAcross, junk becomes Auto, and falls back to the span', () => {
+    expect(acrossOf({ tilesAcross: 3, gridWidth: 12 })).toBe(3);
+    expect(acrossOf({ tilesAcross: 9, gridWidth: 3 })).toBe(0);
+    expect(acrossOf({ gridWidth: 3 })).toBe(2);
+    expect(acrossOf({})).toBe(4);
+  });
+});
+
+describe('columnCount (§3.1, AC-001)', () => {
+  // The spec's table: frame = min(vw, max(1536, 0.92 vw)) − 32.
+  const table: [number, number, number, number][] = [
+    // vw, large, compact, list
+    [768, 3, 2, 2],
+    [1024, 4, 3, 2],
+    [1280, 5, 4, 3],
+    [1440, 6, 5, 3],
+    [1920, 7, 6, 4],
+    [2560, 10, 9, 6],
+    [3840, 15, 13, 9],
+  ];
+  it.each(table)('at %ipx: Large %i, Compact %i, List %i', (vw, large, compact, list) => {
+    const w = frameContentPx(vw);
+    expect(columnCount(w, 'large')).toBe(large);
+    expect(columnCount(w, 'compact')).toBe(compact);
+    expect(columnCount(w, 'list')).toBe(list);
+  });
+  it('Large thresholds: 5 → 6 at a 1,360px viewport, 6 → 7 at about 1,722px', () => {
+    expect(columnCount(frameContentPx(1359), 'large')).toBe(5);
+    expect(columnCount(frameContentPx(1360), 'large')).toBe(6);
+    expect(columnCount(frameContentPx(1721), 'large')).toBe(6);
+    expect(columnCount(frameContentPx(1722), 'large')).toBe(7);
+  });
+  it('is never below 1', () => {
+    expect(columnCount(0, 'list')).toBe(1);
+  });
+});
+
+describe('wantedAcross and narrowest (§3.2, AC-009, AC-011, AC-012, AC-060)', () => {
+  it('a setting is a maximum: min(setting, apps, C)', () => {
+    expect(wantedAcross(8, 4, 7, 'large')).toBe(4);
+    expect(wantedAcross(3, 4, 7, 'large')).toBe(3);
+    expect(wantedAcross(17, 6, 5, 'compact')).toBe(5);
+  });
+  it('Auto is balanced (#927): the fewest columns with the same row count', () => {
+    expect(wantedAcross(17, 0, 7, 'large')).toBe(6); // 6/6/5, not 7/7/3
+    expect(wantedAcross(3, 0, 7, 'large')).toBe(3);
+    expect(wantedAcross(8, 0, 6, 'large')).toBe(4); // 4/4
+    expect(wantedAcross(17, 0, 5, 'compact')).toBe(5); // 5/5/5/2 stays 5
+    expect(wantedAcross(1, 0, 7, 'large')).toBe(1);
+  });
+  it('the setting applies only from C ≥ 4; at C ≤ 3 every box is Auto (#921)', () => {
+    expect(effectiveAcross(2, 3)).toBe(0);
+    expect(effectiveAcross(2, 4)).toBe(2);
+    expect(wantedAcross(17, 2, 3, 'large')).toBe(3);
+    expect(wantedAcross(3, 2, 4, 'large')).toBe(2);
+  });
+  it('an empty box wants min(setting or 2, 2, C) and never narrows', () => {
+    expect(wantedAcross(0, 0, 7, 'large')).toBe(2);
+    expect(wantedAcross(0, 1, 7, 'large')).toBe(1);
+    expect(wantedAcross(0, 5, 7, 'large')).toBe(2);
+    expect(wantedAcross(0, 0, 1, 'large')).toBe(1);
+    expect(narrowest(0, 2)).toBe(2);
+  });
+  it('List is one column per box (Q5)', () => {
+    expect(wantedAcross(12, 6, 4, 'list')).toBe(1);
+    expect(narrowest(12, 1)).toBe(1);
+  });
+  it('narrows only within max(4, rows at W) rows (Q4)', () => {
+    expect(narrowest(3, 3)).toBe(1); // 3 rows at 1
+    expect(narrowest(8, 4)).toBe(2); // 4 rows at 2
+    expect(narrowest(17, 2)).toBe(2); // 9 rows already
+    expect(narrowest(17, 6)).toBe(5); // 4 rows at 5
+    expect(narrowest(25, 6)).toBe(5); // 5 rows at 6 and at 5, 7 at 4
+  });
+});
+
+// §3.3's worked example: Caleb's board after the migration. Heights from the
+// height model: 76px of chrome (32px header) + 124px rows, 16px apart.
+const caleb: [string, number, number][] = [
+  ['Favorites', 3, 0],
+  ['External', 3, 2],
+  ['Media', 17, 2],
+  ['Network', 5, 3],
+  ['Tools', 8, 4],
+  ['Home', 2, 0],
+];
+function items(board: [string, number, number][], cols: number): PackItem[] {
+  return board.map(([, apps, setting]) => {
+    const want = wantedAcross(apps, setting, cols, 'large');
+    return {
+      want,
+      least: narrowest(apps, want),
+      heightAt: (w: number) => {
+        const rows = Math.ceil(apps / w);
+        return 76 + rows * 124 + (rows - 1) * 16;
+      },
+    };
+  });
+}
+
+describe('pack (§3.3, AC-003, AC-005, AC-008)', () => {
+  it("lands Caleb's board at C = 7 as §3.3's table", () => {
+    const { places, height } = pack(items(caleb, 7), 7);
+    expect(places).toEqual([
+      { x: 0, w: 3, top: 0, h: 200 },
+      { x: 3, w: 2, top: 0, h: 340 },
+      { x: 5, w: 2, top: 0, h: 1320 },
+      { x: 0, w: 3, top: 216, h: 340 },
+      { x: 3, w: 2, top: 356, h: 620 }, // Tools narrowed from 4
+      { x: 0, w: 2, top: 572, h: 200 },
+    ]);
+    expect(height).toBe(1320);
+  });
+  it('at C = 4 (iPad landscape) External narrows to one column', () => {
+    const { places } = pack(items(caleb, 4), 4);
+    expect(places.map((p) => [p.x, p.w, p.top])).toEqual([
+      [0, 3, 0],
+      [3, 1, 0],
+      [0, 2, 216],
+      [2, 2, 496],
+      [2, 2, 992],
+      [0, 2, 1552],
+    ]);
+  });
+  it('at C = 3 (iPad portrait) every box is Auto and there is no hole (#921)', () => {
+    const { places, height } = pack(items(caleb, 3), 3);
+    expect(places.map((p) => [p.x, p.w])).toEqual([[0, 3], [0, 3], [0, 3], [0, 3], [0, 3], [0, 2]]);
+    expect(height).toBe(2400);
+  });
+  it('prefers the smaller top, then the wider width, then the leftmost', () => {
+    const fixed = (want: number, least: number, h: number): PackItem => ({ want, least, heightAt: () => h });
+    // A tall box at x 0, then a 2-wide box: the gap at x 1–2 is at top 0.
+    const { places } = pack([fixed(1, 1, 500), fixed(2, 1, 100), fixed(1, 1, 100)], 3);
+    expect(places[1]).toMatchObject({ x: 1, w: 2, top: 0 });
+    expect(places[2]).toMatchObject({ x: 1, w: 1, top: 116 });
+  });
+  it('property: same input, same output; no overlap; each box rests on a column bottom', () => {
+    let seed = 7;
+    const rand = (n: number) => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed % n;
+    };
+    for (let round = 0; round < 300; round++) {
+      const cols = 1 + rand(12);
+      const board: [string, number, number][] = Array.from({ length: 1 + rand(12) }, (_, i) => [`b${i}`, rand(26), rand(7)]);
+      const its = items(board, cols);
+      const a = pack(its, cols);
+      expect(pack(its, cols)).toEqual(a);
+      const bottom = new Array<number>(cols).fill(0);
+      a.places.forEach((p, i) => {
+        expect(p.x + p.w).toBeLessThanOrEqual(cols);
+        expect(p.w).toBeLessThanOrEqual(its[i].want);
+        expect(p.top).toBe(Math.max(...bottom.slice(p.x, p.x + p.w)));
+        for (let c = p.x; c < p.x + p.w; c++) bottom[c] = p.top + p.h + 16;
+      });
+      for (let i = 0; i < a.places.length; i++)
+        for (let j = i + 1; j < a.places.length; j++) {
+          const p = a.places[i];
+          const q = a.places[j];
+          const xs = p.x < q.x + q.w && q.x < p.x + p.w;
+          const ys = p.top < q.top + q.h && q.top < p.top + p.h;
+          expect(xs && ys).toBe(false);
+        }
+    }
+  });
+});
+
+describe('settleTops (§3.6, AC-022)', () => {
+  it('keeps columns and widths; boxes drop to rest on the boxes below', () => {
+    const { places } = pack(items(caleb, 7), 7);
+    const heights = places.map((p) => p.h);
+    heights[0] = 76; // Favorites folds to its header
+    const settled = settleTops(places, heights, 7);
+    expect(settled.places.map((p) => [p.x, p.w])).toEqual(places.map((p) => [p.x, p.w]));
+    expect(settled.places[3].top).toBe(92); // Network moves up under the folded box
+    expect(settled.places[1].top).toBe(0);
   });
 });

@@ -106,7 +106,6 @@ async function openMenu(page: Page, name: string) {
   return menu(page);
 }
 
-const spanOf = (l: Locator) => l.evaluate((n) => (n as HTMLElement).style.getPropertyValue('--w'));
 const rect = (l: Locator) => l.evaluate((n) => n.getBoundingClientRect().toJSON() as DOMRect);
 function sameBox(a: DOMRect, b: DOMRect, what: string) {
   for (const k of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(a[k] - b[k]), `${what}: ${k} moved`).toBeLessThan(0.5);
@@ -121,8 +120,9 @@ test.describe('box menu', () => {
     await arrange(page);
     const m = await openMenu(page, 'Group 1');
     await expect(m.getByRole('menuitem')).toHaveText(['Rename…', 'Delete box…']);
-    await expect(m.getByRole('menuitemradio')).toHaveText(['Quarter', 'Third', 'Half', 'Full']);
-    await expect(m.getByRole('menuitemradio', { name: 'Third' })).toHaveAttribute('aria-checked', 'true');
+    // SPEC-box-layout-fill §6.1 — Tiles across; Third (span 4) maps to 3.
+    await expect(m.getByRole('menuitemradio')).toHaveText(['Auto', '1 tile', '2 tiles', '3 tiles', '4 tiles', '5 tiles', '6 tiles']);
+    await expect(m.getByRole('menuitemradio', { name: '3 tiles' })).toHaveAttribute('aria-checked', 'true');
     await m.getByRole('menuitem', { name: 'Rename…' }).click();
     await expect(menu(page)).toHaveCount(0);
     const input = box(page, 'Group 1').getByTestId('box-rename-input');
@@ -231,24 +231,24 @@ test.describe('box menu', () => {
 
 test.describe('flows through the menu', () => {
   // TC-004
-  test('width: Half applies, is announced, keeps focus; a failed save goes back', async ({ page }) => {
+  // SPEC-box-layout-fill §6.1, AC-041 (TC-002) — the width became Tiles across.
+  test('tiles across: 1 tile applies, is announced, keeps focus; a failed save goes back', async ({ page }) => {
     const server = await boot(page);
     await arrange(page);
-    const g1 = box(page, 'Group 1');
-    expect(await spanOf(g1)).toBe('4');
     let m = await openMenu(page, 'Group 1');
-    await m.getByRole('menuitemradio', { name: 'Half' }).click();
+    await m.getByRole('menuitemradio', { name: '1 tile' }).click();
     await expect(menu(page)).toHaveCount(0);
     await expect(manage(page, 'Group 1')).toBeFocused();
-    expect(await spanOf(g1)).toBe('6');
-    await expect(page.getByTestId('app-grid-announce')).toHaveText('Group 1 is now half width.');
-    expect(server.writes).toContain('PATCH cat-1 {"gridWidth":6}');
+    await expect(page.getByTestId('app-grid-announce')).toHaveText('Group 1 now shows up to 1 tile across.');
+    expect(server.writes).toContain('PATCH cat-1 {"tilesAcross":1,"gridWidth":3}');
     m = await openMenu(page, 'Group 1');
-    await expect(m.getByRole('menuitemradio', { name: 'Half' })).toHaveAttribute('aria-checked', 'true');
+    await expect(m.getByRole('menuitemradio', { name: '1 tile' })).toHaveAttribute('aria-checked', 'true');
     server.failNext.add('width');
-    await m.getByRole('menuitemradio', { name: 'Full' }).click();
+    await m.getByRole('menuitemradio', { name: 'Auto' }).click();
     await expect.poll(() => server.failNext.has('width')).toBe(false);
-    await expect.poll(() => spanOf(g1)).toBe('6');
+    await expect(page.getByTestId('app-grid-announce')).toHaveText("Couldn't save. Group 1 is back to 1 tile across.");
+    m = await openMenu(page, 'Group 1');
+    await expect(m.getByRole('menuitemradio', { name: '1 tile' })).toHaveAttribute('aria-checked', 'true');
   });
 
   // TC-003
@@ -448,11 +448,14 @@ async function checkOneLine(page: Page, w: number) {
   expect(cut, `${w}: the toolbar label is cut`).toBeLessThanOrEqual(0);
   // 44px buttons on a coarse pointer (the gate project has touch).
   for (const b of await bar.getByRole('button').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  // Every box header: one line. Every control in it sits on the title's line,
-  // and `⋯` is inside its box.
+  // Every box header from 280px: one line, the arrange height (32px, 44px on
+  // the gate's coarse pointer, SPEC-box-layout-fill D-15). Every control in
+  // it sits on the title's line, and `⋯` is inside its box. (Below 280px the
+  // chips take a second line, D-16: box-layout-fill.spec.ts checks that.)
   for (const header of await page.locator('.app-grid-box-header').all()) {
     const h = await rect(header);
-    expect(h.height, `${w}: a box header is two lines`).toBeLessThan(40);
+    if ((await rect(header.locator('xpath=..'))).width < 280) continue;
+    expect(h.height, `${w}: a box header is two lines`).toBeLessThanOrEqual(44.5);
     const title = await rect(header.getByTestId('box-title'));
     const mid = title.top + title.height / 2;
     for (const c of await header.locator('button, [data-testid="box-count"], [data-testid="box-status-badge"]').all()) {

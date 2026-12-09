@@ -57,10 +57,30 @@ type Settings struct {
 	StatusDegradedMs  *int `json:"statusDegradedMs"`
 }
 
-// Section is one section; its array position is its order.
+// Section is one section; its array position is its order. TilesAcross (0 =
+// Auto, 1–6) is new in 18.18.0 and optional in a v2 file: a file without it
+// maps gridWidth (SPEC-box-layout-fill §5.7). Export writes both, in step.
 type Section struct {
-	Name      string `json:"name"`
-	GridWidth int    `json:"gridWidth"`
+	Name        string  `json:"name"`
+	GridWidth   int     `json:"gridWidth"`
+	TilesAcross *Across `json:"tilesAcross,omitempty"`
+}
+
+// Across is a section's tilesAcross as the file holds it. Any JSON value
+// decodes: one that isn't an integer 0–6 (2.5, "3", 9) marks the section
+// invalid, and the plan skips that section alone (§5.7) instead of the
+// decoder refusing the whole file.
+type Across struct {
+	N   int
+	Bad bool
+}
+
+func (a Across) MarshalJSON() ([]byte, error) { return json.Marshal(a.N) }
+
+func (a *Across) UnmarshalJSON(b []byte) error {
+	n, ok := storage.ParseAcross(b)
+	*a = Across{N: n, Bad: !ok}
+	return nil
 }
 
 // App is one catalog app. Section nil is Uncategorized.
@@ -165,7 +185,7 @@ func BuildFile(st *storage.TransferState, includePeople bool, version string, no
 	secName := map[string]string{}
 	secPos := map[string]int{}
 	for i, s := range secs {
-		f.Sections = append(f.Sections, Section{Name: s.Name, GridWidth: s.GridWidth})
+		f.Sections = append(f.Sections, Section{Name: s.Name, GridWidth: s.GridWidth, TilesAcross: &Across{N: s.TilesAcross}})
 		secName[s.ID] = s.Name
 		secPos[s.ID] = i
 	}
@@ -455,7 +475,7 @@ var (
 	fileShape  = obj(map[string]*shape{
 		"format": nil, "schemaVersion": nil, "exportedAt": nil, "homepadVersion": nil, "includesPeople": nil,
 		"settings": obj(map[string]*shape{"showUptimeDisplay": nil, "statusDegradedMs": nil}),
-		"sections": arr(obj(map[string]*shape{"name": nil, "gridWidth": nil})),
+		"sections": arr(obj(map[string]*shape{"name": nil, "gridWidth": nil, "tilesAcross": nil})),
 		"apps": arr(obj(map[string]*shape{
 			"slug": nil, "name": nil, "description": nil, "url": nil, "icon": nil, "section": nil,
 			"clickAction": nil, "iframeSameOrigin": nil, "gatusKey": nil,

@@ -68,7 +68,7 @@ func (m *memWriter) DeleteCatalog(_ context.Context) error {
 	return nil
 }
 
-func (m *memWriter) CreateSection(_ context.Context, name string, sortIndex, width int) (string, error) {
+func (m *memWriter) CreateSection(_ context.Context, name string, sortIndex, across int) (string, error) {
 	for _, s := range m.st.Sections {
 		if s.Name == name {
 			return "", fmt.Errorf("section %q exists", name)
@@ -76,15 +76,17 @@ func (m *memWriter) CreateSection(_ context.Context, name string, sortIndex, wid
 	}
 	id := m.id("sec")
 	m.log("CreateSection %s", name)
-	m.st.Sections = append(m.st.Sections, storage.TransferSection{ID: id, Name: name, SortIndex: sortIndex, GridWidth: width})
+	m.st.Sections = append(m.st.Sections, storage.TransferSection{ID: id, Name: name, SortIndex: sortIndex,
+		GridWidth: storage.SpanOf(across), TilesAcross: across})
 	return id, nil
 }
 
-func (m *memWriter) UpdateSection(_ context.Context, id string, sortIndex, width int) error {
+func (m *memWriter) UpdateSection(_ context.Context, id string, sortIndex, across int) error {
 	m.log("UpdateSection %s", id)
 	for i := range m.st.Sections {
 		if m.st.Sections[i].ID == id {
-			m.st.Sections[i].SortIndex, m.st.Sections[i].GridWidth = sortIndex, width
+			m.st.Sections[i].SortIndex, m.st.Sections[i].GridWidth = sortIndex, storage.SpanOf(across)
+			m.st.Sections[i].TilesAcross = across
 			return nil
 		}
 	}

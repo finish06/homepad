@@ -39,15 +39,15 @@ func getGWCats(t *testing.T, baseURL, token string) map[string]gwCat {
 	return out
 }
 
-// §10.4 — a newly created box defaults to a HALF-width span (6): the same share
-// of the row the old default 3-of-6 had.
-func TestCreateCategory_DefaultsToHalfSpan(t *testing.T) {
+// SPEC-box-layout-fill AC-049 — a new box is Auto, so it holds Auto's span
+// (12). Before 18.18.0 it was a HALF-width span (6, §10.4).
+func TestCreateCategory_DefaultsToAutoSpan(t *testing.T) {
 	s := testsupport.NewServer(t)
 	defer s.Close()
 
 	c := createCategory(t, s.URL, "admin-session", "Media")
 	got := getGWCats(t, s.URL, "admin-session")[c.ID]
-	assert.Equal(t, 6, got.GridWidth, "new category must default to span 6 (half)")
+	assert.Equal(t, 12, got.GridWidth, "a new category is Auto: span 12")
 }
 
 // AC-018 — an admin changes a box span; it persists across a fresh read.
@@ -101,7 +101,7 @@ func TestPatchCategoryGridWidth_RejectsNonSpans(t *testing.T) {
 	}
 
 	got := getGWCats(t, s.URL, "admin-session")[c.ID]
-	assert.Equal(t, 6, got.GridWidth, "a rejected width must leave the stored value unchanged")
+	assert.Equal(t, 12, got.GridWidth, "a rejected width must leave the stored value unchanged")
 }
 
 // A gridWidth-only PATCH must not require or clobber the name, and a name-only

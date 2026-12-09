@@ -26,12 +26,13 @@ func svc(yaml string) transfer.HomepageInput { return transfer.HomepageInput{Ser
 
 func stateWithSection(name string, sort int) *storage.TransferState {
 	st := freshState()
-	st.Sections = []storage.TransferSection{{ID: "sec-old", Name: name, SortIndex: sort, GridWidth: 3}}
+	st.Sections = []storage.TransferSection{{ID: "sec-old", Name: name, SortIndex: sort, GridWidth: 3, TilesAcross: 2}}
 	return st
 }
 
 // §4.1 "Group name (top level) → Section name": matches an existing section by
-// exact name, or creates one with gridWidth 6.
+// exact name, or creates one as Auto (span 12, SPEC-box-layout-fill §5.7;
+// it was gridWidth 6 before 18.18.0).
 func TestMappingRow_GroupName(t *testing.T) {
 	st := stateWithSection("Media", 0)
 	p := importPlan(t, st, svc("- Media:\n    - A:\n        href: https://a.example.com\n- media:\n    - B:\n        href: https://b.example.com\n"), nil)
@@ -40,7 +41,8 @@ func TestMappingRow_GroupName(t *testing.T) {
 	m := newMem(st)
 	after := apply(t, m, p)
 	assert.Equal(t, []string{"Media", "media"}, sectionNames(after))
-	assert.Equal(t, 6, after.Sections[1].GridWidth)
+	assert.Equal(t, 12, after.Sections[1].GridWidth)
+	assert.Equal(t, 0, after.Sections[1].TilesAcross)
 	assert.Equal(t, 3, after.Sections[0].GridWidth, "the existing section is untouched")
 }
 

@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe, toHaveNoViolations } from 'jest-axe';
-import { boxFloorCss, contentMaxPx } from './appGridLayout';
 import { cancelPendingShapeWrite, SHAPE_KEY } from './gridShapeCache';
 import AppGrid from './AppGrid';
 import type { Category, Service } from '../api';
@@ -19,7 +18,7 @@ import * as services from '../services';
 vi.mock('../api', () => ({
   categories: vi.fn(),
   services: vi.fn(),
-  saveCategoryWidth: vi.fn(),
+  saveTilesAcross: vi.fn(),
   setCategoryOrder: vi.fn(),
   createCategory: vi.fn(),
   setFavorite: vi.fn(),
@@ -64,7 +63,7 @@ beforeEach(() => {
   window.innerWidth = 1920;
   vi.mocked(api.categories).mockResolvedValue([cat('c1', 'Media', 0, 4), cat('c2', 'Infra', 1, 3)]);
   vi.mocked(api.services).mockResolvedValue([svc('s1', 'Plex', 'c1'), svc('s2', 'Grafana', 'c2')]);
-  vi.mocked(api.saveCategoryWidth).mockResolvedValue(true);
+  vi.mocked(api.saveTilesAcross).mockResolvedValue(true);
   vi.mocked(api.createCategory).mockResolvedValue({ ok: true, status: 201, category: cat('c3', 'New', 2, 3) });
   vi.mocked(api.setFavorite).mockResolvedValue(true);
   vi.mocked(api.renameCategory).mockResolvedValue({ ok: true, status: 200, category: cat('c1', 'Movies', 0, 4) });
@@ -118,10 +117,37 @@ describe('AppGrid rendering', () => {
     expect(link).toHaveAttribute('aria-label', 'Plex');
   });
 
-  it('sets the --w CSS variable from the box width', async () => {
+  // SPEC-box-layout-fill §3.5 — the grid packs in its layout effect: the
+  // column count on the grid, each box's column, width and top. jsdom has no
+  // layout, so the grid's width is given here and every height reads as 0;
+  // the real packing is the browser gate's (box-layout-fill.spec.ts).
+  it('packs the boxes in list order: data-columns, --x, --w, --top (AC-001)', async () => {
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+      configurable: true,
+      get() {
+        return (this as HTMLElement).classList.contains('app-grid') ? 1552 : 0;
+      },
+    });
+    try {
+      await renderGrid(true);
+      const grid = screen.getByTestId('app-grid');
+      // 1552px in Large: 7 columns.
+      await waitFor(() => expect(grid).toHaveAttribute('data-columns', '7'));
+      expect(grid).toHaveAttribute('data-packed');
+      const [media, infra] = screen.getAllByTestId('app-grid-box');
+      // One app each: one tile across, side by side at the top.
+      expect([media.style.getPropertyValue('--x'), media.style.getPropertyValue('--w')]).toEqual(['0', '1']);
+      expect([infra.style.getPropertyValue('--x'), infra.style.getPropertyValue('--w')]).toEqual(['1', '1']);
+      expect(infra.style.getPropertyValue('--top')).toBe('0px');
+    } finally {
+      // jsdom keeps clientWidth on Element.prototype: drop the override.
+      delete (HTMLElement.prototype as unknown as Record<string, unknown>).clientWidth;
+    }
+  });
+
+  it('with no width to read (no layout), leaves the boxes a plain stack', async () => {
     await renderGrid(true);
-    const media = screen.getAllByTestId('app-grid-box')[0];
-    expect(media.style.getPropertyValue('--w')).toBe('4');
+    expect(screen.getByTestId('app-grid')).not.toHaveAttribute('data-packed');
   });
 
   // v23 — SPEC-tile-click-action §5: ToolLink routes on service.clickAction.
@@ -174,134 +200,6 @@ describe('AppGrid rendering', () => {
       expect(await screen.findByTestId('iframe-overlay-mock')).toBeInTheDocument();
       await user.click(screen.getByTestId('iframe-overlay-mock-close'));
       expect(screen.queryByTestId('iframe-overlay-mock')).not.toBeInTheDocument();
-    });
-  });
-
-  // SPEC-pane-fill-reflow (Phase 1, R3/R4) — the box exposes the grow model as
-  // inline CSS vars (index.css owns the flex + max-width). jsdom has no layout, so
-  // the ACTUAL fill/dead-space is browser-gate territory (app-grid-pane-fill.spec),
-  // but the computed vars ARE deterministic JS (viewport + floors) and testable here.
-  describe('pane fill grow model (R3/R4)', () => {
-    // §10.4 — the floor is the span's share of the row. #842: it is CSS over
-    // the row's real width (boxFloorCss, as the skeleton's since #773), not px
-    // from a width read at mount, so a scrollbar that appears with the grid
-    // can't make the first frame's floors too wide. The expected values come
-    // from the same helper the component uses.
-    const floorFor = (span: number) => boxFloorCss(span);
-    const capFor = (span: number, n: number) => `max(${boxFloorCss(span)}, ${contentMaxPx(n)}px)`;
-
-    // Gitea #446 asked for floors from clientWidth (no scrollbar), not
-    // innerWidth. #842 goes further: no measured width goes into the floor at
-    // all, so the two widths disagreeing changes nothing.
-    it('takes no measured width into the floor: clientWidth and innerWidth disagreeing changes nothing (#446, #842)', async () => {
-      const desc = Object.getOwnPropertyDescriptor(document.documentElement, 'clientWidth');
-      Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: 1425 });
-      window.innerWidth = 1440;
-      try {
-        await renderGrid(true);
-        const media = screen.getAllByTestId('app-grid-box')[0];
-        expect(media.style.getPropertyValue('--floor')).toBe(boxFloorCss(4));
-        expect(media.style.getPropertyValue('--floor')).not.toMatch(/^\d+px$/);
-      } finally {
-        if (desc) Object.defineProperty(document.documentElement, 'clientWidth', desc);
-        else delete (document.documentElement as unknown as Record<string, unknown>).clientWidth;
-      }
-    });
-
-    it('exposes --floor, --grow, --cap on each box (R3)', async () => {
-      // Media = span 4 (third), 1 app (Plex); shares the row with Infra (span 3),
-      // so it is NOT lone: floor = a third of the frame, grow = 1 app, cap =
-      // max(floor, contentMaxPx(1)=222) = floor (the admin span is honoured).
-      await renderGrid(true);
-      const media = screen.getAllByTestId('app-grid-box')[0];
-      expect(media.style.getPropertyValue('--floor')).toBe(floorFor(4));
-      expect(media.style.getPropertyValue('--grow')).toBe('1');
-      expect(media.style.getPropertyValue('--cap')).toBe(capFor(4, 1));
-    });
-
-    it('caps a many-app box at its content-max, above the span floor (R3)', async () => {
-      // Media span 3 (a quarter) with 4 apps → cap grows to contentMaxPx(4)=840,
-      // above its quarter-frame floor. A sibling Infra keeps it off a lone row.
-      vi.mocked(api.categories).mockResolvedValue([cat('c1', 'Media', 0, 3), cat('c2', 'Infra', 1, 3)]);
-      vi.mocked(api.services).mockResolvedValue([
-        svc('s1', 'Plex', 'c1'),
-        svc('s2', 'Sonarr', 'c1'),
-        svc('s3', 'Radarr', 'c1'),
-        svc('s4', 'Jellyfin', 'c1'),
-        svc('s5', 'Grafana', 'c2'),
-      ]);
-      await renderGrid(true);
-      const media = screen.getAllByTestId('app-grid-box')[0];
-      expect(media.style.getPropertyValue('--floor')).toBe(floorFor(3));
-      expect(media.style.getPropertyValue('--grow')).toBe('4');
-      expect(media.style.getPropertyValue('--cap')).toBe(capFor(3, 4));
-      expect(contentMaxPx(4)).toBe(840);
-    });
-
-    it('keeps an empty box at its floor with grow 0 (AC-R3-5)', async () => {
-      vi.mocked(api.services).mockResolvedValue([]);
-      await renderGrid(true);
-      const media = screen.getAllByTestId('app-grid-box')[0]; // Media span 4, no apps
-      expect(media.style.getPropertyValue('--grow')).toBe('0');
-      expect(media.style.getPropertyValue('--floor')).toBe(floorFor(4));
-      // cap never drops below the floor, so max-width can't shrink it under --w.
-      expect(media.style.getPropertyValue('--cap')).toBe(capFor(4, 0));
-    });
-
-    it('lifts a lone box (alone in its row) to a 100% cap so it fills the frame (R4)', async () => {
-      // A single populated box is alone in its row → cap = 100% (grows to the frame),
-      // not stranded at its content-max.
-      vi.mocked(api.categories).mockResolvedValue([cat('c1', 'Media', 0, 3)]);
-      vi.mocked(api.services).mockResolvedValue([svc('s1', 'Plex', 'c1')]);
-      await renderGrid(true);
-      const media = screen.getAllByTestId('app-grid-box')[0];
-      expect(media.style.getPropertyValue('--cap')).toBe('100%');
-      expect(media.style.getPropertyValue('--grow')).toBe('1');
-      // The floor still applies as the minimum basis (AC-R4-2).
-      expect(media.style.getPropertyValue('--floor')).toBe(floorFor(3));
-    });
-
-    // #854 — which box is alone in its row comes from spans alone (6 + 6 fill
-    // a row; the third 6 wraps), never from a width read in JS. That width
-    // was read at mount, before a classic scrollbar appears, so the grid no
-    // longer reads it or listens for the window or the page changing size.
-    it('decides lone boxes from spans only, and reads no width (#854)', async () => {
-      vi.mocked(api.categories).mockResolvedValue([cat('c1', 'Media', 0, 6), cat('c2', 'Infra', 1, 6), cat('c3', 'Home', 2, 6)]);
-      vi.mocked(api.services).mockResolvedValue([svc('s1', 'Plex', 'c1'), svc('s2', 'Grafana', 'c2'), svc('s3', 'Hass', 'c3')]);
-      const caps = () => screen.getAllByTestId('app-grid-box').map((b) => b.style.getPropertyValue('--cap'));
-      const listen = vi.spyOn(window, 'addEventListener');
-      const RO = globalThis.ResizeObserver;
-      const observed: Element[] = [];
-      globalThis.ResizeObserver = class {
-        observe(el: Element) {
-          observed.push(el);
-        }
-        unobserve() {}
-        disconnect() {}
-      } as unknown as typeof ResizeObserver;
-      try {
-        for (const width of [390, 1440, 3840]) {
-          window.innerWidth = width;
-          const { unmount } = render(<AppGrid isAdmin />);
-          await screen.findByTestId('app-grid');
-          expect(caps(), `${width}px`).toEqual([capFor(6, 1), capFor(6, 1), '100%']);
-          unmount();
-        }
-        expect(listen.mock.calls.filter(([type]) => type === 'resize')).toEqual([]);
-        expect(observed).not.toContain(document.documentElement);
-      } finally {
-        globalThis.ResizeObserver = RO;
-        listen.mockRestore();
-      }
-    });
-
-    it('does NOT lift a lone EMPTY box to 100% — it stays at floor (AC-R3-5 over R4)', async () => {
-      vi.mocked(api.categories).mockResolvedValue([cat('c1', 'Media', 0, 3)]);
-      vi.mocked(api.services).mockResolvedValue([]);
-      await renderGrid(true);
-      const media = screen.getAllByTestId('app-grid-box')[0];
-      expect(media.style.getPropertyValue('--grow')).toBe('0');
-      expect(media.style.getPropertyValue('--cap')).toBe(capFor(3, 0));
     });
   });
 
@@ -405,68 +303,124 @@ describe('focus targets for the Library return (AC-011)', () => {
   });
 });
 
-// SPEC-edit-mode-controls §4.1 (Q1 = A) — the width selector moved into the
-// box menu as four radio items; the rules it had (admin, arranging, real
-// boxes, every span always offered, optimistic with rollback) are unchanged.
-describe('width selector, in the box menu (AC-013/014/015)', () => {
-  it('offers the four spans by name and checks the current one (§10.4)', async () => {
+// SPEC-box-layout-fill §6.1 (Q1 = A, #926) — the box menu's Tiles across
+// group: seven radio items, Auto and 1 to 6 tiles; admin, arranging, real
+// boxes only; optimistic with rollback (AC-040, AC-041, AC-053).
+describe('Tiles across, in the box menu (AC-040, AC-041)', () => {
+  it('offers Auto and 1–6 tiles by name and checks the current one', async () => {
     const user = userEvent.setup();
     await renderGridEdit(true, true);
     const menu = await openBoxMenu(user, screen.getAllByTestId('app-grid-box')[0]);
-    expect(within(menu).getAllByRole('menuitemradio').map((r) => r.textContent)).toEqual(['Quarter', 'Third', 'Half', 'Full']);
-    expect(within(menu).getByTestId('width-btn-4')).toHaveAttribute('aria-checked', 'true');
-    expect(within(menu).getByTestId('width-btn-3')).toHaveAttribute('aria-checked', 'false');
-    expect(within(menu).getByTestId('width-btn-12')).toHaveAccessibleName('Full');
+    expect(within(menu).getAllByRole('menuitemradio').map((r) => r.textContent)).toEqual([
+      'Auto',
+      '1 tile',
+      '2 tiles',
+      '3 tiles',
+      '4 tiles',
+      '5 tiles',
+      '6 tiles',
+    ]);
+    // Media's span 4 (a third) maps to 3 tiles across (§5.2).
+    expect(within(menu).getByTestId('across-btn-3')).toHaveAttribute('aria-checked', 'true');
+    expect(within(menu).getByTestId('across-btn-0')).toHaveAttribute('aria-checked', 'false');
+    expect(within(menu).getByTestId('across-btn-6')).toHaveAccessibleName('6 tiles');
   });
 
-  it('is not rendered at all for non-admins (AC-014)', async () => {
+  it('is not rendered at all for non-admins', async () => {
     await renderGrid(false);
     expect(screen.queryByTestId('box-menu')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('width-btn-4')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('across-btn-3')).not.toBeInTheDocument();
   });
 
-  it('is hidden for an admin outside Edit Dashboard mode (AC-014, edit-mode gate)', async () => {
+  it('is hidden for an admin outside Edit Dashboard mode', async () => {
     await renderGridEdit(true, false);
     expect(screen.queryByTestId('box-menu')).not.toBeInTheDocument();
     expect(screen.queryByTestId('box-menu-pending')).not.toBeInTheDocument();
   });
 
-  it('appears on each real box for an admin in Edit Dashboard mode (AC-013)', async () => {
+  it('appears on each real box for an admin in Edit Dashboard mode', async () => {
     await renderGridEdit(true, true);
     expect(await screen.findAllByTestId('box-menu')).toHaveLength(2);
   });
 
-  it('picking a width re-renders the box and persists (AC-015)', async () => {
+  it('picking a setting saves it with the matching span and says so (AC-041, AC-053)', async () => {
     const user = userEvent.setup();
     await renderGridEdit(true, true);
     const media = screen.getAllByTestId('app-grid-box')[0];
-    await chooseBoxItem(user, media, 'width-btn-6');
-    expect(media.style.getPropertyValue('--w')).toBe('6');
-    expect(api.saveCategoryWidth).toHaveBeenCalledWith('c1', 6);
+    await chooseBoxItem(user, media, 'across-btn-5');
+    expect(api.saveTilesAcross).toHaveBeenCalledWith('c1', 5);
+    expect(screen.getByTestId('app-grid-announce')).toHaveTextContent('Media now shows up to 5 tiles across.');
     const menu = await openBoxMenu(user, media);
-    expect(within(menu).getByTestId('width-btn-6')).toHaveAttribute('aria-checked', 'true');
+    expect(within(menu).getByTestId('across-btn-5')).toHaveAttribute('aria-checked', 'true');
   });
 
-  it('never disables a span — a fraction of the row fits every screen (D-3 retired by §10.4)', async () => {
-    window.innerWidth = 1024;
+  it('Auto is said as Auto', async () => {
     const user = userEvent.setup();
     await renderGridEdit(true, true);
-    const menu = await openBoxMenu(user, screen.getAllByTestId('app-grid-box')[0]);
-    for (const n of [3, 4, 6, 12]) {
-      expect(within(menu).getByTestId(`width-btn-${n}`)).not.toHaveAttribute('aria-disabled');
-      expect(within(menu).getByTestId(`width-btn-${n}`)).not.toHaveAttribute('data-disabled');
-    }
+    await chooseBoxItem(user, screen.getAllByTestId('app-grid-box')[0], 'across-btn-0');
+    expect(screen.getByTestId('app-grid-announce')).toHaveTextContent('Media is now set to Auto.');
   });
 
-  it('rolls the width back when the save fails', async () => {
-    vi.mocked(api.saveCategoryWidth).mockResolvedValue(false);
+  it('an older save that fails does not undo a newer one that succeeded', async () => {
+    let failFirst: (ok: boolean) => void = () => {};
+    vi.mocked(api.saveTilesAcross)
+      .mockImplementationOnce(() => new Promise<boolean>((r) => (failFirst = r)))
+      .mockResolvedValueOnce(true);
     const user = userEvent.setup();
     await renderGridEdit(true, true);
     const media = screen.getAllByTestId('app-grid-box')[0];
-    await chooseBoxItem(user, media, 'width-btn-3');
-    await waitFor(() => expect(media.style.getPropertyValue('--w')).toBe('4'));
+    await chooseBoxItem(user, media, 'across-btn-1');
+    await chooseBoxItem(user, media, 'across-btn-5');
+    await act(async () => failFirst(false));
+    const menu = await openBoxMenu(user, media);
+    expect(within(menu).getByTestId('across-btn-5')).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByTestId('app-grid-announce')).not.toHaveTextContent("Couldn't save");
+  });
+
+  it('two overlapping saves that both fail roll back to what the server holds', async () => {
+    const answers: ((ok: boolean) => void)[] = [];
+    vi.mocked(api.saveTilesAcross).mockImplementation(() => new Promise<boolean>((r) => answers.push(r)));
+    const user = userEvent.setup();
+    await renderGridEdit(true, true);
+    const media = screen.getAllByTestId('app-grid-box')[0];
+    await chooseBoxItem(user, media, 'across-btn-1');
+    await chooseBoxItem(user, media, 'across-btn-5');
+    await act(async () => answers[0](false));
+    await act(async () => answers[1](false));
+    // Media's server value is 3 (span 4), not the unsaved 1.
+    expect(screen.getByTestId('app-grid-announce')).toHaveTextContent("Couldn't save. Media is back to 3 tiles across.");
+    const menu = await openBoxMenu(user, media);
+    expect(within(menu).getByTestId('across-btn-3')).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('an older save that lands after the newer one failed is what the box shows', async () => {
+    const answers: ((ok: boolean) => void)[] = [];
+    vi.mocked(api.saveTilesAcross).mockImplementation(() => new Promise<boolean>((r) => answers.push(r)));
+    const user = userEvent.setup();
+    await renderGridEdit(true, true);
+    const media = screen.getAllByTestId('app-grid-box')[0];
+    await chooseBoxItem(user, media, 'across-btn-1');
+    await chooseBoxItem(user, media, 'across-btn-5');
+    await act(async () => answers[1](false));
+    await act(async () => answers[0](true));
+    const menu = await openBoxMenu(user, media);
+    expect(within(menu).getByTestId('across-btn-1')).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('rolls the setting back when the save fails, and says so', async () => {
+    vi.mocked(api.saveTilesAcross).mockResolvedValue(false);
+    const user = userEvent.setup();
+    await renderGridEdit(true, true);
+    const media = screen.getAllByTestId('app-grid-box')[0];
+    await chooseBoxItem(user, media, 'across-btn-1');
+    await waitFor(() =>
+      expect(screen.getByTestId('app-grid-announce')).toHaveTextContent("Couldn't save. Media is back to 3 tiles across."),
+    );
+    const menu = await openBoxMenu(user, media);
+    expect(within(menu).getByTestId('across-btn-3')).toHaveAttribute('aria-checked', 'true');
   });
 });
+
 
 // SPEC-edit-mode-controls AC-021 (Q3 = A) — the dashed "+ Add box" row at the
 // end of the grid is gone; the arrange toolbar's Add box (App) opens the grid's
@@ -580,12 +534,24 @@ describe('AppGrid Edit Dashboard mode (AG-EDIT-1/2)', () => {
     expect(screen.getAllByTestId('box-drag-handle')).toHaveLength(2);
   });
 
-  it('keeps the admin width selector working in edit mode (regression guard)', async () => {
+  it('keeps the admin Tiles across setting working in edit mode (regression guard)', async () => {
     const user = userEvent.setup();
     await renderGridEdit(true, true);
     const media = screen.getAllByTestId('app-grid-box')[0];
-    await chooseBoxItem(user, media, 'width-btn-12');
-    await waitFor(() => expect(api.saveCategoryWidth).toHaveBeenCalledWith('c1', 12));
+    await chooseBoxItem(user, media, 'across-btn-0');
+    await waitFor(() => expect(api.saveTilesAcross).toHaveBeenCalledWith('c1', 0));
+  });
+
+  // SPEC-box-layout-fill §3.9 (#924, AC-063) — list positions while an admin
+  // arranges: plain text, hidden from screen readers, categories only.
+  it('numbers the category boxes 1…n while arranging, and only then', async () => {
+    await renderGridEdit(true, true);
+    expect(screen.getAllByTestId('box-position').map((n) => n.textContent)).toEqual(['1', '2']);
+    for (const n of screen.getAllByTestId('box-position')) expect(n).toHaveAttribute('aria-hidden', 'true');
+  });
+  it('shows no numerals outside arrange mode', async () => {
+    await renderGridEdit(true, false);
+    expect(screen.queryByTestId('box-position')).not.toBeInTheDocument();
   });
 });
 
@@ -862,19 +828,13 @@ describe('loading skeleton (AC-001, AC-005, AC-008, AC-020)', () => {
     expect(screen.queryByTestId('app-grid-loading')).toBeNull();
   });
 
-  it('sets --floor, --grow and --cap with the real helpers, from the exact cached count', () => {
+  it('draws each cached box with its exact count of ghost tiles (SPEC-box-layout-fill §5.8)', () => {
     vi.mocked(api.categories).mockReturnValue(new Promise(() => {}));
-    putShape({ v: 1, user: 'u1', recent: false, boxes: [{ span: 6, count: 30, collapsed: false }, { span: 6, count: 0, collapsed: false }] });
+    putShape({ v: 2, user: 'u1', recent: false, boxes: [{ across: 4, count: 30, collapsed: false }, { across: 0, count: 0, collapsed: false }] });
     render(<AppGrid isAdmin={false} userId="u1" />);
     const boxes = screen.getByTestId('app-grid-loading').querySelectorAll<HTMLElement>('.app-grid-box');
     expect(boxes).toHaveLength(2);
-    // #773 — the floor is CSS over the row's real width, not a measured px.
-    const floor = boxFloorCss(6);
-    expect(boxes[0].style.getPropertyValue('--floor')).toBe(floor);
-    expect(boxes[0].style.getPropertyValue('--grow')).toBe('30');
-    expect(boxes[0].style.getPropertyValue('--cap')).toBe(`max(${floor}, ${contentMaxPx(30)}px)`);
     expect(boxes[0].querySelectorAll('.app-grid-tool')).toHaveLength(30);
-    expect(boxes[1].style.getPropertyValue('--grow')).toBe('0');
     expect(boxes[1].querySelectorAll('.app-grid-tool')).toHaveLength(0);
   });
 
@@ -907,8 +867,6 @@ describe('loading skeleton (AC-001, AC-005, AC-008, AC-020)', () => {
     const box = screen.getByTestId('app-grid-loading').querySelector<HTMLElement>('.app-grid-box')!;
     expect(box.querySelector('.app-grid-box-header')).not.toBeNull();
     expect(box.querySelector('.app-grid-tools')).toBeNull();
-    // At its full width: the same grow model as an open box of 5.
-    expect(box.style.getPropertyValue('--grow')).toBe('5');
   });
 
   it('reserves the admin\'s empty-box button, except when every box is empty (admin-empty)', () => {
@@ -1036,12 +994,14 @@ describe('shape cache writes (AC-006)', () => {
     expect(writes()).toHaveLength(0);
     tick(1);
     expect(writes()).toHaveLength(1);
+    // SPEC-box-layout-fill §5.8 — version 2: tiles across (Media's span 4
+    // reads as 3, Infra's 3 as 2).
     expect(JSON.parse(localStorage.getItem(SHAPE_KEY)!)).toEqual({
-      v: 1,
+      v: 2,
       user: 'u1',
       boxes: [
-        { span: 4, count: 1, collapsed: false },
-        { span: 3, count: 1, collapsed: false },
+        { across: 3, count: 1, collapsed: false },
+        { across: 2, count: 1, collapsed: false },
       ],
     });
   });
@@ -1099,14 +1059,14 @@ describe('shape cache writes (AC-006)', () => {
     await flush();
     fireEvent.click(within(screen.getAllByTestId('app-grid-box')[0]).getByTestId('box-menu'));
     await flush();
-    fireEvent.click(screen.getByTestId('width-btn-12'));
+    fireEvent.click(screen.getByTestId('across-btn-0'));
     await flush();
     tick(1000);
     expect(writes()).toHaveLength(0);
     rerender(<AppGrid isAdmin editMode={false} userId="u1" />);
     tick(500);
     expect(writes()).toHaveLength(1);
-    expect(JSON.parse(localStorage.getItem(SHAPE_KEY)!).boxes[0].span).toBe(12);
+    expect(JSON.parse(localStorage.getItem(SHAPE_KEY)!).boxes[0].across).toBe(0);
   });
 
   // SPEC-favorites-recents AC-022 — the Favorites box is a box in the shape,
@@ -1119,9 +1079,9 @@ describe('shape cache writes (AC-006)', () => {
     const stored = JSON.parse(localStorage.getItem(SHAPE_KEY)!);
     expect(stored).not.toHaveProperty('recent');
     expect(stored.boxes).toEqual([
-      { span: 6, count: 1, collapsed: false, favorites: true },
-      { span: 4, count: 1, collapsed: false },
-      { span: 3, count: 1, collapsed: false },
+      { across: 0, count: 1, collapsed: false, favorites: true },
+      { across: 3, count: 1, collapsed: false },
+      { across: 2, count: 1, collapsed: false },
     ]);
   });
 

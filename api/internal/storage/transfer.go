@@ -46,6 +46,8 @@ type TransferSection struct {
 	Name      string
 	SortIndex int
 	GridWidth int
+	// TilesAcross is the resolved setting (SPEC-box-layout-fill §5.4).
+	TilesAcross int
 }
 
 // TransferApp is one service of the shared catalog.
@@ -166,11 +168,10 @@ func (s *Store) LoadTransferState(ctx context.Context, in TransferLoad) (*Transf
 
 func loadTransferState(ctx context.Context, q querier, in TransferLoad) (*TransferState, error) {
 	st := &TransferState{CallerID: in.CallerID}
-	err := collect(ctx, q, `SELECT id, name, sort_index, grid_width FROM categories
+	err := collect(ctx, q, `SELECT `+categoryCols+` FROM categories
 		ORDER BY sort_index, name`, nil, func(r pgx.Rows) error {
-		var x TransferSection
-		err := r.Scan(&x.ID, &x.Name, &x.SortIndex, &x.GridWidth)
-		st.Sections = append(st.Sections, x)
+		c, err := scanCategory(r)
+		st.Sections = append(st.Sections, TransferSection{ID: c.ID, Name: c.Name, SortIndex: c.SortIndex, GridWidth: c.GridWidth, TilesAcross: c.TilesAcross})
 		return err
 	})
 	if err != nil {
@@ -394,19 +395,21 @@ func (t *TransferTx) DeleteCatalog(ctx context.Context) error {
 	return nil
 }
 
-func (t *TransferTx) CreateSection(ctx context.Context, name string, sortIndex, gridWidth int) (string, error) {
+// CreateSection and UpdateSection write a section's tiles across and the span
+// it maps to (SPEC-box-layout-fill §5.4), so the two stay in step.
+func (t *TransferTx) CreateSection(ctx context.Context, name string, sortIndex, tilesAcross int) (string, error) {
 	var id string
-	err := t.tx.QueryRow(ctx, `INSERT INTO categories (name, sort_index, grid_width)
-		VALUES ($1, $2, $3) RETURNING id`, name, sortIndex, gridWidth).Scan(&id)
+	err := t.tx.QueryRow(ctx, `INSERT INTO categories (name, sort_index, tiles_across, grid_width)
+		VALUES ($1, $2, $3, $4) RETURNING id`, name, sortIndex, tilesAcross, SpanOf(tilesAcross)).Scan(&id)
 	if err != nil {
 		return "", fmt.Errorf("storage: transfer create section: %w", err)
 	}
 	return id, nil
 }
 
-func (t *TransferTx) UpdateSection(ctx context.Context, id string, sortIndex, gridWidth int) error {
-	return t.exec1(ctx, "update section", `UPDATE categories SET sort_index = $2, grid_width = $3
-		WHERE id = $1`, id, sortIndex, gridWidth)
+func (t *TransferTx) UpdateSection(ctx context.Context, id string, sortIndex, tilesAcross int) error {
+	return t.exec1(ctx, "update section", `UPDATE categories SET sort_index = $2, tiles_across = $3, grid_width = $4
+		WHERE id = $1`, id, sortIndex, tilesAcross, SpanOf(tilesAcross))
 }
 
 func (t *TransferTx) CreateOffer(ctx context.Context, o TransferOfferRow) (string, error) {

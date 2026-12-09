@@ -246,9 +246,11 @@ test.describe('dashboard skeleton — geometry (AC-002, AC-003, AC-005)', () => 
       const r = real.boxes[0].tile!;
       expect(Math.abs(g.w - r.w)).toBeLessThanOrEqual(1);
       expect(Math.abs(g.h - r.h)).toBeLessThanOrEqual(1);
-      if (c.density === 'large' && c.width === 1440) expect(Math.round(g.w)).toBe(190);
+      // SPEC-box-layout-fill §3.4 — tiles fill their box: at least the
+      // density's minimum (was a fixed 190 / 236px).
+      if (c.density === 'large' && c.width === 1440) expect(g.w).toBeGreaterThanOrEqual(176);
       if (c.density === 'compact' && c.width === 1440) {
-        expect(Math.round(g.w)).toBe(236);
+        expect(g.w).toBeGreaterThanOrEqual(208);
         expect(Math.round(g.h)).toBe(68);
       }
       if (c.density === 'list') expect(Math.round(g.h)).toBe(44);
@@ -318,7 +320,8 @@ test.describe('dashboard skeleton — the Favorites box (SPEC-favorites-recents 
         await expect(page.getByTestId('favorites-box')).toBeVisible();
         const stored = JSON.parse((await page.evaluate((k) => localStorage.getItem(k), SHAPE_KEY))!);
         expect(stored.boxes).toHaveLength(4);
-        expect(stored.boxes[0]).toEqual({ span: 6, count: 3, collapsed: false, favorites: true });
+        // SPEC-box-layout-fill §5.8 — version 2: the Favorites box is Auto.
+        expect(stored.boxes[0]).toEqual({ across: 0, count: 3, collapsed: false, favorites: true });
         const { skeleton, real, cls } = await returningVisit(page, api);
         expect(cls).toBeLessThan(0.01);
         expectSameGrid(skeleton, real, (s, i) => s.boxes[i].y);

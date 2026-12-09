@@ -120,7 +120,7 @@ func seedDemo(ctx context.Context, tx pgx.Tx, board []demoBoardEntry, email, pas
 	section := make(map[string]string, len(demoCategoryOrder))
 	for i, name := range demoCategoryOrder {
 		var id string
-		if err := tx.QueryRow(ctx, `INSERT INTO categories (name, sort_index) VALUES ($1, $2) RETURNING id`,
+		if err := tx.QueryRow(ctx, `INSERT INTO categories (name, sort_index, tiles_across, grid_width) VALUES ($1, $2, 0, 12) RETURNING id`,
 			name, i).Scan(&id); err != nil {
 			return DemoSeed{}, fmt.Errorf("storage: demo seed: section %q: %w", name, err)
 		}
