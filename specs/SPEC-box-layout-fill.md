@@ -4,7 +4,7 @@
 **Version:** 1.0.1
 **Created:** 2026-12-08
 **Author:** Claude (spec agent for M15).
-**Status:** APPROVED (Caleb, 2026-12-08: Q1–Q6 as recommended, with Kare's amendments #921–#928). Design co-sign: waiting on Kare's re-check of 1.0.0 (§14).
+**Status:** SHIPPED 18.18.0 (PRs #930, #939). Approved by Caleb 2026-12-08 (Q1–Q6 as recommended, with Kare's amendments #921–#928). Kare's design co-sign: PR #938.
 **UX:** [`ux/box-layout-fill-ux.md`](ux/box-layout-fill-ux.md) (APPROVED). **Plan:** [`docs/plans/box-layout-fill-plan.md`](../docs/plans/box-layout-fill-plan.md).
 **PRD reference:** `docs/prd.md`
 **Issue:** none. Caleb's request, 2026-12-08 ("100%. This is important"). Design review: Kare on #920, issues #921–#928.

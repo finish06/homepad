@@ -34,7 +34,7 @@ Medium to large. One spec covers web and API. About two cycles: answers and UX f
 
 | Feature | From | Position | Status | Cycle |
 |---------|------|----------|--------|-------|
-| Box layout fill: packing, narrowing, tiles that fill, "Tiles across" ([`SPEC-box-layout-fill.md`](../../specs/SPEC-box-layout-fill.md)) | Caleb, 2026-12-08 | NOW | SPECCED (1.0.0 APPROVED 2026-12-08; plan [`box-layout-fill-plan.md`](../plans/box-layout-fill-plan.md)) | 1 |
+| Box layout fill: packing, narrowing, tiles that fill, "Tiles across" ([`SPEC-box-layout-fill.md`](../../specs/SPEC-box-layout-fill.md)) | Caleb, 2026-12-08 | DONE | Built in #930, fixes in #939; ships in 18.18.0 (plan [`box-layout-fill-plan.md`](../plans/box-layout-fill-plan.md)) | 1 |
 
 ## Dependencies
 

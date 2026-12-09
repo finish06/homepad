@@ -2,6 +2,24 @@
   "pending": [],
   "versions": [
     {
+      "version": "18.18.0",
+      "date": "2026-12-09",
+      "changes": [
+        {
+          "type": "enhancement",
+          "text": "Boxes move up into the empty gaps, so the dashboard wastes less space. A box can get narrower when that lets it sit higher."
+        },
+        {
+          "type": "enhancement",
+          "text": "Tiles stretch to fill their box. The Width setting is now \"Tiles across\": Auto or 1 to 6 tiles."
+        },
+        {
+          "type": "enhancement",
+          "text": "Arranging no longer shifts boxes. While you drag a box, you see its target and its new position, with mouse, touch or keyboard."
+        }
+      ]
+    },
+    {
       "version": "18.17.0",
       "date": "2026-12-07",
       "changes": [
