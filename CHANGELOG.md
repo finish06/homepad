@@ -7,6 +7,17 @@ is the canonical app version and the one the footer version badge renders. The
 "v7…v16" names are milestone/feature **codenames**, not version numbers; where a
 codename maps to a release it is noted in the heading.
 
+## [18.18.0] — 2026-12-09 — Boxes that fill the gaps
+
+**Upgrading.** One database migration (`0027`) adds a `tiles_across` column to boxes. It runs on its own when the API starts. Existing box widths carry over: Quarter becomes 2 tiles across, Third 3, Half 4 and Full Auto. The old width column is kept in step, so rolling back to 18.17.0 works. Backups gain an optional `tilesAcross` field; older backups still import.
+
+- **No more empty gaps.** Each box now moves up into the highest space its width fits, in your settings order, instead of sitting in rows of equal height. On a busy dashboard the page is about half as tall (#930).
+- **Boxes narrow when it helps.** A box gets narrower when that lets it sit higher, as long as it stays short. It never gets wider than its setting (#930).
+- **Tiles fill their box.** Tiles stretch to the box's width, so there is no empty strip beside them, and they never get smaller than a set minimum for each density (#930).
+- **"Tiles across" replaces Width.** In a box's ⋯ menu, choose Auto or 1 to 6 tiles. It is a maximum. If a box shows a different number to fit the screen, the menu says so. On narrow screens (3 tile columns or fewer) every box uses Auto (#930, #939).
+- **Arranging moves nothing.** Box headers keep the same height in view and arrange mode. While you drag a box, each header shows its position, the target box gets an outline, and a caption reads "Move to position N of M". This works with mouse, touch and keyboard (#930).
+- **Narrow boxes keep a readable title.** In a one-column box the status chips move to a second line, so the title stays at least 96px wide at every screen width. Dragging a box no longer widens the page on an iPad (#939).
+
 ## [18.17.0] — 2026-12-07 — Simpler arrange mode
 
 **Upgrading.** No database, API or config changes.
