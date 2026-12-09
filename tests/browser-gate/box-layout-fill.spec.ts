@@ -471,6 +471,165 @@ test.describe('the header and arrange mode (AC-030, AC-031, AC-062)', () => {
     });
 });
 
+// #935 — the gate above checks three widths, and the narrow header's title
+// fell under its floor between them: the title is the box width less a fixed
+// overhead, so the worst case is the narrowest one-column box, which lands at
+// widths no fixed list names. This sweeps the viewport 660–2000px in 10px
+// steps, at both pointers, in view and arrange mode, and measures every box
+// under 280px: the title's floor (96px coarse, 104px fine), no clipping in the
+// chips' row (the widest chips: two digits and "✕ 2 down"), the grip owning
+// its whole 44px square, the numeral out of the pointer's way, and the same
+// box height in both modes. Box 10 and 11 give a two-digit numeral.
+const SWEEP: BoardBox[] = [
+  { name: 'Infrastructure & Monitoring', apps: 1, across: 1 },
+  ...CALEB_BOARD,
+  { name: 'Lights', apps: 4, across: 0 },
+  { name: 'Cameras', apps: 6, across: 3 },
+  { name: 'Games', apps: 3, across: 0 },
+  { name: 'Infrastructure & Storage', apps: 27, across: 1 },
+  { name: 'Infrastructure & Backups', apps: 27, across: 1, down: 2 },
+];
+type Narrow = {
+  key: string;
+  boxW: number;
+  h: number;
+  titleW: number;
+  clip: number;
+  over: number;
+  pos: { below: boolean; events: string } | null;
+  grip: { w: number; h: number; owned: number; total: number } | null;
+};
+// Every box under 280px: its header scrolled into view one at a time, so the
+// hit test sees it (a 27-app box in one column is taller than the viewport).
+function narrowBoxes(page: Page): Promise<Narrow[]> {
+  return page.evaluate(() =>
+    Array.from(document.querySelectorAll<HTMLElement>('[data-testid="app-grid"] > .app-grid-box'))
+      .filter((b) => b.getBoundingClientRect().width < 280)
+      .map((b) => {
+        b.querySelector('.app-grid-box-header')!.scrollIntoView({ block: 'center' });
+        const br = b.getBoundingClientRect();
+        const title = b.querySelector<HTMLElement>('.app-grid-box-title')!;
+        const t = title.getBoundingClientRect();
+        const chips = b.querySelector<HTMLElement>('.app-grid-box-chips')!;
+        const pos = b.querySelector<HTMLElement>('[data-testid="box-position"]');
+        const grip = b.querySelector<HTMLElement>('[data-testid="box-drag-handle"]');
+        let g: Narrow['grip'] = null;
+        if (grip) {
+          // A 9×9 lattice over the square, inset 4px (inside its 10px corner
+          // radius, which the hit test honours).
+          const r = grip.getBoundingClientRect();
+          let owned = 0;
+          let total = 0;
+          for (let i = 0; i < 9; i++)
+            for (let j = 0; j < 9; j++) {
+              const el = document.elementFromPoint(r.left + 4 + (i * (r.width - 8)) / 8, r.top + 4 + (j * (r.height - 8)) / 8);
+              total++;
+              if (el && grip.contains(el)) owned++;
+            }
+          g = { w: r.width, h: r.height, owned, total };
+        }
+        const p = pos?.getBoundingClientRect();
+        return {
+          key: `${b.dataset.boxId ?? 'favorites'} ${title.textContent}`,
+          boxW: br.width,
+          h: br.height,
+          titleW: t.width,
+          clip: chips.scrollWidth - chips.clientWidth,
+          over: chips.getBoundingClientRect().right - (br.right - 16),
+          pos: p ? { below: p.top >= t.bottom - 1, events: getComputedStyle(pos!).pointerEvents } : null,
+          grip: g,
+        };
+      }),
+  );
+}
+async function settle(page: Page) {
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+}
+
+for (const pointer of ['coarse', 'fine'] as const)
+  test.describe(`the narrow header across the width sweep, ${pointer} pointer (AC-030, #935)`, () => {
+    test.use({ hasTouch: pointer === 'coarse' });
+    const floor = pointer === 'coarse' ? 96 : 104;
+    test(`title ≥ ${floor}px, no chip clipped, the grip owns its 44px, no height change: 660–2000px`, async ({ page }) => {
+      test.setTimeout(180_000);
+      await open(page, SWEEP, 1440, 'large', 'admin', 900);
+      expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(pointer === 'coarse');
+      const vws: number[] = [];
+      for (let vw = 660; vw <= 2000; vw += 10) vws.push(vw);
+      const view = new Map<string, number>();
+      for (const vw of vws) {
+        await page.setViewportSize({ width: vw, height: 900 });
+        await settle(page);
+        for (const n of await narrowBoxes(page)) {
+          view.set(`${vw} ${n.key}`, n.h);
+          expect(n.clip, `view ${vw}: ${n.key} chips clipped`).toBeLessThanOrEqual(0);
+          expect(n.over, `view ${vw}: ${n.key} chips past the content edge`).toBeLessThanOrEqual(0.5);
+        }
+      }
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await chooseFromGearMenu(page, 'gear-edit-dashboard');
+      await expect(page.getByTestId('box-position').first()).toBeVisible();
+      let least = Infinity;
+      let narrowest = Infinity;
+      let twoDigit = Infinity;
+      for (const vw of vws) {
+        await page.setViewportSize({ width: vw, height: 900 });
+        await settle(page);
+        for (const n of await narrowBoxes(page)) {
+          const at = `arrange ${vw}: ${n.key} (${Math.round(n.boxW)}px box)`;
+          least = Math.min(least, n.titleW);
+          narrowest = Math.min(narrowest, n.boxW);
+          if (/^cat-1[01] /.test(n.key)) twoDigit = Math.min(twoDigit, n.titleW);
+          expect(n.titleW, `${at} title`).toBeGreaterThanOrEqual(floor);
+          expect(n.clip, `${at} chips clipped`).toBeLessThanOrEqual(0);
+          expect(n.over, `${at} chips past the content edge`).toBeLessThanOrEqual(0.5);
+          expect(n.h, `${at} height differs from view mode`).toBe(view.get(`${vw} ${n.key}`));
+          if (n.pos) {
+            expect(n.pos.below, `${at} numeral on row 2`).toBe(true);
+            expect(n.pos.events, `${at} numeral takes no pointer`).toBe('none');
+          }
+          if (n.grip) {
+            expect([Math.round(n.grip.w), Math.round(n.grip.h)], `${at} grip size`).toEqual([44, 44]);
+            expect(n.grip.owned, `${at} grip owns its square`).toBe(n.grip.total);
+          }
+        }
+      }
+      // The sweep reached the worst case: a one-column box near the 208px
+      // minimum, and a two-digit numeral in a narrow box.
+      expect(narrowest).toBeLessThan(224);
+      expect(twoDigit).toBeLessThan(Infinity);
+      test.info().annotations.push({ type: 'title minimum', description: `${pointer}: ${least}px (two digits ${twoDigit}px), narrowest box ${narrowest}px` });
+      console.log(`#935 sweep ${pointer}: title min ${least}px, two-digit ${twoDigit}px, narrowest box ${narrowest}px`);
+    });
+  });
+
+// Code review on #939: a narrow box whose lead is empty (no grip, chevron or
+// ★: Uncategorized while arranging, a kid's box, the skeleton) starts its
+// title and chips at the header's left edge, as the one-line header does.
+test('a narrow box with an empty lead starts its title and chips at the left edge (AC-030)', async ({ page }) => {
+  const { services, categories } = makeBoard([{ name: 'Wide', apps: 8, across: 0 }]);
+  services.push({ ...services[0], id: 'svc-u', slug: 'svc-u', name: 'Loose', categoryId: null });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await mockApi(page, services, categories, 'admin', 'large');
+  await page.goto('/');
+  await chooseFromGearMenu(page, 'gear-edit-dashboard');
+  const box = page.locator('[data-testid="app-grid-box"][data-box-id=""]');
+  await expect(box).toHaveCount(1);
+  const m = await box.evaluate((b) => {
+    const h = b.querySelector('.app-grid-box-header')!.getBoundingClientRect();
+    return {
+      boxW: b.getBoundingClientRect().width,
+      lead: b.querySelector('.app-grid-box-lead')!.childElementCount,
+      title: b.querySelector('.app-grid-box-title')!.getBoundingClientRect().left - h.left,
+      chips: b.querySelector('.app-grid-box-chips')!.getBoundingClientRect().left - h.left,
+    };
+  });
+  expect(m.boxW).toBeLessThan(280);
+  expect(m.lead).toBe(0);
+  expect(Math.abs(m.title)).toBeLessThanOrEqual(0.5);
+  expect(Math.abs(m.chips)).toBeLessThanOrEqual(0.5);
+});
+
 test.describe('dragging a box (AC-032 – AC-034, AC-063, AC-064)', () => {
   const ids = ['cat-1', 'cat-2', 'cat-3', 'cat-4', 'cat-5'];
   async function arrange(page: Page, vw = 1440, h = 1000) {
@@ -570,6 +729,70 @@ test.describe('dragging a box (AC-032 – AC-034, AC-063, AC-064)', () => {
     const order = await page.locator('[data-box-id]').evaluateAll((bs) => bs.map((b) => (b as HTMLElement).dataset.boxId));
     expect(order).toEqual(['cat-5', 'cat-1', 'cat-2', 'cat-3', 'cat-4']);
   });
+
+  // #937 — the picture keeps the box's width; dragged right, it ran past the
+  // viewport and widened the page (753 → 820px at 768), so a classic
+  // scrollbar appeared mid-drag. It lives in a fixed layer that clips.
+  test('the drag picture never widens the page: scrollWidth unchanged mid-drag at 768 (#937)', async ({ page }) => {
+    // Tall enough that Home's grip and Network are both on screen.
+    await arrange(page, 768, 3000);
+    const width = () => page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
+    const [sw0, cw] = await width();
+    expect(sw0).toBe(cw);
+    const grip = page.locator('[data-testid="box-drag-handle"][data-category-id="cat-5"]');
+    const target = page.locator('[data-box-id="cat-3"]');
+    const g = (await grip.boundingBox())!;
+    const t = (await target.boundingBox())!;
+    await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
+    await page.mouse.down();
+    const steps = 8;
+    let wide = 0;
+    for (let i = 1; i <= steps; i++) {
+      await page.mouse.move(g.x + ((t.x + t.width - 20 - g.x) * i) / steps, g.y + ((t.y + 40 - g.y) * i) / steps);
+      await expect(page.getByTestId('box-drag-overlay')).toBeVisible();
+      const [sw] = await width();
+      expect(sw, `step ${i}`).toBe(sw0);
+      // The picture does run past the edge: it is clipped, not moved.
+      const b = (await page.getByTestId('box-drag-overlay').boundingBox())!;
+      wide = Math.max(wide, b.x + b.width);
+    }
+    expect(wide).toBeGreaterThan(cw);
+    await expect(target).toHaveClass(/is-drop-target/);
+    await page.screenshot({ path: `${SHOTS}/step-06-drag-768-light.png` });
+    await page.mouse.up();
+  });
+
+  test('the drag picture stays under the pointer when the page scrolls mid-drag (#937)', async ({ page }) => {
+    await arrange(page, 1440, 700);
+    // Mid-viewport, and it stays there: away from the edges, where dnd-kit
+    // scrolls the page on its own.
+    const grip = page.locator('[data-testid="box-drag-handle"][data-category-id="cat-5"]');
+    await grip.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    const g = (await grip.boundingBox())!;
+    expect(g.y).toBeGreaterThan(200);
+    expect(g.y).toBeLessThan(450);
+    const x = g.x + g.width / 2;
+    const y = g.y + g.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 40, y + 20, { steps: 4 });
+    const ghost = page.getByTestId('box-drag-overlay');
+    await expect(ghost).toBeVisible();
+    const a = (await ghost.boundingBox())!;
+    const scrolled = await page.evaluate(() => {
+      const y0 = window.scrollY;
+      window.scrollBy(0, 100);
+      return window.scrollY - y0;
+    });
+    expect(scrolled).toBe(100);
+    await page.mouse.move(x + 41, y + 20);
+    await expect(async () => {
+      const b = (await ghost.boundingBox())!;
+      expect(Math.abs(b.x - (a.x + 1)), `x ${a.x} → ${b.x}`).toBeLessThanOrEqual(1);
+      expect(Math.abs(b.y - a.y), `y ${a.y} → ${b.y}`).toBeLessThanOrEqual(1);
+    }).toPass({ timeout: 2000 });
+    await page.keyboard.press('Escape');
+  });
 });
 
 test.describe('order and focus (AC-036 – AC-039)', () => {
@@ -635,6 +858,26 @@ test.describe('the setting (AC-040 – AC-042, AC-052, AC-065)', () => {
     const m = g.boxes.find((b) => b.title === 'Media')!;
     expect(Math.round((m.w + 16) / (cw + 16))).toBe(6);
     expect(Math.abs((await media.boundingBox())!.y - y0)).toBeLessThanOrEqual(1);
+  });
+
+  // #936 — at C ≤ 3 every box is Auto (#921), so a box can show MORE than its
+  // setting. Nothing had to fit then: the line says where the setting applies.
+  test('the line gives the right reason: more shown at 768 says wider screens (AC-065, #936)', async ({ page }) => {
+    await open(page, CALEB_BOARD, 768);
+    await chooseFromGearMenu(page, 'gear-edit-dashboard');
+    const note = async (id: string, name: string) => {
+      await page.locator(`[data-box-id="${id}"]`).getByTestId('box-menu').click();
+      const menu = page.getByRole('menu', { name: `Manage ${name}` });
+      await expect(menu).toBeVisible();
+      const n = menu.getByTestId('box-menu-note');
+      const text = (await n.count()) ? await n.textContent() : null;
+      await page.keyboard.press('Escape');
+      await expect(menu).toHaveCount(0);
+      return text;
+    };
+    expect(await note('cat-2', 'Media')).toBe('Showing 3 here. Tiles across applies on wider screens.');
+    expect(await note('cat-4', 'Tools')).toBe('Showing 3 here to fit the space.');
+    expect(await note('cat-3', 'Network')).toBeNull();
   });
 
   test('an API without tilesAcross maps gridWidth; the PATCH sends both (AC-052, AC-053, TC-015)', async ({ page }) => {

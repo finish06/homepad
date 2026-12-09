@@ -973,10 +973,23 @@ export default function AppGrid({
   // target gets a 2px ring; the box's own place is dashed.
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
-  // Where the picture of the dragged box starts (page coordinates); the drag's
-  // moves translate it without a render.
+  // Where the picture of the dragged box starts, in viewport coordinates: it
+  // lives in a fixed layer that clips at the viewport's edge, so a wide box
+  // dragged right never widens the page (#937). The drag's moves translate it
+  // without a render. dnd-kit's delta counts the page's scroll since the
+  // start (the box moved with the page); the fixed picture doesn't move with
+  // it, so that part comes off.
   const [ghostAt, setGhostAt] = useState<{ left: number; top: number; width: number } | null>(null);
-  const ghostRef = useRef<HTMLDivElement>(null);
+  const ghostRef = useRef<HTMLDivElement | null>(null);
+  const dragScroll = useRef({ x: 0, y: 0 });
+  // The latest translate. The picture mounts a render after the drag starts,
+  // and with the 8px activation distance the first move can come before it:
+  // it takes the translate when it mounts, so it doesn't jump.
+  const ghostMove = useRef('');
+  const setGhost = useCallback((el: HTMLDivElement | null) => {
+    ghostRef.current = el;
+    if (el) el.style.transform = ghostMove.current;
+  }, []);
   // After a drop the moved box is shown and ringed once the board re-packs.
   const ringBox = useRef<string | null>(null);
   const endDrag = () => {
@@ -989,10 +1002,15 @@ export default function AppGrid({
     const r = findBox(gridRef.current, id)?.getBoundingClientRect();
     setDragId(id);
     setOverId(null);
-    if (r) setGhostAt({ left: r.left + window.scrollX, top: r.top + window.scrollY, width: r.width });
+    dragScroll.current = { x: window.scrollX, y: window.scrollY };
+    ghostMove.current = '';
+    if (r) setGhostAt({ left: r.left, top: r.top, width: r.width });
   }, []);
   const onDragMove = useCallback((e: DragMoveEvent) => {
-    if (ghostRef.current) ghostRef.current.style.transform = `translate(${e.delta.x}px, ${e.delta.y}px)`;
+    const x = e.delta.x - (window.scrollX - dragScroll.current.x);
+    const y = e.delta.y - (window.scrollY - dragScroll.current.y);
+    ghostMove.current = `translate(${x}px, ${y}px)`;
+    if (ghostRef.current) ghostRef.current.style.transform = ghostMove.current;
   }, []);
   const onDragOver = useCallback((e: DragOverEvent) => setOverId(e.over ? String(e.over.id) : null), []);
   const onDragEnd = useCallback(
@@ -1250,12 +1268,14 @@ export default function AppGrid({
               {dragBox &&
                 ghostAt &&
                 createPortal(
-                  <div ref={ghostRef} className="box-drag-ghost" style={ghostAt}>
-                    <BoxDragGhost
-                      box={dragBox}
-                      position={posOf(dragBox.id)}
-                      caption={dragCaption(posOf(dragBox.id), overId ? posOf(overId) : 0, !overId || overId === dragBox.id, sortableBoxes.length)}
-                    />
+                  <div className="box-drag-layer">
+                    <div ref={setGhost} className="box-drag-ghost" style={ghostAt}>
+                      <BoxDragGhost
+                        box={dragBox}
+                        position={posOf(dragBox.id)}
+                        caption={dragCaption(posOf(dragBox.id), overId ? posOf(overId) : 0, !overId || overId === dragBox.id, sortableBoxes.length)}
+                      />
+                    </div>
                   </div>,
                   document.body,
                 )}
@@ -1438,8 +1458,8 @@ function BoxDragGhost({ box, position, caption }: { box: Box; position: number; 
             <span className="app-grid-box-grip">
               <GripIcon />
             </span>
-            <span className="app-grid-box-pos">{position}</span>
           </span>
+          <span className="app-grid-box-pos">{position}</span>
           <span className="app-grid-box-title">{box.title}</span>
           <span className="app-grid-box-chips">
             <Badge variant="secondary" className="app-grid-box-count tabular-nums">
@@ -1722,7 +1742,8 @@ function BoxCard({
             SPEC-box-layout-fill §3.14 — the row is arrange height in both
             modes (D-15), and below 280px box width the chips (count, status,
             Favorites' "Only you see this") take a second line at the title's
-            x (D-16). The lead and chips wrappers are display: contents until
+            x, running under `⋯`, with the numeral under the grip (D-16,
+            #935). The lead and chips wrappers are display: contents until
             then, so the one-line header lays out as before. */}
         <div className="app-grid-box-meta">
         <span className="app-grid-box-lead">
@@ -1769,14 +1790,16 @@ function BoxCard({
             <StarIcon filled size={ICON_SIZE.tile} />
           </span>
         )}
+        </span>
         {position !== undefined && editing && (
           // #924 — the list position, plain muted text, no pill (AC-063).
           // Screen readers get positions from the drag announcements.
+          // Outside the lead (#935): below 280px it drops to row 2, under
+          // the grip, so the title gets its place.
           <span className="app-grid-box-pos tabular-nums" data-testid="box-position" aria-hidden="true">
             {position}
           </span>
         )}
-        </span>
         {/* tabIndex -1: App.tsx moves focus here after the Library closes when
             the added app's tile is not rendered (§3.4, AC-011). */}
         <h2 id={titleId} className="app-grid-box-title" data-testid={fav ? 'favorites-box-title' : 'box-title'} title={box.title} tabIndex={-1}>

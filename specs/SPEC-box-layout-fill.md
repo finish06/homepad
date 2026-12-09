@@ -1,7 +1,7 @@
 # Spec: Box layout that fills the gaps: packed boxes, narrower when it helps, tiles that fill their box
 
 **Spec ID:** SPEC-box-layout-fill
-**Version:** 1.0.0
+**Version:** 1.0.1
 **Created:** 2026-12-08
 **Author:** Claude (spec agent for M15).
 **Status:** APPROVED (Caleb, 2026-12-08: Q1–Q6 as recommended, with Kare's amendments #921–#928). Design co-sign: waiting on Kare's re-check of 1.0.0 (§14).
@@ -118,7 +118,7 @@ Narrowing (change 2) does most of that. With no narrowing the page is about 15% 
 | D-13 | **List view keeps one column of rows per box** (Q5). The setting doesn't apply in List. | AC-DEN-007 stays true. |
 | D-14 | **No animation.** Boxes move to their new place at once. | Matches the house rule (no new motion). |
 | D-15 | **The box header row is 32px tall on a fine pointer and 44px on a coarse one, in view and arrange mode alike** (#922). Favorites' "Only you see this" moves into its header row (§3.14). | Arrange mode adds the grip and `⋯`, which made the header 24 → 32px. In a packed board that moved boxes by 0, 8, 24 or 32px, column by column. Reserving the height means entering arrange mode moves nothing. |
-| D-16 | **Below a box width of 280px, the header's count and status chips go to a second line** (#923). Same header in both modes. | A one-column box is about 219px wide. On one line, grip + title + chips + `⋯` left 10px for the title. On two lines the title gets 109–120px. |
+| D-16 | **Below a box width of 280px, the header's count and status chips go to a second line** (#923), and in arrange mode the numeral goes there too, under the grip (#935). Same header in both modes. | A one-column box is 208–279px wide. On one line, grip + title + chips + `⋯` left 10px for the title. On two lines, with the numeral on row 1, the title fell to 80px coarse at some widths (#935); with the numeral on row 2 it gets at least 96px coarse and 104px fine at every width. |
 | D-17 | **Arrange mode shows each box's list position, and a box drag shows its target** (#924): a muted numeral before each title, a 2px `--ring` outline on the drop target (mouse, touch and keyboard), and a "Move to position N of M" caption. | In a packed board a later box can sit higher, so list order isn't visible, and a keyboard drag moved nothing on screen. |
 | D-18 | **Tile widths differ a little between boxes of different widths** (#928, accepted). At 1920 Large they run 202–229px, so tiles in stacked boxes miss lining up by 4–10px. | Fixing it would break the box padding or need 48px tile gaps. Kare records it in the design-system doc as a deliberate change from A1's "same tile width everywhere". |
 
@@ -283,8 +283,8 @@ Each density has its own column count, so switching density is a structural chan
 Q6 = A: packed and frozen, with the cues Kare asked for (#924).
 
 - **Entering or leaving arrange mode moves no box, and changes no box's size.** The header row is already arrange height (D-15), and Favorites' "Only you see this" sits in its header row (§3.14). The toolbar pushes the whole grid down once, as today (SPEC-edit-mode-controls AC-024); positions relative to the grid don't change.
-- **List positions.** In arrange mode, each category box's header shows its list position as a plain muted numeral before the title: "1", "2" … (13px, tabular figures, `--muted-foreground`; no pill). The count is the categories' order, the same numbers the announcements use (Favorites and Uncategorized can't move and have none). It is `aria-hidden`; screen readers get positions from the drag announcements. It sits in the header row, so it changes no height.
-- **While a box is dragged, every other box stays where it is.** The box strategy shifts nothing; the drop targets are the boxes' frozen places. The dragged box follows the pointer as an overlay; its own place keeps a dashed outline at 40% opacity.
+- **List positions.** In arrange mode, each category box's header shows its list position as a plain muted numeral before the title: "1", "2" … (13px, tabular figures, `--muted-foreground`; no pill). The count is the categories' order, the same numbers the announcements use (Favorites and Uncategorized can't move and have none). It is `aria-hidden`; screen readers get positions from the drag announcements. It sits in the header row, so it changes no height. Below 280px box width it sits on row 2, under the grip, and takes no pointer (§3.14, #935).
+- **While a box is dragged, every other box stays where it is.** The box strategy shifts nothing; the drop targets are the boxes' frozen places. The dragged box follows the pointer as an overlay; its own place keeps a dashed outline at 40% opacity. The overlay is drawn in a fixed layer the size of the viewport that clips what runs past its edge, so dragging a wide box toward an edge never widens or lengthens the page: no scrollbar appears mid-drag, and a touch drag can't pan the page sideways (#937, AC-067).
 - **The drop target** (the box the dragged one would take the place of) gets a 2px `--ring` outline, 2px outside its edge, for a mouse, touch **and keyboard** drag. Contrast measured by Kare: 5.21:1 light, 3.38:1 dark against the card. It stays 2px.
 - **A caption** on the dragged box, on a `--popover` surface: "Move to position {n} of {total}", the same n and total the drop will announce. Over its own place, or over nothing, it says "Position {n} of {total}" (no move).
 - **Dropping on a box takes that box's place in the list.** Then one full pack. The moved box may land somewhere other than where it was dropped, because its new list place decides where it goes. Afterwards it is scrolled into view, keeps focus on its grip (keyboard), gets the 2-second locate ring (SPEC-health-triage §4.3), and the grid says "Media moved to position 3 of 7." Positions count categories only, as today (`AppGrid.tsx`, `onDragEnd`).
@@ -345,13 +345,13 @@ How this spec answers each:
 ```
 ≥ 280px                                     < 280px
 ┌──────────────────────────────────────┐    ┌─────────────────────────┐
-│ ⠿ 3 Media  17  ✕ 1 down           ⋯ │    │ ⠿ 3 Infrastructure…   ⋯ │  row 1: 32px (44 coarse)
-│                                      │    │     27  ✓ 27 up         │  row 2: 20px, 4px gap
+│ ⠿ 3 Media  17  ✕ 1 down           ⋯ │    │ ⠿  Infrastructure &…  ⋯ │  row 1: 32px (44 coarse)
+│                                      │    │  3 27  ✓ 27 up          │  row 2: 20px, 4px gap
 ```
 
-- Row 1: grip (arrange), chevron or Favorites ★, numeral (arrange), title, `⋯` (arrange).
-- Row 2: the count and the status chip (or "Only you see this"), starting at the title's x.
-- The title gets 109px at 1440 and 120px at 768 in arrange mode (Kare's measurement), about 12 characters before the ellipsis. In view mode it gets more (no grip, no `⋯`).
+- Row 1: grip (arrange), chevron or Favorites ★, title, `⋯` (arrange). The grip owns its whole 44×44px square: nothing else in the header takes a pointer inside it.
+- Row 2: the numeral (arrange), right-aligned under the grip, with `pointer-events: none`; then the count and the status chip (or "Only you see this"), starting at the title's x. Row 2 runs under the `⋯` column to the box's content edge, so the chips are never clipped: "27" with "✕ 2 down" fits in the narrowest box (#935).
+- The title gets **at least 96px on a coarse pointer and 104px on a fine one, at every box width**, measured over a 660–2000px viewport sweep in 10px steps, Large, arrange mode, with one- and two-digit numerals (#935). That is about 12 characters before the ellipsis. In view mode it gets more (no grip, no `⋯`). (1.0.0 said 109–120px. That was measured at 1440 and 768 only and missed the 208px box, where the title fell to 80px coarse and 88px fine with the numeral on row 1.)
 - The same two-line header in both modes, so arrange mode still changes no height.
 - 280px is the box's width, so the same box can be one line at one screen width and two at another; that is a structural change (§3.6, a re-pack), since it changes the box's height at every width.
 - The phone (one box per row, at least 288px wide at 320) always has the one-line header.
@@ -414,7 +414,7 @@ Every browser check runs against the built app (`vite preview`) with the mocked 
 | AC-027 | Uncategorized is last in the DOM and Auto. | Must | Fixture with uncategorized apps. |
 | AC-028 | The kid board packs the same way, with no menu. | Must | `kid-board-ipad.spec.ts`: the oracle at iPad landscape (1180) and the 1920 desktop. |
 | AC-029 | "Show only these" packs only the filtered boxes; leaving it packs the full board again. | Must | `health-triage.spec.ts`: the oracle in both states. |
-| AC-030 | **From 280px box width the header is one line; below 280px the count and status chips are on a second line** (#923), in view and arrange mode alike. In a box under 280px the title shows at least 96px of text before the ellipsis, in arrange mode, with a 27-character title. | Must | One-column boxes at 1440 and 768, Large, both modes, fine and coarse pointer: the title's visible width ≥ 96px; the chips' top is below the title's bottom; at 280px and up, all one line. Extends SPEC-edit-mode-controls AC-007. |
+| AC-030 | **From 280px box width the header is one line; below 280px the count and status chips are on a second line** (#923), in view and arrange mode alike, with the arrange-mode numeral on that line under the grip (#935). In a box under 280px, at every box width, the title shows at least 96px of text before the ellipsis on a coarse pointer and 104px on a fine one, in arrange mode, with a 27-character title and a one- or two-digit numeral. The chips' line is never clipped, the grip owns its whole 44px square, and the box is the same height in view and arrange mode. | Must | One-column boxes at 1440, 1024 and 768, Large, both modes: the chips' top is below the title's bottom; at 280px and up, all one line. And a sweep of the viewport from 660 to 2000px in 10px steps, coarse and fine pointer, view then arrange mode, measuring every box under 280px (one- and two-digit numerals, "27 · ✓ 27 up" and "27 · ✕ 2 down"): title width ≥ 96px coarse and ≥ 104px fine; the chips' `scrollWidth ≤ clientWidth` and their right edge at or inside the content edge; every hit-test point in the grip's 44×44 square lands on the grip; the numeral below the title and `pointer-events: none`; box height equal to view mode's at the same width (#935). Extends SPEC-edit-mode-controls AC-007. |
 | AC-062 | **The header row is 32px (fine pointer) or 44px (coarse) in both modes** (#922). The Favorites box shows "Only you see this" in its header row while arranging, not on a line of its own. | Must | Every box's header height at 1440 (fine) and 1024 with `hasTouch` (coarse), view and arrange: equal, 32 or 44 (±0.5px). Favorites' height equal in both modes. |
 
 ### 4.6 Arrange mode and dragging
@@ -426,6 +426,7 @@ Every browser check runs against the built app (`vite preview`) with the mocked 
 | AC-033 | Dropping a box on another gives it that box's list place, then one re-pack. The moved box is scrolled into view, keeps focus on its grip after a keyboard drag, gets the locate ring, and the grid says "{box} moved to position {n} of {total}." (categories only, as today). | Must | `app-grid-rearrange.spec.ts`: order PUT, announcement, focus, the ring, the box in view. |
 | AC-063 | In arrange mode, each category box's header shows its list position (1 … total) as a muted numeral before the title, `aria-hidden`, with no pill. Favorites and Uncategorized show none. Outside arrange mode, none show. | Must | Numerals equal DOM order among `[data-box-id]`; their colour is `--muted-foreground`; no background or border; axe `color-contrast` 0 (light and dark). |
 | AC-064 | During a box drag, a caption on the dragged box reads "Move to position {n} of {total}." with the same n and total as the drop's announcement, or "Position {n} of {total}" over its own place. The box's own place shows a dashed outline at 40% opacity. | Must | Mouse and keyboard drag: the caption text at each step equals the step's announcement; drop, and the final announcement has the same n. |
+| AC-067 | **The drag overlay never changes the page's size.** During a box drag, `document.documentElement.scrollWidth` stays what it was before the drag, however far the overlay runs past the viewport's edge, and the overlay stays under the pointer when the page scrolls mid-drag (#937). | Must | At 768 (C = 3), mouse-drag Home (two columns wide) over the right side of Network in 8 steps: at each step `scrollWidth` equals its value before the drag (and `clientWidth`), while the overlay's right edge is past `clientWidth`. At 1440 × 700, mid-drag, scroll the page 100px and move the pointer 1px: the overlay moves 1px, not 100px. |
 | AC-034 | In a keyboard drag, ← and ↑ move one place earlier in the list and → and ↓ one place later, whatever the screen positions. Escape cancels with no change and no PUT. | Must | A board where the next box in the list is up and to the left: → moves one place later. |
 | AC-035 | Tile drag inside a box is unchanged (v28). | Must | Existing tile-drag gates pass. |
 
@@ -448,7 +449,7 @@ Every browser check runs against the built app (`vite preview`) with the mocked 
 | AC-043 | A new box is Auto. | Must | Add box, then open its menu: Auto checked. |
 | AC-044 | The menu's code stays out of the entry chunk (edit-mode AC-009). | Must | `bundle-budget.test.ts` LAZY_CHUNKS. |
 | AC-045 | In List density the group stays, with a line under the label: "List view shows one column." | Should | Open the menu in List. |
-| AC-065 | When a box with a setting of 1–6 shows fewer tiles across than `min(setting, apps)`, the menu shows a muted line under the label: "Showing {n} here to fit the space." It is tied to the group by `aria-describedby`. Otherwise (Auto, or showing the full amount) there is no line. In List the List line shows instead (#925). | Should | §3.3's board at 1920: Tools (4, showing 2) has "Showing 2 here to fit the space."; Network (3, showing 3) has none; at 768 (C = 3) Tools (4) shows 3 at its Auto width and has "Showing 3 here to fit the space." |
+| AC-065 | When a box with a setting of 1–6 shows a different number of tiles across than `min(setting, apps)`, the menu shows a muted line under the label. Fewer: "Showing {n} here to fit the space." More (only at C ≤ 3, where every box is Auto, #921): "Showing {n} here. Tiles across applies on wider screens." (#936). It is tied to the group by `aria-describedby`. Otherwise (Auto, or showing the full amount) there is no line. In List the List line shows instead (#925). | Should | §3.3's board at 1920: Tools (4, showing 2) has "Showing 2 here to fit the space."; Network (3, showing 3) has none. At 768 (C = 3): Tools (4) shows 3 at its Auto width and has "Showing 3 here to fit the space."; Media (2) shows 3 and has "Showing 3 here. Tiles across applies on wider screens."; Network (3, showing 3) has none. |
 
 ### 4.9 API, data and rollback
 
@@ -472,7 +473,7 @@ These are checked by Go integration tests and, where a browser can see it, by a 
 
 | ID | Criterion | Priority |
 |----|-----------|----------|
-| AC-056 | A new gate, `tests/browser-gate/box-layout-fill.spec.ts`, holds AC-001 to AC-025, AC-030 to AC-039 and AC-060 to AC-064, with classic scrollbars on, in light and dark. | Must |
+| AC-056 | A new gate, `tests/browser-gate/box-layout-fill.spec.ts`, holds AC-001 to AC-025, AC-030 to AC-039, AC-060 to AC-065 and AC-067, with classic scrollbars on, in light and dark. | Must |
 | AC-057 | The entry JS stays inside its budget in `bundle-budget.test.ts`, or the PR raises the budget with the measurement and the reason (§3.12). The PR reports the measured growth against the ~700 B estimate. The packer and the arrange cues are not lazy. | Must |
 | AC-058 | The gates listed in §10.2 are updated in the same PR, each with a line saying what the new layout changes. | Must |
 | AC-059 | The screenshot checkpoints in §6.4 pass axe with no serious or critical issues and `color-contrast` 0. | Must |
@@ -615,6 +616,7 @@ Rename…, a separator, the **Tiles across** group, a separator, Delete box…. 
 Under the group label, at most one muted line (`aria-describedby` on the group):
 
 - **"Showing {n} here to fit the space."** when the box has a setting of 1–6 and shows fewer tiles across than `min(setting, apps)`: it narrowed (§3.2), the screen has fewer columns, or C ≤ 3 makes it Auto (#925).
+- **"Showing {n} here. Tiles across applies on wider screens."** when it shows more than `min(setting, apps)`. That happens only at C ≤ 3, where every box is Auto (#921): nothing had to fit, the setting just doesn't apply there (#936).
 - **"List view shows one column."** in List density, instead.
 
 On a phone the setting is kept and saved, but the phone layout doesn't use it (D-12). The menu doesn't hide it, since the same box is packed on a wider screen.
@@ -626,6 +628,7 @@ On a phone the setting is kept and saved, but the phone layout doesn't use it (D
 | Group label | Tiles across |
 | Items | Auto · 1 tile · 2 tiles · 3 tiles · 4 tiles · 5 tiles · 6 tiles (visible labels and names) |
 | Fewer shown (#925) | Showing {n} here to fit the space. |
+| More shown, C ≤ 3 (#936) | Showing {n} here. Tiles across applies on wider screens. |
 | List density hint (Q5 = A) | List view shows one column. |
 | Favorites, arranging | Only you see this (now in the header row, §3.14) |
 | Drag caption (#924) | Move to position {n} of {total} · Position {n} of {total} (over its own place) |
@@ -639,7 +642,7 @@ On a phone the setting is kept and saved, but the phone layout doesn't use it (D
 - **Packed:** 641px and up.
 - **Stacked:** 640px and below, and before the first pack.
 - **Arranging:** list-position numerals in the headers; header heights unchanged (D-15).
-- **Dragging a box:** frozen; the dragged box follows the pointer with its caption; its place is dashed at 40%; a 2px `--ring` outline on the target.
+- **Dragging a box:** frozen; the dragged box follows the pointer with its caption, clipped at the viewport's edge (the page never widens, #937); its place is dashed at 40%; a 2px `--ring` outline on the target.
 - **Saving a setting:** the box takes the new setting at once; on failure it goes back, and the box re-packs again.
 
 ### 6.4 Screenshot checkpoints
@@ -811,19 +814,19 @@ On a phone the setting is kept and saved, but the phone layout doesn't use it (D
 
 ### TC-018: A narrow box keeps a readable title
 
-**Precondition:** Admin, a box named "Infrastructure & Monitoring" set to 1 tile across, 1440 and 768, Large.
+**Precondition:** Admin, a box named "Infrastructure & Monitoring" set to 1 tile across, Large, coarse and fine pointer; viewport 660–2000px (and 1440, 1024, 768 for the screenshots).
 **Steps:**
-1. View it. 2. Enter arrange mode.
-**Expected Result:** The count and status chips are on a second header line; the title shows at least 96px of text (about 12 characters) in arrange mode; the box's height is equal in both modes.
+1. View it. 2. Enter arrange mode. 3. Resize the window across the range.
+**Expected Result:** The count and status chips are on a second header line, with the numeral under the grip; at every width the title shows at least 96px of text (coarse) or 104px (fine), about 12 characters, in arrange mode; no chip is cut off; the box's height is equal in both modes.
 **Screenshot Checkpoint:** step 9 of §6.4
-**Maps to:** `box-layout-fill.spec.ts` › "narrow header: chips on a second line, title ≥ 96px (AC-030)"
+**Maps to:** `box-layout-fill.spec.ts` › "a narrow box keeps a readable title (AC-030, TC-018)" and "the narrow header across the width sweep (AC-030, #935)"
 
 ### TC-019: The menu says when it shows fewer
 
 **Precondition:** Admin, arranging, 1920, Large, the §3.3 board.
 **Steps:**
 1. Open Tools' `⋯`. 2. Open Network's `⋯`.
-**Expected Result:** Tools: "4 tiles" checked, and "Showing 2 here to fit the space." under the label. Network: "3 tiles" checked, no line. The items are a vertical list, 36px each.
+**Expected Result:** Tools: "4 tiles" checked, and "Showing 2 here to fit the space." under the label. Network: "3 tiles" checked, no line. The items are a vertical list, 36px each. At 768, Media (2 tiles, showing 3): "Showing 3 here. Tiles across applies on wider screens." (#936).
 **Screenshot Checkpoint:** step 5 of §6.4
 **Maps to:** `edit-mode-controls.spec.ts` › "tiles across: the fewer-shown line (AC-065)"
 
@@ -977,6 +980,7 @@ Unit and source tests that change: `src/grid/appGridLayout.test.ts`, `src/grid/A
 |------|---------|--------|---------|
 | 2026-12-08 | 0.1.0 | Claude | First draft for M15 from Caleb's 2026-12-08 calls: skyline packing, narrowing, tiles that fill. Checked against `42148e6`. Minimum tiles measured (Large 176, Compact 208, List 320). Migration `0027` with a new column; rollback without a down migration. 59 ACs, 15 test cases, six questions for Caleb. |
 | 2026-12-08 | 1.0.0 | Claude | APPROVED. Caleb's answers (Q1–Q6 = A) and Kare's review folded in: the setting applies from C ≥ 4 (#921), arrange-height header in both modes (#922), two-line header below 280px (#923), arrange cues (#924), the fewer-shown line (#925), the vertical menu (#926), balanced Auto (#927), the tile-width near-miss accepted (#928). The 0.1.0 code-review findings fixed (§12.2). §3.3 heights now use the 32px header. The down migration deletes its own `schema_migrations` row. New: D-15–D-18, §3.14, AC-060–AC-066, TC-016–TC-019. 66 ACs, 19 test cases. |
+| 2026-12-09 | 1.0.1 | Claude | Kare's re-check of the build (PR #930): the narrow header's numeral moves to row 2 under the grip, and row 2 runs under `⋯` (#935; §3.14's 109–120px was measured at 1440 and 768 only, so AC-030 now names the 96px coarse / 104px fine floor at every width and a 660–2000px sweep). The more-shown line gets its own copy (#936; AC-065, §6.1, §6.2, TC-019). The drag overlay is drawn in a fixed, clipping layer (#937; new AC-067). 67 ACs. |
 
 ## 14. Sign-off
 

@@ -199,14 +199,17 @@ describe('the menu (AC-003, AC-004, AC-005, AC-009)', () => {
     expect(note.closest('[data-slot="dropdown-menu-group"]')).toHaveAttribute('aria-describedby', note.id);
   });
 
-  it('AC-065 — and when it shows more (at 3 columns or fewer every box is Auto, #921)', async () => {
+  it('AC-065 — and when it shows more, it says where the setting applies (at 3 columns or fewer every box is Auto, #921, #936)', async () => {
     const user = userEvent.setup();
     vi.mocked(api.services).mockResolvedValue([1, 2, 3, 4, 5].map((i) => svc(`m${i}`, `M${i}`, 'c1')));
     await renderGrid();
     screen.getByTestId('app-grid').setAttribute('data-packed', '');
     boxNamed('Media').style.setProperty('--w', '5');
     const menu = await openMenu(user, 'Media');
-    expect(within(menu).getByTestId('box-menu-note')).toHaveTextContent('Showing 5 here to fit the space.');
+    const note = within(menu).getByTestId('box-menu-note');
+    expect(note).toHaveTextContent('Showing 5 here. Tiles across applies on wider screens.');
+    expect(note).not.toHaveTextContent('fit the space');
+    expect(note.closest('[data-slot="dropdown-menu-group"]')).toHaveAttribute('aria-describedby', note.id);
   });
 
   it('AC-045 — in List, the line says List shows one column', async () => {

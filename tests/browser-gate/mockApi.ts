@@ -51,9 +51,10 @@ export function makeBoxes(
 
 // SPEC-box-layout-fill — a board of named boxes, each with a Tiles across
 // setting (0 = Auto) and an app count; `fav` stars that many of the box's
-// apps, which the Favorites box copies (first, Auto). Caleb's board (§3.3)
-// is CALEB_BOARD below.
-export type BoardBox = { name: string; apps: number; across?: number; fav?: number; appNames?: string[] };
+// apps, which the Favorites box copies (first, Auto); `down` marks that many
+// of its apps DOWN (the widest status chip, #935). Caleb's board (§3.3) is
+// CALEB_BOARD below.
+export type BoardBox = { name: string; apps: number; across?: number; fav?: number; down?: number; appNames?: string[] };
 export function makeBoard(
   specs: BoardBox[],
   { withAcross = true }: { withAcross?: boolean } = {},
@@ -75,7 +76,8 @@ export function makeBoard(
     for (let i = 0; i < spec.apps; i++) {
       sid += 1;
       const name = spec.appNames?.[i] ?? `${spec.name} ${i + 1}`;
-      services.push({ ...SERVICE, id: `svc-${sid}`, slug: `svc-${sid}`, name, categoryId: cid, favorite: i < (spec.fav ?? 0) });
+      const status = i < (spec.down ?? 0) ? 'DOWN' : 'UP';
+      services.push({ ...SERVICE, id: `svc-${sid}`, slug: `svc-${sid}`, name, categoryId: cid, favorite: i < (spec.fav ?? 0), status });
     }
   });
   return { services, categories };
