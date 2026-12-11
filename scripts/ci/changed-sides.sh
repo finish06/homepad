@@ -9,6 +9,8 @@
 # when its side is false.
 #   api/…                                 API
 #   docs/api-reference.md                 both: a Go test checks it against the routes
+#   docs/configuration.md compose.build.yaml docker-entrypoint.d/
+#                                         both: a Go test checks the env var list
 #   .gitea/ .github/ scripts/ci/ compose.yaml   both: they wire or ship both sides
 #   anything else                         web (the web app lives at the root)
 # Only the PR's own commits count (diff from the merge-base), so a branch that is
@@ -29,6 +31,7 @@ while IFS= read -r f; do
   case "$f" in
     api/*) api=true ;;
     .gitea/*|.github/*|scripts/ci/*|compose.yaml|docs/api-reference.md) web=true api=true ;;
+    docs/configuration.md|compose.build.yaml|docker-entrypoint.d/*) web=true api=true ;;
     *) web=true ;;
   esac
 done <<<"$files"

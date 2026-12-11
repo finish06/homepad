@@ -125,3 +125,7 @@ func (f *faultWriter) SetPerson(ctx context.Context, id string, p storage.Transf
 	}
 	return f.Writer.SetPerson(ctx, id, p)
 }
+
+// AllowlistedEnvVars is the deprecated env-config allowlist, for the
+// configuration-docs test (docs_configuration_test.go).
+var AllowlistedEnvVars = allowlistedEnvVars
