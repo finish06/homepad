@@ -9,7 +9,7 @@
 > This PRD was generated during `/add:init` adoption of an existing, shipped
 > project. It documents what homepad *is*, now at 18.11.0, rather than proposing
 > something new. The authoritative feature-level source of truth remains
-> `specs/` (72 specs, indexed in `specs/README.md`).
+> `specs/` (70 specs, indexed in `specs/README.md`).
 
 ## 1. Problem Statement
 
@@ -317,7 +317,7 @@ User docs: `docs/accounts.md`, `docs/kid-accounts.md`,
   the URL is operational information for whoever holds a checkout, not a fact about
   the product. `CLAUDE.md` points at the file without naming the host.
 - `layoutWidthPct` and `saveCategoryLayout` survive in `src/api.ts` from the
-  superseded `SPEC-category-pane-width-layout.md`; that spec explicitly leaves
+  superseded `archive/SPEC-category-pane-width-layout.md`; that spec explicitly leaves
   open whether the 12-column work reuses or replaces the field, and
   SPEC-app-grid §10.4 does not answer it. `saveCategoryLayout` currently has
   zero callers. *(Still true 2026-11-25, at 18.6.0.)*

@@ -403,7 +403,7 @@ are NOT_MONITORED.
 
 **Added 2026-09-11 by Walt. Open questions resolved 2026-09-12 by Caleb** — see
 `docs/decisions/2026-09-12-v16-artboard-open-questions.md`. The v16 HealthPanel artboard
-(docs/design/v16-ui/HealthPanel.dc.html) adds two new health panel states and extends the
+(`docs/design/v16-ui/HealthPanel.dc.html`, deleted in #945; still in git history) adds two new health panel states and extends the
 existing ATTENTION state.
 
 **Build status per sub-section:**

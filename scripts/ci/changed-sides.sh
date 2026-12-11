@@ -8,6 +8,7 @@
 # that never reports deadlocks the PR), and each job skips its own steps, green,
 # when its side is false.
 #   api/…                                 API
+#   docs/api-reference.md                 both: a Go test checks it against the routes
 #   .gitea/ .github/ scripts/ci/ compose.yaml   both: they wire or ship both sides
 #   anything else                         web (the web app lives at the root)
 # Only the PR's own commits count (diff from the merge-base), so a branch that is
@@ -27,7 +28,7 @@ web=false api=false
 while IFS= read -r f; do
   case "$f" in
     api/*) api=true ;;
-    .gitea/*|.github/*|scripts/ci/*|compose.yaml) web=true api=true ;;
+    .gitea/*|.github/*|scripts/ci/*|compose.yaml|docs/api-reference.md) web=true api=true ;;
     *) web=true ;;
   esac
 done <<<"$files"

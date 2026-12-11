@@ -202,5 +202,21 @@
     ]
   },
   "specs_directory": "specs/",
-  "specs_format": "markdown"
+  "specs_format": "markdown",
+  "docs": {
+    "archetype": "monorepo",
+    "diagram_file": "docs/architecture-diagrams.md",
+    "api_doc_strategy": "markdown",
+    "readme_files": ["CLAUDE.md", "README.md", "api/README.md"],
+    "manifest_path": ".add/docs-manifest.json",
+    "auto_discover_on_first_run": true,
+    "check_in_ci": false,
+    "priority_entries": [],
+    "exclude_patterns": ["**/*_test.go"],
+    "diagram_style": {
+      "show_interceptors": true,
+      "show_error_paths": true,
+      "max_participants": 8
+    }
+  }
 }

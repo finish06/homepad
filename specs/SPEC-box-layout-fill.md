@@ -896,7 +896,7 @@ On a phone the setting is kept and saved, but the phone layout doesn't use it (D
 | `SPEC-dashboard-empty-loading.md` | The cache is version 2 (§5.8); the fallback shape is three Auto boxes. AC-002 and AC-003 are unchanged in what they ask. |
 | `SPEC-group-header-collapse.md` | Folding a box moves the boxes under it up, in its columns (it no longer leaves a row as tall as before). |
 | `SPEC-backup-import.md` | A section is `{name, gridWidth, tilesAcross}` (§5.7). |
-| `SPEC-category-pane-width-layout.md` | Already superseded. Its `PANE_MIN = 176px` happens to match the Large minimum here; nothing else of it returns. |
+| `archive/SPEC-category-pane-width-layout.md` | Already superseded. Its `PANE_MIN = 176px` happens to match the Large minimum here; nothing else of it returns. |
 | `large-monitor-grid.md` | Its goal (columns grow with the screen) holds, in a new form. No change needed. |
 
 ### 10.2 Browser gates that change

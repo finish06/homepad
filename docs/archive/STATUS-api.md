@@ -20,7 +20,7 @@ ships as **3 sequential, self-contained loop iterations**. Each is RED→GREEN�
     existing services; add `user_id`/`source_library_id` to `services`, `user_id` to
     `categories`; swap global→per-user uniqueness; one-time transform assigning the
     existing catalog + categories to the FIRST admin (`role='admin' ORDER BY created_at`,
-    = `finish.06@gmail.com` in prod) so that dashboard survives + seeds the library.
+    = the owner's email in prod) so that dashboard survives + seeds the library.
   - Per-user scoping of services/categories/icons **reads AND writes**; ownership check
     → **404 cross-user** (D2). DROP the admin gate on services/categories/icons writes;
     narrow `requireAdmin` to library+system routes (D10); rewrite the v6 403-based
@@ -197,7 +197,7 @@ create+dup-409, non-admin-403 on every mutating verb incl. assign, rename
 400-unchanged, delete-unassigns-idempotent, list carries fields) +
 `internal/storage/categories_test.go` (model-level: append order, dup name,
 rename, reorder, delete-SET-NULL, three-state update, unknown/malformed cat).
-**Full suite green** on `homepad-testdb.stitch.svc`, `go vet` + `go build`
+**Full suite green** on the in-cluster test database, `go vet` + `go build`
 clean. v1–v3 ACs still pass unchanged.
 
 **⚠️ Test-runner note — supersedes the 2026-06-09 "no `-p 1` needed" note
@@ -258,7 +258,7 @@ the id is unknown).
 in a fresh session for the same user), A6 (rejects `neon`/`Dark`/``/`SYSTEM` →
 400, stored value unchanged), A7 (no cookie → 401; one user's write leaves
 another user's row at `system`). A11 migration round-trip verified directly
-against the test DB. **Full suite green** on `homepad-testdb.stitch.svc`,
+against the test DB. **Full suite green** on the in-cluster test database,
 `go vet ./...` clean, `go build ./...` clean. v1's A1–A11 + v2's icon suite still
 pass unchanged.
 
@@ -472,7 +472,7 @@ Frontend (`Code/homepad` repo — not yet started):
 ## Blockers / decisions
 
 - **RESOLVED (ANSWER 1): DB-backed tests now verified.** You stood up
-  `homepad-testdb.stitch.svc.cluster.local:5432`. I exported `DATABASE_URL` and
+  the in-cluster test database. I exported `DATABASE_URL` and
   ran the full suite against it — all integration tests execute and pass (see
   this run's verified results above). No CI built by me, as instructed; you're
   adding the durable Gitea Actions + Postgres-service workflow separately. Note
@@ -491,9 +491,9 @@ No open blockers. Backend is alpha-complete and green.
 ## Coverage review — 2026-06-10 (v1 + v2)
 
 Cross-repo AC + coverage review lives in `Code/homepad`'s
-`docs/coverage-v1-v2.md`. Backend-relevant findings:
+`docs/coverage-v1-v2.md` (deleted in #945; still in git history). Backend-relevant findings:
 
-- **Measured:** `go test ./...` against `homepad-testdb.stitch.svc` = **36 pass,
+- **Measured:** `go test ./...` against the in-cluster test database = **36 pass,
   66.7% total stmts** (`-coverpkg=./...`). Per-pkg self-cover: `api` 65.7%,
   `gatus` 58.1%, `storage` 11.9%* (*exercised via `api` integration tests).
 - 🔴 **Merge-state flag:** the **v2 slice (migration `0002`, icon handlers,

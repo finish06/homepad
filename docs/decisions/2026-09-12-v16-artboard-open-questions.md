@@ -1,8 +1,8 @@
 # Decision Record — v16 UI artboard open questions
 
 **Decided by:** Caleb, 2026-09-12
-**Source review:** `docs/reviews/2026-09-11-v16-ui-artboards.md` (Walt, PR #419)
-**Artboards:** `docs/design/v16-ui/` (PR #418)
+**Source review:** `docs/reviews/2026-09-11-v16-ui-artboards.md` (Walt, PR #419; deleted in #945; still in git history)
+**Artboards:** `docs/design/v16-ui/` (PR #418; deleted in #945; still in git history)
 **Status:** all ten open questions resolved. Specs amended in this commit.
 
 Walt's review raised ten open questions and held every artboard proposal pending

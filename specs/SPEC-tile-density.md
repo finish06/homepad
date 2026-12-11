@@ -3,7 +3,7 @@
 **Spec ID:** SPEC-tile-density
 **Date:** 2026-09-12
 **Author:** Stitch (build spec) — derived from Walt's v16 artboard review
-(`docs/reviews/2026-09-11-v16-ui-artboards.md`), Caleb's decisions
+(`docs/reviews/2026-09-11-v16-ui-artboards.md`, deleted in #945; still in git history), Caleb's decisions
 (`docs/decisions/2026-09-12-v16-artboard-open-questions.md`), and Joe's dispatch.
 **Status:** SHIPPED — v16.1.0 (`ebc2f3e`). OQ-9 revisited in v16.2.0 (`a495ce0`): density is per-user from `/api/me`, localStorage demoted to a cache.
 **Repo:** `Code/homepad` (frontend only — no backend change)
@@ -16,7 +16,7 @@
 
 Today every App Grid tile is the same shape: a 190×120px vertical card with the icon
 on top and a two-line-reserved name below, name only. The v16 Tile artboard
-(`docs/design/v16-ui/Tile.dc.html`) proposes letting the user pick a **density**:
+(`docs/design/v16-ui/Tile.dc.html`, deleted in #945; still in git history) proposes letting the user pick a **density**:
 
 - **Large** — the legacy vertical, name-only tile (today's tile).
 - **Compact** — a horizontal tile (icon left, name over a live status line, status dot

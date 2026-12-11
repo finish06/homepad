@@ -131,8 +131,8 @@ export default defineConfig({
     include: ['src/**/*.test.{ts,tsx}', 'tests/infra/**/*.test.{ts,tsx}'],
     css: false,
     // ADD adoption (2026-09-15) — the coverage total previously counted root
-    // config files, qa-kit/ scripts and the vendored qa-artifacts bundles
-    // (support.js is 2,097 lines, plus copies of React), which dragged the
+    // config files, qa-kit/ scripts and the vendored v16 artboard bundles
+    // (support.js was 2,097 lines, plus copies of React; both removed in #945), which dragged the
     // reported number to 61.98% while src/ was actually at 94.85%. Scope
     // coverage to shipped source so the threshold measures what we write.
     coverage: {

@@ -2,7 +2,7 @@
 
 **Reviewer:** Kare (design/UX) · **Build reviewed:** staging **v12.4.0 (9aaad1e)** ·
 **Source of truth:** `Code/design-system/DESIGN-SYSTEM.md` · **Method:** live headless
-Chromium against `http://homepad-web.homepad-staging.svc/` (authed, seeded local
+Chromium against the staging web service (authed, seeded local
 account), three viewports (desktop 1280, iPad 768, phone 390), light **and** dark,
 all values **computed off the live DOM** (`getComputedStyle` / `getBoundingClientRect`,
 WCAG contrast alpha-composited).

@@ -1,0 +1,2185 @@
+{
+  "version": "1.0.0",
+  "generated": "2026-12-10T00:49:46Z",
+  "archetype": "monorepo",
+  "stack": {
+    "languages": [
+      "typescript",
+      "go"
+    ],
+    "framework": "react+vite (web), net/http ServeMux (api)",
+    "database": "postgresql (pgx v5)",
+    "doc_tools": []
+  },
+  "packages": [
+    {
+      "name": "web",
+      "path": ".",
+      "archetype": "web-app",
+      "entry": "src/main.tsx"
+    },
+    {
+      "name": "api",
+      "path": "api",
+      "archetype": "web-api",
+      "entry": "api/cmd/homepad-api/main.go"
+    }
+  ],
+  "directories": {
+    "entry_points": [
+      "api/internal/api",
+      "src/app",
+      "src/grid",
+      "src/launcher",
+      "api/cmd/homepad-api"
+    ],
+    "types": [
+      "api/internal/storage",
+      "api/internal/transfer",
+      "src/api.ts"
+    ],
+    "services": [
+      "api/internal/storage",
+      "api/internal/session",
+      "api/internal/gatus",
+      "api/internal/oidc",
+      "api/internal/transfer",
+      "api/internal/widgets",
+      "api/internal/dbguard",
+      "src/lib",
+      "src/services.tsx"
+    ],
+    "tests": [
+      "api/internal/**/*_test.go",
+      "src/**/*.test.ts(x)",
+      "tests/infra",
+      "tests/browser-gate",
+      "tests/e2e"
+    ],
+    "docs": [
+      "docs",
+      "specs",
+      "api/docs/schema"
+    ]
+  },
+  "entry_points": [
+    {
+      "name": "POST /api/register",
+      "kind": "route",
+      "detail": {
+        "method": "POST",
+        "path": "/api/register",
+        "package": "api",
+        "routeClass": "Public"
+      },
+      "file": "api/internal/api/auth.go",
+      "function": "handleRegister",
+      "interceptors": [
+        "refuseFraming",
+        "limited"
+      ],
+      "tags": [
+        "register"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "POST /api/login",
+      "kind": "route",
+      "detail": {
+        "method": "POST",
+        "path": "/api/login",
+        "package": "api",
+        "routeClass": "Public"
+      },
+      "file": "api/internal/api/auth.go",
+      "function": "handleLogin",
+      "interceptors": [
+        "refuseFraming",
+        "loginHandler"
+      ],
+      "tags": [
+        "login"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "POST /api/logout",
+      "kind": "route",
+      "detail": {
+        "method": "POST",
+        "path": "/api/logout",
+        "package": "api",
+        "routeClass": "CatalogFree"
+      },
+      "file": "api/internal/api/auth.go",
+      "function": "handleLogout",
+      "interceptors": [
+        "refuseFraming"
+      ],
+      "tags": [
+        "logout"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "GET /api/me",
+      "kind": "route",
+      "detail": {
+        "method": "GET",
+        "path": "/api/me",
+        "package": "api",
+        "routeClass": "CatalogFree"
+      },
+      "file": "api/internal/api/auth.go",
+      "function": "handleMe",
+      "interceptors": [
+        "refuseFraming"
+      ],
+      "tags": [
+        "me"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "PATCH /api/me",
+      "kind": "route",
+      "detail": {
+        "method": "PATCH",
+        "path": "/api/me",
+        "package": "api",
+        "routeClass": "CatalogFree"
+      },
+      "file": "api/internal/api/auth.go",
+      "function": "handlePatchMe",
+      "interceptors": [
+        "refuseFraming"
+      ],
+      "tags": [
+        "me"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "GET /api/me/collapsed-categories",
+      "kind": "route",
+      "detail": {
+        "method": "GET",
+        "path": "/api/me/collapsed-categories",
+        "package": "api",
+        "routeClass": "KidFiltered"
+      },
+      "file": "api/internal/api/collapse.go",
+      "function": "handleGetCollapsedCategories",
+      "interceptors": [
+        "refuseFraming",
+        "visibleServices"
+      ],
+      "tags": [
+        "me"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "PUT /api/me/collapsed-categories",
+      "kind": "route",
+      "detail": {
+        "method": "PUT",
+        "path": "/api/me/collapsed-categories",
+        "package": "api",
+        "routeClass": "KidForbidden"
+      },
+      "file": "api/internal/api/collapse.go",
+      "function": "handleSetCollapsedCategories",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid"
+      ],
+      "tags": [
+        "me"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "GET /api/services",
+      "kind": "route",
+      "detail": {
+        "method": "GET",
+        "path": "/api/services",
+        "package": "api",
+        "routeClass": "KidFiltered"
+      },
+      "file": "api/internal/api/services.go",
+      "function": "handleListServices",
+      "interceptors": [
+        "refuseFraming",
+        "visibleServices"
+      ],
+      "tags": [
+        "services"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "POST /api/services",
+      "kind": "route",
+      "detail": {
+        "method": "POST",
+        "path": "/api/services",
+        "package": "api",
+        "routeClass": "CatalogWrite"
+      },
+      "file": "api/internal/api/services.go",
+      "function": "handleCreateService",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "requireAdmin"
+      ],
+      "tags": [
+        "services"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "PATCH /api/services/{id}",
+      "kind": "route",
+      "detail": {
+        "method": "PATCH",
+        "path": "/api/services/{id}",
+        "package": "api",
+        "routeClass": "CatalogWrite"
+      },
+      "file": "api/internal/api/services.go",
+      "function": "handleUpdateService",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "requireAdmin"
+      ],
+      "tags": [
+        "services"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "DELETE /api/services/{id}",
+      "kind": "route",
+      "detail": {
+        "method": "DELETE",
+        "path": "/api/services/{id}",
+        "package": "api",
+        "routeClass": "CatalogWrite"
+      },
+      "file": "api/internal/api/services.go",
+      "function": "handleDeleteService",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "requireAdmin"
+      ],
+      "tags": [
+        "services"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "GET /api/categories",
+      "kind": "route",
+      "detail": {
+        "method": "GET",
+        "path": "/api/categories",
+        "package": "api",
+        "routeClass": "KidFiltered"
+      },
+      "file": "api/internal/api/categories.go",
+      "function": "handleListCategories",
+      "interceptors": [
+        "refuseFraming",
+        "visibleServices"
+      ],
+      "tags": [
+        "categories"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "POST /api/categories",
+      "kind": "route",
+      "detail": {
+        "method": "POST",
+        "path": "/api/categories",
+        "package": "api",
+        "routeClass": "CatalogWrite"
+      },
+      "file": "api/internal/api/categories.go",
+      "function": "handleCreateCategory",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "requireAdmin"
+      ],
+      "tags": [
+        "categories"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "PUT /api/categories/order",
+      "kind": "route",
+      "detail": {
+        "method": "PUT",
+        "path": "/api/categories/order",
+        "package": "api",
+        "routeClass": "CatalogWrite"
+      },
+      "file": "api/internal/api/categories.go",
+      "function": "handleSetCategoryOrder",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "requireAdmin"
+      ],
+      "tags": [
+        "categories"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "PATCH /api/categories/{id}",
+      "kind": "route",
+      "detail": {
+        "method": "PATCH",
+        "path": "/api/categories/{id}",
+        "package": "api",
+        "routeClass": "CatalogWrite"
+      },
+      "file": "api/internal/api/categories.go",
+      "function": "handleUpdateCategory",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "requireAdmin"
+      ],
+      "tags": [
+        "categories"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "DELETE /api/categories/{id}",
+      "kind": "route",
+      "detail": {
+        "method": "DELETE",
+        "path": "/api/categories/{id}",
+        "package": "api",
+        "routeClass": "CatalogWrite"
+      },
+      "file": "api/internal/api/categories.go",
+      "function": "handleDeleteCategory",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "requireAdmin"
+      ],
+      "tags": [
+        "categories"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "GET /api/services/{id}/icon/{variant}",
+      "kind": "route",
+      "detail": {
+        "method": "GET",
+        "path": "/api/services/{id}/icon/{variant}",
+        "package": "api",
+        "routeClass": "KidFiltered"
+      },
+      "file": "api/internal/api/icons.go",
+      "function": "handleGetIcon",
+      "interceptors": [
+        "refuseFraming",
+        "visibleServices"
+      ],
+      "tags": [
+        "services"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "PUT /api/services/{id}/icon/{variant}",
+      "kind": "route",
+      "detail": {
+        "method": "PUT",
+        "path": "/api/services/{id}/icon/{variant}",
+        "package": "api",
+        "routeClass": "CatalogWrite"
+      },
+      "file": "api/internal/api/icons.go",
+      "function": "handlePutIcon",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "requireAdmin"
+      ],
+      "tags": [
+        "services"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "DELETE /api/services/{id}/icon/{variant}",
+      "kind": "route",
+      "detail": {
+        "method": "DELETE",
+        "path": "/api/services/{id}/icon/{variant}",
+        "package": "api",
+        "routeClass": "CatalogWrite"
+      },
+      "file": "api/internal/api/icons.go",
+      "function": "handleDeleteIcon",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "requireAdmin"
+      ],
+      "tags": [
+        "services"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "POST /api/services/{id}/fetch-icon",
+      "kind": "route",
+      "detail": {
+        "method": "POST",
+        "path": "/api/services/{id}/fetch-icon",
+        "package": "api",
+        "routeClass": "CatalogWrite"
+      },
+      "file": "api/internal/api/icons.go",
+      "function": "handleFetchIcon",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "requireAdmin"
+      ],
+      "tags": [
+        "services"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "POST /api/favorites/{id}",
+      "kind": "route",
+      "detail": {
+        "method": "POST",
+        "path": "/api/favorites/{id}",
+        "package": "api",
+        "routeClass": "KidFiltered"
+      },
+      "file": "api/internal/api/favorites.go",
+      "function": "handleAddFavorite",
+      "interceptors": [
+        "refuseFraming",
+        "visibleServices"
+      ],
+      "tags": [
+        "favorites"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "DELETE /api/favorites/{id}",
+      "kind": "route",
+      "detail": {
+        "method": "DELETE",
+        "path": "/api/favorites/{id}",
+        "package": "api",
+        "routeClass": "KidFiltered"
+      },
+      "file": "api/internal/api/favorites.go",
+      "function": "handleRemoveFavorite",
+      "interceptors": [
+        "refuseFraming",
+        "visibleServices"
+      ],
+      "tags": [
+        "favorites"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "GET /api/library",
+      "kind": "route",
+      "detail": {
+        "method": "GET",
+        "path": "/api/library",
+        "package": "api",
+        "routeClass": "KidForbidden"
+      },
+      "file": "api/internal/api/library.go",
+      "function": "handleListLibrary",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid"
+      ],
+      "tags": [
+        "library"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "POST /api/library",
+      "kind": "route",
+      "detail": {
+        "method": "POST",
+        "path": "/api/library",
+        "package": "api",
+        "routeClass": "AdminOnly"
+      },
+      "file": "api/internal/api/library.go",
+      "function": "handleCreateLibraryApp",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "requireAdmin"
+      ],
+      "tags": [
+        "library"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "PUT /api/library/order",
+      "kind": "route",
+      "detail": {
+        "method": "PUT",
+        "path": "/api/library/order",
+        "package": "api",
+        "routeClass": "AdminOnly"
+      },
+      "file": "api/internal/api/library.go",
+      "function": "handleSetLibraryOrder",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "requireAdmin"
+      ],
+      "tags": [
+        "library"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "PATCH /api/library/{id}",
+      "kind": "route",
+      "detail": {
+        "method": "PATCH",
+        "path": "/api/library/{id}",
+        "package": "api",
+        "routeClass": "AdminOnly"
+      },
+      "file": "api/internal/api/library.go",
+      "function": "handleUpdateLibraryApp",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "requireAdmin"
+      ],
+      "tags": [
+        "library"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "DELETE /api/library/{id}",
+      "kind": "route",
+      "detail": {
+        "method": "DELETE",
+        "path": "/api/library/{id}",
+        "package": "api",
+        "routeClass": "AdminOnly"
+      },
+      "file": "api/internal/api/library.go",
+      "function": "handleDeleteLibraryApp",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "requireAdmin"
+      ],
+      "tags": [
+        "library"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "POST /api/library/{id}/add",
+      "kind": "route",
+      "detail": {
+        "method": "POST",
+        "path": "/api/library/{id}/add",
+        "package": "api",
+        "routeClass": "CatalogWrite"
+      },
+      "file": "api/internal/api/library.go",
+      "function": "handleAddFromLibrary",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "requireAdmin"
+      ],
+      "tags": [
+        "library"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "PUT /api/layout",
+      "kind": "route",
+      "detail": {
+        "method": "PUT",
+        "path": "/api/layout",
+        "package": "api",
+        "routeClass": "KidForbidden"
+      },
+      "file": "api/internal/api/favorites.go",
+      "function": "handleUpdateLayout",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid"
+      ],
+      "tags": [
+        "layout"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "GET /api/status",
+      "kind": "route",
+      "detail": {
+        "method": "GET",
+        "path": "/api/status",
+        "package": "api",
+        "routeClass": "KidFiltered"
+      },
+      "file": "api/internal/api/services.go",
+      "function": "handleStatus",
+      "interceptors": [
+        "refuseFraming",
+        "visibleServices"
+      ],
+      "tags": [
+        "status"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "POST /api/status/refresh",
+      "kind": "route",
+      "detail": {
+        "method": "POST",
+        "path": "/api/status/refresh",
+        "package": "api",
+        "routeClass": "KidForbidden"
+      },
+      "file": "api/internal/api/services.go",
+      "function": "handleStatusRefresh",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid"
+      ],
+      "tags": [
+        "status"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "GET /health",
+      "kind": "route",
+      "detail": {
+        "method": "GET",
+        "path": "/health",
+        "package": "api",
+        "routeClass": "Public"
+      },
+      "file": "api/internal/api/server.go",
+      "function": "handleHealth",
+      "interceptors": [
+        "refuseFraming"
+      ],
+      "tags": [
+        "probe"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "GET /api/system/config",
+      "kind": "route",
+      "detail": {
+        "method": "GET",
+        "path": "/api/system/config",
+        "package": "api",
+        "routeClass": "Public"
+      },
+      "file": "api/internal/api/system.go",
+      "function": "handleSystemConfig",
+      "interceptors": [
+        "refuseFraming"
+      ],
+      "tags": [
+        "system"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "PATCH /api/admin/settings",
+      "kind": "route",
+      "detail": {
+        "method": "PATCH",
+        "path": "/api/admin/settings",
+        "package": "api",
+        "routeClass": "AdminOnly"
+      },
+      "file": "api/internal/api/system.go",
+      "function": "handlePatchSystemSettings",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "requireAdmin"
+      ],
+      "tags": [
+        "admin"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "GET /api/admin/env-config",
+      "kind": "route",
+      "detail": {
+        "method": "GET",
+        "path": "/api/admin/env-config",
+        "package": "api",
+        "routeClass": "AdminOnly"
+      },
+      "file": "api/internal/api/env_config.go",
+      "function": "handleAdminEnvConfig",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "notInDemo",
+        "requireAdmin"
+      ],
+      "tags": [
+        "admin"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "GET /api/admin/accounts",
+      "kind": "route",
+      "detail": {
+        "method": "GET",
+        "path": "/api/admin/accounts",
+        "package": "api",
+        "routeClass": "AdminOnly"
+      },
+      "file": "api/internal/api/admin_accounts.go",
+      "function": "handleListAccounts",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "requireAdmin"
+      ],
+      "tags": [
+        "admin"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "POST /api/admin/kids",
+      "kind": "route",
+      "detail": {
+        "method": "POST",
+        "path": "/api/admin/kids",
+        "package": "api",
+        "routeClass": "AdminOnly"
+      },
+      "file": "api/internal/api/admin_accounts.go",
+      "function": "handleCreateKid",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "requireAdmin"
+      ],
+      "tags": [
+        "admin"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "PATCH /api/admin/kids/{id}",
+      "kind": "route",
+      "detail": {
+        "method": "PATCH",
+        "path": "/api/admin/kids/{id}",
+        "package": "api",
+        "routeClass": "AdminOnly"
+      },
+      "file": "api/internal/api/admin_accounts.go",
+      "function": "handleUpdateKid",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "requireAdmin"
+      ],
+      "tags": [
+        "admin"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "DELETE /api/admin/kids/{id}",
+      "kind": "route",
+      "detail": {
+        "method": "DELETE",
+        "path": "/api/admin/kids/{id}",
+        "package": "api",
+        "routeClass": "AdminOnly"
+      },
+      "file": "api/internal/api/admin_accounts.go",
+      "function": "handleDeleteKid",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "requireAdmin"
+      ],
+      "tags": [
+        "admin"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "GET /api/admin/kids/{id}/services",
+      "kind": "route",
+      "detail": {
+        "method": "GET",
+        "path": "/api/admin/kids/{id}/services",
+        "package": "api",
+        "routeClass": "AdminOnly"
+      },
+      "file": "api/internal/api/admin_accounts.go",
+      "function": "handleGetKidServices",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "requireAdmin"
+      ],
+      "tags": [
+        "admin"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "PUT /api/admin/kids/{id}/services",
+      "kind": "route",
+      "detail": {
+        "method": "PUT",
+        "path": "/api/admin/kids/{id}/services",
+        "package": "api",
+        "routeClass": "AdminOnly"
+      },
+      "file": "api/internal/api/admin_accounts.go",
+      "function": "handleSetKidServices",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "requireAdmin"
+      ],
+      "tags": [
+        "admin"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "GET /api/admin/kids/{id}/sessions",
+      "kind": "route",
+      "detail": {
+        "method": "GET",
+        "path": "/api/admin/kids/{id}/sessions",
+        "package": "api",
+        "routeClass": "AdminOnly"
+      },
+      "file": "api/internal/api/admin_accounts.go",
+      "function": "handleListKidSessions",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "requireAdmin"
+      ],
+      "tags": [
+        "admin"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "DELETE /api/admin/kids/{id}/sessions/{sid}",
+      "kind": "route",
+      "detail": {
+        "method": "DELETE",
+        "path": "/api/admin/kids/{id}/sessions/{sid}",
+        "package": "api",
+        "routeClass": "AdminOnly"
+      },
+      "file": "api/internal/api/admin_accounts.go",
+      "function": "handleRevokeKidSession",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "requireAdmin"
+      ],
+      "tags": [
+        "admin"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "POST /api/admin/kids/{id}/sign-in-here",
+      "kind": "route",
+      "detail": {
+        "method": "POST",
+        "path": "/api/admin/kids/{id}/sign-in-here",
+        "package": "api",
+        "routeClass": "AdminOnly"
+      },
+      "file": "api/internal/api/admin_accounts.go",
+      "function": "handleSignInHere",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "requireAdmin"
+      ],
+      "tags": [
+        "admin"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "PATCH /api/admin/accounts/{id}",
+      "kind": "route",
+      "detail": {
+        "method": "PATCH",
+        "path": "/api/admin/accounts/{id}",
+        "package": "api",
+        "routeClass": "AdminOnly"
+      },
+      "file": "api/internal/api/adults.go",
+      "function": "handlePatchAdult",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "requireAdmin"
+      ],
+      "tags": [
+        "admin"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "DELETE /api/admin/accounts/{id}",
+      "kind": "route",
+      "detail": {
+        "method": "DELETE",
+        "path": "/api/admin/accounts/{id}",
+        "package": "api",
+        "routeClass": "AdminOnly"
+      },
+      "file": "api/internal/api/adults.go",
+      "function": "handleRemoveAdult",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "requireAdmin"
+      ],
+      "tags": [
+        "admin"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "POST /api/admin/invites",
+      "kind": "route",
+      "detail": {
+        "method": "POST",
+        "path": "/api/admin/invites",
+        "package": "api",
+        "routeClass": "AdminOnly"
+      },
+      "file": "api/internal/api/invites.go",
+      "function": "handleCreateInvite",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "requireAdmin"
+      ],
+      "tags": [
+        "admin"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "GET /api/admin/invites",
+      "kind": "route",
+      "detail": {
+        "method": "GET",
+        "path": "/api/admin/invites",
+        "package": "api",
+        "routeClass": "AdminOnly"
+      },
+      "file": "api/internal/api/invites.go",
+      "function": "handleListInvites",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "requireAdmin"
+      ],
+      "tags": [
+        "admin"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "DELETE /api/admin/invites/{id}",
+      "kind": "route",
+      "detail": {
+        "method": "DELETE",
+        "path": "/api/admin/invites/{id}",
+        "package": "api",
+        "routeClass": "AdminOnly"
+      },
+      "file": "api/internal/api/invites.go",
+      "function": "handleRevokeInvite",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "requireAdmin"
+      ],
+      "tags": [
+        "admin"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "POST /api/invites/lookup",
+      "kind": "route",
+      "detail": {
+        "method": "POST",
+        "path": "/api/invites/lookup",
+        "package": "api",
+        "routeClass": "Public"
+      },
+      "file": "api/internal/api/invites.go",
+      "function": "handleLookupInvite",
+      "interceptors": [
+        "refuseFraming",
+        "lookupLimited"
+      ],
+      "tags": [
+        "invites"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "POST /api/invites/accept",
+      "kind": "route",
+      "detail": {
+        "method": "POST",
+        "path": "/api/invites/accept",
+        "package": "api",
+        "routeClass": "Public"
+      },
+      "file": "api/internal/api/invites.go",
+      "function": "handleAcceptInvite",
+      "interceptors": [
+        "refuseFraming",
+        "limited"
+      ],
+      "tags": [
+        "invites"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "POST /api/admin/accounts/{id}/reset-link",
+      "kind": "route",
+      "detail": {
+        "method": "POST",
+        "path": "/api/admin/accounts/{id}/reset-link",
+        "package": "api",
+        "routeClass": "AdminOnly"
+      },
+      "file": "api/internal/api/password.go",
+      "function": "handleCreateResetLink",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "requireAdmin"
+      ],
+      "tags": [
+        "admin"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "POST /api/password-resets/lookup",
+      "kind": "route",
+      "detail": {
+        "method": "POST",
+        "path": "/api/password-resets/lookup",
+        "package": "api",
+        "routeClass": "Public"
+      },
+      "file": "api/internal/api/password.go",
+      "function": "handleLookupReset",
+      "interceptors": [
+        "refuseFraming",
+        "lookupLimited"
+      ],
+      "tags": [
+        "password-resets"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "POST /api/password-resets/accept",
+      "kind": "route",
+      "detail": {
+        "method": "POST",
+        "path": "/api/password-resets/accept",
+        "package": "api",
+        "routeClass": "Public"
+      },
+      "file": "api/internal/api/password.go",
+      "function": "handleAcceptReset",
+      "interceptors": [
+        "refuseFraming",
+        "limited"
+      ],
+      "tags": [
+        "password-resets"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "POST /api/me/password",
+      "kind": "route",
+      "detail": {
+        "method": "POST",
+        "path": "/api/me/password",
+        "package": "api",
+        "routeClass": "KidForbidden"
+      },
+      "file": "api/internal/api/password.go",
+      "function": "handleChangePassword",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid"
+      ],
+      "tags": [
+        "me"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "GET /api/admin/export",
+      "kind": "route",
+      "detail": {
+        "method": "GET",
+        "path": "/api/admin/export",
+        "package": "api",
+        "routeClass": "AdminOnly"
+      },
+      "file": "api/internal/api/transfer.go",
+      "function": "handleExport",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "requireAdmin"
+      ],
+      "tags": [
+        "admin"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "POST /api/admin/restore/preview",
+      "kind": "route",
+      "detail": {
+        "method": "POST",
+        "path": "/api/admin/restore/preview",
+        "package": "api",
+        "routeClass": "AdminOnly"
+      },
+      "file": "api/internal/api/transfer.go",
+      "function": "handleRestorePreview",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "requireAdmin"
+      ],
+      "tags": [
+        "admin"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "POST /api/admin/restore",
+      "kind": "route",
+      "detail": {
+        "method": "POST",
+        "path": "/api/admin/restore",
+        "package": "api",
+        "routeClass": "AdminOnly"
+      },
+      "file": "api/internal/api/transfer.go",
+      "function": "handleRestore",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "requireAdmin"
+      ],
+      "tags": [
+        "admin"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "POST /api/admin/import/homepage/preview",
+      "kind": "route",
+      "detail": {
+        "method": "POST",
+        "path": "/api/admin/import/homepage/preview",
+        "package": "api",
+        "routeClass": "AdminOnly"
+      },
+      "file": "api/internal/api/transfer.go",
+      "function": "handleImportPreview",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "requireAdmin"
+      ],
+      "tags": [
+        "admin"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "POST /api/admin/import/homepage",
+      "kind": "route",
+      "detail": {
+        "method": "POST",
+        "path": "/api/admin/import/homepage",
+        "package": "api",
+        "routeClass": "AdminOnly"
+      },
+      "file": "api/internal/api/transfer.go",
+      "function": "handleImport",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "requireAdmin"
+      ],
+      "tags": [
+        "admin"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "GET /api/widgets/info",
+      "kind": "route",
+      "detail": {
+        "method": "GET",
+        "path": "/api/widgets/info",
+        "package": "api",
+        "routeClass": "CatalogFree"
+      },
+      "file": "api/internal/api/widgets.go",
+      "function": "handleWidgetsInfo",
+      "interceptors": [
+        "refuseFraming"
+      ],
+      "tags": [
+        "widgets"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "GET /api/admin/widgets/kinds",
+      "kind": "route",
+      "detail": {
+        "method": "GET",
+        "path": "/api/admin/widgets/kinds",
+        "package": "api",
+        "routeClass": "AdminOnly"
+      },
+      "file": "api/internal/api/widgets.go",
+      "function": "handleWidgetKinds",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "requireAdmin"
+      ],
+      "tags": [
+        "admin"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "GET /api/services/{id}/widget",
+      "kind": "route",
+      "detail": {
+        "method": "GET",
+        "path": "/api/services/{id}/widget",
+        "package": "api",
+        "routeClass": "AdminOnly"
+      },
+      "file": "api/internal/api/widgets.go",
+      "function": "handleGetWidget",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "requireAdmin"
+      ],
+      "tags": [
+        "services"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "PUT /api/services/{id}/widget",
+      "kind": "route",
+      "detail": {
+        "method": "PUT",
+        "path": "/api/services/{id}/widget",
+        "package": "api",
+        "routeClass": "AdminOnly"
+      },
+      "file": "api/internal/api/widgets.go",
+      "function": "handlePutWidget",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "requireAdmin"
+      ],
+      "tags": [
+        "services"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "DELETE /api/services/{id}/widget",
+      "kind": "route",
+      "detail": {
+        "method": "DELETE",
+        "path": "/api/services/{id}/widget",
+        "package": "api",
+        "routeClass": "AdminOnly"
+      },
+      "file": "api/internal/api/widgets.go",
+      "function": "handleDeleteWidget",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "requireAdmin"
+      ],
+      "tags": [
+        "services"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "POST /api/services/{id}/widget/test",
+      "kind": "route",
+      "detail": {
+        "method": "POST",
+        "path": "/api/services/{id}/widget/test",
+        "package": "api",
+        "routeClass": "AdminOnly"
+      },
+      "file": "api/internal/api/widgets.go",
+      "function": "handleTestWidget",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "requireAdmin"
+      ],
+      "tags": [
+        "services"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "GET /api/admin/geocode",
+      "kind": "route",
+      "detail": {
+        "method": "GET",
+        "path": "/api/admin/geocode",
+        "package": "api",
+        "routeClass": "AdminOnly"
+      },
+      "file": "api/internal/api/widgets.go",
+      "function": "handleGeocode",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "requireAdmin"
+      ],
+      "tags": [
+        "admin"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "GET /api/admin/server-settings",
+      "kind": "route",
+      "detail": {
+        "method": "GET",
+        "path": "/api/admin/server-settings",
+        "package": "api",
+        "routeClass": "AdminOnly"
+      },
+      "file": "api/internal/api/server_settings_handlers.go",
+      "function": "handleGetServerSettings",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "notInDemo",
+        "requireAdmin"
+      ],
+      "tags": [
+        "admin"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "PATCH /api/admin/server-settings",
+      "kind": "route",
+      "detail": {
+        "method": "PATCH",
+        "path": "/api/admin/server-settings",
+        "package": "api",
+        "routeClass": "AdminOnly"
+      },
+      "file": "api/internal/api/server_settings_handlers.go",
+      "function": "handlePatchServerSettings",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "notInDemo",
+        "requireAdmin"
+      ],
+      "tags": [
+        "admin"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "DELETE /api/admin/server-settings/{key}",
+      "kind": "route",
+      "detail": {
+        "method": "DELETE",
+        "path": "/api/admin/server-settings/{key}",
+        "package": "api",
+        "routeClass": "AdminOnly"
+      },
+      "file": "api/internal/api/server_settings_handlers.go",
+      "function": "handleResetServerSetting",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "notInDemo",
+        "requireAdmin"
+      ],
+      "tags": [
+        "admin"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "POST /api/admin/server-settings/oidc/test",
+      "kind": "route",
+      "detail": {
+        "method": "POST",
+        "path": "/api/admin/server-settings/oidc/test",
+        "package": "api",
+        "routeClass": "AdminOnly"
+      },
+      "file": "api/internal/api/server_settings_oidc.go",
+      "function": "handleStartOIDCTest",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "notInDemo",
+        "requireAdmin"
+      ],
+      "tags": [
+        "admin"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "GET /api/admin/server-settings/oidc/test/{id}",
+      "kind": "route",
+      "detail": {
+        "method": "GET",
+        "path": "/api/admin/server-settings/oidc/test/{id}",
+        "package": "api",
+        "routeClass": "AdminOnly"
+      },
+      "file": "api/internal/api/server_settings_oidc.go",
+      "function": "handleOIDCTestStatus",
+      "interceptors": [
+        "refuseFraming",
+        "requireNotKid",
+        "notInDemo",
+        "requireAdmin"
+      ],
+      "tags": [
+        "admin"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "GET /api/auth/config",
+      "kind": "route",
+      "detail": {
+        "method": "GET",
+        "path": "/api/auth/config",
+        "package": "api",
+        "routeClass": "Public"
+      },
+      "file": "api/internal/api/oidc.go",
+      "function": "handleOIDCConfig",
+      "interceptors": [
+        "refuseFraming"
+      ],
+      "tags": [
+        "auth"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "GET /api/auth/oidc/login",
+      "kind": "route",
+      "detail": {
+        "method": "GET",
+        "path": "/api/auth/oidc/login",
+        "package": "api",
+        "routeClass": "Public"
+      },
+      "file": "api/internal/api/oidc.go",
+      "function": "handleOIDCLogin",
+      "interceptors": [
+        "refuseFraming",
+        "oidcOn",
+        "oidcStartLimited"
+      ],
+      "tags": [
+        "auth"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "GET /api/auth/oidc/callback",
+      "kind": "route",
+      "detail": {
+        "method": "GET",
+        "path": "/api/auth/oidc/callback",
+        "package": "api",
+        "routeClass": "Public"
+      },
+      "file": "api/internal/api/oidc.go",
+      "function": "handleOIDCCallback",
+      "interceptors": [
+        "refuseFraming"
+      ],
+      "tags": [
+        "auth"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "GET /live",
+      "kind": "route",
+      "detail": {
+        "method": "GET",
+        "path": "/live",
+        "package": "api",
+        "routeClass": "Public"
+      },
+      "file": "api/internal/api/server.go",
+      "function": "handleLive",
+      "interceptors": [
+        "refuseFraming"
+      ],
+      "tags": [
+        "probe"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "App shell and auth gate",
+      "kind": "page",
+      "detail": {
+        "method": "GET",
+        "path": "/",
+        "template": "src/app/App.tsx",
+        "package": "web",
+        "note": "#invite=, #reset=, #signin-error= fragments"
+      },
+      "file": "src/app/App.tsx",
+      "function": "App",
+      "interceptors": [],
+      "tags": [
+        "web"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "Sign-in form",
+      "kind": "page",
+      "detail": {
+        "method": "GET",
+        "path": "/",
+        "template": "src/app/AuthForm.tsx",
+        "package": "web",
+        "note": ""
+      },
+      "file": "src/app/AuthForm.tsx",
+      "function": "AuthForm",
+      "interceptors": [],
+      "tags": [
+        "web"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "Invite and reset screens",
+      "kind": "page",
+      "detail": {
+        "method": "GET",
+        "path": "/",
+        "template": "src/app/JoinScreen.tsx",
+        "package": "web",
+        "note": ""
+      },
+      "file": "src/app/JoinScreen.tsx",
+      "function": "JoinScreen",
+      "interceptors": [],
+      "tags": [
+        "web"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "OIDC test result tab",
+      "kind": "page",
+      "detail": {
+        "method": "GET",
+        "path": "/",
+        "template": "src/app/OidcTestResult.tsx",
+        "package": "web",
+        "note": "#oidc-test="
+      },
+      "file": "src/app/OidcTestResult.tsx",
+      "function": "OidcTestResult",
+      "interceptors": [],
+      "tags": [
+        "web"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "App grid",
+      "kind": "page",
+      "detail": {
+        "method": "GET",
+        "path": "/",
+        "template": "src/grid/AppGrid.tsx",
+        "package": "web",
+        "note": ""
+      },
+      "file": "src/grid/AppGrid.tsx",
+      "function": "AppGrid",
+      "interceptors": [],
+      "tags": [
+        "web"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "Command launcher",
+      "kind": "page",
+      "detail": {
+        "method": "GET",
+        "path": "/",
+        "template": "src/launcher/CommandLauncher.tsx",
+        "package": "web",
+        "note": ""
+      },
+      "file": "src/launcher/CommandLauncher.tsx",
+      "function": "CommandLauncher",
+      "interceptors": [],
+      "tags": [
+        "web"
+      ],
+      "signature": {}
+    },
+    {
+      "name": "homepad-api reset-link",
+      "kind": "command",
+      "detail": {
+        "package": "api",
+        "parent": null,
+        "aliases": []
+      },
+      "file": "api/cmd/homepad-api/main.go",
+      "function": "runResetLink",
+      "interceptors": [],
+      "tags": [
+        "cli"
+      ],
+      "signature": {
+        "args": [
+          "email"
+        ]
+      }
+    }
+  ],
+  "interceptors": [
+    {
+      "name": "refuseFraming",
+      "file": "api/internal/api/server.go",
+      "order": 1,
+      "purpose": "Anti-framing headers on every response"
+    },
+    {
+      "name": "requireNotKid",
+      "file": "api/internal/api/kids.go",
+      "order": 2,
+      "purpose": "Kid write lock, applied by route class in router.handle"
+    },
+    {
+      "name": "notInDemo",
+      "file": "api/internal/api/demo.go",
+      "order": 3,
+      "purpose": "Refuses server-settings and env-config routes in demo mode"
+    },
+    {
+      "name": "limited",
+      "file": "api/internal/api/ratelimit.go",
+      "order": 3,
+      "purpose": "Per-client bucket then process ceiling, public bcrypt routes"
+    },
+    {
+      "name": "lookupLimited",
+      "file": "api/internal/api/ratelimit.go",
+      "order": 3,
+      "purpose": "Per-client bucket then lookup ceiling, invite and reset lookups"
+    },
+    {
+      "name": "loginHandler",
+      "file": "api/internal/api/demo.go",
+      "order": 3,
+      "purpose": "Login limits, demo login skips the per-client bucket"
+    },
+    {
+      "name": "oidcOn",
+      "file": "api/internal/api/oidc.go",
+      "order": 3,
+      "purpose": "404 while single sign-on is off"
+    },
+    {
+      "name": "oidcStartLimited",
+      "file": "api/internal/api/ratelimit.go",
+      "order": 4,
+      "purpose": "Per-client bucket for OIDC start, redirects with too_many"
+    },
+    {
+      "name": "currentUser",
+      "file": "api/internal/api/auth.go",
+      "order": 5,
+      "purpose": "Session cookie to user, slides expiry (called by handlers)"
+    },
+    {
+      "name": "requireAdmin",
+      "file": "api/internal/api/library.go",
+      "order": 6,
+      "purpose": "401 without session, 403 for non-admin (called by handlers)"
+    },
+    {
+      "name": "visibleServices",
+      "file": "api/internal/api/kids.go",
+      "order": 6,
+      "purpose": "Kid allow-list filter (called by handlers)"
+    }
+  ],
+  "types": [
+    {
+      "name": "User",
+      "file": "api/internal/storage/storage.go",
+      "field_count": 12,
+      "relationships": [
+        "Service"
+      ]
+    },
+    {
+      "name": "Service",
+      "file": "api/internal/storage/storage.go",
+      "field_count": 12,
+      "relationships": [
+        "Category"
+      ]
+    },
+    {
+      "name": "Category",
+      "file": "api/internal/storage/storage.go",
+      "field_count": 5,
+      "relationships": []
+    },
+    {
+      "name": "UserPrefs",
+      "file": "api/internal/storage/storage.go",
+      "field_count": 6,
+      "relationships": [
+        "User"
+      ]
+    },
+    {
+      "name": "Icon",
+      "file": "api/internal/storage/storage.go",
+      "field_count": 2,
+      "relationships": [
+        "Service"
+      ]
+    },
+    {
+      "name": "Plan",
+      "file": "api/internal/transfer/plan.go",
+      "field_count": 10,
+      "relationships": []
+    },
+    {
+      "name": "Deps",
+      "file": "api/internal/api/server.go",
+      "field_count": 22,
+      "relationships": [
+        "Store",
+        "Poller",
+        "Sessions"
+      ]
+    }
+  ],
+  "services": [
+    {
+      "name": "storage",
+      "file": "api/internal/storage/storage.go",
+      "public_functions": [
+        "Open",
+        "ArchiveLine",
+        "Error",
+        "Unwrap",
+        "Migrate",
+        "MigrateReport",
+        "Ping",
+        "Pool",
+        "Close",
+        "CountUsers",
+        "CreateUser",
+        "UserByEmail"
+      ]
+    },
+    {
+      "name": "session",
+      "file": "api/internal/session/pgstore.go",
+      "public_functions": [
+        "NewPgStore",
+        "Create",
+        "Bind",
+        "Lookup",
+        "Touch",
+        "Destroy",
+        "ListForUser",
+        "RevokeByHandle",
+        "DeleteExpired",
+        "DestroyAllForUser"
+      ]
+    },
+    {
+      "name": "gatus poller",
+      "file": "api/internal/gatus/poller.go",
+      "public_functions": [
+        "NewClient",
+        "NewClientWith",
+        "SetBaseURL",
+        "SetDegradedAfter",
+        "FetchAll",
+        "FetchUptime",
+        "NewPoller",
+        "Interval",
+        "SetBaseURL",
+        "BaseURL",
+        "SetDegradedAfter",
+        "DegradedAfter"
+      ]
+    },
+    {
+      "name": "oidc client",
+      "file": "api/internal/oidc/oidc.go",
+      "public_functions": [
+        "ConfigFromEnv",
+        "NewProvider",
+        "NewProviderWithClient",
+        "Config",
+        "DiscoveryDocumentURL",
+        "Hash",
+        "Equal",
+        "CheckDiscovery",
+        "AuthCodeURL",
+        "Exchange",
+        "UnmarshalJSON",
+        "Userinfo"
+      ]
+    },
+    {
+      "name": "transfer (backup, import)",
+      "file": "api/internal/transfer/plan.go",
+      "public_functions": [
+        "Result",
+        "PlanRestore",
+        "PlanImport"
+      ]
+    },
+    {
+      "name": "widgets manager",
+      "file": "api/internal/widgets/manager.go",
+      "public_functions": [
+        "EffectiveAddress",
+        "SecretAAD",
+        "SecretAAD",
+        "Origin",
+        "NewManager",
+        "Run",
+        "LoadAll",
+        "Reset",
+        "Reload",
+        "Remove",
+        "RefreshDue",
+        "RefreshNow"
+      ]
+    },
+    {
+      "name": "dbguard (test database guard)",
+      "file": "api/internal/dbguard/guard.go",
+      "public_functions": [
+        "CheckTestDatabase",
+        "CheckTestDatabaseName",
+        "RequireTestDatabase",
+        "ConfirmThrowaway"
+      ]
+    },
+    {
+      "name": "web api client",
+      "file": "src/api.ts",
+      "public_functions": [
+        "withRole",
+        "request",
+        "authConfig",
+        "systemConfig",
+        "saveSystemSettings",
+        "me",
+        "login",
+        "register",
+        "logout",
+        "servicesWithStatus",
+        "services",
+        "setFavorite"
+      ]
+    },
+    {
+      "name": "web services poller",
+      "file": "src/services.tsx",
+      "public_functions": [
+        "mergeStatuses",
+        "ServicesProvider",
+        "useServicesContext"
+      ]
+    }
+  ],
+  "existing_docs": [
+    {
+      "path": "AGENTS.md",
+      "last_modified": "2026-12-09",
+      "topic": "AGENTS",
+      "type": "readme"
+    },
+    {
+      "path": "CHANGELOG.md",
+      "last_modified": "2026-12-09",
+      "topic": "CHANGELOG",
+      "type": "changelog"
+    },
+    {
+      "path": "CLAUDE.md",
+      "last_modified": "2026-12-09",
+      "topic": "CLAUDE",
+      "type": "readme"
+    },
+    {
+      "path": "README.md",
+      "last_modified": "2026-12-09",
+      "topic": "README",
+      "type": "readme"
+    },
+    {
+      "path": "api/README.md",
+      "last_modified": "2026-12-09",
+      "topic": "README",
+      "type": "readme"
+    },
+    {
+      "path": "docs/accounts.md",
+      "last_modified": "2026-12-09",
+      "topic": "accounts",
+      "type": "other"
+    },
+    {
+      "path": "docs/api-reference.md",
+      "last_modified": "2026-12-09",
+      "topic": "api-reference",
+      "type": "api"
+    },
+    {
+      "path": "docs/architecture-diagrams.md",
+      "last_modified": "2026-12-09",
+      "topic": "architecture-diagrams",
+      "type": "diagram"
+    },
+    {
+      "path": "docs/backup-import.md",
+      "last_modified": "2026-12-09",
+      "topic": "backup-import",
+      "type": "other"
+    },
+    {
+      "path": "docs/cicd.md",
+      "last_modified": "2026-12-09",
+      "topic": "cicd",
+      "type": "other"
+    },
+    {
+      "path": "docs/development.md",
+      "last_modified": "2026-12-09",
+      "topic": "development",
+      "type": "other"
+    },
+    {
+      "path": "docs/kid-accounts.md",
+      "last_modified": "2026-12-09",
+      "topic": "kid-accounts",
+      "type": "other"
+    },
+    {
+      "path": "docs/monitoring.md",
+      "last_modified": "2026-12-09",
+      "topic": "monitoring",
+      "type": "other"
+    },
+    {
+      "path": "docs/prd.md",
+      "last_modified": "2026-12-09",
+      "topic": "prd",
+      "type": "other"
+    },
+    {
+      "path": "docs/qa-seed.md",
+      "last_modified": "2026-12-09",
+      "topic": "qa-seed",
+      "type": "other"
+    },
+    {
+      "path": "docs/single-sign-on.md",
+      "last_modified": "2026-12-09",
+      "topic": "single-sign-on",
+      "type": "other"
+    },
+    {
+      "path": "docs/testing.md",
+      "last_modified": "2026-12-09",
+      "topic": "testing",
+      "type": "other"
+    },
+    {
+      "path": "docs/widgets.md",
+      "last_modified": "2026-12-09",
+      "topic": "widgets",
+      "type": "other"
+    }
+  ],
+  "flows": {
+    "documented": [
+      "system overview",
+      "middleware chain",
+      "sign-in password",
+      "sign-in oidc",
+      "dashboard load",
+      "write flow favorites and layout",
+      "backup export and restore",
+      "error and fallback"
+    ],
+    "undocumented": [
+      "widget configuration and test",
+      "kid account management",
+      "invite and reset-link issuance",
+      "server settings save and reload",
+      "demo-mode reset loop"
+    ],
+    "stale": []
+  },
+  "fingerprints": {
+    "api/cmd/homepad-api/main.go": "7bc8337bf969d808c6d3da1d74c233a1da4f1d087a69a83817c26b0bb319612e",
+    "api/internal/api/admin_accounts.go": "7871db637be244f77813c4d48e70c1fe670d5a29ccc00436adca2080a9d9a13d",
+    "api/internal/api/adults.go": "41f94cf349d790b6abd2d01cd26baa1669764c90c7336b7aab5c2318fa75579f",
+    "api/internal/api/auth.go": "a1ba7697ddb3549818a8d4c12a93cff445c15c11e9df4c49e95f67554beeecea",
+    "api/internal/api/categories.go": "01268543c1a003d8fd0ed287ee1209258081c59aca6dc13586c7afacb8701d1c",
+    "api/internal/api/collapse.go": "e801a4c939e71950986ac40d997179739d4e9ad48e7f9ce9594212005b96d099",
+    "api/internal/api/demo.go": "86db588826f9a421e0487c91352b60adbd64e056393697eaa419920c07f2c064",
+    "api/internal/api/env_config.go": "e73952e3088ab883abc79812a10058fe22199561a1fdbee73328a67824004904",
+    "api/internal/api/favorites.go": "03a79bfe2c4525d69e611f87f314600feb6cb45395ea1294d7fbc962740686f5",
+    "api/internal/api/icons.go": "f0419bf5b5aedb0a7f309b05cd897452a5c610b025cb973ffdc5b18d48721fdf",
+    "api/internal/api/invites.go": "7f9b280bf07a118e1d5db0c7cf7c544ec93422ef32987264d461c07c4ffa108f",
+    "api/internal/api/kids.go": "1f1ba4a553299c55c5924663e174bca251f7cae3c46e05434eb60146eee3ea88",
+    "api/internal/api/library.go": "25b19409ff024d29765d451a998dfe40d1c0478297cb4dfdad254b3c2dca9e70",
+    "api/internal/api/oidc.go": "aecbaecafe7553fa341f96f0e38b3782090a03737d64d49c5a3e02d3a76db361",
+    "api/internal/api/password.go": "4014ffe819d52c8acf0b1ad3b34624b23ac93e6d918e7ea27dd47f962b8ee75f",
+    "api/internal/api/ratelimit.go": "745f79ba77c32f57085edd7ff0383924101162c380de96acdcd49ca6f5d9ad75",
+    "api/internal/api/server.go": "60355c2fe774678e09599f4031c969d924bdf204370fb19943d37cc1dff06c6b",
+    "api/internal/api/server_settings_handlers.go": "ea42231fb5c3a1fddd3cefda27b859ff6f052706a79f5a1233572f5f31a95c7f",
+    "api/internal/api/server_settings_oidc.go": "4e9bebe8f4a56995e50d2a1751f8212b86043d13ed9089146ca012b0b200b4ae",
+    "api/internal/api/services.go": "51c3b5a43413b8967c091ca98bd7ddd94b70c1f16320112656e3fc8332a68a8b",
+    "api/internal/api/system.go": "1d7a2dd0ae546a95d02bf2298019caea3fabe370078d84b156c66286d9db482d",
+    "api/internal/api/transfer.go": "62497a52a5a334bc42f07c739fa77ef5505146b84ef1253b3961d033557e20be",
+    "api/internal/api/widgets.go": "7cd098bbbce9fe564319dfc86a5fcd0e3930e4eadd217eecdd893617d66da566",
+    "api/internal/session/session.go": "57b56a8508d2dcfc2a6bbd620608eb101fe3c2d1c5eaf4fbd2e5d56a8c2d462c",
+    "api/internal/storage/storage.go": "db54b3ebbbc7c7369aa622d2fb0906828612950f44017f8e3630adb9ae18a65a",
+    "api/internal/transfer/plan.go": "9082cf3b977b357db6f9670ba7fca4f15f5fbca278484a2ff6615ef1d5c035a8",
+    "compose.yaml": "b4338484b8eb49a6944d4b909e62a6f41f67b011deffdee4396d3d1a171aa716",
+    "nginx.conf": "c2c1b5f1ae0dd4b8b83b3d7abf1eb5d7c097f15787025b6a19bc3f8fcc6d1ef5",
+    "src/api.ts": "dc10574e0d6bd5250066a72d7e3580f540e9016ebd2ac5a43a75932d728d74d2",
+    "src/app/App.tsx": "a769215de2ad99f88ea20f44b538b116a8274293eb53107f37d14132ec4d031e",
+    "src/main.tsx": "e3165ff1fa7fc36fc004349e095c9ad31fd1ee7c8c0bca6128dc852af2afcdfe",
+    "src/services.tsx": "04398bf1d7927032cce44379069dd275e7708387caec19a7e0e36e152bb6352a"
+  }
+}

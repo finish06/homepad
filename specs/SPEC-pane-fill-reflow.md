@@ -11,7 +11,7 @@
 band). Phone/tablet (<640px) and standard desktop (≤1024px) layouts are solid —
 **no changes to those breakpoints.**
 **Phase:** Phase 1 of 2. Phase 2 (manual admin drag/row/width% model,
-`SPEC-category-pane-width-layout.md`) stays HELD — do not build until separately
+`archive/SPEC-category-pane-width-layout.md`) stays HELD — do not build until separately
 dispatched.
 
 > ### Re-anchor note (for Stitch — read first)
@@ -50,8 +50,7 @@ Measured (Caleb's scenario: Develop 6 · External 1 · Friends 3 · Media 5 · K
 | 1920 | ~384px beyond last box | same ragged right edges |
 | 2560 | ~1024px beyond last box | same |
 
-Visual record: `assets/pane-fill-reflow/pane-live-1440.png`, `pane-live-1920.png`,
-`pane-live-2560.png`.
+Visual record: `assets/pane-fill-reflow/pane-live-1440.png`, `pane-live-1920.png`, `pane-live-2560.png` (deleted in #945; still in git history).
 
 ---
 
@@ -107,7 +106,7 @@ the box's **floor / target** and the box grows above it:
 > dead space but **relocates it inside the glass**: a 5-app Media box balloons to ~1660px
 > with 5 tiles stranded left and ~600px void inside. That reads more broken than the
 > original. The content-max cap prevents it (see `pane-fixC-2560.png` rejected vs.
-> `pane-fixD-1920.png` recommended).
+> `pane-fixD-1920.png` recommended; both deleted in #945; still in git history).
 
 **Residual space (few apps + very wide monitor):** when every box in a row is already at its
 content-max and space still remains, the **packed cluster centers** — bounded gap increase
@@ -225,7 +224,7 @@ No API changes. No test fixtures change. No backend changes. No migration.
 
 ## 6. Out of scope (Phase 1)
 
-- Manual admin drag, row assignment, or width% — `SPEC-category-pane-width-layout.md` is Phase
+- Manual admin drag, row assignment, or width% — `archive/SPEC-category-pane-width-layout.md` is Phase
   2, stays HELD. Do not build.
 - Tile size changes beyond the 236px standard (tiles stay 236px — any stretch/scale is a regression).
 - Any changes at viewports <640px or ≤1024px.

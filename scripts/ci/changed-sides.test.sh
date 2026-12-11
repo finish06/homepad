@@ -48,6 +48,7 @@ ciscript=$(commit_on ciscript scripts/ci/changed-sides.sh)
 compose=$(commit_on compose compose.yaml)
 apidocs=$(commit_on apidocs api/README.md)
 rootdocs=$(commit_on rootdocs specs/SPEC-x.md)
+apiref=$(commit_on apiref docs/api-reference.md)
 
 check "AC-004 TC-001 a src/ change is web only" is "$base" "$web_only" "api=false web=true "
 check "AC-004 TC-002 an api/internal change is API only" is "$base" "$api_only" "api=true web=false "
@@ -57,6 +58,7 @@ check "AC-004 a .github workflow change runs both sides" is "$base" "$github" "a
 check "AC-004 a scripts/ci change runs both sides" is "$base" "$ciscript" "api=true web=true "
 check "AC-004 a compose.yaml change runs both sides" is "$base" "$compose" "api=true web=true "
 check "AC-004 api/README.md is an API change" is "$base" "$apidocs" "api=true web=false "
+check "#945 docs/api-reference.md runs both sides (api/internal/api/docs_reference_test.go checks it)" is "$base" "$apiref" "api=true web=true "
 check "AC-004 a root spec is a web change (as before: CI ran web on every PR)" is "$base" "$rootdocs" "api=false web=true "
 
 # Fail safe: anything that leaves the diff unknown runs both sides.

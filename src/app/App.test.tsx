@@ -79,7 +79,7 @@ async function dropLoading() {
 // v7 ux-redesign §3 — the authenticated dashboard surface carries the .app-surface
 // gradient class (radial accents over a light/dark base) instead of the flat
 // bg-neutral-50. jsdom can't compute the gradient; we assert the class hook on
-// the <main> region (verified visually against specs/screenshots/).
+// the <main> region (verified visually).
 describe('v7 §3 — global gradient surface', () => {
   it('applies .app-surface to the authenticated dashboard main region', async () => {
     mockedMe.mockResolvedValue(USER);
