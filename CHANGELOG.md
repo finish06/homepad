@@ -7,6 +7,14 @@ is the canonical app version and the one the footer version badge renders. The
 "v7…v16" names are milestone/feature **codenames**, not version numbers; where a
 codename maps to a release it is noted in the heading.
 
+## [18.18.1] — 2026-12-11 — Docs and a compose fix
+
+**Upgrading.** No database or API changes. If you use `compose.yaml`, take the new copy: it passes one more setting to the API and changes one default.
+
+- **The settings recovery switch works with compose.** `HOMEPAD_SETTINGS_FROM_ENV_ONLY=true` in `.env` now reaches the API, so you can get back in after a bad value in Admin Panel → System. Before, `compose.yaml` and `compose.build.yaml` did not pass it on (#946).
+- **`GATUS_DEGRADED_MS` is no longer set by default** in the compose files or `.env.example`, so the Admin Panel shows it as "default" rather than set from the environment. The API still uses 1000 ms. An existing `.env` that sets it keeps working (#946).
+- **New docs.** `docs/configuration.md` lists every setting the app reads, and a test keeps it matching the code. `docs/api-reference.md` lists all 76 API routes and who may call each one, also checked by a test. `docs/architecture-diagrams.md` shows how requests, sign-in and status checks flow (#945, #946).
+
 ## [18.18.0] — 2026-12-09 — Boxes that fill the gaps
 
 **Upgrading.** One database migration (`0027`) adds a `tiles_across` column to boxes. It runs on its own when the API starts. Existing box widths carry over: Quarter becomes 2 tiles across, Third 3, Half 4 and Full Auto. The old width column is kept in step, so rolling back to 18.17.0 works. Backups gain an optional `tilesAcross` field; older backups still import.

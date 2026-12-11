@@ -2,6 +2,20 @@
   "pending": [],
   "versions": [
     {
+      "version": "18.18.1",
+      "date": "2026-12-11",
+      "changes": [
+        {
+          "type": "enhancement",
+          "text": "The settings recovery switch works in both compose files. If a bad value in Admin Panel → System locks you out, set HOMEPAD_SETTINGS_FROM_ENV_ONLY=true, restart, fix it, then remove it."
+        },
+        {
+          "type": "enhancement",
+          "text": "The slow-check threshold (GATUS_DEGRADED_MS) is no longer set by the compose files or .env.example, so the Admin Panel shows it as \"default\". It is still 1000 ms."
+        }
+      ]
+    },
+    {
       "version": "18.18.0",
       "date": "2026-12-09",
       "changes": [
