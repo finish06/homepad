@@ -888,7 +888,7 @@ _No blockers._
 ## Coverage review — 2026-06-10 (v1 + v2)
 
 Full AC-by-AC + measured-coverage review written to
-[`docs/coverage-v1-v2.md`](docs/coverage-v1-v2.md). Honest verdict: **not 100%.**
+`docs/coverage-v1-v2.md` (deleted in #945; still in git history). Honest verdict: **not 100%.**
 
 - **Measured:** backend `go test ./...` = **36 pass, 66.7% total stmts**
   (`-coverpkg=./...`); web `vitest run --coverage` (v8) = **75 pass, 98.3% stmts

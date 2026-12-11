@@ -5,7 +5,7 @@
 **Status:** Done — intent fully absorbed by v11+v12; no implementation required  
 **Author:** Walt (product)  
 **Requested by:** Caleb Dunn  
-**Superseded by:** [`v12-settings-boundary-clarity.md`](./v12-settings-boundary-clarity.md) (shipped prod PR #77); see also [`v11-admin-ux-clarity.md`](./v11-admin-ux-clarity.md)  
+**Superseded by:** [`v12-settings-boundary-clarity.md`](../v12-settings-boundary-clarity.md) (shipped prod PR #77); see also [`v11-admin-ux-clarity.md`](../v11-admin-ux-clarity.md)  
 **Scope:** Frontend-only (React/Vite/Tailwind). No API changes, no data model changes.
 
 ---
@@ -20,7 +20,7 @@ This intake spec was written as a product intake document capturing Caleb's conf
 
 **Verdict:** AC-01 through AC-10 are satisfied. The structural approach v12 took (two separate named sections) is different from — and better than — what the spec prescribed (a single "ADMIN" label above both items), but it solves the identical product problem. Building the spec ACs verbatim would revert v12's cleaner architecture.
 
-The full implementation record lives in [`v12-settings-boundary-clarity.md`](./v12-settings-boundary-clarity.md). The original problem statement and ACs in this document remain correct as a record of Caleb's intent and what the feature addressed.
+The full implementation record lives in [`v12-settings-boundary-clarity.md`](../v12-settings-boundary-clarity.md). The original problem statement and ACs in this document remain correct as a record of Caleb's intent and what the feature addressed.
 
 ---
 
@@ -63,7 +63,7 @@ When an admin enters edit mode, no contextual label says "you are editing *your*
 
 ## 3. Decision
 
-Scope this fix to four targeted, frontend-only changes (no new routes, no new modals, no API changes). These changes address every ambiguity identified above without restructuring the UI. Full implementation detail is in [`v11-admin-ux-clarity.md`](./v11-admin-ux-clarity.md).
+Scope this fix to four targeted, frontend-only changes (no new routes, no new modals, no API changes). These changes address every ambiguity identified above without restructuring the UI. Full implementation detail is in [`v11-admin-ux-clarity.md`](../v11-admin-ux-clarity.md).
 
 | Change | Addresses |
 |---|---|
@@ -126,7 +126,7 @@ The following are recognized but deferred to keep this shippable in one focused 
 
 ## 6. Implementation
 
-See [`v11-admin-ux-clarity.md`](./v11-admin-ux-clarity.md) for:
+See [`v11-admin-ux-clarity.md`](../v11-admin-ux-clarity.md) for:
 
 - Exact JSX changes for `UserMenu.tsx`, `SettingsPanel.tsx`, `Catalog.tsx`
 - New CSS classes and their `index.css` location

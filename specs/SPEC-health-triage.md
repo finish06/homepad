@@ -117,7 +117,7 @@ The row is a new last row of the `.health` card, full width, below the verdict a
 - One column (720px and below, or a narrow card): verdict, details, row.
 - Details hidden: verdict, row.
 
-DOM order is the visual order at every width, so tab order matches what you see. The v16 artboard (`docs/design/v16-ui/Main.dc.html:57-65`) puts the chips under the headline, in the verdict column. That column is about 380px wide in our build at 1440px, too narrow for three chips and the switch. So the row moves to the bottom. Kare signs off the look (§14).
+DOM order is the visual order at every width, so tab order matches what you see. The v16 artboard (`docs/design/v16-ui/Main.dc.html:57-65`, deleted in #945; still in git history) puts the chips under the headline, in the verdict column. That column is about 380px wide in our build at 1440px, too narrow for three chips and the switch. So the row moves to the bottom. Kare signs off the look (§14).
 
 **One line, fixed height.** The chips and "+N more" never wrap. Each chip shrinks by cutting its name. Each chip button is at least 44px tall (v19), with the 30px pill from the artboard drawn inside it. Above 720px, "Show only these" sits at the end of the same line. At 720px and below it goes on its own second line. So the row is always one line (44px) above 720px and two lines (96px) at 720px and below. Kids have no switch (§4.6), so a kid's row is one line everywhere.
 

@@ -34,7 +34,7 @@ is at the [repo root](../README.md). The API used to be its own repo,
 
 ✅ **Alpha-complete.** Every acceptance criterion this repo owns (A1, A4, A5, A6,
 A9, A10, A11-backend) is implemented and green against real Postgres — no `501`
-stubs remain. `go test ./...` runs 26 tests green; `go vet ./...` clean.
+stubs remain. `go test ./...` is green against real Postgres; `go vet ./...` clean.
 
 ## What it does
 
@@ -463,6 +463,8 @@ internal/oidc/          PocketID OIDC: discovery, PKCE, ID-token verify, JWKS
 internal/gatus/         Gatus client + status poller
 internal/session/       session store: Postgres (production) + in-memory (tests)
 internal/storage/       Postgres access + migrations
+internal/transfer/      backup, restore and Homepage import: plans and apply
+internal/dbguard/       refuses to run tests against a non-test database
 internal/testsupport/   test harness (httptest server, Gatus + IdP stubs)
 internal/widgets/       status widgets: guarded client, key sealer, manager, weather
 internal/widgets/providers/  Jellyfin, Sonarr, Radarr

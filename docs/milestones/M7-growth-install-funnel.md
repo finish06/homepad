@@ -39,7 +39,7 @@ From this baseline there is little to lose, and every visitor we win is lost at 
 2. **The web image can't be used on its own.** Its nginx config has no `/api/` proxy; that only works through the separately mounted `deploy/compose/nginx.conf`.
 3. **The README is written for developers.**
    - It has a k3s namespace diagram, spec AC references, a stale `v15.6.0` badge, and no screenshot or quickstart near the top.
-   - The repo root carries internal files: STATUS*.md, retros/, qa-artifacts/, design-review-*.md.
+   - The repo root carries internal files: STATUS*.md, retros/, qa-artifacts/, design-review-*.md. Fixed 2026-12-10 in #945: moved to `docs/archive/` or deleted.
 4. **The GitHub repos had no topics and no homepage.** Fixed 2026-10-13.
 5. **The pitch differs everywhere.** The site, the GitHub description and the README describe three different products.
 

@@ -28,7 +28,7 @@ in real Chromium at 1440×900 with `hasTouch`. It exists because bug #35 — the
 tile `⋯` menu was unreachable by mouse (z-index hit-testing) and by touch (a
 synthetic `mousedown` after `pointerup` closed what the user had just opened) —
 went green in vitest twice while broken in a browser. See
-[retros/2026-06-13-v10-35-retro.md](../retros/2026-06-13-v10-35-retro.md).
+[2026-06-13-v10-35-retro.md](archive/2026-06-13-v10-35-retro.md).
 
 **What fires it.** `scripts/ci/gate-surfaces.sh` diffs the PR's own commits
 (`base...head`) and prints `run=true` when the PR touches anything

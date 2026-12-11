@@ -1,7 +1,7 @@
 // Kare's v12.4.0 (9aaad1e) design-system alignment findings — the last-mile
 // light-mode contrast misses (#188/#189/#191) and sub-44 touch targets
 // (#189/#190) that keep the reference app from passing its own system, plus the
-// #185 advisory on the "+ Add apps" button. Source: design-review-20260629.md.
+// #185 advisory on the "+ Add apps" button. Source: docs/archive/design-review-20260629.md.
 //
 // jsdom has NO layout/paint/contrast engine (same constraint as
 // dashboard-a11y.test.ts), so we guard the class hooks / CSS rules that ENFORCE

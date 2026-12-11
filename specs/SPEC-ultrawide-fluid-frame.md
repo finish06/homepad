@@ -94,5 +94,5 @@ Rows that can still grow are filled by flex-grow before centering ever shows.
 
 - Tile size / density changes at any viewport beyond the 236px standard (236px invariant, amended 2026-09-12).
 - Any change below the 1671px crossover.
-- Phase 2 admin drag/row/width% (`SPEC-category-pane-width-layout.md`) — still HELD.
+- Phase 2 admin drag/row/width% (`archive/SPEC-category-pane-width-layout.md`) — still HELD.
 - Root-font / typographic upscaling at 4K (possible follow-up, separate decision).

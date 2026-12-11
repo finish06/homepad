@@ -57,7 +57,7 @@ The `ServicesContext` polls every ~60 seconds while the tab is visible (v13 `ser
 
 **Product decisions recorded. See `docs/decisions/2026-09-12-v16-artboard-open-questions.md`. This section is cleared for spec work but NOT yet buildable — it depends on a response-time API field that does not exist (see "Remaining blocker" below).**
 
-The v16 UI artboards (docs/design/v16-ui/Tile.dc.html, PR #418, 2026-09-10) propose that in Compact and List density modes, each tile carries a **status text line** below the name:
+The v16 UI artboards (`docs/design/v16-ui/Tile.dc.html`, PR #418, 2026-09-10; deleted in #945; still in git history) propose that in Compact and List density modes, each tile carries a **status text line** below the name:
 
 - `UP` → `"Online · 41 ms"` (response time from the most recent Gatus check)
 - `DEGRADED` → `"Slow · 2.4 s"` (response time that triggered the DEGRADED threshold)

@@ -168,7 +168,7 @@ ACs are written from the user's perspective and are testable against the live st
 
 **Status: Complete.** This section is authoritative for App Grid's look and feel. Every token
 below is **grounded in the shipped system** — `src/index.css` (the live `.category-panel`,
-`.tile`, `.tile-icon`, `.launcher-*` component tokens) and `docs/homepad-floating-panel-layout.md`
+`.tile`, `.tile-icon`, `.launcher-*` component tokens) and `docs/homepad-floating-panel-layout.md` (deleted in #945; still in git history)
 (the glass recipe). App Grid **inherits the floating-panel glass** so it reads as the same product,
 one layout generation on. No new palette. Values were confirmed against the two mockups
 (`docs/app-grid/mockup-1.png`, `mockup-2.png`) and measured against the existing CSS.
@@ -429,7 +429,7 @@ _Walt pre-sign: ACs and product decisions are solid pending Caleb's confirmation
 ## 10. v16 artboard extensions — Group box header (design direction, HOLD)
 
 **Added 2026-09-11 by Walt, following review of v16 UI artboards (PR #418).** The v16 Groups
-artboard (docs/design/v16-ui/Groups.dc.html) proposes three additions to the group box header
+artboard (`docs/design/v16-ui/Groups.dc.html`, deleted in #945; still in git history) proposes three additions to the group box header
 and a change to the underlying grid model. None of these is cleared for Stitch.
 
 ### 10.1 Chevron collapse

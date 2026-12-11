@@ -1,12 +1,12 @@
 # homepad — Spec Index
 
-**Current as of:** 2026-12-09 (box-layout-fill shipped in 18.18.0; M15 closed. Before that, 2026-12-08: box-layout-fill drafted for M15; spec count corrected to 72. Before that, 2026-12-03: design-system-v2-migration implemented, pending 18.15.0; favorites-recents approved at 0.3.0; health-triage shipped in 18.10.0 and remove-tile in 18.11.0; earlier rows as of 2026-11-29)  **Maintainer:** Walt (product lead)
+**Current as of:** 2026-12-09 (two specs moved to `archive/`, count 70; box-layout-fill shipped in 18.18.0; M15 closed. Before that, 2026-12-08: box-layout-fill drafted for M15; spec count corrected to 72. Before that, 2026-12-03: design-system-v2-migration implemented, pending 18.15.0; favorites-recents approved at 0.3.0; health-triage shipped in 18.10.0 and remove-tile in 18.11.0; earlier rows as of 2026-11-29)  **Maintainer:** Walt (product lead)
 
 This directory holds the **current, authoritative** product specs and decisions for
 homepad. Historical specs for shipped versions v2–v10 are in
 [`specs/archive/`](./archive/).
 
-**Spec count.** "N specs" in `CLAUDE.md` and `docs/prd.md` means the feature specs indexed below: the top-level `specs/*.md` files other than `README.md`, `DECISIONS.md` and `test-plan-v1.md`. Count them with `ls specs/*.md | grep -v -e README -e DECISIONS -e test-plan-v1 | wc -l`. Subfolders (`specs/archive/`, `specs/ux/`) are not counted. On 2026-12-08 it is 72, and the section counts in the headings below add up to it (2 + 2 + 3 + 9 + 9 + 39 + 7 + 1). It read 70 until then: SPEC-edit-mode-controls (2026-12-07) was added to the index without the count.
+**Spec count.** "N specs" in `CLAUDE.md` and `docs/prd.md` means the feature specs indexed below: the top-level `specs/*.md` files other than `README.md`, `DECISIONS.md` and `test-plan-v1.md`. Count them with `ls specs/*.md | grep -v -e README -e DECISIONS -e test-plan-v1 | wc -l`. Subfolders (`specs/archive/`, `specs/ux/`) are not counted. On 2026-12-09 it is 70, and the section counts in the headings below add up to it (4 + 2 + 2 + 3 + 9 + 9 + 38 + 3). It was 72 on 2026-12-08; two specs moved to `archive/` on 2026-12-09. Before 2026-12-08 it read 70 by mistake: SPEC-edit-mode-controls (2026-12-07) was added to the index without the count.
 
 **Not counted:** [`DECISIONS.md`](./DECISIONS.md) is the decision record. [`test-plan-v1.md`](./test-plan-v1.md) is the AC-to-test methodology reference, not a feature spec.
 
@@ -105,7 +105,7 @@ UX artifacts are in [`ux/`](./ux/).
 | [`SPEC-signin-hardening.md`](./SPEC-signin-hardening.md) | Sign-in rate limits, trusted proxies, invite-only for SSO, PocketID setup | SHIPPED — 18.0.0 (2026-11-22). The `email_verified` check and three small fixes shipped in 17.1.0. |
 | [`SPEC-iframe-sandbox-optin.md`](./SPEC-iframe-sandbox-optin.md) | Overlay sandbox drops `allow-same-origin` by default, per-app opt-in; nothing can frame Homepad (#334) | SHIPPED — 18.0.0 (2026-11-22). |
 
-## Shipped — through 16.7 (39)
+## Shipped — through 16.7 (38)
 
 | File | Feature | Status (verified 2026-09-22; five rows re-checked 2026-11-22, see the note above) |
 |------|---------|------|
@@ -117,7 +117,6 @@ UX artifacts are in [`ux/`](./ux/).
 | [`SPEC-health-bar-visibility-toggle.md`](./SPEC-health-bar-visibility-toggle.md) | Health Bar Visibility Toggle — per-user | SHIPPED — v16.3.0 (`cbf6210`). OQ-1 resolved (a) by Caleb 2026-09-15. Kare §9 waived under the owner standing rule (2026-09-20); no outstanding gates. |
 | [`SPEC-mobile-launcher-ux.md`](./SPEC-mobile-launcher-ux.md) | Mobile Command Launcher UX — Hide Keyboard Hints, Fix Tap Targets | Shipped — prod (PR #129, merged 2026-06-21 as b936511e) |
 | [`SPEC-pane-fill-reflow.md`](./SPEC-pane-fill-reflow.md) | App-Grid Box Horizontal Fill & Tile Reflow (wide viewports) — Phase 1 | SHIPPED — Phase 1 in v13.2.0, Phase 1b in v13.3.0. `rowFillCounts`/`contentMaxPx` in `src/grid/appGridLayout.ts`. Walt (product) ✓ · Kare (design) ✓ |
-| [`SPEC-settings-admin-vs-user.md`](./SPEC-settings-admin-vs-user.md) | SPEC — Settings: Admin-Global vs. Per-User Clarity | Done — intent fully absorbed by v11+v12; no implementation required |
 | [`SPEC-tile-click-action-20260710.md`](./SPEC-tile-click-action-20260710.md) | homepad v23 — Per-Tile Click Action | SHIPPED — v14.0.0 (`d400156`, PR #333). `Service.clickAction` — new_tab \| same_tab \| iframe. §8.1 segmented control SHIPPED in v16.7.1 (PR #517, #428). |
 | [`SPEC-tile-density.md`](./SPEC-tile-density.md) | SPEC — Tile Density (Large / Compact / List) | SHIPPED — v16.1.0 (`ebc2f3e`). OQ-9 revisited in v16.2.0 (`a495ce0`): density is per-user from `/api/me`, localStorage demoted to a cache. |
 | [`SPEC-ultrawide-fluid-frame.md`](./SPEC-ultrawide-fluid-frame.md) | Ultra-wide Fluid Content Frame (Phase 1b of pane-fill) | SHIPPED — merged to `main` as #284 (`cb15eec`, 2026-07); `src/lib/layout.ts` carries `max-w-[max(1536px,92vw)]`, `frameContentPx` lives in `src/grid/appGridLayout.ts`, the R3 centring rule is in `index.css` (`@media (min-width:… |
@@ -164,17 +163,11 @@ Drafts waiting on answers, and approved specs not built yet.
 | [`SPEC-accent-ui.md`](./SPEC-accent-ui.md) | #724 Option B and #820: the accent drives the chrome through contrast-safe `--accent-ui` / `--accent-ui-ink` tokens (focus and locate rings, pressed and primary fills, the pencil, the update banner), ≥3:1 vs the box and ≥4.5:1 ink for all 8 accents in both modes, with a CI contrast test. Web only, no API change | BUILT 2026-11-30, not yet released — Product: Caleb chose Option B; Design: Kare signed (comment 21485 on #724) |
 | [`SPEC-design-system-v2-migration.md`](./SPEC-design-system-v2-migration.md) | homepad onto the homelab design system v2: React 19, Tailwind 4, the `@homelab` registry pinned at v2.1.0, utility theme + `indigo`, view by view in rounds R0–R11. Status as a badge with a symbol and a word, groups as headings over tile cards, Add app as a sheet/dialog. Caleb's decisions (design-system #22): glass only on the top bar, gray dark ground, the accent picker removed. Plan: [`design-system-v2-migration-plan.md`](../docs/plans/design-system-v2-migration-plan.md). Web only, no API change | IMPLEMENTED 2026-12-03, pending the 18.15.0 release (rounds R0–R11; §11.1 lists what stays on legacy code) |
 
-## Superseded — do not build (1)
-
-| File | Feature | Status |
-|------|---------|------|
-| [`SPEC-category-pane-width-layout.md`](./SPEC-category-pane-width-layout.md) | Category Pane Width Layout — Horizontal Screen Utilization | ⛔ **SUPERSEDED 2026-09-12 — DO NOT BUILD.** *(was: APPROVED for implementation, Walt product go 2026-07-01 — dispatched to Stitch; subsequently held as Phase 2 and never built)* |
-
 ---
 
 ## Archive
 
-`specs/archive/` holds specs for shipped versions v2–v10. These are read-only historical records — do not edit them. The archive is the right place to look for the original acceptance criteria, open questions, and implementation notes for any feature that shipped before v11.
+`specs/archive/` holds specs for shipped versions v2–v10, plus two retired on 2026-12-09: a superseded spec and one that needed no code. These are read-only historical records — do not edit them. The archive is the right place to look for the original acceptance criteria, open questions, and implementation notes for any feature that shipped before v11.
 
 | File | Feature | Shipped as |
 |------|---------|-----------|
@@ -187,3 +180,5 @@ Drafts waiting on answers, and approved specs not built yet.
 | [`archive/v8-command-launcher.md`](./archive/v8-command-launcher.md) | Command-K launcher — fuzzy search overlay, keyboard navigation, ranker, a11y | v8 |
 | [`archive/v9-per-user-dashboards.md`](./archive/v9-per-user-dashboards.md) | Per-user dashboards + App Library — biggest architecture change; COPY model, per-user services, admin library CRUD | v9 |
 | [`archive/v10-drag-and-drop.md`](./archive/v10-drag-and-drop.md) | Always-on drag-and-drop reordering (dnd-kit) — tile + category drag, keyboard alternative, removes Arrange mode | v10 |
+| [`archive/SPEC-settings-admin-vs-user.md`](./archive/SPEC-settings-admin-vs-user.md) | Settings: admin-global vs. per-user clarity. No code; v11 and v12 absorbed it | — (archived 2026-12-09) |
+| [`archive/SPEC-category-pane-width-layout.md`](./archive/SPEC-category-pane-width-layout.md) | Category pane width layout. Superseded 2026-09-12 by SPEC-app-grid; never built | — (archived 2026-12-09) |
