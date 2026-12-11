@@ -1,6 +1,6 @@
 # homepad — Spec Index
 
-**Current as of:** 2026-12-08 (box-layout-fill drafted for M15; spec count corrected to 72. Before that, 2026-12-03: design-system-v2-migration implemented, pending 18.15.0; favorites-recents approved at 0.3.0; health-triage shipped in 18.10.0 and remove-tile in 18.11.0; earlier rows as of 2026-11-29)  **Maintainer:** Walt (product lead)
+**Current as of:** 2026-12-09 (box-layout-fill shipped in 18.18.0; M15 closed. Before that, 2026-12-08: box-layout-fill drafted for M15; spec count corrected to 72. Before that, 2026-12-03: design-system-v2-migration implemented, pending 18.15.0; favorites-recents approved at 0.3.0; health-triage shipped in 18.10.0 and remove-tile in 18.11.0; earlier rows as of 2026-11-29)  **Maintainer:** Walt (product lead)
 
 This directory holds the **current, authoritative** product specs and decisions for
 homepad. Historical specs for shipped versions v2–v10 are in
@@ -32,6 +32,15 @@ homepad. Historical specs for shipped versions v2–v10 are in
 > `CHANGELOG.md`, the release PRs and the code at 18.6.0 (`5475545`).
 
 ---
+
+## Shipped — 18.16.0 to 18.18.0, status history, arrange mode and box layout (4)
+
+| File | Feature | Status |
+|---|---|---|
+| [`SPEC-box-layout-fill.md`](./SPEC-box-layout-fill.md) | M15, Caleb 2026-12-08: boxes pack into the highest place their width fits (a skyline, in list order), may narrow when that puts them higher, and tiles stretch to fill their box (minimum tile measured: Large 176, Compact 208, List 320). The `⋯` width becomes "Tiles across: Auto, 1–6", a maximum. Supersedes pane-fill R2–R4 and the span layout of SPEC-app-grid §10.4. New column `tiles_across` (migration `0027`); `grid_width` kept in step for rollback | SHIPPED 18.18.0 (PRs #930, #939; approved 2026-12-08, Caleb Q1–Q6 = A, Kare's #921–#928 folded in; Kare's design co-sign 2026-12-09, spec §14) |
+| [`SPEC-edit-mode-controls.md`](./SPEC-edit-mode-controls.md) | #723 (M12): in arrange mode, Rename / width / Delete move into one `⋯` box menu so the header fits one line; a sticky solid toolbar under the top bar replaces the arrange banner (Done, plus Add apps and Add box for admins); the text glyphs `⠿ ✎ ☆ ★ ▢ ✕` on controls become SVG icons from one local module on `lucide-react`. Status symbols stay text (registry badge). UX: `ux/edit-mode-controls-ux.md` (approved). Web only, no API change | SHIPPED 18.17.0 (PR #915; approved 2026-12-07, Caleb Q1–Q3 = A, UX approved) |
+| [`SPEC-tile-status-history.md`](./SPEC-tile-status-history.md) | #719 (M14): pressing a tile's status opens a status panel (popover from 640px, bottom sheet on phones) with 24h / 7d / 30d uptime, response time, last check and the last 20 checks as a strip and a list. Supersedes `uptime-sparkline.md` for tile history. UX: [`ux/tile-status-history-ux.md`](./ux/tile-status-history-ux.md); mock `docs/mocks/m14/status-history.html`. Additive API change: `durationMs` and `slow` per check. Plan: [`tile-status-history-plan.md`](../docs/plans/tile-status-history-plan.md) | SHIPPED 18.16.0 (PR #903, follow-up #906; approved 2026-12-05, Caleb Q1–Q4 = A) |
+| [`SPEC-command-palette-actions.md`](./SPEC-command-palette-actions.md) | #721 (M14): Ctrl-K also runs role-aware actions, jumps to groups, takes `status:` / `group:` / `is:favorite` filters and `>` for actions only. No Recent (Caleb). Keeps the combobox model and the announced count. UX: [`ux/command-palette-actions-ux.md`](./ux/command-palette-actions-ux.md); mock `docs/mocks/m14/command-palette.html`. Web only, no API change. Plan: [`command-palette-actions-plan.md`](../docs/plans/command-palette-actions-plan.md) | SHIPPED 18.16.0 (PR #902; approved 2026-12-05, Caleb: no Recent, empty box as today, jump to a group) |
 
 ## Shipped — 18.10.0 and 18.11.0, health triage and remove an app (2)
 
@@ -145,16 +154,12 @@ One part of a shipped spec is also open: Phase 2 of
 Proxmox VE widgets) is not built.
 
 
-## Open — not shipped (7)
+## Open — not shipped (3)
 
 Drafts waiting on answers, and approved specs not built yet.
 
 | File | Feature | Status |
 |---|---|---|
-| [`SPEC-box-layout-fill.md`](./SPEC-box-layout-fill.md) | M15, Caleb 2026-12-08: boxes pack into the highest place their width fits (a skyline, in list order), may narrow when that puts them higher, and tiles stretch to fill their box (minimum tile measured: Large 176, Compact 208, List 320). The `⋯` width becomes "Tiles across: Auto, 1–6", a maximum. Supersedes pane-fill R2–R4 and the span layout of SPEC-app-grid §10.4. New column `tiles_across` (migration `0027`); `grid_width` kept in step for rollback | SHIPPED 18.18.0 (PRs #930, #939; approved 2026-12-08, Caleb Q1–Q6 = A, Kare's #921–#928 folded in; co-sign #938) |
-| [`SPEC-edit-mode-controls.md`](./SPEC-edit-mode-controls.md) | #723 (M12): in arrange mode, Rename / width / Delete move into one `⋯` box menu so the header fits one line; a sticky solid toolbar under the top bar replaces the arrange banner (Done, plus Add apps and Add box for admins); the text glyphs `⠿ ✎ ☆ ★ ▢ ✕` on controls become SVG icons from one local module on `lucide-react`. Status symbols stay text (registry badge). UX: `ux/edit-mode-controls-ux.md` (approved). Web only, no API change | SHIPPED 18.17.0 (PR #915; approved 2026-12-07, Caleb Q1–Q3 = A, UX approved) |
-| [`SPEC-tile-status-history.md`](./SPEC-tile-status-history.md) | #719 (M14): pressing a tile's status opens a status panel (popover from 640px, bottom sheet on phones) with 24h / 7d / 30d uptime, response time, last check and the last 20 checks as a strip and a list. Supersedes `uptime-sparkline.md` for tile history. UX: [`ux/tile-status-history-ux.md`](./ux/tile-status-history-ux.md); mock `docs/mocks/m14/status-history.html`. Additive API change: `durationMs` and `slow` per check. Plan: [`tile-status-history-plan.md`](../docs/plans/tile-status-history-plan.md) | SHIPPED 18.16.0 (PR #903, follow-up #906; approved 2026-12-05, Caleb Q1–Q4 = A) |
-| [`SPEC-command-palette-actions.md`](./SPEC-command-palette-actions.md) | #721 (M14): Ctrl-K also runs role-aware actions, jumps to groups, takes `status:` / `group:` / `is:favorite` filters and `>` for actions only. No Recent (Caleb). Keeps the combobox model and the announced count. UX: [`ux/command-palette-actions-ux.md`](./ux/command-palette-actions-ux.md); mock `docs/mocks/m14/command-palette.html`. Web only, no API change. Plan: [`command-palette-actions-plan.md`](../docs/plans/command-palette-actions-plan.md) | SHIPPED 18.16.0 (PR #902; approved 2026-12-05, Caleb: no Recent, empty box as today, jump to a group) |
 | [`SPEC-favorites-recents.md`](./SPEC-favorites-recents.md) | #717: a Favorites box at the top of the grid with the apps you starred (yours only, page order, also kept in their own box), with "Only you see this" while an admin arranges; the Recently opened row removed (0.3.0, Caleb 2026-11-30); #822's light ★ colour. Web only, no API change, no migration. §2 says what it builds on | APPROVED 2026-11-30 (0.3.0) — target 18.12.0; Kare's design sign-off given with changes, folded in |
 | [`SPEC-accent-ui.md`](./SPEC-accent-ui.md) | #724 Option B and #820: the accent drives the chrome through contrast-safe `--accent-ui` / `--accent-ui-ink` tokens (focus and locate rings, pressed and primary fills, the pencil, the update banner), ≥3:1 vs the box and ≥4.5:1 ink for all 8 accents in both modes, with a CI contrast test. Web only, no API change | BUILT 2026-11-30, not yet released — Product: Caleb chose Option B; Design: Kare signed (comment 21485 on #724) |
 | [`SPEC-design-system-v2-migration.md`](./SPEC-design-system-v2-migration.md) | homepad onto the homelab design system v2: React 19, Tailwind 4, the `@homelab` registry pinned at v2.1.0, utility theme + `indigo`, view by view in rounds R0–R11. Status as a badge with a symbol and a word, groups as headings over tile cards, Add app as a sheet/dialog. Caleb's decisions (design-system #22): glass only on the top bar, gray dark ground, the accent picker removed. Plan: [`design-system-v2-migration-plan.md`](../docs/plans/design-system-v2-migration-plan.md). Web only, no API change | IMPLEMENTED 2026-12-03, pending the 18.15.0 release (rounds R0–R11; §11.1 lists what stays on legacy code) |

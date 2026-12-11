@@ -195,3 +195,9 @@ Two Opus agents built #719 and #721 in separate worktrees with disjoint file lis
 *2026-12-08 · project · process · low · classified by agent*
 
 #723 went through the full sequence: decision (build one item, decline four), spec, UX sign-off, plan, a single Opus build agent, release, prod. The questions in the spec settled the open choices before the UX step, so UX approval took one round. Delays were all infrastructure: a QA run broken when the head moved mid-run, a setup-go stall on the release PR, and about an hour from merge to staging, because the web Kaniko build took 17 minutes. How to apply: when waiting for staging, allow at least 90 minutes before calling it stuck. Check the staging-release run before polling version.json.
+
+
+### L-029 — M15 complete: a width sweep caught what a few fixed widths missed
+*2026-12-09 · project · process · medium · classified by agent*
+
+M15 went from Caleb's screenshot to production in two days: mockup, draft spec, Kare's review (4 majors), approved spec, one Opus build agent, Kare's re-check, a fix PR, release. Kare's re-check after merge found the narrow-header title fell to 80px at widths no test covered: the header floor was measured only at 1440 and 768, while other layout gates (AC-004/AC-015) already covered a set of widths from 641 to 3840px. The fix added a 660–2000px sweep for the header. How to apply: for any layout floor or 'never below N px' rule, test a width sweep, not a few named widths. Also: the build agent ran four rounds of non-blocking review fixes, each restarting CI; tell build agents up front to fix blockers only and list the rest. CI noise this time: a runner networking error, a flaky import-modal focus test, and a staging-gate 'context deadline exceeded' that passed on re-run.

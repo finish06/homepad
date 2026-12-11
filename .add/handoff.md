@@ -1,12 +1,13 @@
 # Session Handoff
 
-**Written:** 2026-11-26 (M10 closed; 18.7.0 in production)
+**Written:** 2026-11-26. **"Where things stand" updated 2026-12-09** (M15 closed; 18.18.0 in production). The sections from "Done this window" to "Rules learned this window" are from 2026-11-26 and kept as history; the dated entries at the end are current.
 
 ## Where things stand
-- **2026-12-07: M12 is the active milestone** (Caleb). Scope: #723 edit-mode controls only. Next: Caleb answers the spec's open questions, then `/add:ux`, then build. The four #726 ideas were declined. M7 moved to Later (paused).
-- **18.7.0 is in production** since 2026-11-26 14:39Z (`fd60fa7`, homelab 56fe6243; rollback `5475545-beta`). GitHub release published.
-- The full Content-Security-Policy is live on staging and production (checked 2026-11-25). The per-PR preview still sends only `frame-ancestors` (#715).
-- **No milestone is active.** M10 (UI review, first batch) is COMPLETE: #735, #736, #740, #746, #753, release #758. M9, M3, M4 and M6 closed before it. `planning.current_milestone` is null.
+- **18.18.0 is in production** since 2026-12-09 16:05Z (`09c8076`, homelab c2d17718, migration 0027; rollback the 18.17.0 pins `07e45eb-beta`).
+- **No milestone is active.** M15 (box layout fill) is COMPLETE. `planning.current_milestone` is null. Open milestones: M7 (launch posts, waits on Caleb) and M5 (non-admin arrange, needs a spec).
+- Follow-ups: #943 (grip over icon corner, Compact/List) and #944 (M15 review notes, width-sweep shift gate).
+- The full Content-Security-Policy is live on staging and production. The per-PR preview still sends only `frame-ancestors` (#715).
+- Dated entries for each milestone close are appended at the end of this file.
 
 ## Done this window
 - M10 built in three workstreams and shipped as 18.7.0. #753 reversed SPEC-group-header-collapse §3.5 (a failed load no longer lets a fold overwrite the saved set).
@@ -73,3 +74,7 @@ L-022…L-026: one clear owner ask plus a workaround, then slow the check; reser
 - New: `specs/ux/box-layout-fill-ux.md` (APPROVED), `docs/plans/box-layout-fill-plan.md`, a DECISIONS.md entry.
 - Waiting on: Kare's re-check and co-sign of 1.0.0 (asked on the spec PR). #921–#928 stay open until she confirms.
 - Next: the build (`feat/box-layout-fill`), per the plan.
+
+## 2026-12-09 — M15 complete
+- 18.18.0 is in prod (09c8076, homelab c2d17718, migration 0027). Rollback is the 18.17.0 pins 07e45eb-beta. M15 is COMPLETE, and no milestone is active.
+- Follow-ups: #943 (grip over icon corner, Compact/List) and #944 (M15 review notes, width-sweep gate). Kare's co-sign is recorded in spec §14 by #942, so #938 is superseded. Site hero chip still says 18.16 (ask Caleb before changing).
