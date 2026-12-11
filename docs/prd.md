@@ -2,7 +2,7 @@
 
 **Version:** 0.4.12
 **Created:** 2026-09-15
-**Updated:** 2026-12-11 (M16 docs site added and active)
+**Updated:** 2026-12-11 (M16 complete; docs live at gethomepad.dev/docs, 18.18.1 tagged)
 **Author:** Caleb Dunn
 **Status:** Adopted (retroactive — written at ADD adoption, v16.2.0 already in production; §1–5 and §7–9 updated for 18.0.0, checked against 18.6.0 on 2026-11-25, and the 18.7.0 UI changes added to §7 on 2026-11-26)
 
@@ -216,9 +216,9 @@ status and detail.
 
 | Horizon | Milestone | Goal | Status |
 |---|---|---|---|
-| **Now** | [M16 — Docs site](milestones/M16-docs-site.md) | User docs at gethomepad.dev/docs, with a deterministic job that syncs the release-tracking pages at each release (Caleb, 12-11) | IN_PROGRESS |
 | **Later** | [M7 — Growth: install funnel + launch](milestones/M7-growth-install-funnel.md) | Organic growth plus the launch posts. The 3× by 11-12 target was missed (accepted by Caleb 11-07) | PAUSED (funnel done; launch posts wait on Caleb) |
 | **Later** | [M5 — Non-admin arrange](milestones/M5-non-admin-arrange.md) | Per-user tile drag for non-admins (v29 §3.3) — needs a spec first | NOT_STARTED |
+| **Done** | [M16 — Docs site](milestones/M16-docs-site.md) | User docs at gethomepad.dev/docs, with a deterministic job that syncs the release-tracking pages at each release (Caleb, 12-11) | COMPLETE (2026-12-11 — live; first sync on v18.18.1) |
 | **Done** | [M15 — Box layout that fills the gaps, 18.18.0](milestones/M15-box-layout.md) | Boxes pack into the gaps, narrow when that puts them higher, tiles fill their box; Width became Tiles across (Caleb, 12-08) | COMPLETE (2026-12-09 — 18.18.0 in production) |
 | **Done** | [M12 — Edit-mode controls (#723), 18.17.0](milestones/M12-ui-review-bigger-features.md) | Rename and Delete in a box ⋯ menu, a sticky arrange toolbar with Done, one SVG icon set. The four #726 ideas were declined (Caleb, 12-07) | COMPLETE (2026-12-08 — 18.17.0 in production) |
 | **Done** | [M14 — Status history and a smarter search (18.16.0)](milestones/M14-status-history-and-command-palette.md) | Status history on a tile (#719) and Ctrl-K actions, groups and filters (#721) | COMPLETE (2026-12-07 — 18.16.0 in production) |
@@ -374,3 +374,4 @@ User docs: `docs/accounts.md`, `docs/kid-accounts.md`,
 | 2026-12-08 | 0.4.11 | roadmap | M15 (box layout fill) added under Now and made active (Caleb). Draft SPEC-box-layout-fill, target 18.18.0. Spec count 70 → 72 (SPEC-edit-mode-controls had not been counted) |
 | 2026-12-09 | 0.4.12 | roadmap | M15 COMPLETE: 18.18.0 in production (`09c8076`, homelab c2d17718). M15 Now → Done; no milestone active |
 | 2026-12-11 | 0.4.13 | roadmap | M16 (docs site at gethomepad.dev/docs plus a per-release docs sync job) added under Now and made active (Caleb) |
+| 2026-12-11 | 0.4.14 | roadmap | M16 COMPLETE: docs live at gethomepad.dev/docs (getHomepad #62); 18.18.1 tagged (#950) and synced by `docs-sync.yml`. M16 Now → Done; no milestone active |

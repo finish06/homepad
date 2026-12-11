@@ -10,6 +10,7 @@
 <p align="center">
   <a href="https://gethomepad.dev">Website</a> ·
   <a href="https://demo.gethomepad.dev">Live demo</a> ·
+  <a href="https://gethomepad.dev/docs/">Docs</a> ·
   <a href="#quickstart">Quickstart</a> ·
   <a href="#how-it-compares">Compare</a> ·
   <a href="./docs/development.md">Develop</a>
