@@ -1,9 +1,10 @@
 # Milestone: M15 — Box layout that fills the gaps
 
 **Target Maturity:** GA (maintain)
-**Status:** IN_PROGRESS
-**Horizon:** NOW
+**Status:** COMPLETE
+**Horizon:** DONE
 **Started:** 2026-12-08
+**Completed:** 2026-12-09 (18.18.0 in production)
 **Created:** 2026-12-08, on Caleb's call. He approved three layout changes, to be specced together as one spec ("100%. This is important").
 
 ## Goal
@@ -12,19 +13,19 @@ Stop wasting the dashboard's space. Boxes pack into the gaps that tall boxes lea
 
 ## Success Criteria
 
-- [ ] Each box, in list order, sits at the highest place its width fits (leftmost on a tie). Rows no longer force equal heights. The order in settings is unchanged
-- [ ] A box gets narrower only when that puts it higher, and never wider than its setting
-- [ ] Tiles fill their box's width in every density, with no strip of empty card beside them, and never go below the measured minimum
+- [x] Each box, in list order, sits at the highest place its width fits (leftmost on a tie). Rows no longer force equal heights. The order in settings is unchanged
+- [x] A box gets narrower only when that puts it higher, and never wider than its setting
+- [x] Tiles fill their box's width in every density, with no strip of empty card beside them, and never go below the measured minimum
 - [x] The width setting is settled with Caleb ("Tiles across: Auto, 1–6", a maximum; Q1–Q6 = A, 2026-12-08)
-- [ ] Existing widths carry over by a migration that a rollback to 18.17.0 survives
-- [ ] No layout shift after the first paint, with classic scrollbars, at phone, laptop and wide-screen sizes
-- [ ] Keyboard and screen-reader order stays list order; focus is never hidden
-- [ ] The phone layout is unchanged
+- [x] Existing widths carry over by a migration that a rollback to 18.17.0 survives
+- [x] No layout shift after the first paint, with classic scrollbars, at laptop and wide-screen sizes: AC-019 measures 768, 1024, 1280, 1440, 1920 and 2560. Below 640px the phone layout is CSS only and unchanged (next criterion). A continuous width sweep and a phone width for the shift check are a follow-up, #944
+- [x] Keyboard and screen-reader order stays list order; focus is never hidden
+- [x] The phone layout is unchanged
 - [x] An approved spec (1.0.0, with Kare's #921–#928) and approved UX (`specs/ux/box-layout-fill-ux.md`) before code
-- [ ] Kare's design co-sign of 1.0.0
-- [ ] Arranging moves nothing, and a box drag shows its target for mouse, touch and keyboard (#922, #924)
-- [ ] Real-browser gate tests measure the built app, light and dark; the entry JS stays in its budget or the raise is measured and explained
-- [ ] 18.18.0 is in production
+- [x] Kare's design co-sign of 1.0.0 (2026-12-09, her verdict on #930; recorded in spec §14)
+- [x] Arranging moves nothing, and a box drag shows its target for mouse, touch and keyboard (#922, #924). The separate grip-over-icon overlap in Compact and List predates M15 and is #943
+- [x] Real-browser gate tests measure the built app, light and dark; the entry JS stays in its budget or the raise is measured and explained
+- [x] 18.18.0 is in production (2026-12-09 16:05Z)
 
 ## Appetite
 
@@ -34,7 +35,7 @@ Medium to large. One spec covers web and API. About two cycles: answers and UX f
 
 | Feature | From | Position | Status | Cycle |
 |---------|------|----------|--------|-------|
-| Box layout fill: packing, narrowing, tiles that fill, "Tiles across" ([`SPEC-box-layout-fill.md`](../../specs/SPEC-box-layout-fill.md)) | Caleb, 2026-12-08 | DONE | Built in #930, fixes in #939; ships in 18.18.0 (plan [`box-layout-fill-plan.md`](../plans/box-layout-fill-plan.md)) | 1 |
+| Box layout fill: packing, narrowing, tiles that fill, "Tiles across" ([`SPEC-box-layout-fill.md`](../../specs/SPEC-box-layout-fill.md)) | Caleb, 2026-12-08 | DONE | Built in #930, fixes in #939; in production in 18.18.0 (2026-12-09; plan [`box-layout-fill-plan.md`](../plans/box-layout-fill-plan.md)) | 1 |
 
 ## Dependencies
 
@@ -56,4 +57,4 @@ Medium to large. One spec covers web and API. About two cycles: answers and UX f
 
 ## Production
 
-- Not released.
+- **2026-12-09: M15 COMPLETE.** 18.18.0 (#930, #939; release #941, `09c8076`) is in production since 16:05Z (homelab c2d17718). Migration 0027 applied. A dump was taken before the roll. Rollback is the 18.17.0 pins `07e45eb-beta` (0027's column can stay). Follow-ups: #943 (grip overlaps the icon corner in Compact and List, carried from M12) and #944 (non-blocking review notes from #930/#939 and the width-sweep gate).

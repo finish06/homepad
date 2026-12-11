@@ -4,7 +4,7 @@
 **Version:** 1.0.1
 **Created:** 2026-12-08
 **Author:** Claude (spec agent for M15).
-**Status:** SHIPPED 18.18.0 (PRs #930, #939). Approved by Caleb 2026-12-08 (Q1–Q6 as recommended, with Kare's amendments #921–#928). Kare's design co-sign: PR #938.
+**Status:** SHIPPED 18.18.0 (PRs #930, #939). Approved by Caleb 2026-12-08 (Q1–Q6 as recommended, with Kare's amendments #921–#928). Kare's design co-sign: 1.0.0, on 2026-12-09. The 1.0.1 changes are the fixes she specified in that re-check; she has not re-checked 1.0.1 separately (§14).
 **UX:** [`ux/box-layout-fill-ux.md`](ux/box-layout-fill-ux.md) (APPROVED). **Plan:** [`docs/plans/box-layout-fill-plan.md`](../docs/plans/box-layout-fill-plan.md).
 **PRD reference:** `docs/prd.md`
 **Issue:** none. Caleb's request, 2026-12-08 ("100%. This is important"). Design review: Kare on #920, issues #921–#928.
@@ -981,10 +981,11 @@ Unit and source tests that change: `src/grid/appGridLayout.test.ts`, `src/grid/A
 | 2026-12-08 | 0.1.0 | Claude | First draft for M15 from Caleb's 2026-12-08 calls: skyline packing, narrowing, tiles that fill. Checked against `42148e6`. Minimum tiles measured (Large 176, Compact 208, List 320). Migration `0027` with a new column; rollback without a down migration. 59 ACs, 15 test cases, six questions for Caleb. |
 | 2026-12-08 | 1.0.0 | Claude | APPROVED. Caleb's answers (Q1–Q6 = A) and Kare's review folded in: the setting applies from C ≥ 4 (#921), arrange-height header in both modes (#922), two-line header below 280px (#923), arrange cues (#924), the fewer-shown line (#925), the vertical menu (#926), balanced Auto (#927), the tile-width near-miss accepted (#928). The 0.1.0 code-review findings fixed (§12.2). §3.3 heights now use the 32px header. The down migration deletes its own `schema_migrations` row. New: D-15–D-18, §3.14, AC-060–AC-066, TC-016–TC-019. 66 ACs, 19 test cases. |
 | 2026-12-09 | 1.0.1 | Claude | Kare's re-check of the build (PR #930): the narrow header's numeral moves to row 2 under the grip, and row 2 runs under `⋯` (#935; §3.14's 109–120px was measured at 1440 and 768 only, so AC-030 now names the 96px coarse / 104px fine floor at every width and a 660–2000px sweep). The more-shown line gets its own copy (#936; AC-065, §6.1, §6.2, TC-019). The drag overlay is drawn in a fixed, clipping layer (#937; new AC-067). 67 ACs. |
+| 2026-12-09 | 1.0.1 | Claude | M15 close (#942): Kare's design co-sign of 1.0.0 recorded in §14 from her re-check on PR #930. Her PR #938 conflicted with the 1.0.1 edits, so it is superseded. No spec content changed. |
 
 ## 14. Sign-off
 
 | Role | Who | Status |
 |---|---|---|
 | Product (owner) | Caleb | Approved 2026-12-08 (Q1–Q6 = A, with Kare's amendments) |
-| Design | Kare | Asked to re-check 1.0.0 and co-sign (#921–#928 folded in). Changes from her renders to check: the numerals count categories only, so they start at 1 on the first category (her render numbered Favorites 1); "Only you see this" moves into the Favorites header row in place of the status chip. |
+| Design | Kare | **Design GO, 2026-12-09.** Re-checked 1.0.0: #921–#928 are folded in correctly (D-3/D-4/D-15–D-18, §3.2, §3.3, §3.9, §3.14, §6.1–§6.2, AC-009/030/031/032/040/060/062–065). Both changes from her renders are accepted: numerals count categories only, so they match the announcements, and "Only you see this" sits in the Favorites header row. One amendment came from the built UI (PR #930 re-check, #935): §3.14's single-row layout could not meet AC-030's 96px at the narrowest box; fixed in #939 (1.0.1). The 1.0.1 changes (#935, #936 and #937, with AC-067) are the fixes Kare asked for in that same re-check, built as she specified in #939. Source: her design re-check comment on PR #930, 2026-12-09. |
