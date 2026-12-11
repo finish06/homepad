@@ -59,9 +59,15 @@ services:
       HOMEPAD_TRUSTED_PROXIES: ${HOMEPAD_TRUSTED_PROXIES:-}
       # Status tiles read from Gatus (compose service name `gatus`, port 8080).
       GATUS_BASE_URL: ${GATUS_BASE_URL:-http://gatus:8080}
+      # A passing check slower than this many ms reads "Slow". 0 turns it off.
+      # Empty keeps the Admin Panel's "default" badge; the API default is 1000.
+      GATUS_DEGRADED_MS: ${GATUS_DEGRADED_MS:-}
       # Encrypts the API keys widgets use and the single sign-on client secret
       # saved in Admin Panel → System (64 hex chars). Optional.
       HOMEPAD_SECRET_KEY: ${HOMEPAD_SECRET_KEY:-}
+      # Recovery: true ignores every server setting saved in Admin Panel →
+      # System and uses this file. Remove it once you have fixed the bad value.
+      HOMEPAD_SETTINGS_FROM_ENV_ONLY: ${HOMEPAD_SETTINGS_FROM_ENV_ONLY:-}
       # --- OIDC / SSO (OPTIONAL) — leave OIDC_ENABLED=false to run with local
       #     accounts only. Set it true and fill the rest to enable SSO. ---
       OIDC_ENABLED: ${OIDC_ENABLED:-false}

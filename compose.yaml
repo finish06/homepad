@@ -19,7 +19,7 @@
 # still works; tiles just don't show a health dot.
 #
 # Building from source instead (contributors): see compose.build.yaml.
-# All settings: https://github.com/finish06/homepad/blob/main/.env.example
+# All settings: https://github.com/finish06/homepad/blob/main/docs/configuration.md
 
 name: homepad
 
@@ -63,12 +63,16 @@ services:
       # client shares one limit. `web` is this file's nginx. See docs/single-sign-on.md.
       HOMEPAD_TRUSTED_PROXIES: ${HOMEPAD_TRUSTED_PROXIES:-}
       GATUS_BASE_URL: ${GATUS_BASE_URL:-}
-      GATUS_DEGRADED_MS: ${GATUS_DEGRADED_MS:-1000}
+      # Empty keeps the Admin Panel's "default" badge; the API default is 1000.
+      GATUS_DEGRADED_MS: ${GATUS_DEGRADED_MS:-}
       # Encrypts the API keys widgets use and the single sign-on client secret
       # saved in Admin Panel → System (64 hex chars). Optional; without it the
       # clock, weather and web search still work, and the client secret can only
       # come from OIDC_CLIENT_SECRET. See docs/widgets.md.
       HOMEPAD_SECRET_KEY: ${HOMEPAD_SECRET_KEY:-}
+      # Recovery: true ignores every server setting saved in Admin Panel →
+      # System and uses this file. Remove it once you have fixed the bad value.
+      HOMEPAD_SETTINGS_FROM_ENV_ONLY: ${HOMEPAD_SETTINGS_FROM_ENV_ONLY:-}
       # Single sign-on (optional): PocketID, Authelia, Authentik, Keycloak or any
       # OIDC provider. Leave OIDC_ENABLED=false for local accounts only.
       OIDC_ENABLED: ${OIDC_ENABLED:-false}
