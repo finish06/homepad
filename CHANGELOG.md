@@ -7,13 +7,13 @@ is the canonical app version and the one the footer version badge renders. The
 "v7…v16" names are milestone/feature **codenames**, not version numbers; where a
 codename maps to a release it is noted in the heading.
 
-## [Unreleased] — 18.18.2
+## [18.18.2] — 2026-12-12 — Clearer header menus
 
 **Upgrading.** No database, API or config changes.
 
-- **A pencil edits the page.** The header's gear is now a pencil named "Edit dashboard". Its menu starts with **Arrange apps**. For admins, **Add apps** and **Add custom app** sit under **Administration**, the same heading the avatar menu uses, because both change the apps everyone shares. Members see a short note there about what arranging changes.
-- **The avatar menu holds you and the household.** It no longer has "Go to my dashboard" or a "My Dashboard" heading. **My settings** comes right after Appearance. Ctrl-K still has "Go to my dashboard".
-- **On a 360px phone the pencil no longer sits over the search button.** The search button moves a little to the left instead.
+- **A pencil edits the page.** The header's gear is now a pencil named "Edit dashboard". Its menu starts with **Arrange apps**. For admins, **Add apps** and **Add custom app** sit under **Administration**, the same heading the avatar menu uses, because both change the apps everyone shares. Members see a short note there about what arranging changes (#952).
+- **The avatar menu holds you and the household.** It no longer has "Go to my dashboard" or a "My Dashboard" heading. **My settings** comes right after Appearance. Ctrl-K still has "Go to my dashboard" (#952).
+- **On a 360px phone the pencil no longer sits over the search button.** The search button moves a little to the left instead, and on the narrowest phones the "homepad" name is cut short rather than drawn over it (#952).
 
 ## [18.18.1] — 2026-12-11 — Docs and a compose fix
 

@@ -2,6 +2,24 @@
   "pending": [],
   "versions": [
     {
+      "version": "18.18.2",
+      "date": "2026-12-12",
+      "changes": [
+        {
+          "type": "enhancement",
+          "text": "The header's gear is now a pencil named \"Edit dashboard\". It holds Arrange apps and, for admins, Add apps and Add custom app under Administration."
+        },
+        {
+          "type": "enhancement",
+          "text": "The avatar menu holds you and the household: Appearance, My settings, admin items and Log out. \"Go to my dashboard\" is now only in Ctrl-K."
+        },
+        {
+          "type": "bug-fix",
+          "text": "On small phones the header's pencil no longer sits over the search button, and on the narrowest phones the \"homepad\" name is cut short instead of drawn over it."
+        }
+      ]
+    },
+    {
       "version": "18.18.1",
       "date": "2026-12-11",
       "changes": [
