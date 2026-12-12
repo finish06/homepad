@@ -35,7 +35,6 @@ function renderHeader(alertCount: number, onAlertClick = () => {}) {
         user={USER}
         onOpenAdminSettings={() => {}}
         onOpenMySettings={() => {}}
-        onGoToDashboard={() => {}}
         onLogout={() => {}}
         alertCount={alertCount}
         onAlertClick={onAlertClick}
@@ -170,7 +169,6 @@ function Harness({ seed }: { seed: AlertEvent[] }) {
         user={USER}
         onOpenAdminSettings={() => {}}
         onOpenMySettings={() => {}}
-        onGoToDashboard={() => {}}
         onLogout={() => {}}
         alertCount={alerts.unreadCount}
         onAlertClick={toggle}

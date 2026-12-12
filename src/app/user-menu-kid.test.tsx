@@ -25,7 +25,6 @@ function renderMenu(user: User = KID) {
         onOpenAdminSettings={vi.fn()}
         onOpenMySettings={vi.fn()}
         onOpenAccounts={vi.fn()}
-        onGoToDashboard={vi.fn()}
         onLogout={onLogout}
       />
     </ThemeProvider>,
@@ -60,6 +59,8 @@ describe('Kid user menu (K-2)', () => {
     expect(within(menu).getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Sign out']);
   });
 
+  // SPEC-header-menus-clarity D-6 — unchanged for kids. The first and fourth
+  // ids left every menu with that spec; they stay here as a guard.
   it('has no My Dashboard, My settings, Administration or Accounts entries', async () => {
     renderMenu();
     await userEvent.click((await screen.findByTestId('user-menu-trigger')));

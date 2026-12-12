@@ -229,6 +229,23 @@ const ratio = (a: RGB, b: RGB) => {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
 };
+// Wait until the browser has drawn a frame. Read geometry only then: that is
+// what the pixels show. On the commit that first draws the grid, each tile
+// places its status button over the unseen status line in its own layout
+// effect (AppGrid useStatusOverlay), which React runs BEFORE the grid's pack
+// (useBoxPack, the parent's layout effect). So the button is placed against
+// the unpacked, full-width row, then the pack narrows the boxes, and the
+// tile's ResizeObserver re-places the button after layout and before paint.
+// Nothing wrong is ever painted, but a script that reads in the gap between
+// that commit and the next frame sees the stale place: at 1280, List, the
+// DEGRADED line read x=1522, off the viewport, and the 1×1 screenshot clip
+// failed ("Clipped area is either empty or outside the resulting image").
+// The gap is on main too; whether a run lands in it is timing. Two frames,
+// so the ResizeObserver step has run whichever frame the first one was.
+async function painted(page: Page) {
+  await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+}
+
 async function pixel(page: Page, x: number, y: number): Promise<RGB> {
   const png = await page.screenshot({ clip: { x: Math.round(x), y: Math.round(y), width: 1, height: 1 }, animations: 'disabled' });
   return page.evaluate(async (b64) => {
@@ -258,6 +275,7 @@ test.describe('chip state text contrast, pixel-sampled (#817)', () => {
         if (scheme === 'dark') await toDark(page);
         await expect(page.getByTestId('health-attention')).toBeVisible();
         await page.mouse.move(0, 0);
+        await painted(page);
         const chips = await page.evaluate(() =>
           Array.from(document.querySelectorAll('[data-testid="health-attention-chip"]')).map((c) => {
             const pill = c.querySelector('.health-attention-pill')!.getBoundingClientRect();
@@ -304,6 +322,7 @@ test.describe('tile status line contrast, pixel-sampled (#817)', () => {
         await expect(page.getByTestId('health-attention')).toBeVisible();
         if (scheme === 'dark') await toDark(page);
         await page.mouse.move(0, 0);
+        await painted(page);
         const lines = await page.evaluate(() =>
           Array.from(document.querySelectorAll('.app-grid-tool-statusline[data-status="DOWN"], .app-grid-tool-statusline[data-status="DEGRADED"]')).map((e) => {
             const r = e.getBoundingClientRect();

@@ -8,6 +8,12 @@ import type { User } from '../api';
 
 expect.extend(toHaveNoViolations);
 
+// The open menus portal into document.body, outside the render container, so
+// axe scans the body with every rule on but one: `region` (page content inside
+// landmarks) is a page-level check. Here the header renders without the app's
+// <main>, and a popup portalled to <body> sits outside any landmark by design.
+const AXE_BODY = { rules: { region: { enabled: false } } };
+
 // The Gear is a unified dropdown menu. SPEC-app-grid §2/§7 retired the Catalog
 // layout that owned tile Arrange + Edit-tiles modes, so those two items are gone;
 // the Gear now carries the service-management actions that outlive the layout
@@ -29,7 +35,6 @@ function renderHeader(
         onOpenCustomAppForm={() => {}}
         onOpenAdminSettings={() => {}}
         onOpenMySettings={() => {}}
-        onGoToDashboard={() => {}}
         onLogout={() => {}}
         alertCount={0}
         onAlertClick={() => {}}
@@ -109,13 +114,15 @@ describe('A2 — personal items for all users', () => {
   });
 });
 
+// SPEC-header-menus-clarity D-3 renamed "Admin editing" to "Administration",
+// the account menu's word for the same shield.
 describe('A3 — admin-only editing section', () => {
-  it('admin sees the Admin editing section + Add custom app', async () => {
+  it('admin sees the Administration section + Add custom app', async () => {
     const user = userEvent.setup();
     renderHeader(ADMIN);
     await openGear(user);
     const adminLabel = screen.getByTestId('gear-menu-section-admin');
-    expect(adminLabel).toHaveTextContent(/admin editing/i);
+    expect(adminLabel).toHaveTextContent(/^administration$/i);
     expect(adminLabel).toHaveClass('text-warning-text'); // amber, R3: a class on the registry label
     expect(screen.getByTestId('gear-add-custom-app')).toHaveTextContent(/add custom app/i);
   });
@@ -228,15 +235,21 @@ describe('A9 — menu closes on outside click and Escape', () => {
 });
 
 describe('A13 — accessibility', () => {
-  it('the open admin gear menu has no axe violations', async () => {
-    const user = userEvent.setup();
-    const { container } = renderHeader(ADMIN);
-    await openGear(user);
-    const results = await axe(container, {
-      rules: { 'aria-required-children': { enabled: false } },
+  // The menu portals into document.body, outside the render container, so
+  // axe scans the body, with every rule on (#952 review).
+  for (const [role, who] of [
+    ['admin', ADMIN],
+    ['member', USER],
+  ] as const) {
+    it(`the open ${role} gear menu has no axe violations`, async () => {
+      const user = userEvent.setup();
+      const { container } = renderHeader(who);
+      await openGear(user);
+      expect(container.contains(screen.getByTestId('gear-menu'))).toBe(false);
+      const results = await axe(document.body, AXE_BODY);
+      expect(results).toHaveNoViolations();
     });
-    expect(results).toHaveNoViolations();
-  });
+  }
 });
 
 // SPEC-ui-quick-wins AC-010 — the Gear menu gets the user menu's arrow-key
@@ -245,17 +258,18 @@ describe('A13 — accessibility', () => {
 describe('AC-010 — Gear arrow keys', () => {
   const ids = () => document.activeElement?.getAttribute('data-testid');
 
+  // SPEC-header-menus-clarity AC-003 — Arrange apps is first now.
   it('admin: ArrowDown/ArrowUp walk every item, including the checkbox', async () => {
     const user = userEvent.setup();
     renderHeader(ADMIN);
     await openGearByKeyboard(user);
-    expect(ids()).toBe('gear-add-apps');
-    await user.keyboard('{ArrowDown}');
     expect(ids()).toBe('gear-edit-dashboard');
+    await user.keyboard('{ArrowDown}');
+    expect(ids()).toBe('gear-add-apps');
     await user.keyboard('{ArrowDown}');
     expect(ids()).toBe('gear-add-custom-app');
     await user.keyboard('{ArrowUp}');
-    expect(ids()).toBe('gear-edit-dashboard');
+    expect(ids()).toBe('gear-add-apps');
     // The wrap at both ends is Base UI's (loopFocus), which needs real layout;
     // tests/browser-gate/ui-quick-wins-725.spec.ts (AC-010) asserts it.
   });
@@ -270,10 +284,10 @@ describe('AC-010 — Gear arrow keys', () => {
     await user.keyboard('{End}');
     await waitFor(() => expect(ids()).toBe('gear-add-custom-app'));
     await user.keyboard('{Home}');
-    await waitFor(() => expect(ids()).toBe('gear-add-apps'));
+    await waitFor(() => expect(ids()).toBe('gear-edit-dashboard'));
   });
 
-  it('member: focus lands on Arrange apps (now the first item) and arrows stay on it', async () => {
+  it('member: focus lands on Arrange apps (the only item) and arrows stay on it', async () => {
     const user = userEvent.setup();
     renderHeader(USER);
     await openGearByKeyboard(user);

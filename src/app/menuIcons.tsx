@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
+import { PencilIcon } from '@/components/local/icons';
 
-// v18 menu icons, shared by the account and Gear menus (one copy, #869
+// v18 menu icons, shared by the account and edit (pencil) menus (one copy, #869
 // review). 16px, aria-hidden: the item's text carries the meaning. A leading
 // icon sits a step back (80%); the admin shield is the section's marker and
 // stays full strength, as it was in v18.
@@ -74,15 +75,11 @@ export const LogoutIcon = () => (
   </Icon>
 );
 
-// The Gear trigger's glyph (20px), shared by the trigger and its loading
-// placeholder so the slot looks the same before the menu's chunk lands.
-export const GearIcon = () => (
-  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="size-5">
-    <circle cx="12" cy="12" r="3" />
-    <path
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"
-    />
-  </svg>
-);
+// SPEC-header-menus-clarity D-1 — the edit menu's trigger glyph (20px): the
+// lucide Pencil from the shared icon set, so it draws like the grid's pencils.
+// Shared by the trigger and its loading placeholder so the slot looks the same
+// before the menu's chunk lands. It replaced the gear: a gear means settings,
+// and this menu edits the page.
+// Sized by class, as the gear was: the registry Button shrinks any svg without
+// a size-* class to 16px.
+export const EditPencilIcon = () => <PencilIcon className="size-5" />;

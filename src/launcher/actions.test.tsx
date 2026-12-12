@@ -9,7 +9,7 @@ import { ACTIONS, EXTRA_ACTION_IDS, REFRESH_WORDS, actionLabel, actionScope, act
 
 // SPEC-command-palette-actions D-1, D-2, D-13, AC-009–AC-014 — the one list of
 // actions, who sees each, and that the palette never offers more than that
-// role's menus (except the four named extras).
+// role's menus (except the named extras).
 
 function ctx(over: Partial<AppActions> = {}): AppActions {
   return {
@@ -175,7 +175,9 @@ describe('running an action', () => {
 });
 
 // AC-014 / D-1 — the parity test: every action the palette offers a role is an
-// item that role's menus show, except the four named extras.
+// item that role's menus show, except the named extras. SPEC-header-menus-clarity
+// D-5 made "Go to my dashboard" the fifth: the account menu dropped it, Ctrl-K
+// keeps it (AC-010).
 describe('menu parity (AC-014)', () => {
   const USERS: Record<'admin' | 'member' | 'kid', User> = {
     admin: { id: 'a1', email: 'admin@example.test', role: 'admin', themePref: 'light' },
@@ -183,8 +185,8 @@ describe('menu parity (AC-014)', () => {
     kid: { id: 'k1', email: '', role: 'kid', themePref: 'light', name: 'Maya', displayName: 'Maya', avatarColor: 'teal' },
   };
 
-  it('names exactly four extras', () => {
-    expect([...EXTRA_ACTION_IDS].sort()).toEqual(['alerts', 'attention', 'changelog', 'status.refresh']);
+  it('names exactly five extras', () => {
+    expect([...EXTRA_ACTION_IDS].sort()).toEqual(['alerts', 'attention', 'changelog', 'dashboard', 'status.refresh']);
     for (const a of ACTIONS) {
       if (EXTRA_ACTION_IDS.includes(a.id)) expect(a.menuTestId, a.id).toBeUndefined();
       else expect(a.menuTestId, a.id).toBeTruthy();
@@ -202,7 +204,6 @@ describe('menu parity (AC-014)', () => {
               onOpenAdminSettings={() => {}}
               onOpenMySettings={() => {}}
               onOpenAccounts={() => {}}
-              onGoToDashboard={() => {}}
               onLogout={() => {}}
               alertCount={0}
               onAlertClick={() => {}}

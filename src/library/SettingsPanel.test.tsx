@@ -308,7 +308,7 @@ describe('cap6 AC-029 — the uptime switch reverts when its save fails', () => 
 // ── SPEC-health-bar-visibility-toggle — personal scope + the toggle ─────────
 //
 // OQ-1 (a): the panel takes a `scope`. `personal` is reachable by every role
-// via UserMenu → My Dashboard → My settings and shows ONLY per-user settings.
+// via the account menu → My settings and shows ONLY per-user settings.
 // `admin` is unchanged, so the v12 §4.1 boundary holds.
 describe('SPEC-health-bar-visibility-toggle — personal scope', () => {
   it('AC-007 — a NON-ADMIN gets the toggle in personal scope', async () => {

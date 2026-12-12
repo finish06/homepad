@@ -267,14 +267,15 @@ describe('App overlay wiring — settings scope, dashboard, changelog', () => {
     expect(await screen.findByTestId('settings-panel-stub')).toHaveAttribute('data-scope', 'admin');
   });
 
-  it('Go to dashboard scrolls to the top', async () => {
+  // SPEC-header-menus-clarity D-5 — the account menu no longer offers "Go to
+  // my dashboard"; Ctrl-K keeps it, and its scroll to the top is asserted in
+  // launcher/app-palette-wiring.test.tsx (AC-010).
+  it('the account menu has no Go to my dashboard (Ctrl-K keeps it)', async () => {
     const u = userEvent.setup();
-    const scrollTo = vi.fn();
-    Object.defineProperty(window, 'scrollTo', { value: scrollTo, writable: true });
     await boot(USER);
     await openUserMenu(u);
-    await u.click(screen.getByTestId('menu-go-dashboard'));
-    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
+    expect(screen.queryByTestId('menu-go-dashboard')).not.toBeInTheDocument();
+    expect(screen.getByTestId('menu-my-settings')).toBeInTheDocument();
   });
 
   it('the changelog opens from the footer and closes again', async () => {

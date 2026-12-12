@@ -159,7 +159,6 @@ describe('AC-004 / AC-010 — "Updated X ago" indicator in the header', () => {
             user={USER}
             onOpenAdminSettings={() => {}}
             onOpenMySettings={() => {}}
-            onGoToDashboard={() => {}}
             onLogout={() => {}}
             alertCount={0}
             onAlertClick={() => {}}
@@ -306,7 +305,6 @@ describe('SPEC-ui-quick-wins AC-004 / AC-006 — the freshness label is a refres
             user={user}
             onOpenAdminSettings={() => {}}
             onOpenMySettings={() => {}}
-            onGoToDashboard={() => {}}
             onLogout={() => {}}
             alertCount={0}
             onAlertClick={() => {}}

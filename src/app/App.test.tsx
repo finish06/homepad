@@ -424,9 +424,10 @@ describe('v7 §6 — top bar declutter + user menu', () => {
   });
 
   // v10 A9 — arrange mode toggle is gone from the avatar menu; v18 also moves
-  // Edit dashboard out to the Gear. The avatar menu now carries go-dashboard,
-  // admin-settings, logout and the theme control.
-  it('A9 — avatar menu: no Personal settings / no Edit dashboard; go-dashboard/admin-settings/logout/theme remain', async () => {
+  // Edit dashboard out to the Gear. SPEC-header-menus-clarity D-5 drops "Go to
+  // my dashboard" too: the avatar menu carries my-settings, admin-settings,
+  // logout and the theme control.
+  it('A9 — avatar menu: no Personal settings / no Edit dashboard / no go-dashboard; my-settings/admin-settings/logout/theme remain', async () => {
     const user = userEvent.setup();
     mockedMe.mockResolvedValue(ADMIN);
     render(<App />);
@@ -434,7 +435,8 @@ describe('v7 §6 — top bar declutter + user menu', () => {
     await openMenu(user);
     expect(screen.queryByTestId('menu-settings')).not.toBeInTheDocument();
     expect(screen.queryByTestId('menu-edit')).not.toBeInTheDocument();
-    expect(screen.getByTestId('menu-go-dashboard')).toBeInTheDocument();
+    expect(screen.queryByTestId('menu-go-dashboard')).not.toBeInTheDocument();
+    expect(screen.getByTestId('menu-my-settings')).toBeInTheDocument();
     expect(screen.getByTestId('menu-admin-settings')).toBeInTheDocument();
     expect(screen.getByTestId('menu-logout')).toBeInTheDocument();
     expect(screen.getByTestId('theme-control')).toBeInTheDocument();

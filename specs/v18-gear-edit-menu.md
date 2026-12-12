@@ -1,6 +1,7 @@
 # homepad v18 — Gear: Unified Edit-Dashboard Menu
 
 **Status:** SHIPPED — v12.5.0 (2026-06-29, `0e26a5d`, PR #176).
+**Superseded in part by [SPEC-header-menus-clarity](./SPEC-header-menus-clarity.md) (2026-12-11):** the gear glyph is a pencil named "Edit dashboard"; the "My Dashboard" heading is gone, Arrange apps comes first, and Add apps and Add custom app sit under the shield "Administration" (was "Admin editing"). The avatar menu no longer has "Go to my dashboard".
 **Spec ID:** v18-gear-edit-menu  
 **Date:** 2026-06-28
 **Author:** Walt (product lead)  **Requested by:** Caleb Dunn  

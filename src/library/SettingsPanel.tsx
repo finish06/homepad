@@ -41,7 +41,7 @@ import {
 // SPEC-health-bar-visibility-toggle OQ-1 (a) — the panel now has two scopes.
 // `admin` is the v9.3 surface, unchanged, reached from Administration →
 // "Admin settings". `personal` carries ONLY the signed-in user's own
-// preferences and is reached from My Dashboard → "My settings" by every role.
+// preferences and is reached from the account menu's "My settings" by every role.
 // Keeping them apart is what preserves the v12 §4.1 boundary: the
 // Administration shield still means "global state" and nothing else.
 export type SettingsScope = 'personal' | 'admin';

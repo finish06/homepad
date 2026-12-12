@@ -1,12 +1,12 @@
 # homepad — Spec Index
 
-**Current as of:** 2026-12-09 (two specs moved to `archive/`, count 70; box-layout-fill shipped in 18.18.0; M15 closed. Before that, 2026-12-08: box-layout-fill drafted for M15; spec count corrected to 72. Before that, 2026-12-03: design-system-v2-migration implemented, pending 18.15.0; favorites-recents approved at 0.3.0; health-triage shipped in 18.10.0 and remove-tile in 18.11.0; earlier rows as of 2026-11-29)  **Maintainer:** Walt (product lead)
+**Current as of:** 2026-12-11 (SPEC-header-menus-clarity approved and built, pending 18.18.2; count 71. Before that, 2026-12-09: two specs moved to `archive/`, count 70; box-layout-fill shipped in 18.18.0; M15 closed. Before that, 2026-12-08: box-layout-fill drafted for M15; spec count corrected to 72. Before that, 2026-12-03: design-system-v2-migration implemented, pending 18.15.0; favorites-recents approved at 0.3.0; health-triage shipped in 18.10.0 and remove-tile in 18.11.0; earlier rows as of 2026-11-29)  **Maintainer:** Walt (product lead)
 
 This directory holds the **current, authoritative** product specs and decisions for
 homepad. Historical specs for shipped versions v2–v10 are in
 [`specs/archive/`](./archive/).
 
-**Spec count.** "N specs" in `CLAUDE.md` and `docs/prd.md` means the feature specs indexed below: the top-level `specs/*.md` files other than `README.md`, `DECISIONS.md` and `test-plan-v1.md`. Count them with `ls specs/*.md | grep -v -e README -e DECISIONS -e test-plan-v1 | wc -l`. Subfolders (`specs/archive/`, `specs/ux/`) are not counted. On 2026-12-09 it is 70, and the section counts in the headings below add up to it (4 + 2 + 2 + 3 + 9 + 9 + 38 + 3). It was 72 on 2026-12-08; two specs moved to `archive/` on 2026-12-09. Before 2026-12-08 it read 70 by mistake: SPEC-edit-mode-controls (2026-12-07) was added to the index without the count.
+**Spec count.** "N specs" in `CLAUDE.md` and `docs/prd.md` means the feature specs indexed below: the top-level `specs/*.md` files other than `README.md`, `DECISIONS.md` and `test-plan-v1.md`. Count them with `ls specs/*.md | grep -v -e README -e DECISIONS -e test-plan-v1 | wc -l`. Subfolders (`specs/archive/`, `specs/ux/`) are not counted. On 2026-12-11 it is 71, and the section counts in the headings below add up to it (4 + 2 + 2 + 3 + 9 + 9 + 38 + 4). It was 70 on 2026-12-09, before SPEC-header-menus-clarity, and 72 on 2026-12-08; two specs moved to `archive/` on 2026-12-09. Before 2026-12-08 it read 70 by mistake: SPEC-edit-mode-controls (2026-12-07) was added to the index without the count.
 
 **Not counted:** [`DECISIONS.md`](./DECISIONS.md) is the decision record. [`test-plan-v1.md`](./test-plan-v1.md) is the AC-to-test methodology reference, not a feature spec.
 
@@ -140,7 +140,7 @@ UX artifacts are in [`ux/`](./ux/).
 | [`v15-version-changelog.md`](./v15-version-changelog.md) | Version Badge + Changelog Overlay | Shipped — v12.0.0 (2026-06-26, PR #152) |
 | [`v16-status-bar-quick-peek.md`](./v16-status-bar-quick-peek.md) | Status Bar Quick-Peek | Shipped — v12.0.0 (2026-06-26, PR #153) |
 | [`v17-alert-history.md`](./v17-alert-history.md) | Status Alert History (v17) | Shipped — v12.1.0 (2026-06-28, PR #168) |
-| [`v18-gear-edit-menu.md`](./v18-gear-edit-menu.md) | homepad v18 — Gear: Unified Edit-Dashboard Menu | SHIPPED — v12.5.0 (2026-06-29, `0e26a5d`, PR #176). |
+| [`v18-gear-edit-menu.md`](./v18-gear-edit-menu.md) | homepad v18 — Gear: Unified Edit-Dashboard Menu | SHIPPED — v12.5.0 (2026-06-29, `0e26a5d`, PR #176). Superseded in part by SPEC-header-menus-clarity (2026-12-11): the Gear is a pencil, and its sections changed. |
 | [`v19-a11y-touch-pass.md`](./v19-a11y-touch-pass.md) | homepad v19 — A11y & Touch-Target Hardening Pass | Shipped — v13.8.0 (2026-07-05, PR #299) |
 | [`v20-fav-star-a11y.md`](./v20-fav-star-a11y.md) | homepad v20 — Favorite Star: Touch Target & Contrast Fix | Shipped — v13.9.0 (PR #306, merged). Design co-sign confirmed on built UI (§10). |
 | [`v21-tile-edit-modal.md`](./v21-tile-edit-modal.md) | homepad v21 — Tile Edit Modal | SHIPPED — v13.10.0. `src/grid/TileEditModal.tsx`. Status line read "Draft — awaiting Kare §8" until 2026-09-22. |
@@ -153,12 +153,13 @@ One part of a shipped spec is also open: Phase 2 of
 Proxmox VE widgets) is not built.
 
 
-## Open — not shipped (3)
+## Open — not shipped (4)
 
 Drafts waiting on answers, and approved specs not built yet.
 
 | File | Feature | Status |
 |---|---|---|
+| [`SPEC-header-menus-clarity.md`](./SPEC-header-menus-clarity.md) | One meaning per header icon: the Gear becomes a pencil named "Edit dashboard" (Arrange apps first; the admin's Add apps and Add custom app under the shield "Administration"; the member's shared-catalog note beside Arrange apps), and the avatar menu drops "Go to my dashboard" and its "My Dashboard" heading (My settings follows Appearance). Amends `v18-gear-edit-menu.md` and SPEC-health-bar-visibility-toggle OQ-1 (a); sits beside SPEC-edit-mode-controls (the arrange mode the pencil opens). UX: [`ux/header-menus-clarity-ux.md`](./ux/header-menus-clarity-ux.md) (approved). Web only, no API change | APPROVED 2026-12-11 (Caleb, patch) — built, pending the 18.18.2 release |
 | [`SPEC-favorites-recents.md`](./SPEC-favorites-recents.md) | #717: a Favorites box at the top of the grid with the apps you starred (yours only, page order, also kept in their own box), with "Only you see this" while an admin arranges; the Recently opened row removed (0.3.0, Caleb 2026-11-30); #822's light ★ colour. Web only, no API change, no migration. §2 says what it builds on | APPROVED 2026-11-30 (0.3.0) — target 18.12.0; Kare's design sign-off given with changes, folded in |
 | [`SPEC-accent-ui.md`](./SPEC-accent-ui.md) | #724 Option B and #820: the accent drives the chrome through contrast-safe `--accent-ui` / `--accent-ui-ink` tokens (focus and locate rings, pressed and primary fills, the pencil, the update banner), ≥3:1 vs the box and ≥4.5:1 ink for all 8 accents in both modes, with a CI contrast test. Web only, no API change | BUILT 2026-11-30, not yet released — Product: Caleb chose Option B; Design: Kare signed (comment 21485 on #724) |
 | [`SPEC-design-system-v2-migration.md`](./SPEC-design-system-v2-migration.md) | homepad onto the homelab design system v2: React 19, Tailwind 4, the `@homelab` registry pinned at v2.1.0, utility theme + `indigo`, view by view in rounds R0–R11. Status as a badge with a symbol and a word, groups as headings over tile cards, Add app as a sheet/dialog. Caleb's decisions (design-system #22): glass only on the top bar, gray dark ground, the accent picker removed. Plan: [`design-system-v2-migration-plan.md`](../docs/plans/design-system-v2-migration-plan.md). Web only, no API change | IMPLEMENTED 2026-12-03, pending the 18.15.0 release (rounds R0–R11; §11.1 lists what stays on legacy code) |
