@@ -9,7 +9,7 @@
 > This PRD was generated during `/add:init` adoption of an existing, shipped
 > project. It documents what homepad *is*, now at 18.11.0, rather than proposing
 > something new. The authoritative feature-level source of truth remains
-> `specs/` (70 specs, indexed in `specs/README.md`).
+> `specs/` (71 specs, indexed in `specs/README.md`).
 
 ## 1. Problem Statement
 
@@ -375,3 +375,4 @@ User docs: `docs/accounts.md`, `docs/kid-accounts.md`,
 | 2026-12-09 | 0.4.12 | roadmap | M15 COMPLETE: 18.18.0 in production (`09c8076`, homelab c2d17718). M15 Now → Done; no milestone active |
 | 2026-12-11 | 0.4.13 | roadmap | M16 (docs site at gethomepad.dev/docs plus a per-release docs sync job) added under Now and made active (Caleb) |
 | 2026-12-11 | 0.4.14 | roadmap | M16 COMPLETE: docs live at gethomepad.dev/docs (getHomepad #62); 18.18.1 tagged (#950) and synced by `docs-sync.yml`. M16 Now → Done; no milestone active |
+| 2026-12-11 | 0.4.15 | roadmap | SPEC-header-menus-clarity approved (Caleb, patch 18.18.2): the Gear becomes a pencil that edits the page; the avatar menu holds settings. Spec count 70 → 71 |

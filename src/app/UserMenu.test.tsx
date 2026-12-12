@@ -52,33 +52,98 @@ afterEach(() => {
   document.documentElement.classList.remove('dark');
 });
 
-// v18 §4.3 (was v12 A1) — admins get a "My Dashboard" personal section label
-// above the now-symmetric "Go to my dashboard" action (the admin "Edit
-// dashboard" toggle moved to the Gear menu). It is muted/uppercase
-// (.menu-section-label), NOT amber — amber is reserved for the Administration
-// section.
-describe('v18 A1/A10 — My Dashboard section (admin)', () => {
-  it('renders the My Dashboard label above Go to my dashboard, in muted (non-amber) style', async () => {
-    renderMenu(ADMIN);
+// SPEC-header-menus-clarity D-5 (AC-007) — the avatar menu holds you and the
+// household, nothing about the dashboard: no "My Dashboard" heading, no "Go to
+// my dashboard" (Ctrl-K keeps it), and the member's shared-catalog note moved
+// to the pencil's edit menu (gear-menu-note, header-menus-clarity.test.tsx).
+// This replaces the v12 A1/A4/A6/A7, v18 A1/A10, #96 and v19 #265 cases that
+// asserted the heading, the item and the note here.
+describe('SPEC-header-menus-clarity AC-007 — nothing about the dashboard', () => {
+  for (const [role, u] of [
+    ['admin', ADMIN],
+    ['member', USER],
+  ] as const) {
+    it(`${role}: no Go to my dashboard, no My Dashboard label, no note`, async () => {
+      renderMenu(u);
+      await open();
+      const menu = screen.getByTestId('user-menu');
+      for (const id of ['menu-go-dashboard', 'menu-my-dashboard-section', 'menu-dashboard-note']) {
+        expect(screen.queryByTestId(id), id).not.toBeInTheDocument();
+      }
+      expect(menu).not.toHaveTextContent(/go to my dashboard/i);
+      expect(menu).not.toHaveTextContent(/my dashboard/i);
+      expect(menu).not.toHaveTextContent(/shared homelab catalog/i);
+      expect(screen.queryByTestId('menu-edit')).not.toBeInTheDocument();
+    });
+  }
+});
+
+// SPEC-header-menus-clarity AC-008 — in order: identity; Appearance; My
+// settings (personal); for admins, the shield "Administration" with Admin
+// settings and Accounts; Log out.
+describe('SPEC-header-menus-clarity AC-008 — avatar menu order', () => {
+  // The menu's landmarks in document order: identity, the Appearance label,
+  // each menuitem (not the theme's radios), the Administration label.
+  function landmarks() {
+    const menu = screen.getByTestId('user-menu');
+    const els = [
+      screen.getByTestId('user-menu-email'),
+      within(menu).getByText('Appearance'),
+      ...within(menu).getAllByRole('menuitem'),
+      ...within(menu).queryAllByTestId('menu-administration-section'),
+    ].sort((x, y) => (precedes(x, y) ? -1 : 1));
+    return els.map((el) => {
+      const id = el.getAttribute('data-testid');
+      if (id === 'user-menu-email') return 'identity';
+      if (id === 'menu-administration-section') return 'Administration';
+      return id ?? el.textContent;
+    });
+  }
+
+  it('admin: identity, Appearance, My settings, Administration (Admin settings, Accounts), Log out', async () => {
+    render(
+      <ThemeProvider userPref="light">
+        <UserMenu
+          user={ADMIN}
+          onOpenAdminSettings={vi.fn()}
+          onOpenMySettings={vi.fn()}
+          onOpenAccounts={vi.fn()}
+          onLogout={vi.fn()}
+        />
+      </ThemeProvider>,
+    );
     await open();
-    const label = screen.getByTestId('menu-my-dashboard-section');
-    expect(label).toBeInTheDocument();
-    expect(label).toHaveTextContent(/my dashboard/i);
-    // Muted personal style (the registry menu label), not the amber
-    // administration style (R3: classes, not the legacy .menu-* rules).
-    expect(label).toHaveClass('text-muted-foreground');
-    expect(label).not.toHaveClass('text-warning-text');
-    // It precedes the Go to my dashboard item; the old menu-edit is gone (v18).
-    expect(precedes(label, screen.getByTestId('menu-go-dashboard'))).toBe(true);
-    expect(screen.queryByTestId('menu-edit')).not.toBeInTheDocument();
+    expect(landmarks()).toEqual([
+      'identity',
+      'Appearance',
+      'menu-my-settings',
+      'Administration',
+      'menu-admin-settings',
+      'menu-accounts',
+      'menu-logout',
+    ]);
+  });
+
+  it('member: identity, Appearance, My settings, Log out', async () => {
+    renderMenu(USER);
+    await open();
+    expect(landmarks()).toEqual(['identity', 'Appearance', 'menu-my-settings', 'menu-logout']);
+  });
+
+  it('My settings keeps its "personal" word and its sliders icon', async () => {
+    renderMenu(USER);
+    await open();
+    const item = screen.getByTestId('menu-my-settings');
+    expect(within(item).getByText(/personal/i)).toBeInTheDocument();
+    expect(item.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   });
 });
 
 // v18 §4.3 (was v12 A2) — admins get an "Administration" section label (shield +
-// amber) above "Admin settings" ONLY. "Go to my dashboard" lives under My
-// Dashboard, before the Administration label — never inside the admin section.
+// amber) above "Admin settings". My settings, the personal item, sits before
+// it — never inside the admin section.
 describe('v18 A2 — Administration section (admin)', () => {
-  it('renders the Administration label (amber) above Admin settings, after Go to my dashboard', async () => {
+  it('renders the Administration label (amber) above Admin settings, after My settings', async () => {
     renderMenu(ADMIN);
     await open();
     const admin = screen.getByTestId('menu-administration-section');
@@ -86,148 +151,39 @@ describe('v18 A2 — Administration section (admin)', () => {
     expect(admin).toHaveTextContent(/administration/i);
     expect(admin).toHaveClass('text-warning-text');
 
-    const go = screen.getByTestId('menu-go-dashboard');
+    const mine = screen.getByTestId('menu-my-settings');
     const settings = screen.getByTestId('menu-admin-settings');
-    // Go to my dashboard is a personal item that sits BEFORE the Administration
-    // label; Admin settings is the only item AFTER it.
-    expect(precedes(go, admin)).toBe(true);
+    expect(precedes(mine, admin)).toBe(true);
     expect(precedes(admin, settings)).toBe(true);
   });
 });
 
-// v18 §4.3 (was v12 A3) — per-item scope tags: "personal" on Go to my
-// dashboard, "global" on Admin settings, in both light and dark.
+// v18 §4.3 (was v12 A3) — per-item scope words: "personal" on My settings
+// (it was on Go to my dashboard, which SPEC-header-menus-clarity removed),
+// "global" on Admin settings, in both light and dark.
 describe('v18 A3 — scope tags on menu items', () => {
-  it('tags Go to my dashboard "personal" and Admin settings "global" (light)', async () => {
+  it('tags My settings "personal" and Admin settings "global" (light)', async () => {
     renderMenu(ADMIN);
     await open();
-    expect(within(screen.getByTestId('menu-go-dashboard')).getByText(/personal/i)).toBeInTheDocument();
+    expect(within(screen.getByTestId('menu-my-settings')).getByText(/personal/i)).toBeInTheDocument();
     expect(within(screen.getByTestId('menu-admin-settings')).getByText(/global/i)).toBeInTheDocument();
   });
 
   it('renders both scope tags in dark mode', async () => {
     renderMenu(ADMIN, { dark: true });
     await open();
-    expect(within(screen.getByTestId('menu-go-dashboard')).getByText(/personal/i)).toBeInTheDocument();
+    expect(within(screen.getByTestId('menu-my-settings')).getByText(/personal/i)).toBeInTheDocument();
     expect(within(screen.getByTestId('menu-admin-settings')).getByText(/global/i)).toBeInTheDocument();
   });
 });
 
-// v12 §6 A4/A5/A6 — non-admins also get a labeled "My Dashboard" section, with
-// the note INSIDE it; they get no Administration section and no Edit dashboard.
-describe('v12 A4/A5/A6 — non-admin sees a labeled personal section', () => {
-  it('A4 — shows the My Dashboard section label', async () => {
-    renderMenu(USER);
-    await open();
-    expect(screen.getByTestId('menu-my-dashboard-section')).toBeInTheDocument();
-  });
-
+// v12 §6 A5 — non-admins get no Administration section and no Edit dashboard.
+describe('v12 A5 — non-admin sees no admin section', () => {
   it('A5 — shows no Administration section and no Edit dashboard', async () => {
     renderMenu(USER);
     await open();
     expect(screen.queryByTestId('menu-administration-section')).not.toBeInTheDocument();
     expect(screen.queryByTestId('menu-edit')).not.toBeInTheDocument();
-  });
-
-  it('A6 — the dashboard note sits inside the My Dashboard section', async () => {
-    renderMenu(USER);
-    await open();
-    const label = screen.getByTestId('menu-my-dashboard-section');
-    const note = screen.getByTestId('menu-dashboard-note');
-    // The note follows the My Dashboard label (not floating with no heading).
-    expect(precedes(label, note)).toBe(true);
-  });
-});
-
-// v19 §9 Q3 / #265 (AC-013) — the non-admin note conflated the SHARED catalog
-// with a "personal dashboard". Under the shared-catalog model (Caleb 2026-07-02)
-// tiles/categories/icons are the admin-managed shared catalog; only the
-// favoriting/arrangement layer is personal. The note must say so and must NOT
-// call the catalog a "personal dashboard". Kare's exact replacement copy is
-// asserted verbatim. The "My Dashboard" section header and "personal" scope-tag
-// are correct navigation labels and MUST stay (Kare §9 Q3 design note).
-describe('v19 #265 / AC-013 — non-admin note reflects the shared-catalog model', () => {
-  it('AC-013 — the note does not contain the phrase "personal dashboard"', async () => {
-    renderMenu(USER);
-    await open();
-    const note = screen.getByTestId('menu-dashboard-note');
-    expect(note).not.toHaveTextContent(/personal dashboard/i);
-  });
-
-  it('#265 — the note carries Kare’s exact shared-catalog copy', async () => {
-    renderMenu(USER);
-    await open();
-    const note = screen.getByTestId('menu-dashboard-note');
-    expect(note).toHaveTextContent(
-      'These tiles and categories are the shared homelab catalog, managed by your admin. Favorite the ones you use most and arrange them on your home screen.',
-    );
-  });
-
-  it('#265 — the "My Dashboard" header and "personal" scope-tag are preserved (not over-corrected)', async () => {
-    renderMenu(USER);
-    await open();
-    // Navigation labels for the per-user favorites/arrangement layer stay.
-    expect(screen.getByTestId('menu-my-dashboard-section')).toHaveTextContent(/my dashboard/i);
-    expect(within(screen.getByTestId('menu-go-dashboard')).getByText(/personal/i)).toBeInTheDocument();
-  });
-});
-
-// #96 + v18 §4.3 — the "My Dashboard" section carries a real "Go to my
-// dashboard" menuitem: a focusable, keyboard-navigable action that closes the
-// menu and returns the user to their dashboard. v18 makes it SYMMETRIC: both
-// admins and non-admins get it (the admin "Edit dashboard" toggle moved to the
-// Gear menu). Non-admins keep the explanatory note beneath it.
-describe('#96 + v18 A10 — My Dashboard has an actionable item for all roles', () => {
-  it('renders a "Go to my dashboard" menuitem under the My Dashboard label (non-admin)', async () => {
-    renderMenu(USER);
-    await open();
-    const action = screen.getByTestId('menu-go-dashboard');
-    expect(action).toHaveAttribute('role', 'menuitem');
-    expect(action).toHaveTextContent(/go to my dashboard/i);
-    // Tagged "personal" — same scope vocabulary across the menu.
-    expect(within(action).getByText(/personal/i)).toBeInTheDocument();
-    // It sits between the section label and the explanatory note.
-    const label = screen.getByTestId('menu-my-dashboard-section');
-    const note = screen.getByTestId('menu-dashboard-note');
-    expect(precedes(label, action)).toBe(true);
-    expect(precedes(action, note)).toBe(true);
-  });
-
-  it('fires onGoToDashboard and closes the menu when chosen', async () => {
-    const onGoToDashboard = vi.fn();
-    render(
-      <ThemeProvider userPref="light">
-        <UserMenu
-          user={USER}
-          onOpenAdminSettings={vi.fn()}
-          onOpenMySettings={vi.fn()}
-          onGoToDashboard={onGoToDashboard}
-          onLogout={vi.fn()}
-        />
-      </ThemeProvider>,
-    );
-    await open();
-    await userEvent.click(screen.getByTestId('menu-go-dashboard'));
-    expect(onGoToDashboard).toHaveBeenCalledTimes(1);
-    // Menu closes after the action fires (like every other menuitem).
-    expect(screen.queryByTestId('user-menu')).not.toBeInTheDocument();
-  });
-
-  it('admins ALSO get the "Go to my dashboard" item (v18 symmetry; no menu-edit)', async () => {
-    renderMenu(ADMIN);
-    await open();
-    expect(screen.getByTestId('menu-go-dashboard')).toBeInTheDocument();
-    expect(screen.queryByTestId('menu-edit')).not.toBeInTheDocument();
-  });
-});
-
-// v12 §6 A7 — admins do NOT see the non-admin dashboard note (they get the
-// active Edit dashboard button instead).
-describe('v12 A7 — admin has no dashboard note', () => {
-  it('does NOT show the dashboard note for an admin', async () => {
-    renderMenu(ADMIN);
-    await open();
-    expect(screen.queryByTestId('menu-dashboard-note')).not.toBeInTheDocument();
   });
 });
 
@@ -246,16 +202,14 @@ describe('v12 A11 — accessibility', () => {
   });
 });
 
-// v12 §6 A12 — both labels render under the dark theme; My Dashboard keeps its
-// muted class, Administration keeps its amber class.
+// v12 §6 A12 — the Administration label keeps its amber class under the dark
+// theme (the muted My Dashboard label it was paired with is gone,
+// SPEC-header-menus-clarity D-5).
 describe('v12 A12 — dark theme labels', () => {
-  it('renders My Dashboard (muted) and Administration (amber) labels in dark mode', async () => {
+  it('renders the Administration (amber) label in dark mode', async () => {
     renderMenu(ADMIN, { dark: true });
     await open();
-    const my = screen.getByTestId('menu-my-dashboard-section');
     const admin = screen.getByTestId('menu-administration-section');
-    expect(my).toHaveClass('text-muted-foreground');
-    expect(my).not.toHaveClass('text-warning-text');
     expect(admin).toHaveClass('text-warning-text');
   });
 });
@@ -263,16 +217,16 @@ describe('v12 A12 — dark theme labels', () => {
 // ── SPEC-health-bar-visibility-toggle OQ-1 (a) — "My settings" ──────────────
 //
 // The per-user settings surface must be reachable by EVERY user, not just
-// admins (AC-007). It belongs in My Dashboard — the personal, non-admin
-// section — so the v12 §4.1 Administration shield keeps meaning "global state".
+// admins (AC-007). It is a personal item, outside the Administration shield,
+// so the v12 §4.1 shield keeps meaning "global state". SPEC-header-menus-clarity
+// D-5 dropped the "My Dashboard" heading it sat under; it follows Appearance.
 describe('OQ-1 (a) — My settings is reachable by every user', () => {
-  it('AC-007 — a NON-ADMIN sees "My settings" in the My Dashboard section', async () => {
+  it('AC-007 — a NON-ADMIN sees "My settings", right after Appearance', async () => {
     renderMenu(USER);
     await open();
     const item = screen.getByTestId('menu-my-settings');
     expect(item).toBeInTheDocument();
-    const section = screen.getByTestId('menu-my-dashboard-section');
-    expect(precedes(section, item)).toBe(true);
+    expect(precedes(screen.getByTestId('theme-control'), item)).toBe(true);
   });
 
   it('AC-007 — clicking it opens the personal settings surface', async () => {
@@ -318,9 +272,8 @@ describe('AC-010 / AC-011 — user menu arrow keys', () => {
     expect(ids()).toBe('theme-system');
     // The wrap at both ends is Base UI's (loopFocus), which needs real layout;
     // tests/browser-gate/ui-quick-wins-725.spec.ts (AC-010) asserts it.
+    // SPEC-header-menus-clarity AC-008 — My settings follows the theme items.
     await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
-    expect(ids()).toBe('menu-go-dashboard');
-    await user.keyboard('{ArrowDown}');
     expect(ids()).toBe('menu-my-settings');
     await user.keyboard('{ArrowDown}');
     expect(ids()).toBe('menu-admin-settings');

@@ -16,7 +16,8 @@ import {
 // says who may see it, what it runs, and which menu item it stands for
 // (`menuTestId`). The menus keep their own markup; actions.test.tsx renders
 // them for each role and checks every action here is one that role's menus
-// offer, except the four named extras (AC-014). An action a role can't use
+// offer, except the named extras (AC-014; "Go to my dashboard" joined them
+// when SPEC-header-menus-clarity D-5 took it out of the account menu). An action a role can't use
 // is not in the list at all (D-2): not disabled, absent.
 //
 // This module loads with the palette, not with the page (AC-036): the
@@ -56,7 +57,8 @@ export type PaletteAction = {
   roles: Role[];
   scope?: 'Admin';
   icon: ComponentType<{ className?: string }>;
-  // The gear or account menu item this action stands for; absent for an extra.
+  // The edit (pencil) or account menu item this action stands for; absent for
+  // an extra.
   menuTestId?: string;
   // Hidden while it can't do anything (§8).
   available?: (ctx: AppActions) => boolean;
@@ -119,7 +121,7 @@ export const ACTIONS: PaletteAction[] = [
     keywords: ['home', 'top'],
     roles: ADULTS,
     icon: GridIcon,
-    menuTestId: 'menu-go-dashboard',
+    // An extra since SPEC-header-menus-clarity D-5: no menu offers it.
     run: (ctx) => ctx.goToDashboard(),
   },
   {
@@ -224,7 +226,9 @@ export const ACTIONS: PaletteAction[] = [
 ];
 
 // AC-014 — the actions no menu offers, named here and in the parity test.
-export const EXTRA_ACTION_IDS: readonly string[] = ['status.refresh', 'alerts', 'changelog', 'attention'];
+// SPEC-header-menus-clarity D-5 added 'dashboard': the account menu dropped
+// "Go to my dashboard", and Ctrl-K keeps it unchanged.
+export const EXTRA_ACTION_IDS: readonly string[] = ['dashboard', 'status.refresh', 'alerts', 'changelog', 'attention'];
 
 // D-2 — this role's actions that can do something now. A role the client
 // doesn't know gets a kid's list, never more.

@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import ChunkErrorBoundary from '../ui/ChunkErrorBoundary';
 import { reloadPage } from '../lib/reload';
 import { KidTriggerFace } from './KidTriggerFace';
-import { GearIcon } from './menuIcons';
+import { EditPencilIcon, LogoutIcon } from './menuIcons';
 import { Avatar } from '@/components/local/avatar';
 import { userInitials } from '../lib/initials';
 import { StarIcon } from '@/components/local/icons';
@@ -24,7 +24,7 @@ const UserMenu = lazy(loadUserMenu);
 const GearMenu = lazy(loadGearMenu);
 
 // Until a menu's chunk lands, its slot shows the trigger's own face at the
-// same size, so nothing moves or pops in: the gear glyph, the avatar, or a
+// same size, so nothing moves or pops in: the pencil glyph, the avatar, or a
 // kid's dot, name and caret (#869 review). It can't be pressed yet.
 function TriggerPlaceholder({ label, children, kid = false }: { label: string; children: ReactNode; kid?: boolean }) {
   return (
@@ -44,7 +44,21 @@ function TriggerPlaceholder({ label, children, kid = false }: { label: string; c
 // If a menu's chunk can't load (a deploy swapped the asset names, the network
 // dropped), only that control fails, and what it must still offer stays:
 // reload (the retry React.lazy needs) and, for the account menu, Sign out.
-function MenuLoadFailed({ label, onLogout }: { label: string; onLogout?: () => void }) {
+//
+// `iconOnPhone` (adults): below 640 Sign out is a 44px icon button named
+// "Sign out", the avatar's size, so an adult's controls fit the row at 320
+// beside the pencil and the bell (#952 review; the row never scrolls
+// sideways). A kid keeps the word: it is how an admin gets the device back
+// (SPEC-kid-accounts K-2), and the kid's row has the room.
+function MenuLoadFailed({
+  label,
+  onLogout,
+  iconOnPhone = false,
+}: {
+  label: string;
+  onLogout?: () => void;
+  iconOnPhone?: boolean;
+}) {
   return (
     <span className="flex items-center gap-1" data-testid="menu-load-failed">
       <Button
@@ -57,11 +71,27 @@ function MenuLoadFailed({ label, onLogout }: { label: string; onLogout?: () => v
       >
         <span aria-hidden="true">↻</span>
       </Button>
-      {onLogout && (
-        <Button variant="ghost" className="h-11 rounded-full px-3" onClick={onLogout}>
-          Sign out
-        </Button>
-      )}
+      {onLogout &&
+        (iconOnPhone ? (
+          <Button
+            variant="ghost"
+            aria-label="Sign out"
+            title="Sign out"
+            className="size-11 rounded-full p-0 sm:w-auto sm:px-3"
+            onClick={onLogout}
+          >
+            <span className="sm:hidden">
+              <LogoutIcon />
+            </span>
+            <span aria-hidden="true" className="hidden sm:inline">
+              Sign out
+            </span>
+          </Button>
+        ) : (
+          <Button variant="ghost" className="h-11 rounded-full px-3" onClick={onLogout}>
+            Sign out
+          </Button>
+        ))}
     </span>
   );
 }
@@ -254,7 +284,6 @@ export default function AppHeader({
   onOpenAdminSettings,
   onOpenMySettings,
   onOpenAccounts,
-  onGoToDashboard,
   onLogout,
   alertCount,
   onAlertClick,
@@ -263,7 +292,7 @@ export default function AppHeader({
   user: User;
   editMode?: boolean;
   onToggleEdit?: () => void;
-  // The Gear's "Arrange apps": the same toggle, marked as coming from the
+  // The edit (pencil) menu's "Arrange apps": the same toggle, marked as coming from the
   // menu so App can hand focus to the arrange controls (defaults to onToggleEdit).
   onGearArrange?: () => void;
   onOpenLibrary?: () => void;
@@ -271,7 +300,6 @@ export default function AppHeader({
   onOpenAdminSettings: () => void;
   onOpenMySettings: () => void;
   onOpenAccounts?: () => void;
-  onGoToDashboard: () => void;
   onLogout: () => void;
   alertCount: number;
   onAlertClick: () => void;
@@ -303,26 +331,35 @@ export default function AppHeader({
       {/* 16.5.1 / #774 — the search trigger sits on the row's true centre:
           both sides are flex-1 so they claim equal space; from 640 up a side
           never shrinks below its content, so the pill moves off centre only
-          when a side needs the room. Phones keep min-w-0 (#405); there the
-          pill is icon-only. */}
+          when a side needs the room. Phones keep min-w-0 on the wordmark's
+          side (#405); there the pill is icon-only. An adult's controls never
+          shrink below their content, at any width: at 360 they did, and the
+          pencil sat 7px over the search pill (SPEC-header-menus-clarity
+          AC-012). The pill gives way to the left instead, and the wordmark
+          clips ("homep…") when the controls need more room still (320 wide,
+          or a failed menu's reload + Sign out), rather than draw over the
+          pill. A kid's side is as it was (D-6): its name truncates, so it may
+          still shrink on a phone. */}
       {/* The header around the bar is see-through and passes clicks through
           to what scrolls under it; only the bar takes them (#869 review). */}
       <div className={`${CONTENT_WIDTH} glass pointer-events-auto flex items-center gap-2 rounded-2xl px-3 py-1.5 sm:gap-3 sm:px-4`}>
         <div className="flex min-w-0 flex-1 items-center sm:min-w-fit">
-          <span className="wordmark">homepad</span>
+          <span className="wordmark truncate">homepad</span>
         </div>
         <LauncherTrigger />
-        <div className="flex min-w-0 flex-1 items-center justify-end gap-1 sm:min-w-fit sm:gap-2">
+        <div
+          className={`flex flex-1 items-center justify-end gap-1 sm:gap-2 ${isKid ? 'min-w-0 sm:min-w-fit' : 'min-w-fit'}`}
+        >
           {isKid ? (
             <KidFavoritesToggle on={editMode} onClick={onToggleEdit} />
           ) : (
             <>
               <LastUpdated />
-              <ChunkErrorBoundary fallback={<MenuLoadFailed label="Dashboard menu" />}>
+              <ChunkErrorBoundary fallback={<MenuLoadFailed label="Edit dashboard" />}>
                 <Suspense
                   fallback={
-                    <TriggerPlaceholder label="Dashboard menu">
-                      <GearIcon />
+                    <TriggerPlaceholder label="Edit dashboard">
+                      <EditPencilIcon />
                     </TriggerPlaceholder>
                   }
                 >
@@ -338,7 +375,7 @@ export default function AppHeader({
               <AlertBell count={alertCount} onClick={onAlertClick} bellRef={bellRef} />
             </>
           )}
-          <ChunkErrorBoundary fallback={<MenuLoadFailed label="Account menu" onLogout={onLogout} />}>
+          <ChunkErrorBoundary fallback={<MenuLoadFailed label="Account menu" onLogout={onLogout} iconOnPhone={!isKid} />}>
             <Suspense
               fallback={
                 <TriggerPlaceholder label="Account menu" kid={isKid}>
@@ -355,7 +392,6 @@ export default function AppHeader({
                 onOpenAdminSettings={onOpenAdminSettings}
                 onOpenMySettings={onOpenMySettings}
                 onOpenAccounts={onOpenAccounts}
-                onGoToDashboard={onGoToDashboard}
                 onLogout={onLogout}
               />
             </Suspense>

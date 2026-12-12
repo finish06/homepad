@@ -52,7 +52,7 @@ docker compose up -d
 
 ## Add a widget to a tile
 
-1. Open **Arrange apps** from the gear, then the ✎ on the tile.
+1. Open **Arrange apps** from the pencil (Edit dashboard), then the ✎ on the tile.
 2. Under **Widget**, pick the **Type**. When the tile's name matches, the type
    is suggested for you.
 3. **Address:** leave it blank to use the tile's link. If that link goes

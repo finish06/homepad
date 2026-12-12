@@ -13,7 +13,7 @@ test('a Gear menu chunk that fails to load breaks only the gear', async ({ page 
   await page.route(/\/assets\/GearMenu-[^/]+\.js$/, (route) => route.abort());
   await page.goto('/');
   const failed = page.getByTestId('menu-load-failed');
-  await expect(failed.getByRole('button', { name: "Dashboard menu didn't load. Reload the page" })).toBeVisible();
+  await expect(failed.getByRole('button', { name: "Edit dashboard didn't load. Reload the page" })).toBeVisible();
   // The gear has no Sign out of its own: that lives in the account menu.
   await expect(failed.getByRole('button', { name: 'Sign out' })).toHaveCount(0);
   // The dashboard and the account menu still work.
@@ -84,8 +84,10 @@ test("the gear's placeholder is the gear: same glyph, same box", async ({ page }
     await route.continue();
   });
   await page.goto('/');
-  const slot = page.getByRole('button', { name: 'Dashboard menu' });
-  await expect(slot.locator('svg')).toBeVisible();
+  // SPEC-header-menus-clarity AC-001 — the placeholder shows the same pencil
+  // and carries the same name as the trigger it holds the slot for.
+  const slot = page.getByRole('button', { name: 'Edit dashboard' });
+  await expect(slot.locator('svg.lucide-pencil')).toBeVisible();
   const before = await slot.boundingBox();
   release();
   await expect(page.getByTestId('settings-gear')).toBeVisible();

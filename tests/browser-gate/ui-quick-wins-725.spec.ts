@@ -192,18 +192,20 @@ test('AC-010: Gear menu arrows walk every item including Arrange apps; Home/End;
   await page.goto('/');
   const gear = page.getByTestId('settings-gear');
   await gear.focus();
+  // SPEC-header-menus-clarity AC-003 / AC-011 — Arrange apps first, then
+  // Administration's Add apps and Add custom app; the arrows wrap.
   await page.keyboard.press('Enter');
-  await expect(page.getByTestId('gear-add-apps')).toBeFocused();
-  await page.keyboard.press('ArrowDown');
   await expect(page.getByTestId('gear-edit-dashboard')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByTestId('gear-add-apps')).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await expect(page.getByTestId('gear-add-custom-app')).toBeFocused();
   await page.keyboard.press('ArrowDown');
-  await expect(page.getByTestId('gear-add-apps')).toBeFocused();
+  await expect(page.getByTestId('gear-edit-dashboard')).toBeFocused();
   await page.keyboard.press('End');
   await expect(page.getByTestId('gear-add-custom-app')).toBeFocused();
   await page.keyboard.press('Home');
-  await expect(page.getByTestId('gear-add-apps')).toBeFocused();
+  await expect(page.getByTestId('gear-edit-dashboard')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('gear-menu')).toHaveCount(0);
   await expect(gear).toBeFocused();

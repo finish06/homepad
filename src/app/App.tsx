@@ -652,7 +652,6 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
           onOpenAdminSettings={appActions.openAdminSettings}
           onOpenMySettings={appActions.openMySettings}
           onOpenAccounts={appActions.openAccounts}
-          onGoToDashboard={appActions.goToDashboard}
           onLogout={handleLogout}
           alertCount={alerts?.unreadCount ?? 0}
           onAlertClick={toggleAlerts}

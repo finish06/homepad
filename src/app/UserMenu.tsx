@@ -12,14 +12,18 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Avatar, IdentityDot } from '@/components/local/avatar';
-import { GridIcon, LibraryIcon, LogoutIcon, PeopleIcon, ShieldIcon, SlidersIcon } from './menuIcons';
+import { LibraryIcon, LogoutIcon, PeopleIcon, ShieldIcon, SlidersIcon } from './menuIcons';
 import { KidTriggerFace, kidDisplayName } from './KidTriggerFace';
 import { HeaderMenuContent } from '@/components/local/header-menu-content';
 import { useMenuCloseFocus } from '@/components/local/menu-focus';
 
 // v7 §6 — the single account affordance that replaces the old six-control bar.
 // The avatar trigger opens a dropdown carrying identity, role, the theme
-// control, My Dashboard, the admin-only Administration items and Log out.
+// control, My settings, the admin-only Administration items and Log out.
+// SPEC-header-menus-clarity D-5 — nothing here is about the dashboard any
+// more: "Go to my dashboard" and the "My Dashboard" heading are gone (Ctrl-K
+// keeps its "Go to my dashboard"), and the member's shared-catalog note moved
+// to the pencil's edit menu, beside Arrange apps.
 //
 // SPEC-design-system-v2-migration R3 — the registry `dropdown-menu` (Base UI
 // Menu): role=menu / menuitem, the trigger's aria-haspopup / aria-expanded,
@@ -32,7 +36,6 @@ export default function UserMenu({
   user,
   onOpenAdminSettings,
   onOpenMySettings,
-  onGoToDashboard,
   onLogout,
   onOpenAccounts,
 }: {
@@ -44,7 +47,6 @@ export default function UserMenu({
   // SPEC-health-bar-visibility-toggle OQ-1 (a) — opens SettingsPanel in personal
   // scope. Offered to EVERY role: it carries only the user's own preferences.
   onOpenMySettings: () => void;
-  onGoToDashboard?: () => void;
   onLogout: () => void;
 }) {
   const isAdmin = user.role === 'admin';
@@ -130,34 +132,20 @@ export default function UserMenu({
 
             <DropdownMenuSeparator />
 
-            {/* v18 §4.3 — My Dashboard: a PERSONAL, purely navigational section,
-                symmetric for all roles. */}
-            <DropdownMenuGroup>
-              <DropdownMenuLabel data-testid="menu-my-dashboard-section">My Dashboard</DropdownMenuLabel>
-              {/* #96 — a real action: closes the menu and returns home. */}
-              <DropdownMenuItem data-testid="menu-go-dashboard" onClick={() => onGoToDashboard?.()}>
-                <GridIcon />
-                Go to my dashboard
-                <ScopeWord scope="personal" />
-              </DropdownMenuItem>
-              {/* SPEC-health-bar-visibility-toggle OQ-1 (a) — the personal settings
-                  surface, in My Dashboard, not under the Administration shield. */}
-              <DropdownMenuItem data-testid="menu-my-settings" onClick={onOpenMySettings}>
-                <SlidersIcon />
-                My settings
-                <ScopeWord scope="personal" />
-              </DropdownMenuItem>
-              {!isAdmin && (
-                <p data-testid="menu-dashboard-note" className="px-2 pb-2 pt-1 text-xs text-muted-foreground">
-                  These tiles and categories are the shared homelab catalog, managed
-                  by your admin. Favorite the ones you use most and arrange them on
-                  your home screen.
-                </p>
-              )}
-            </DropdownMenuGroup>
+            {/* SPEC-health-bar-visibility-toggle OQ-1 (a) — the personal settings
+                surface, for every role, directly after Appearance and never
+                under the Administration shield (SPEC-header-menus-clarity D-5). */}
+            <DropdownMenuItem data-testid="menu-my-settings" onClick={onOpenMySettings}>
+              <SlidersIcon />
+              My settings
+              <ScopeWord scope="personal" />
+            </DropdownMenuItem>
 
             {/* v12 §4.1 D3/D4 — Administration: GLOBAL, admin-only. The shield
-                means exactly one thing — global state. */}
+                means exactly one thing — global state — in both header menus:
+                here the household's settings and accounts, and in the pencil's
+                edit menu Add apps and Add custom app, which change the catalog
+                everyone shares (SPEC-header-menus-clarity D-3). */}
             {isAdmin && (
               <>
                 <DropdownMenuSeparator />

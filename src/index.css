@@ -521,18 +521,9 @@
     }
   }
 
-  /* v18 — the Gear dropdown. Same card chrome as .user-menu (tokens, shadow,
-     dark variant), narrower min-width, right-aligned under the gear. */
-
-  /* v18 — trailing checkmark on an active toggle item (Arrange/Edit tiles). */
-
   /* §6.3.1 Identity — email + role pill. */
 
   /* §6.3.3 Appearance group label. */
-
-  /* v12 §4.1 D2 — My Dashboard section label. Personal section, all users —
-     same muted/uppercase style as .menu-label; amber stays reserved for the
-     Administration section. */
 
   /* v12 §4.1 D4 — Administration section divider in the UserMenu (rename of the
      v11 .menu-admin-section). Mirrors .menu-label's pattern, tinted amber to
@@ -540,8 +531,6 @@
      controls (D3). */
 
   /* v11 §4.1 — tiny per-item scope tag (personal / global). */
-
-  /* v11 §4.1 D4 — non-admin "your dashboard is your settings" note. */
 
   /* SPEC-health-triage §4.4 — the bar above a filtered grid, in the edit
      banner's place and family. Its button is a 44px target (AC-028). */

@@ -15,7 +15,7 @@ const CONTROLS = [
   ['wordmark', '.wordmark'],
   ['search', '[data-testid="launcher-trigger"]'],
   ['updated', '[data-testid="status-last-updated"]'],
-  ['gear', '[data-testid="settings-gear"]'],
+  ['pencil', '[data-testid="settings-gear"]'],
   ['bell', '[data-testid="alert-bell"]'],
   ['avatar', '[data-testid="user-menu-trigger"]'],
 ] as const;

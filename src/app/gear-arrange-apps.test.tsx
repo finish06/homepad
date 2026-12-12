@@ -9,9 +9,11 @@ import type { User } from '../api';
 // becomes "Arrange apps" and moves under "Add apps".
 //
 // OQ-3 resolved by Caleb 2026-09-23: the admin/personal section boundary does
-// NOT hold here. "Arrange apps" sits directly under "Add apps" in the My
-// Dashboard section, grouped by the task rather than by permission — while
-// staying admin-only, which AC-008 and TC-006 both require.
+// NOT hold here. "Arrange apps" sat directly under "Add apps" in the My
+// Dashboard section, grouped by the task rather than by permission.
+// SPEC-header-menus-clarity reverses the order and the naming: Arrange apps is
+// first, Add apps sits under "Administration", and the pencil and its menu are
+// named "Edit dashboard" (the cases marked superseded below).
 
 const user = (role: 'admin' | 'member'): User =>
   ({ id: 'u1', email: 'a@b.test', role, themePref: 'system' }) as User;
@@ -27,7 +29,6 @@ function renderHeader(role: 'admin' | 'member' = 'admin') {
       onOpenCustomAppForm={vi.fn()}
       onOpenAdminSettings={vi.fn()}
       onOpenMySettings={vi.fn()}
-      onGoToDashboard={vi.fn()}
       onLogout={vi.fn()}
       alertCount={0}
       onAlertClick={vi.fn()}
@@ -52,18 +53,18 @@ describe('gear menu — "Arrange apps" (AC-007..AC-011)', () => {
     expect(menu.textContent).not.toMatch(/Edit dashboard/i);
   });
 
-  it('AC-007 / OQ-3 — it sits directly under "Add apps", with nothing between', async () => {
+  // SUPERSEDED by SPEC-header-menus-clarity D-2/D-3 (AC-003). It asserted
+  // Arrange apps sat directly under Add apps (OQ-3). Now Arrange apps is first
+  // for everyone, and Add apps sits under the admin's Administration shield,
+  // because it changes the catalog everyone shares. Kept as a live test of the
+  // new order so the reversal shows in this file's history.
+  it('AC-007 / OQ-3 (superseded by SPEC-header-menus-clarity AC-003) — Arrange apps comes first, Add apps follows', async () => {
     renderHeader('admin');
     const menu = await openGear();
     const items = Array.from(menu.querySelectorAll('[role="menuitem"], [role="menuitemcheckbox"]')).map(
       (el) => el.getAttribute('data-testid'),
     );
-    const add = items.indexOf('gear-add-apps');
-    const arrange = items.indexOf('gear-edit-dashboard');
-    expect(add).toBeGreaterThanOrEqual(0);
-    // Adjacent, not merely later: OQ-3 chose literal adjacency over the
-    // v12 personal/admin grouping.
-    expect(arrange).toBe(add + 1);
+    expect(items).toEqual(['gear-edit-dashboard', 'gear-add-apps', 'gear-add-custom-app']);
   });
 
   it('AC-008 — behaviour is unchanged: checkbox role, aria-checked, admin-only', async () => {
@@ -86,7 +87,6 @@ describe('gear menu — "Arrange apps" (AC-007..AC-011)', () => {
         onOpenCustomAppForm={vi.fn()}
         onOpenAdminSettings={vi.fn()}
         onOpenMySettings={vi.fn()}
-        onGoToDashboard={vi.fn()}
         onLogout={vi.fn()}
         alertCount={0}
         onAlertClick={vi.fn()}
@@ -99,15 +99,18 @@ describe('gear menu — "Arrange apps" (AC-007..AC-011)', () => {
     expect(onToggleEdit).toHaveBeenCalled();
   });
 
-  it('AC-009 — neither the gear trigger nor the menu is still named "Edit dashboard"', async () => {
+  // SUPERSEDED by SPEC-header-menus-clarity D-1 (AC-001/AC-002). It asserted
+  // neither the trigger nor the menu was named "Edit dashboard", because that
+  // was the old name of the item now called "Arrange apps". The pencil and its
+  // menu are named "Edit dashboard" now: the name says what the menu does. The
+  // item keeps "Arrange apps" (AC-007 above).
+  it('AC-009 (superseded by SPEC-header-menus-clarity AC-001/AC-002) — the trigger and the menu are named "Edit dashboard"; the item is not', async () => {
     renderHeader('admin');
     const trigger = (await screen.findByTestId('settings-gear'));
-    expect(trigger.getAttribute('aria-label')).not.toMatch(/Edit dashboard/i);
+    expect(trigger).toHaveAttribute('aria-label', 'Edit dashboard');
     const menu = await openGear();
-    expect(menu.getAttribute('aria-label')).not.toMatch(/Edit dashboard/i);
-    // Both must still HAVE an accessible name — removing the label is not a fix.
-    expect(trigger.getAttribute('aria-label')).toBeTruthy();
-    expect(menu.getAttribute('aria-label')).toBeTruthy();
+    expect(menu).toHaveAttribute('aria-label', 'Edit dashboard');
+    expect(within(menu).getByTestId('gear-edit-dashboard')).not.toHaveTextContent(/Edit dashboard/i);
   });
 
   it('AC-010 — Add apps and Add custom app keep their labels and testids', async () => {
