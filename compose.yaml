@@ -41,7 +41,7 @@ services:
     restart: unless-stopped
 
   api:
-    image: ghcr.io/finish06/homepad-api:${HOMEPAD_VERSION:-18.18.1}
+    image: ghcr.io/finish06/homepad-api:${HOMEPAD_VERSION:-18.18.2}
     depends_on:
       postgres:
         condition: service_healthy
@@ -88,7 +88,7 @@ services:
     restart: unless-stopped
 
   web:
-    image: ghcr.io/finish06/homepad:${HOMEPAD_VERSION:-18.18.1}
+    image: ghcr.io/finish06/homepad:${HOMEPAD_VERSION:-18.18.2}
     depends_on:
       - api
     ports:
