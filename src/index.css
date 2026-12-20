@@ -2662,6 +2662,34 @@
     height: 26px;
   }
 
+  /* #943 (SPEC-edit-mode-controls AC-048) — in the side-by-side tiles (List,
+     and Compact above 640) the icon plate sits at the left edge, so the
+     bottom-left grip painted over its corner. Here the grip lives in the
+     tile's left padding instead: a 10px wide, 34px tall control, centred on
+     the row, at the padding's inner edge. The grip's dots are 7.5px wide, so
+     they clear the plate (12px in Compact, 11px in List); the 18px icon's box
+     is clipped to the control's width, so nothing of it reaches the plate.
+     Nothing in the tile moves: the grip is absolute, as before, and the
+     padding is the one view mode already has. The 44×44 hit area stays,
+     centred on the row and reaching 10px into the gap to the tile's left,
+     where nothing else takes taps. The stacked phone Compact tile puts the
+     grip back in its bottom-left corner (the ≤640 block below). */
+  .app-grid:is([data-density='compact'], [data-density='list']) .app-grid-tool-grip {
+    top: calc(50% - 17px);
+    bottom: auto;
+    left: 1px;
+    width: 10px;
+    height: 34px;
+  }
+  .app-grid:is([data-density='compact'], [data-density='list']) .app-grid-tool-grip svg {
+    flex: none;
+    clip-path: inset(0 4px);
+  }
+  .app-grid:is([data-density='compact'], [data-density='list']) .app-grid-tool-grip::before {
+    left: -11px;
+    transform: translateY(-50%);
+  }
+
   /* SPEC-ui-cleanup-18.3.0 AC-007 (#513) — the ★ and pencil share the right rail
      in arrange mode, and at compact (68px tile) and list (44px row) their 44px
      invisible hit areas overlapped: the pencil, later in the DOM, took taps aimed
@@ -3015,6 +3043,22 @@
        content keeps clear of them (the 44px hit areas are unchanged). */
     .app-grid[data-density='compact'] .app-grid-tool-wrap.is-editing .app-grid-tool {
       height: 150px;
+    }
+    /* #943 — so the stacked tile's grip goes back to that corner: the base
+       .app-grid-tool-grip box and hit area, undoing the side-by-side rule. */
+    .app-grid[data-density='compact'] .app-grid-tool-grip {
+      top: auto;
+      bottom: 4px;
+      left: 4px;
+      width: 34px;
+      height: 34px;
+    }
+    .app-grid[data-density='compact'] .app-grid-tool-grip svg {
+      clip-path: none;
+    }
+    .app-grid[data-density='compact'] .app-grid-tool-grip::before {
+      left: 50%;
+      transform: translate(-50%, -50%);
     }
   }
 

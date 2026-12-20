@@ -2,7 +2,7 @@
 
 **Status:** APPROVED 2026-12-11. Caleb: "The gear icon and the my settings under the avatar have always confused me", then "write up / update spec as needed and get it done. this is a patch iteration." UX: [`ux/header-menus-clarity-ux.md`](./ux/header-menus-clarity-ux.md) (approved).
 **Spec ID:** SPEC-header-menus-clarity
-**Release:** patch (18.18.2). Web only. No API change.
+**Release:** patch (18.18.2). Web only. No API change. Follow-ups in 18.18.3 (§8, #955).
 **Amends:** [`v18-gear-edit-menu.md`](./v18-gear-edit-menu.md) (the Gear's icon, name and sections), [`SPEC-health-bar-visibility-toggle.md`](./SPEC-health-bar-visibility-toggle.md) OQ-1 (a) (where "My settings" sits: it stays in the avatar menu, without the "My Dashboard" heading).
 
 ## 1. Problem
@@ -76,3 +76,25 @@ Each header icon means one thing.
 ## 7. Files
 
 `src/app/GearMenu.tsx`, `src/app/UserMenu.tsx`, `src/app/AppHeader.tsx` (placeholder glyph, `onGoToDashboard` prop no longer passed to UserMenu), `src/app/menuIcons.tsx` (pencil icon), the tests that assert the old labels, `docs/widgets.md`, `CHANGELOG.md`, `src/changelog.json`, `specs/README.md`, `specs/v18-gear-edit-menu.md` (a "Superseded in part by" line).
+
+## 8. Follow-ups from the #952 review (#955, 18.18.3)
+
+The last review of #952 left six notes. None blocked the release. Items 1 to 5 are done in 18.18.3; item 6 is a note.
+
+| # | Note | What changed |
+|---|---|---|
+| 1 | The header pencil is "Edit dashboard"; a tile named "Dashboard" got a pencil named "Edit Dashboard". | **D-9:** a tile's pencil is named **"Edit tile: {app}"** (its tooltip stays "Edit tile"). The header pencil keeps "Edit dashboard". The two names can no longer match for any app name. |
+| 2 | The member note relies on `DropdownMenuCheckboxItem` forwarding `aria-describedby`. | A test renders the registry parts (`CheckboxItem`, `Group`, `Item`, `RadioItem`) on their own and checks the attribute and the accessible description reach the DOM, so a registry update that stops spreading props fails there (`src/components/local/registry-aria-forwarding.test.tsx`). |
+| 3 | At 320 an adult's controls are `min-w-fit`; one more control would scroll the page sideways. Let the search pill collapse first. | Below 640 the pill is already its 44px icon (v8 §9), so it has nothing more to give. The widest case today, both menus failed (two reload buttons and Sign out), fits at 320 and 360: one row, nothing over the pill, no sideways scroll. A browser test now holds that case. A future control in that row must still fit it. |
+| 4 | `MenuLoadFailed` had two near-copies of the Sign out button. | One button. It is named "Sign out" either way; an adult's draws the icon below 640 and the word from 640 up, a kid's draws the word at every width. |
+| 5 | A tile's status button was placed before the grid packed (`useStatusOverlay` ran before `useBoxPack`). | The grid re-places every mounted status button after any pack that moved or resized a box, or remounted one (`useBoxPack`'s `onPacked`, in AppGrid). That runs in the grid's own layout effect, after the tiles', so the button is on its line by the end of the commit, in whatever later commit the pack happens. A browser test reads at the end of the commit, on the first draw and on leaving arrange mode. `health-triage.spec.ts` keeps its two-frame wait as a guard. |
+| 6 | The touch path to "Go to my dashboard" is only Ctrl-K, and only after typing. | Unchanged, by D-5. Noted here in case someone asks: on a touch device the dashboard is the page itself, and the launcher's search finds the action. |
+
+| ID | Criterion | Priority |
+|----|-----------|----------|
+| AC-014 | A tile's pencil is named "Edit tile: {app}". No tile control is named "Edit dashboard", whatever the app is called. | Must |
+| AC-015 | The registry dropdown parts pass `aria-describedby` to the DOM, checked on the parts themselves. | Must |
+| AC-016 | At 320 and 360 with both header menus failed to load, the header is one row, the search pill is its 44px icon, nothing overlaps it and the page doesn't scroll sideways. | Must |
+| AC-017 | A failed account menu offers one Sign out button, named "Sign out". | Must |
+| AC-018 | In the commit that draws the grid, each Compact or List status button is already on its status line: nothing waits for a frame. | Must |
+

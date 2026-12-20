@@ -10,7 +10,7 @@ test('TC-001 — an admin attaches Jellyfin, tests it and saves', async ({ page 
   await page.goto('/');
   await page.getByTestId('settings-gear').click();
   await page.getByTestId('gear-edit-dashboard').click();
-  await page.getByRole('button', { name: 'Edit Jellyfin' }).click();
+  await page.getByRole('button', { name: 'Edit tile: Jellyfin' }).click();
 
   const section = page.getByTestId('widget-section');
   await expect(section.getByText('Suggested')).toBeVisible();

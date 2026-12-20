@@ -60,7 +60,7 @@ test('an admin types a key, saves it, and never sees it again (AC-003)', async (
   await page.goto('/');
   await page.getByTestId('settings-gear').click();
   await page.getByTestId('gear-edit-dashboard').click();
-  await page.getByRole('button', { name: 'Edit Jellyfin' }).click();
+  await page.getByRole('button', { name: 'Edit tile: Jellyfin' }).click();
   const section = page.getByTestId('widget-section');
   await expect(section.getByLabel('Type')).toHaveValue('jellyfin');
   await section.getByLabel('Address').fill(WIDGET_ADDRESS);
@@ -70,7 +70,7 @@ test('an admin types a key, saves it, and never sees it again (AC-003)', async (
   expect(mock.puts).toHaveLength(1);
   expect(mock.puts[0]).toMatchObject({ kind: 'jellyfin', address: WIDGET_ADDRESS, secret: WIDGET_KEY });
 
-  await page.getByRole('button', { name: 'Edit Jellyfin' }).click();
+  await page.getByRole('button', { name: 'Edit tile: Jellyfin' }).click();
   await expect(section.getByText('Key saved')).toBeVisible();
   expect(await page.content()).not.toContain(WIDGET_KEY);
   // The key went out once, in the PUT body, and never came back in a response.

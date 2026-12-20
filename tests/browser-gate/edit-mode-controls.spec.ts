@@ -607,6 +607,88 @@ test('no control draws a text glyph, and every icon-only control has a name', as
   expect(await report('[data-testid="tile-edit-modal"]')).toEqual([]);
 });
 
+// #943 — the tile grip never sits on the app icon. In List, and Compact above
+// 640, the icon plate is at the tile's left edge, where the bottom-left grip
+// painted over its corner; there the grip lives in the tile's left padding
+// (the stacked phone Compact tile keeps its reserved corner). Its
+// painted box and its dots clear the plate, its 44px hit area stays (the
+// gate's pointer is coarse) without reaching the next tile's controls, and
+// nothing in the tile moves between view and arrange mode.
+type R = { left: number; top: number; right: number; bottom: number };
+const overlaps = (a: R, b: R) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+for (const width of [1440, 390]) {
+  test(`${width}: the tile grip clears the icon in every density, keeps 44px, and arranging moves nothing (#943)`, async ({ page }) => {
+    for (const density of ['large', 'compact', 'list'] as const) {
+      await boot(page, { density, width, height: 900 });
+      const tile = box(page, 'Group 1').locator('.app-grid-tool-wrap').first();
+      const inTile = (sel: string) =>
+        tile.evaluate((w, sel) => {
+          const t = w.getBoundingClientRect();
+          return Array.from(w.querySelectorAll(sel)).map((el) => {
+            const r = el.getBoundingClientRect();
+            return { left: r.left - t.left, top: r.top - t.top, right: r.right - t.left, bottom: r.bottom - t.top };
+          });
+        }, sel);
+      const viewIcon = (await inTile('.app-grid-tool-icon'))[0];
+      const viewName = (await inTile('.app-grid-tool-name'))[0];
+      await arrange(page);
+      const icon = (await inTile('.app-grid-tool-icon'))[0];
+      expect(icon, `${density}: the icon moved when arranging`).toEqual(viewIcon);
+      expect((await inTile('.app-grid-tool-name'))[0], `${density}: the name moved when arranging`).toEqual(viewName);
+      const grip = (await inTile('[data-testid="tile-drag-handle"]'))[0];
+      expect(overlaps(grip, icon), `${density}: the grip's box ${JSON.stringify(grip)} is on the icon ${JSON.stringify(icon)}`).toBe(false);
+      for (const dot of await inTile('[data-testid="tile-drag-handle"] svg circle')) {
+        expect(overlaps(dot, icon), `${density}: a grip dot is on the icon`).toBe(false);
+      }
+      // The icon's whole box as drawn: a clip-path inset trims its sides.
+      const svg = (await inTile('[data-testid="tile-drag-handle"] svg'))[0];
+      const inset = await tile.locator('[data-testid="tile-drag-handle"] svg').evaluate((el) => {
+        const m = /^inset\(0(?:px)? (\d+(?:\.\d+)?)px\)$/.exec(getComputedStyle(el).clipPath);
+        return m ? Number(m[1]) : 0;
+      });
+      const drawn = { ...svg, left: svg.left + inset, right: svg.right - inset };
+      expect(overlaps(drawn, icon), `${density}: the grip's icon box ${JSON.stringify(drawn)} reaches the plate`).toBe(false);
+      // The stacked phone Compact tile keeps the corner its arrange height reserves.
+      if (width < 641 && density === 'compact') {
+        const t = await tile.evaluate((w) => w.getBoundingClientRect().height);
+        expect(Math.round(t - grip.bottom), 'phone Compact: the grip is in the bottom-left corner').toBe(4);
+        expect(Math.round(grip.left)).toBe(4);
+      }
+      // The hit area: 44×44, centred on the grip's row.
+      const hit = await tile.getByTestId('tile-drag-handle').evaluate((b) => {
+        const s = getComputedStyle(b, '::before');
+        return { w: parseFloat(s.width), h: parseFloat(s.height) };
+      });
+      expect(hit, `${density}: the grip's hit area`).toEqual({ w: 44, h: 44 });
+      const g = (await tile.getByTestId('tile-drag-handle').boundingBox())!;
+      for (const [x, y] of [
+        [g.x + g.width / 2, g.y + g.height / 2 - 20],
+        [g.x + g.width / 2, g.y + g.height / 2 + 20],
+      ]) {
+        const hitId = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.dataset.testid ?? null, [x, y]);
+        expect(hitId, `${density}: a press 20px from the grip's centre (${x}, ${y})`).toBe('tile-drag-handle');
+      }
+      // The grip's hit area never takes a press meant for another control:
+      // the pencil and star of every tile on screen still get their centres
+      // (one under the sticky header or toolbar is that bar's, not a grip's).
+      for (const id of ['tile-edit', 'tile-favorite']) {
+        for (const el of await page.getByTestId(id).all()) {
+          const b = (await el.boundingBox())!;
+          const at = await page.evaluate(([x, y]) => {
+            const hit = document.elementFromPoint(x, y);
+            if (!hit) return null;
+            return { id: hit.closest('button')?.dataset.testid ?? null, inTile: !!hit.closest('.app-grid-tool-wrap') };
+          }, [b.x + b.width / 2, b.y + b.height / 2]);
+          if (!at) continue; // off screen
+          expect(at.id, `${density}: ${id} centre`).not.toBe('tile-drag-handle');
+          if (at.inTile) expect(at.id, `${density}: ${id} centre`).toBe(id);
+        }
+      }
+      await page.getByTestId('exit-edit-mode').click();
+    }
+  });
+}
+
 // TC-009 — the star goes outline → filled → outline in the same box, recoloured.
 test('the star toggles in place, recoloured, same box (AC-030, AC-032)', async ({ page }) => {
   for (const density of ['large', 'compact', 'list'] as const) {

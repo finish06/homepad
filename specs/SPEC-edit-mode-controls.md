@@ -144,7 +144,7 @@ Checked at `744008d` (gitea/main, 18.16.0 plus one CI change) on 2026-12-07.
 |---|---|---|---|
 | `⠿` box grip | `BoxCard`, `box-drag-handle` | `GripVertical` | "Reorder {box}" (unchanged) |
 | `⠿` tile grip | `ToolLink`, `tile-drag-handle` | `GripVertical` | "Reorder {app}" (unchanged) |
-| `✎` tile pencil | `ToolLink`, `tile-edit` | `Pencil` | "Edit {app}" (unchanged) |
+| `✎` tile pencil | `ToolLink`, `tile-edit` | `Pencil` | "Edit tile: {app}" (was "Edit {app}"; SPEC-header-menus-clarity D-9, #955) |
 | `☆` / `★` star toggle | `ToolLink`, `tile-favorite` | `Star`, outline / filled | "Pin {app} to favorites" / "Unpin {app} from favorites", `aria-pressed` (unchanged) |
 | `★` favourite indicator | `ToolLink`, `tile-favorite-indicator` | `Star`, filled | `role="img"`, "{app} is a favorite" (unchanged) |
 | SVG star, Favorites title | `BoxCard`, `favorites-box-star` | `Star`, filled | hidden (unchanged) |
@@ -182,6 +182,7 @@ Checked at `744008d` (gitea/main, 18.16.0 plus one CI change) on 2026-12-07.
 | AC-045 | Visual checks: the screenshot checkpoints in §6.3, light and dark, at 390 and 1440. axe finds no serious or critical issues, and `color-contrast` is 0, in each. | Must |
 | AC-046 | Entry JS and CSS stay inside `tests/infra/bundle-budget.test.ts`. If the icons push it over, the PR raises the budget with the measurement and the reason, as earlier releases did. | Must |
 | AC-047 | Existing drag tests (mouse, touch and keyboard drag of tiles and boxes) and the density size tests stay green unchanged, apart from selectors that now open the menu first. | Must |
+| AC-048 | (#943, 18.18.3) The tile grip never covers the app icon. In List, and in Compact above 640, it sits in the tile's left padding: a 10px wide, 34px tall control, vertically centred, its 18px icon clipped to that width so neither its box nor its dots reach the icon plate. Its 44×44 hit area stays, centred on the row and reaching into the gap to the tile's left, and it takes no press meant for the pencil or the star. Large, and the stacked phone Compact tile (icon on top, a bottom corner kept clear in arrange mode), keep the bottom-left corner. Nothing in the tile moves between view and arrange mode. | Must |
 
 ## 5. Data model and API
 
@@ -356,7 +357,7 @@ Copy follows the house style: plain words, short sentences.
 **Precondition:** Admin, arranging.
 **Steps:**
 1. Read the accessibility tree of one box and one tile.
-**Expected Result:** The box header has "Reorder Media", the heading "Media", the count and status, and "Manage Media" (menu button). The tile has its link, "Pin {app} to favorites" (pressed false), "Edit {app}" and "Reorder {app}". No icon has a name of its own.
+**Expected Result:** The box header has "Reorder Media", the heading "Media", the count and status, and "Manage Media" (menu button). The tile has its link, "Pin {app} to favorites" (pressed false), "Edit tile: {app}" (#955) and "Reorder {app}". No icon has a name of its own.
 **Screenshot Checkpoint:** none
 **Maps to:** `box-menu.test.tsx` › "TC-013 — the names a screen reader reads in a box header and a tile; no icon has a name of its own"
 
@@ -434,7 +435,7 @@ Caleb took A on all three.
 
 - **Three more text glyphs than §2 lists.** AC-034's source test found a `✕` close button in `src/grid/IframeOverlay.tsx`, a `✕︎` close button in `src/grid/StatusPanel.tsx` (18.16.0), and a `✎` "staged" mark in `src/library/ServerSettingRow.tsx`. §2 said every other close button already used the lucide `X`. They draw icons from `icons.tsx` now, like the rest, so AC-034 holds as written.
 - **The resting star is full strength.** v20 §8.3 kept the unpinned ☆ at opacity 0.5 at rest. At 0.5 the outline star is under 3:1 on a tile, which AC-031 forbids, so it rests at full strength. Its colour (`--muted-foreground`) and its hover, pressed and favourite colours are unchanged.
-- **The tile grip still sits over the app icon's corner** in Compact and List (as `⠿` did; checked against `73cbdfd`). §10 keeps its place, so this spec doesn't move it.
+- **The tile grip still sits over the app icon's corner** in Compact and List (as `⠿` did; checked against `73cbdfd`). §10 keeps its place, so this spec doesn't move it. Fixed in 18.18.3 by AC-048 (#943).
 
 ## 14. Revision history
 
@@ -444,3 +445,4 @@ Caleb took A on all three.
 | 2026-12-07 | 0.2.0 | Caleb Dunn (via Claude) | §12 answered: Q1 A (width in the `⋯` menu), Q2 A (members get label and Done), Q3 A (Add box in the toolbar only). Next: UX artifact. |
 | 2026-12-07 | 0.3.0 | Caleb Dunn (via Claude) | UX approved (`ux/edit-mode-controls-ux.md`). §6.2 toolbar copy filled in. |
 | 2026-12-07 | 0.4.0 | Claude (build agent) | Implemented. Each TC's "Maps to" filled in; §13 notes from the build; the revision history moves to §14. |
+| 2026-12-19 | 0.5.0 | Claude | 18.18.3: AC-048, the Compact and List grip moves into the tile's left padding, off the icon (#943). The tile pencil is named "Edit tile: {app}" (#955). 48 ACs. |

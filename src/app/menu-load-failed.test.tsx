@@ -51,5 +51,9 @@ describe('the account menu failed to load', () => {
     expect(signOut).toHaveTextContent('Sign out');
     expect(signOut.querySelector('svg')).toBeNull();
     expect(signOut).not.toHaveClass('size-11');
+    // Named by its own word: no aria-label or tooltip repeating it (#955).
+    expect(signOut).not.toHaveAttribute('aria-label');
+    expect(signOut).not.toHaveAttribute('title');
+    expect(within(failed).getAllByRole('button', { name: 'Sign out' })).toHaveLength(1);
   });
 });

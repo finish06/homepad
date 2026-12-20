@@ -7,6 +7,14 @@ is the canonical app version and the one the footer version badge renders. The
 "v7…v16" names are milestone/feature **codenames**, not version numbers; where a
 codename maps to a release it is noted in the heading.
 
+## [Unreleased]
+
+**Upgrading.** No database, API or config changes.
+
+- **The drag grip no longer covers the app icon.** In arrange mode, Compact and List tiles show the grip at the tile's left edge instead of on the icon's corner (phones keep it in the bottom corner, where it was already clear). It is still easy to grab on a touch screen, and nothing on the tile moves when you start or stop arranging (#943).
+- **Tile pencils have their own name.** A tile's pencil is now read as "Edit tile: Plex" (for example), so a tile called "Dashboard" no longer shares a name with the header's "Edit dashboard" pencil (#955).
+- **Smaller fixes.** A tile's status button is placed after the boxes are laid out, in the same step, instead of being corrected a frame later. A menu placed inside a dialog now returns focus to its button on Escape; no menu sits in a dialog yet (#955, #899).
+
 ## [18.18.2] — 2026-12-12 — Clearer header menus
 
 **Upgrading.** No database, API or config changes.

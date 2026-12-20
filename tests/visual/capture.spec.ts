@@ -56,7 +56,7 @@ const SCREENS: Screen[] = [
     open: async (page) => {
       await page.getByTestId('settings-gear').click();
       await page.getByTestId('gear-edit-dashboard').click();
-      await page.getByRole('button', { name: 'Edit Plex' }).click();
+      await page.getByRole('button', { name: 'Edit tile: Plex' }).click();
       await expect(page.getByTestId('tile-edit-modal')).toBeVisible();
       await expect(page.getByTestId('tile-field-title')).toBeFocused();
     },

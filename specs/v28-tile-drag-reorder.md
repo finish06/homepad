@@ -20,6 +20,7 @@
 **Author:** Walt (product lead)
 **Status:** SHIPPED — v15.6.0 (`03fa922`, PR #402). dnd-kit sortable tiles in edit mode. Status line read "Ready for Build" until 2026-09-22. §8.4 placeholder: the in-place shift stays (decision 2026-11-24, #403, `DECISIONS.md`).
 **Changed by SPEC-edit-mode-controls (#723, 18.17.0):** §8.1, §8.2 — the tile grip draws an 18px SVG icon (`GripIcon`) instead of `⠿`. Size, place and hit area unchanged.
+**Changed by SPEC-edit-mode-controls AC-048 (#943, 18.18.3):** §8.1, §8.2 — in List, and Compact above 640, the grip sits in the tile's left padding (10×34, vertically centred), not the bottom-left corner, so it no longer covers the app icon. Large and the stacked phone Compact tile keep the corner. The 44×44 hit area stays.
 **Repos:** `Code/homepad` (UI only — no API or DB changes required)
 **Estimate:** ~4–6 hours Stitch
 **Target version:** 15.5.0 (feature = minor, fully additive)

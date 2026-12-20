@@ -244,3 +244,42 @@ for (const width of [320, 360]) {
     ]);
   });
 }
+
+// #955 item 3 — the widest an adult's row gets: both menus failed, so the
+// pencil's slot is a reload button and the avatar's is reload plus Sign out.
+// Below 640 the search pill is already its 44px icon (v8 §9), so it has
+// nothing left to give; the wordmark clips instead. Still one row, nothing
+// over the pill, no sideways scroll, at 320.
+for (const width of [320, 360]) {
+  test(`#955 at ${width}px with both menus failed: the pill is its icon, still one row, no sideways scroll`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    const { services, categories } = makeCategorized(2, 3);
+    await mockApi(page, services, categories, 'admin');
+    await page.route(/\/assets\/UserMenu-[^/]+\.js$/, (route) => route.abort());
+    await page.route(/\/assets\/GearMenu-[^/]+\.js$/, (route) => route.abort());
+    await page.goto('/');
+    const failed = page.getByTestId('menu-load-failed');
+    await expect(failed).toHaveCount(2);
+    await expect(failed.nth(1).getByRole('button', { name: 'Sign out' })).toBeVisible();
+    const pill = page.getByTestId('launcher-trigger');
+    await expect(pill.getByTestId('launcher-trigger-hint')).toBeHidden();
+    const p = (await pill.boundingBox())!;
+    expect(p.width, 'the pill is its 44px icon').toBeLessThanOrEqual(44.5);
+    expect(p.height).toBeGreaterThanOrEqual(44);
+    await expectOneRow(page, [
+      ['wordmark', '.wordmark'],
+      ['search', '[data-testid="launcher-trigger"]'],
+      ['pencil (failed)', '[data-testid="menu-load-failed"]:has([aria-label^="Edit dashboard"])'],
+      ['bell', '[data-testid="alert-bell"]'],
+      ['account (failed)', '[data-testid="menu-load-failed"]:has([aria-label^="Account menu"])'],
+    ]);
+    const m = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(m, 'document overflows sideways').toBeLessThanOrEqual(0);
+    // Both failed slots sit right of the pill, inside the viewport.
+    for (const b of await failed.all()) {
+      const r = (await b.boundingBox())!;
+      expect(r.x, 'a failed slot sits over the pill').toBeGreaterThanOrEqual(p.x + p.width);
+      expect(r.x + r.width).toBeLessThanOrEqual(width);
+    }
+  });
+}

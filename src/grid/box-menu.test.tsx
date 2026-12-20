@@ -135,7 +135,7 @@ describe('the box menu button (AC-001, AC-002, AC-008)', () => {
     const tile = within(box).getByTestId('tool-link').closest('.app-grid-tool-wrap') as HTMLElement;
     expect(within(tile).getByRole('link', { name: 'Plex' })).toBeInTheDocument();
     expect(within(tile).getByRole('button', { name: 'Unpin Plex from favorites' })).toHaveAttribute('aria-pressed', 'true');
-    expect(within(tile).getByRole('button', { name: 'Edit Plex' })).toBeInTheDocument();
+    expect(within(tile).getByRole('button', { name: 'Edit tile: Plex' })).toBeInTheDocument();
     expect(within(tile).getByRole('button', { name: 'Reorder Plex' })).toBeInTheDocument();
     for (const svg of [...header.querySelectorAll('svg'), ...tile.querySelectorAll('svg')]) {
       expect(svg).toHaveAttribute('aria-hidden', 'true');

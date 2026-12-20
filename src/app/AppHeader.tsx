@@ -71,27 +71,27 @@ function MenuLoadFailed({
       >
         <span aria-hidden="true">↻</span>
       </Button>
-      {onLogout &&
-        (iconOnPhone ? (
-          <Button
-            variant="ghost"
-            aria-label="Sign out"
-            title="Sign out"
-            className="size-11 rounded-full p-0 sm:w-auto sm:px-3"
-            onClick={onLogout}
-          >
+      {/* One Sign out button (#955). `iconOnPhone` adds the icon below 640,
+          the word from 640 up, and the name and tooltip the icon needs; a
+          kid's is the plain word, named by its text. */}
+      {onLogout && (
+        <Button
+          variant="ghost"
+          aria-label={iconOnPhone ? 'Sign out' : undefined}
+          title={iconOnPhone ? 'Sign out' : undefined}
+          className={iconOnPhone ? 'size-11 rounded-full p-0 sm:w-auto sm:px-3' : 'h-11 rounded-full px-3'}
+          onClick={onLogout}
+        >
+          {iconOnPhone && (
             <span className="sm:hidden">
               <LogoutIcon />
             </span>
-            <span aria-hidden="true" className="hidden sm:inline">
-              Sign out
-            </span>
-          </Button>
-        ) : (
-          <Button variant="ghost" className="h-11 rounded-full px-3" onClick={onLogout}>
+          )}
+          <span aria-hidden={iconOnPhone || undefined} className={iconOnPhone ? 'hidden sm:inline' : undefined}>
             Sign out
-          </Button>
-        ))}
+          </span>
+        </Button>
+      )}
     </span>
   );
 }

@@ -119,7 +119,7 @@ export function StatusPopover({
       }}
     >
       <PopoverPrimitive.Portal>
-        {sheet && <PopoverPrimitive.Backdrop className="status-popover-backdrop" data-testid="status-popover-backdrop" />}
+        {sheet && <PopoverPrimitive.Backdrop data-slot="status-popover-backdrop" className="status-popover-backdrop" data-testid="status-popover-backdrop" />}
         <PopoverPrimitive.Positioner
           className="status-popover-positioner isolate z-50"
           data-sheet={sheet || undefined}

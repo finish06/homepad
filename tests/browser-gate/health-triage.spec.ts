@@ -231,17 +231,17 @@ const ratio = (a: RGB, b: RGB) => {
 };
 // Wait until the browser has drawn a frame. Read geometry only then: that is
 // what the pixels show. On the commit that first draws the grid, each tile
-// places its status button over the unseen status line in its own layout
-// effect (AppGrid useStatusOverlay), which React runs BEFORE the grid's pack
-// (useBoxPack, the parent's layout effect). So the button is placed against
-// the unpacked, full-width row, then the pack narrows the boxes, and the
-// tile's ResizeObserver re-places the button after layout and before paint.
-// Nothing wrong is ever painted, but a script that reads in the gap between
-// that commit and the next frame sees the stale place: at 1280, List, the
-// DEGRADED line read x=1522, off the viewport, and the 1×1 screenshot clip
-// failed ("Clipped area is either empty or outside the resulting image").
-// The gap is on main too; whether a run lands in it is timing. Two frames,
-// so the ResizeObserver step has run whichever frame the first one was.
+// used to place its status button over the unseen status line in its own
+// layout effect (AppGrid useStatusOverlay), which React runs BEFORE the grid's
+// pack (useBoxPack, the parent's layout effect). So the button was placed
+// against the unpacked, full-width row until the tile's ResizeObserver
+// re-placed it before the next paint, and a script reading in that gap saw
+// the stale place: at 1280, List, the DEGRADED line read x=1522, off the
+// viewport, and the 1×1 screenshot clip failed ("Clipped area is either empty
+// or outside the resulting image"). #955 fixed the order at the source: the
+// grid re-places the buttons after it packs, in the same commit
+// (status-overlay-after-pack-955.spec.ts reads in that gap). The two frames
+// stay as a guard: a pixel read should follow a paint whatever the cause.
 async function painted(page: Page) {
   await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
 }

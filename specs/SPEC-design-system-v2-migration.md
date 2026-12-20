@@ -179,7 +179,7 @@ Every item keeps its existing tests green. A test changes only when the UI chang
 | ID | What survives | Proven by |
 |---|---|---|
 | AC-B01 | **Drag and drop**: tile reorder within and across groups, group reorder, the keyboard drag (dnd-kit sensors), the drag placeholder (#403), arrange mode and its Done button (#149). | `src/grid/*.test.tsx`, `tests/browser-gate/app-grid-rearrange.spec.ts`, `keyboardDrag.ts` users, e2e |
-| AC-B02 | **Keyboard**: ⌘K / Ctrl-K launcher, `/` search, Escape closes every overlay and returns focus, gear-menu arrow keys (#725), the Tab order of the top bar, focus kept on a tile after a refresh (`focusKeep.ts`). | launcher, menu and focus tests; the R3 keyboard walk (§8) |
+| AC-B02 | **Keyboard**: ⌘K / Ctrl-K launcher, `/` search, Escape closes every overlay and returns focus, gear-menu arrow keys (#725), the Tab order of the top bar, focus kept on a tile after a refresh (`focusKeep.ts`). A closing menu returns focus only while no other popup is open (#898); an open backdrop is not a popup, so a menu inside a dialog gets focus back on Escape (#899, 18.18.3). | launcher, menu and focus tests (`menu-focus.test.ts`, `menu-focus.dialog.test.tsx`); the R3 keyboard walk (§8) |
 | AC-B03 | **Favorites**: the ★ in arrange mode only (v29), the Favorites box, order kept per user. | `app-grid-fav-a11y`, favorites browser gates |
 | AC-B04 | **Health triage**: chips name what's down or slow, a press scrolls to and rings the tile (`.is-located`), "Show only these" filters for the session (SPEC-health-triage). | `health-triage.spec.ts`, StatusBar tests |
 | AC-B05 | **Remove app** (admins, confirm that names the app, rollback on failure) and the Library duplicate check (SPEC-remove-tile). | tile-remove tests |

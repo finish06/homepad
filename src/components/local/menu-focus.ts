@@ -16,8 +16,9 @@ import { useCallback, useMemo, useRef } from 'react';
 // old trigger closed the new menu at once (#897's browser gate, #898). So a
 // closing menu returns focus only while it still owns it:
 //   - no other popup is open (a menu, listbox, dialog or popover that doesn't
-//     hold this menu; on iPadOS a tap doesn't focus the button, so the new
-//     popup can be open while focus still sits in the old one);
+//     hold this menu; a backdrop is not a popup, #899. On iPadOS a tap
+//     doesn't focus the button, so the new popup can be open while focus
+//     still sits in the old one);
 //   - and focus is still with this menu: nowhere (its popup was removed under
 //     it), inside its own popup, or on its own trigger (a press on the trigger
 //     focuses it in some browsers).
@@ -26,6 +27,17 @@ import { useCallback, useMemo, useRef } from 'react';
 // while both are still in the page.
 
 const OPEN_POPUP = ':is([role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"], [role="presentation"])[data-open]';
+
+// #899 — a backdrop is role="presentation" and data-open as well, but it is
+// the page dimmed behind a popup, not a popup. Counting it, a menu inside a
+// dialog never returned focus on Escape. Backdrops are known by name, not by
+// shape: every backdrop in the app carries a `data-slot` ending in "-overlay"
+// or "-backdrop" (the registry's dialog and sheet overlays, the status
+// sheet's backdrop), and tests/infra/backdrop-slots.test.ts fails on one that
+// doesn't. Anything else that is open still counts, so a backdrop without
+// the name only costs a focus return (the safe way); it can never let a
+// closing menu pull focus out of a new one (#898).
+const BACKDROP = '[data-slot$="-overlay"], [data-slot$="-backdrop"]';
 
 // The focused element, through open shadow roots.
 export function deepActiveElement(doc: Document = document): Element | null {
@@ -37,7 +49,7 @@ export function deepActiveElement(doc: Document = document): Element | null {
 export function shouldReturnFocus(active: Element | null, ownPopup: Element | null, ownTrigger: Element | null): boolean {
   const doc = active?.ownerDocument ?? document;
   const holdsUs = (p: Element) => (ownTrigger ? p.contains(ownTrigger) : false) || (ownPopup ? p.contains(ownPopup) : false);
-  const otherOpen = [...doc.querySelectorAll(OPEN_POPUP)].some((p) => p !== ownPopup && !holdsUs(p));
+  const otherOpen = [...doc.querySelectorAll(OPEN_POPUP)].some((p) => p !== ownPopup && !holdsUs(p) && !p.matches(BACKDROP));
   if (otherOpen) return false;
   if (!active || active === doc.body) return true;
   if (ownPopup?.contains(active)) return true;

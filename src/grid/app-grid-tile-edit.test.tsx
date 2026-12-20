@@ -45,29 +45,38 @@ async function renderGrid(isAdmin: boolean, editMode: boolean) {
 }
 
 describe('v21 — pencil edit affordance (AC-001/AC-002)', () => {
-  it('renders a pencil per tile with aria-label "Edit <name>" for an admin in edit mode', async () => {
+  it('renders a pencil per tile with aria-label "Edit tile: <name>" for an admin in edit mode', async () => {
     await renderGrid(true, true);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit Plex' })).toBeInTheDocument());
-    expect(screen.getByRole('button', { name: 'Edit Grafana' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit tile: Plex' })).toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Edit tile: Grafana' })).toBeInTheDocument();
+  });
+
+  // #955 — the header pencil is "Edit dashboard". A tile named "Dashboard"
+  // used to get a pencil named "Edit Dashboard": two controls, one name.
+  it('a tile named "Dashboard" gets "Edit tile: Dashboard", never the header pencil\'s name (#955)', async () => {
+    vi.mocked(api.services).mockResolvedValue([svc('s1', 'Dashboard', 'c1')]);
+    await renderGrid(true, true);
+    expect(await screen.findByRole('button', { name: 'Edit tile: Dashboard' })).toHaveAttribute('data-testid', 'tile-edit');
+    expect(screen.queryByRole('button', { name: /^edit dashboard$/i })).toBeNull();
   });
 
   it('shows NO pencil for an admin with edit mode off (element absent, not hidden)', async () => {
     await renderGrid(true, false);
     await waitFor(() => expect(screen.getByTestId('app-grid')).toBeInTheDocument());
-    expect(screen.queryByRole('button', { name: 'Edit Plex' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit tile: Plex' })).not.toBeInTheDocument();
     expect(screen.queryByTestId('tile-edit')).not.toBeInTheDocument();
   });
 
   it('shows NO pencil for a non-admin even in edit mode', async () => {
     await renderGrid(false, true);
     await waitFor(() => expect(screen.getByTestId('app-grid')).toBeInTheDocument());
-    expect(screen.queryByRole('button', { name: 'Edit Plex' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit tile: Plex' })).not.toBeInTheDocument();
   });
 
   it('AC-002 — tapping the pencil opens the labelled edit dialog for that tile', async () => {
     const u = userEvent.setup();
     await renderGrid(true, true);
-    await u.click(await screen.findByRole('button', { name: 'Edit Plex' }));
+    await u.click(await screen.findByRole('button', { name: 'Edit tile: Plex' }));
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveAttribute('aria-modal', 'true');
     expect(screen.getByRole('heading', { name: /edit tile/i })).toBeInTheDocument();

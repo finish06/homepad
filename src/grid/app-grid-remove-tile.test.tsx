@@ -83,7 +83,7 @@ const tileNames = () => screen.getAllByTestId('tool-link').map((a) => a.textCont
 const hasTile = (name: string) => tileNames().some((t) => t.includes(name));
 
 async function removeVia(u: ReturnType<typeof userEvent.setup>, name: string) {
-  await u.click(await screen.findByRole('button', { name: `Edit ${name}` }));
+  await u.click(await screen.findByRole('button', { name: `Edit tile: ${name}` }));
   await u.click(await screen.findByRole('button', { name: 'Remove app' }));
   await u.click(screen.getByTestId('tile-remove-yes'));
 }
@@ -94,7 +94,7 @@ describe('SPEC-remove-tile — removing an app from the grid', () => {
     vi.mocked(api.deleteService).mockReturnValue(new Promise<boolean>((r) => (settle = r)));
     const u = userEvent.setup();
     render(<AppGrid isAdmin editMode />);
-    await screen.findByRole('button', { name: 'Edit Sonarr' });
+    await screen.findByRole('button', { name: 'Edit tile: Sonarr' });
     await removeVia(u, 'Sonarr');
 
     await waitFor(() => expect(hasTile('Sonarr')).toBe(false));
@@ -110,25 +110,25 @@ describe('SPEC-remove-tile — removing an app from the grid', () => {
     vi.mocked(api.deleteService).mockResolvedValue(true);
     const u = userEvent.setup();
     render(<AppGrid isAdmin editMode />);
-    await screen.findByRole('button', { name: 'Edit Sonarr' });
+    await screen.findByRole('button', { name: 'Edit tile: Sonarr' });
     await removeVia(u, 'Sonarr');
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit Radarr' })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit tile: Radarr' })).toHaveFocus());
   });
 
   it('AC-006 — the last tile in a box: focus moves to the previous tile\'s pencil', async () => {
     vi.mocked(api.deleteService).mockResolvedValue(true);
     const u = userEvent.setup();
     render(<AppGrid isAdmin editMode />);
-    await screen.findByRole('button', { name: 'Edit Radarr' });
+    await screen.findByRole('button', { name: 'Edit tile: Radarr' });
     await removeVia(u, 'Radarr');
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit Sonarr' })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit tile: Sonarr' })).toHaveFocus());
   });
 
   it('AC-006 — the only tile in a box: focus moves to the box title, never <body>', async () => {
     vi.mocked(api.deleteService).mockResolvedValue(true);
     const u = userEvent.setup();
     render(<AppGrid isAdmin editMode />);
-    await screen.findByRole('button', { name: 'Edit Grafana' });
+    await screen.findByRole('button', { name: 'Edit tile: Grafana' });
     await removeVia(u, 'Grafana');
     const tools = screen
       .getAllByTestId('box-title')
@@ -140,7 +140,7 @@ describe('SPEC-remove-tile — removing an app from the grid', () => {
     vi.mocked(api.deleteService).mockResolvedValue(false);
     const u = userEvent.setup();
     render(<AppGrid isAdmin editMode />);
-    await screen.findByRole('button', { name: 'Edit Sonarr' });
+    await screen.findByRole('button', { name: 'Edit tile: Sonarr' });
     const before = tileNames();
     await removeVia(u, 'Sonarr');
 
@@ -151,14 +151,14 @@ describe('SPEC-remove-tile — removing an app from the grid', () => {
     const media = screen.getAllByTestId('app-grid-box').find((b) => within(b).queryByText('Plex'))!;
     const order = within(media).getAllByTestId('tool-link').map((a) => a.textContent ?? '');
     expect(order.findIndex((t) => t.includes('Sonarr'))).toBe(1);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit Sonarr' })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit tile: Sonarr' })).toHaveFocus());
   });
 
   it('OQ-5 — a 404 (removed elsewhere first) counts as removed: no ghost tile comes back', async () => {
     vi.mocked(api.deleteService).mockResolvedValue(true); // deleteService maps 404 to true (api.test.ts)
     const u = userEvent.setup();
     render(<AppGrid isAdmin editMode />);
-    await screen.findByRole('button', { name: 'Edit Sonarr' });
+    await screen.findByRole('button', { name: 'Edit tile: Sonarr' });
     await removeVia(u, 'Sonarr');
     expect(await screen.findByTestId('tile-toast')).toHaveTextContent('Sonarr removed.');
     expect(hasTile('Sonarr')).toBe(false);
@@ -169,11 +169,11 @@ describe('SPEC-remove-tile — removing an app from the grid', () => {
     vi.mocked(api.deleteService).mockReturnValue(new Promise<boolean>((r) => (settle = r)));
     const u = userEvent.setup();
     render(<AppGrid isAdmin editMode />);
-    await screen.findByRole('button', { name: 'Edit Sonarr' });
+    await screen.findByRole('button', { name: 'Edit tile: Sonarr' });
     await removeVia(u, 'Sonarr');
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit Radarr' })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit tile: Radarr' })).toHaveFocus());
     // The user moves on: opens Grafana's dialog while the DELETE is pending.
-    await u.click(screen.getByRole('button', { name: 'Edit Grafana' }));
+    await u.click(screen.getByRole('button', { name: 'Edit tile: Grafana' }));
     const title = await screen.findByTestId('tile-field-title');
     await waitFor(() => expect(title).toHaveFocus());
     settle(false);
@@ -196,14 +196,14 @@ describe('SPEC-remove-tile — removing an app from the grid', () => {
     );
     const u = userEvent.setup();
     render(<AppGrid isAdmin editMode />);
-    await screen.findByRole('button', { name: 'Edit Sonarr' });
+    await screen.findByRole('button', { name: 'Edit tile: Sonarr' });
     // Sonarr's DELETE hangs; its removal leaves focus on Radarr.
     await removeVia(u, 'Sonarr');
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit Radarr' })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit tile: Radarr' })).toHaveFocus());
     // A second removal in another box leaves focus on Loki.
     await removeVia(u, 'Grafana');
     expect(await screen.findByTestId('tile-toast')).toHaveTextContent('Grafana removed.');
-    const loki = screen.getByRole('button', { name: 'Edit Loki' });
+    const loki = screen.getByRole('button', { name: 'Edit tile: Loki' });
     await waitFor(() => expect(loki).toHaveFocus());
     // Sonarr's DELETE fails. Focus moved on from where Sonarr's removal left it
     // (Radarr), so the rollback leaves it on Loki.
@@ -225,7 +225,7 @@ describe('SPEC-remove-tile — removing an app from the grid', () => {
     vi.mocked(api.deleteService).mockResolvedValue(true);
     const u = userEvent.setup();
     render(<WithProvider />);
-    await u.click(await screen.findByRole('button', { name: 'Edit Grafana' }));
+    await u.click(await screen.findByRole('button', { name: 'Edit tile: Grafana' }));
     await screen.findByRole('button', { name: 'Remove app' });
     // Under the open dialog the shared list moves Grafana to a box that no
     // longer exists, so no box draws it when Remove is pressed.
@@ -248,7 +248,7 @@ describe('SPEC-remove-tile — removing an app from the grid', () => {
   it('Keep sends nothing and the tile stays', async () => {
     const u = userEvent.setup();
     render(<AppGrid isAdmin editMode />);
-    await u.click(await screen.findByRole('button', { name: 'Edit Sonarr' }));
+    await u.click(await screen.findByRole('button', { name: 'Edit tile: Sonarr' }));
     await u.click(await screen.findByRole('button', { name: 'Remove app' }));
     await u.click(screen.getByTestId('tile-remove-keep'));
     expect(api.deleteService).not.toHaveBeenCalled();

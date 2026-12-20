@@ -1172,6 +1172,7 @@ export default function AppGrid({
     across: b.across,
     count: b.tools.length,
   }));
+  const lastPack = useRef<PackSeen>({ boxes: [], sig: '' });
   useBoxPack(gridRef, packBoxes, density, {
     frozen: dragId !== null,
     anchor: packAnchor,
@@ -1179,6 +1180,8 @@ export default function AppGrid({
       const id = ringBox.current;
       ringBox.current = null;
       if (id) ringMovedBox(findBox(gridRef.current, id));
+      // #955 — the status buttons follow the pack in the same commit.
+      if (packChanged(gridRef.current, lastPack)) replaceStatusOverlays();
     },
   });
   // The box drag's list order (categories only, the announcements' numbers).
@@ -2465,8 +2468,19 @@ function useStatusOverlay(
     }
   }, [wrapRef, buttonRef]);
   // On mount and when the words change; before paint, so it never flashes.
+  // #955 — React runs a tile's layout effects before its ancestors', so on
+  // the commit that packs the grid this measures the unpacked row. The grid
+  // re-places every overlay once it has packed (replaceStatusOverlays, from
+  // useBoxPack's onPacked), in the same layout phase, so the button is on
+  // its line before anything else runs. While active, this tile is on that
+  // list.
   useLayoutEffect(() => {
-    if (active) place();
+    if (!active) return;
+    place();
+    overlayPlacers.add(place);
+    return () => {
+      overlayPlacers.delete(place);
+    };
   }, [active, place, words]);
   // A resize, or a font that arrives late, changes the tile, the name or the
   // line: one observer for the whole grid (observeSize) re-places this tile.
@@ -2478,6 +2492,30 @@ function useStatusOverlay(
     const stops = els.map((el) => observeSize(el, place));
     return () => stops.forEach((stop) => stop());
   }, [active, place, wrapRef, hasStrip]);
+}
+
+// #955 — the placers of every mounted status overlay. The grid runs them
+// after a pack that moved or resized a box (AppGrid's onPacked): a tile placed
+// before the pack, or one whose words didn't change, is then put back on its
+// line in the same commit, not a frame later when its ResizeObserver runs.
+const overlayPlacers = new Set<() => void>();
+function replaceStatusOverlays() {
+  for (const place of overlayPlacers) place();
+}
+// What a pack writes: the grid's and each box's inline style and the column
+// count, on these box elements (arranging remounts every box, and a new box
+// is unpacked until the pack writes it, even with the same values). The same
+// elements with the same values: no box moved or resized since the last
+// check, and no overlay needs a re-place.
+type PackSeen = { boxes: Element[]; sig: string };
+function packChanged(grid: HTMLElement | null, seen: { current: PackSeen }): boolean {
+  if (!grid) return false;
+  const boxes = Array.from(grid.querySelectorAll(':scope > .app-grid-box'));
+  const sig = [grid.getAttribute('data-columns') ?? '', grid.getAttribute('style') ?? '', ...boxes.map((b) => b.getAttribute('style') ?? '')].join('|');
+  const prev = seen.current;
+  const same = sig === prev.sig && boxes.length === prev.boxes.length && boxes.every((b, i) => b === prev.boxes[i]);
+  seen.current = { boxes, sig };
+  return !same;
 }
 
 // One ResizeObserver for every tile's status overlay, not one per tile.
@@ -2848,7 +2886,7 @@ function ToolLink({
           ref={editRef}
           className="app-grid-tool-edit"
           data-testid="tile-edit"
-          aria-label={`Edit ${service.name}`}
+          aria-label={`Edit tile: ${service.name}`}
           title="Edit tile"
           onClick={(e) => {
             e.preventDefault();

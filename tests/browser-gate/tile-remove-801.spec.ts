@@ -13,7 +13,7 @@ async function openEdit(page: Page) {
   await page.goto('/');
   await expect(page.getByTestId('app-grid-box').first()).toBeVisible();
   await chooseFromGearMenu(page, 'gear-edit-dashboard');
-  await page.getByRole('button', { name: 'Edit Service 2' }).click();
+  await page.getByRole('button', { name: 'Edit tile: Service 2' }).click();
   await expect(page.getByTestId('tile-edit-modal')).toBeVisible();
 }
 
@@ -68,10 +68,10 @@ for (const width of [1440, 390]) {
     await page.getByTestId('tile-remove').click();
     await page.getByTestId('tile-remove-yes').click();
     await expect(page.getByTestId('tile-edit-modal')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Edit Service 2' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Edit tile: Service 2' })).toHaveCount(0);
     await expect(page.getByTestId('tile-toast')).toHaveText('Service 2 removed.');
     expect(rec.calls).toEqual(['DELETE /api/services/svc-2']);
-    await expect(page.getByRole('button', { name: 'Edit Service 3' })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Edit tile: Service 3' })).toBeFocused();
   });
 }
 
@@ -85,7 +85,7 @@ test('Remove app: a failed DELETE puts the tile back and says so', async ({ page
   await page.getByTestId('tile-remove').click();
   await page.getByTestId('tile-remove-yes').click();
   await expect(page.getByTestId('tile-toast')).toHaveText("Couldn't remove Service 2. It's back on the dashboard.");
-  const pencil = page.getByRole('button', { name: 'Edit Service 2' });
+  const pencil = page.getByRole('button', { name: 'Edit tile: Service 2' });
   await expect(pencil).toBeVisible();
   await expect(pencil).toBeFocused();
   expect(rec.calls).toEqual(['DELETE /api/services/svc-2']);
