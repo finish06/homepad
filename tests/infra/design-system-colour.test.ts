@@ -13,6 +13,20 @@ import { sourceFiles, stripComments, stripFileComments } from './sources';
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), 'utf8');
 const strip = (css: string) => stripComments(css, false);
 
+// Whether a file sets color-scheme: a CSS declaration (not the
+// prefers-color-scheme media feature), a style object or DOM write
+// (colorScheme, setProperty('color-scheme')), a meta tag, or a Tailwind
+// scheme-* utility. Comments don't count.
+function setsColorScheme(file: string, text: string): boolean {
+  const code = file.endsWith('.html') ? text.replace(/<!--[\s\S]*?-->/g, '') : stripFileComments(file, text);
+  if (/(?<![\w-])color-scheme\s*:/.test(code)) return true;
+  if (file.endsWith('.css')) return false;
+  return (
+    /\bcolorScheme\s*[:=]|['"]color-scheme['"]\s*,|name=["']color-scheme["']/.test(code) ||
+    /(?<![\w-])(?:[\w-]+:)*scheme-(?:light|dark|normal|only-light|only-dark|light-dark)(?![\w-])/.test(code)
+  );
+}
+
 // SPEC-design-system-v2-migration R11 — R2's alias layer (src/styles/hp-aliases.css,
 // §10) is gone: every rule that read a v15 name reads the design system token
 // it aliased, so nothing can declare or read the old names again.
@@ -36,11 +50,22 @@ describe('the alias layer is gone (§10, R11)', () => {
 
   // The one scan for retired names (#883: accent-ui-contrast had a second
   // copy with its own comment handling; the accent names live here now).
+  // A suffixed variant (--hp-accent-soft, --v-up-strong) is retired with its
+  // name (#896): the scan matches the name and any -suffix, never a longer word.
+  const retired = new RegExp(`(?<![\\w-])(?:${V15.join('|')})(?:-[\\w-]+)?(?![\\w-])`);
+  it('the retired-name scan catches suffixed variants and not other names (self-test)', () => {
+    for (const hit of ['var(--hp-accent)', 'var(--hp-accent-soft)', '--accent-ui-ink-2: red;', 'var(--v-up-strong)', "style={{ color: 'var(--on-accent-muted)' }}"]) {
+      expect(hit.match(retired)?.[0], hit).toBeDefined();
+    }
+    for (const miss of ['var(--font-sans)', 'var(--font-mono)', 'var(--accent)', 'var(--accent-foreground)', 'var(--v-ups)', 'var(--x--sans)']) {
+      expect(miss.match(retired)?.[0], miss).toBeUndefined();
+    }
+  });
+
   it('no source declares or reads a v15 alias name or a retired accent name', () => {
-    const name = new RegExp(`(${V15.join('|')})(?![\\w-])`);
     for (const f of sourceFiles(resolve(process.cwd(), 'src'))) {
       const code = stripFileComments(f, read(f));
-      expect(code.match(name)?.[0], f.slice(process.cwd().length + 1)).toBeUndefined();
+      expect(code.match(retired)?.[0], f.slice(process.cwd().length + 1)).toBeUndefined();
     }
   });
 
@@ -52,10 +77,34 @@ describe('the alias layer is gone (§10, R11)', () => {
     // closing brace in column 0).
     const layered = compat.match(/@layer base \{[\s\S]*?\n\}/)![0];
     expect(layered).not.toMatch(/color-scheme/);
-    // And nothing else in src sets it, so the move ranks it without changing rendering.
-    const others = sourceFiles(resolve(process.cwd(), 'src'), /\.css$/)
-      .filter((f) => !f.endsWith('hp-compat.css') && /color-scheme\s*:/.test(strip(read(f))));
+    // And nothing else sets it, so the move ranks it without changing
+    // rendering: no other stylesheet, and no script, TSX or index.html (#896)
+    // through a style, the DOM, a meta tag or a Tailwind scheme-* class.
+    const others = [...sourceFiles(resolve(process.cwd(), 'src'), /\.(css|tsx?)$/), resolve(process.cwd(), 'index.html')]
+      .filter((f) => !f.endsWith('hp-compat.css') && setsColorScheme(f, read(f)))
+      .map((f) => f.slice(process.cwd().length + 1));
     expect(others).toEqual([]);
+  });
+
+  it('the color-scheme scan finds it in CSS, TSX, scripts and HTML (self-test)', () => {
+    for (const [f, src] of [
+      ['a.css', '.x { color-scheme: dark; }'],
+      ['a.tsx', "<div style={{ colorScheme: 'dark' }} />"],
+      ['a.tsx', '<html className="scheme-dark">'],
+      ['a.tsx', '<div className="dark:scheme-dark" />'],
+      ['a.ts', "document.documentElement.style.colorScheme = 'dark';"],
+      ['a.ts', "root.style.setProperty('color-scheme', 'dark');"],
+      ['index.html', '<meta name="color-scheme" content="light dark" />'],
+    ]) {
+      expect(setsColorScheme(f, src), `${f}: ${src}`).toBe(true);
+    }
+    for (const [f, src] of [
+      ['a.tsx', "window.matchMedia('(prefers-color-scheme: dark)')"],
+      ['index.html', '<meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />'],
+      ['a.ts', '// `color-scheme` needs no JS at all'],
+    ]) {
+      expect(setsColorScheme(f, src), `${f}: ${src}`).toBe(false);
+    }
   });
 
   it('status words read the -text tier, as the aliases mapped them', () => {

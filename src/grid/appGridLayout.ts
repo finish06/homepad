@@ -39,11 +39,17 @@ export function clampWidth(w: number): Span {
   return best;
 }
 
+// isAcross: a Tiles across value, an integer 0–6 (0 = Auto). The one place
+// that says what is valid: clampAcross and the skeleton cache both use it
+// (#944: the cache had its own copy).
+export function isAcross(v: unknown): v is number {
+  return typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 6;
+}
 
 // §5.5 — clampAcross: an integer 0–6 passes; anything else is Auto, which can
 // never overflow, so a bad value can't break the layout.
 export function clampAcross(v: unknown): number {
-  return typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 6 ? v : 0;
+  return isAcross(v) ? v : 0;
 }
 
 // acrossOf is a category's setting: its tilesAcross when the API sends one,

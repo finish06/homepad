@@ -12,7 +12,7 @@
 #   AC-015  go vet + go test from api/ against a Postgres 17 service.
 #   AC-016  every merge to main builds both images.
 #   TC-004  one GitHub tag workflow pushes both GHCR images, with no internal
-#           host in the public mirror's workflow.
+#           host in the public mirror's workflow, and every job has a timeout.
 # A line-level reader, not a YAML parser: it knows only the 2-space layout these
 # files use (`  <job>:` under `jobs:`, job keys at 4 spaces).
 #
@@ -140,6 +140,11 @@ check "TC-004 ghcr-release publishes ghcr.io/finish06/homepad" grep -qE 'images:
 check "TC-004 and ghcr.io/finish06/homepad-api" grep -qE 'images: ghcr\.io/finish06/homepad-api$' "$gh"
 check "TC-004 the API image builds from api/" grep -qE '^ +context: api$' "$gh"
 check "TC-004 a vX.Y.Z tag triggers it" grep -qF "tags: ['v*.*.*']" "$gh"
+# The v18.18.2 tag's web build hung for GitHub's 6 h default:
+# every job carries its own limit.
+for j in $(jobs_of "$gh"); do
+  check "ghcr-release $j job has timeout-minutes" job_has "$gh" "$j" '^    timeout-minutes: [0-9]+'
+done
 check "TC-004 AC-011 no internal host or IP in the public GitHub workflows" \
   bash -c '! grep -rnE "svc\.cluster\.local|10\.17\.|nip\.io|calebdunn\.tech" "$0"' "$repo/.github"
 check "AC-011 no internal host or IP in scripts/ci or scripts/preview/api-image.sh" \

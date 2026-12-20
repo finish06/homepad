@@ -19,6 +19,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/finish06/homepad/api/internal/api"
+	"github.com/finish06/homepad/api/internal/testsupport/reporoot"
 )
 
 // docs/configuration.md lists every environment variable Homepad reads. The
@@ -81,7 +82,7 @@ var docEnvRow = regexp.MustCompile("^\\| `([A-Z][A-Z0-9_]*)` \\|")
 var envRef = regexp.MustCompile(`\$\{?([A-Z][A-Z0-9_]*)`)
 
 func TestDocs_ConfigurationListsEveryEnvVar(t *testing.T) {
-	repo := filepath.Join("..", "..", "..")
+	repo := reporoot.Dir(t)
 	raw, err := os.ReadFile(filepath.Join(repo, "docs", "configuration.md"))
 	require.NoError(t, err)
 	doc := string(raw)

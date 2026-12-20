@@ -14,6 +14,12 @@ playwright/.cache/
 
 # ADD — ephemeral artifacts (don't commit)
 .add/away-logs/
+# /add:docs's discovery cache. It holds a fingerprint of each file it read,
+# and nothing in CI checks them, so a committed copy goes stale silently
+# (#947). Each checkout builds its own: /add:docs runs discovery when the file
+# is missing (docs.auto_discover_on_first_run in .add/config.json), then
+# compares the fingerprints with the files on every later run.
+.add/docs-manifest.json
 tests/screenshots/errors/
 
 # Generated test-coverage report (vitest --coverage). Regenerated on every run;

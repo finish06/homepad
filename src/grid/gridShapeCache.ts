@@ -1,4 +1,4 @@
-import { acrossOfSpan, isFavoritesBox, SPANS, type Box } from './appGridLayout';
+import { acrossOfSpan, isAcross, isFavoritesBox, SPANS, type Box } from './appGridLayout';
 
 // SPEC-dashboard-empty-loading §3.1 — the skeleton cache. While the dashboard
 // loads, AppGrid draws the shape of the last grid this device showed THIS user,
@@ -50,7 +50,7 @@ function validBox(b: unknown, v: number): boolean {
   const width =
     v === 1
       ? (SPANS as readonly unknown[]).includes(span)
-      : typeof across === 'number' && Number.isInteger(across) && across >= 0 && across <= 6;
+      : isAcross(across);
   return (
     (favorites === undefined || favorites === true) &&
     width &&

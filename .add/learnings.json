@@ -108,7 +108,7 @@
       "classified_by": "human",
       "source": "/add:retro 2026-10-11",
       "title": "Measuring activity cannot conclude abandonment",
-      "body": "Three GitHub workflows were reported as dead weight on last-run date (dormant 2-4 months) and approved for retirement. Reading their triggers first: two were GitHub Pages deploys on paths:[landing/**] serving LIVE public sites on Caleb's own domains (drug-cash.calebdunn.tech, dg.calebdunn.tech), one was a tags:v* release pipeline to the private registry, one a tags:v* ghcr publisher deliberately GitHub-only. Silence was correct behaviour. Read the trigger, not the timestamp. Second lesson: an approval is for the thing DESCRIBED \u2014 when the description turns out false the approval does not transfer, so re-ask."
+      "body": "Three GitHub workflows were reported as dead weight on last-run date (dormant 2-4 months) and approved for retirement. Reading their triggers first: two were GitHub Pages deploys on paths:[landing/**] serving LIVE public sites on Caleb's own domains, one was a tags:v* release pipeline to the private registry, one a tags:v* ghcr publisher deliberately GitHub-only. Silence was correct behaviour. Read the trigger, not the timestamp. Second lesson: an approval is for the thing DESCRIBED \u2014 when the description turns out false the approval does not transfer, so re-ask."
     },
     {
       "id": "L-009",

@@ -45,7 +45,7 @@
 | #493 staging-slot reservation | Owner and plan. homepad changes nothing until a design exists |
 | #254 CDP sidecar HTTP cache leaks across QA tasks | Confirm whether still true. If the sidecar gives each task a fresh context, close it |
 | #256 / #261 (July staging DB and creds) | Confirm obsolete or fixed |
-| #414 staging | One in-cluster `curl -I` of `homepad-web.homepad-staging.svc` |
+| #414 staging | One in-cluster `curl -I` of the staging web service |
 | NATS notify 403 (from cycle-1) | homepad's `NATS_PUBLISH_TOKEN` is scoped to `friend.qa.task.*` and can't publish `joe.deploy.homepad.tag.*` |
 
 ## Dependencies & Serialization

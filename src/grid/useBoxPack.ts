@@ -157,19 +157,37 @@ export function useBoxPack(
       return;
     }
     if (s.pending) {
-      // The drop (or cancel): one full pack for whatever changed meanwhile.
+      // The drop (or cancel): check everything, heights included, since the
+      // observer's entries were set aside meanwhile. Not a forced pack: a
+      // cancelled drag with nothing changed packs nothing, and a remembered
+      // scrollbar flip still holds (#944). A drop changes the order, which
+      // the key below sees, so it is a full pack.
       s.pending = false;
-      force = true;
+      fromCommit = false;
     }
     const els = boxEls(grid);
-    if (els.length !== s.boxes.length) return;
+    // The DOM and the list disagree (it shouldn't happen: both come from the
+    // same commit). The old places would belong to other boxes, so fall back
+    // to the plain stack in list order rather than leave them on screen (#944).
+    if (els.length !== s.boxes.length) {
+      if (last.current || grid.hasAttribute('data-packed')) unpack(grid);
+      last.current = null;
+      return;
+    }
+    const k = s.density + '|' + s.boxes.map((b) => `${b.key}:${b.across}:${b.count}`).join(',');
+    const prev = last.current;
+    const sameEls = !!prev && prev.els.length === els.length && prev.els.every((e, i) => e === els[i]);
+    // A commit with the same boxes, settings and elements: nothing to do, and
+    // no layout read. The observer reports any width or height change on its
+    // own (#944: the width was read on every render, a status poll included).
+    // Not while a box asked to keep its place (an anchor): that commit is
+    // checked in full, so the anchor is held or dropped here, not left to
+    // expire.
+    if (fromCommit && !force && observing() && prev && sameEls && prev.key === k && !s.anchor?.current) return;
     let width = grid.clientWidth;
     if (width <= 0) return;
     let cols = columnCount(width, s.density);
-    const k = s.density + '|' + s.boxes.map((b) => `${b.key}:${b.across}:${b.count}`).join(',');
-    const prev = last.current;
     const anchorEl = s.anchor?.current ? els[s.boxes.findIndex((b) => b.key === s.anchor!.current!.key)] : undefined;
-    const sameEls = !!prev && prev.els.length === els.length && prev.els.every((e, i) => e === els[i]);
     // After a flip the page sits at one of the two widths; the smaller count
     // stays (AC-020) rather than packing again and flipping back.
     if (!force && prev?.flip && sameEls && prev.key === k && prev.flip.widths.some((w) => near(w, width))) cols = prev.cols;
@@ -186,9 +204,21 @@ export function useBoxPack(
       if (lines.every((l, i) => l === prev.lines[i])) {
         const { places, height } = settleTops(prev.places, heights, cols);
         apply(grid, els, places, cols, height);
-        last.current = { ...prev, width, places, heights, lines };
-        hold(anchorEl);
-        return;
+        // The new height can make a classic scrollbar come or go, which
+        // narrows or widens the grid. Read the width again: if the column
+        // count changed, pack in full now, in this frame, rather than paint a
+        // frame with the old columns. (The browser still delivers that width
+        // change late, and may log its "ResizeObserver loop" notice for it:
+        // the grid resized at a shallower depth than the box that started
+        // this. Nothing is drawn wrong.)
+        const w2 = grid.clientWidth;
+        if (near(w2, width) || columnCount(w2, s.density) === cols) {
+          last.current = { ...prev, width: near(w2, width) ? width : w2, places, heights, lines };
+          hold(anchorEl);
+          return;
+        }
+        width = w2;
+        cols = columnCount(w2, s.density);
       }
     }
 
@@ -272,8 +302,16 @@ export function useBoxPack(
   // observer runs after layout and before paint. It watches the grid and
   // every box; a box drawn by a later commit (entering arrange mode remounts
   // them all) is added by the layout effect below.
+  //
+  // The grid's height (--grid-h) is its bottom padding, over a content box 0
+  // tall (index.css), and the observer watches content boxes: so writing the
+  // height from inside the observer's callback never resizes an observed
+  // element shallower than the ones it was told about, which is what raises
+  // "ResizeObserver loop completed with undelivered notifications" (#944).
+  // Only the grid's width reaches the observer through the grid itself.
   const ro = useRef<ResizeObserver | null>(null);
   const watched = useRef(new Set<Element>());
+  const observing = () => ro.current !== null;
   useEffect(
     () => () => {
       ro.current?.disconnect();

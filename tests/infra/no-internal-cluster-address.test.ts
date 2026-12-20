@@ -1,61 +1,43 @@
-// The repo is mirrored to a public GitHub repo, so the internal cluster address
-// must not appear in any tracked file. Real addresses live in
-// docs/environments.local.md, which is gitignored (*.local.md).
-//
-// The ALLOWED list below is the to-do list: each entry is a file that still
-// carries the address because removing it needs something outside this repo
-// (a CI variable). Clear an entry by removing the address, then delete it here.
-import { execFileSync } from 'node:child_process';
-import { lstatSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+// The repo is mirrored to a public GitHub repo, so internal addresses and
+// personal details must not appear in any tracked file. The scan itself is
+// scripts/ci/privacy-scan.mjs, which the CI web job also runs on every PR,
+// whichever side changed (review of #959: an API-only PR skipped this suite).
+// This suite runs it and proves each needle is found.
 import { describe, it, expect } from 'vitest';
+import { ALLOWED, hasMailbox, hits, localParts, NEEDLES, sha256, tracked } from '../../scripts/ci/privacy-scan.mjs';
 
-// Built from parts so this file does not match itself.
-const NEEDLE = ['10', '17', ''].join('.');
-
-// History or generated files that are never rewritten.
-const EXEMPT = new Set([
-  'CHANGELOG.md', // release history, kept as written
-  'package-lock.json', // only version strings that happen to contain the digits
-]);
-
-// Files that still carry the address, each with the reason it stays for now.
-const ALLOWED = new Map<string, string>([]);
-
-const root = process.cwd();
-const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' })
-  .split('\0')
-  .filter(Boolean);
-
-function hits(): string[] {
-  const out: string[] = [];
-  for (const rel of tracked) {
-    const base = rel.split('/').pop() ?? rel;
-    if (EXEMPT.has(rel) || EXEMPT.has(base)) continue;
-    const abs = resolve(root, rel);
-    let isFile: boolean;
-    try {
-      isFile = lstatSync(abs).isFile();
-    } catch {
-      continue; // deleted in the working tree
-    }
-    if (!isFile) continue;
-    if (readFileSync(abs).includes(NEEDLE)) out.push(rel);
-  }
-  return out;
-}
-
-describe('internal cluster address stays out of tracked files', () => {
+describe('internal addresses and personal details stay out of tracked files', () => {
   it('git ls-files returns the tree', () => {
-    expect(tracked.length).toBeGreaterThan(100);
+    expect(tracked().length).toBeGreaterThan(100);
   });
 
-  it('appears only in exempt or allowlisted files', () => {
+  it('each needle is found when present (self-test)', () => {
+    const at = (name: string) => NEEDLES.find((n) => n.name === name)!.text!;
+    const samples: Record<string, string> = {
+      'internal cluster address': `curl http://${at('internal cluster address')}0.5/`,
+      'personal domain': `https://jellyfin.kube.${at('personal domain')}`,
+      // A stand-in with the same hash can't be written here, so the mailbox
+      // matcher is checked on its parts below.
+      'personal mailbox': '',
+      'real mail provider': `someone${at('real mail provider')}`,
+      'staging service address': `homepad-web.${at('staging service address')}`,
+    };
+    expect(Object.keys(samples).sort()).toEqual(NEEDLES.map((n) => n.name).sort());
+    expect(hasMailbox("VALUES ('someone@example.com')")).toBe(false);
+    expect(localParts('x Probe.Local-Part@example.com y').map(sha256)).toEqual([sha256('probe.local-part')]);
+    for (const [name, sample] of Object.entries(samples)) {
+      if (!sample) continue;
+      // package.json stands in for any tracked, non-exempt file.
+      expect(hits({ files: ['package.json'], read: () => Buffer.from(sample) })).toEqual([`package.json: ${name}`]);
+    }
+  });
+
+  it('appear only in exempt or allowlisted files', () => {
     expect(hits().filter((f) => !ALLOWED.has(f))).toEqual([]);
   });
 
   it('every allowlisted file still needs its entry', () => {
-    // A stale entry would let the address creep back into that file unnoticed.
+    // A stale entry would let the text creep back into that file unnoticed.
     const found = new Set(hits());
     expect([...ALLOWED.keys()].filter((f) => !found.has(f))).toEqual([]);
   });

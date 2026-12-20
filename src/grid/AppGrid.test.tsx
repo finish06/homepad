@@ -393,7 +393,10 @@ describe('Tiles across, in the box menu (AC-040, AC-041)', () => {
     expect(within(menu).getByTestId('across-btn-3')).toHaveAttribute('aria-checked', 'true');
   });
 
-  it('an older save that lands after the newer one failed is what the box shows', async () => {
+  // #944 — one save per box at a time: a pick while one is out waits, and
+  // only the newest waiting pick is sent, so the server ends on the last pick
+  // sent and no request can land after a newer one.
+  it('saves to one box go one at a time; only the newest waiting pick is sent', async () => {
     const answers: ((ok: boolean) => void)[] = [];
     vi.mocked(api.saveTilesAcross).mockImplementation(() => new Promise<boolean>((r) => answers.push(r)));
     const user = userEvent.setup();
@@ -401,10 +404,57 @@ describe('Tiles across, in the box menu (AC-040, AC-041)', () => {
     const media = screen.getAllByTestId('app-grid-box')[0];
     await chooseBoxItem(user, media, 'across-btn-1');
     await chooseBoxItem(user, media, 'across-btn-5');
-    await act(async () => answers[1](false));
+    await chooseBoxItem(user, media, 'across-btn-2');
+    expect(api.saveTilesAcross).toHaveBeenCalledTimes(1);
     await act(async () => answers[0](true));
+    expect(api.saveTilesAcross).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(api.saveTilesAcross).mock.calls.map((c) => c[1])).toEqual([1, 2]);
+    await act(async () => answers[1](true));
     const menu = await openBoxMenu(user, media);
-    expect(within(menu).getByTestId('across-btn-1')).toHaveAttribute('aria-checked', 'true');
+    expect(within(menu).getByTestId('across-btn-2')).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByTestId('app-grid-announce')).not.toHaveTextContent("Couldn't save");
+  });
+
+  it('a failed save with a newer pick waiting sends the newer one and keeps it', async () => {
+    const answers: ((ok: boolean) => void)[] = [];
+    vi.mocked(api.saveTilesAcross).mockImplementation(() => new Promise<boolean>((r) => answers.push(r)));
+    const user = userEvent.setup();
+    await renderGridEdit(true, true);
+    const media = screen.getAllByTestId('app-grid-box')[0];
+    await chooseBoxItem(user, media, 'across-btn-1');
+    await chooseBoxItem(user, media, 'across-btn-5');
+    await act(async () => answers[0](false));
+    expect(screen.getByTestId('app-grid-announce')).not.toHaveTextContent("Couldn't save");
+    await act(async () => answers[1](true));
+    const menu = await openBoxMenu(user, media);
+    expect(within(menu).getByTestId('across-btn-5')).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('a pick of what the server already holds after a save needs no second save', async () => {
+    const answers: ((ok: boolean) => void)[] = [];
+    vi.mocked(api.saveTilesAcross).mockImplementation(() => new Promise<boolean>((r) => answers.push(r)));
+    const user = userEvent.setup();
+    await renderGridEdit(true, true);
+    const media = screen.getAllByTestId('app-grid-box')[0];
+    await chooseBoxItem(user, media, 'across-btn-1');
+    await chooseBoxItem(user, media, 'across-btn-5');
+    await chooseBoxItem(user, media, 'across-btn-1');
+    await act(async () => answers[0](true));
+    expect(api.saveTilesAcross).toHaveBeenCalledTimes(1);
+  });
+
+  it('a save that throws counts as a failure, and the next pick still saves', async () => {
+    vi.mocked(api.saveTilesAcross).mockRejectedValueOnce(new Error('boom')).mockResolvedValueOnce(true);
+    const user = userEvent.setup();
+    await renderGridEdit(true, true);
+    const media = screen.getAllByTestId('app-grid-box')[0];
+    await chooseBoxItem(user, media, 'across-btn-1');
+    await waitFor(() =>
+      expect(screen.getByTestId('app-grid-announce')).toHaveTextContent("Couldn't save. Media is back to 3 tiles across."),
+    );
+    await chooseBoxItem(user, media, 'across-btn-4');
+    await waitFor(() => expect(api.saveTilesAcross).toHaveBeenCalledTimes(2));
+    expect(screen.getByTestId('app-grid-announce')).toHaveTextContent('Media now shows up to 4 tiles across.');
   });
 
   it('rolls the setting back when the save fails, and says so', async () => {

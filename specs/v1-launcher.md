@@ -83,8 +83,8 @@ What `homepad` (web/static) needs:
 **Routing (recommendation for Joe — final call his).** Single hostname, path-routed:
 
 ```
-homepad.calebdunn.tech/        → homepad (web) Service     (port 80, static SPA)
-homepad.calebdunn.tech/api/*   → homepad-api Service       (port 8080, Go)
+homepad.example.com/        → homepad (web) Service     (port 80, static SPA)
+homepad.example.com/api/*   → homepad-api Service       (port 8080, Go)
 ```
 
 Why same-domain matters for the app: session cookies stay same-site → no CORS gymnastics and no token-in-localStorage. If Joe wants subdomains instead, the API needs a CORS allowlist + cookies need `SameSite=None; Secure` — doable, but slightly more surface area. Stitch defaults to same-domain in code; flag if Joe needs subdomains.
@@ -157,7 +157,7 @@ Implications baked into the design:
 ## Key user flows
 
 1. **Bootstrap:** First registered user → auto-promoted to `admin`. Subsequent users default to `user`. Admin can toggle a `HOMEPAD_REGISTRATION` setting between `open` / `invite_only` after onboarding.
-2. **Daily use:** Open `homepad.calebdunn.tech` (or LAN URL) → see catalog → glance at status badges → click tile to launch service.
+2. **Daily use:** Open `homepad.example.com` (or LAN URL) → see catalog → glance at status badges → click tile to launch service.
 3. **Personalization:** The header **settings gear** (any logged-in user) is the per-user controls entry point; activating it (Arrange mode) reveals both the per-tile up/down reorder arrows **and the favorite ★ toggle** — both hidden by default so the normal view stays clean; toggling off returns to the decluttered view. Favoriting and reordering persist per-user; favorited tiles stay pinned to the top section even in the normal view (the gear only hides the editable star, not the pinning). Future personal controls will live behind this same gear.
 4. **Admin edits:** Settings → Catalog → add/edit/delete entries. Optional `gatus_key` binds a tile to a Gatus endpoint.
 

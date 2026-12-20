@@ -114,7 +114,7 @@ func TestMigration0007_PopulatedCutover(t *testing.T) {
 	var adminID, userID string
 	require.NoError(t, conn.QueryRow(ctx,
 		`INSERT INTO users (email, password_hash, role, created_at)
-		 VALUES ('owner@example.com','x','admin', now() - interval '1 hour') RETURNING id`).Scan(&adminID))
+		 VALUES ('admin@example.com','x','admin', now() - interval '1 hour') RETURNING id`).Scan(&adminID))
 	require.NoError(t, conn.QueryRow(ctx,
 		`INSERT INTO users (email, password_hash, role) VALUES ('gracie@example.com','x','user') RETURNING id`).Scan(&userID))
 

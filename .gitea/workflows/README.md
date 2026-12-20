@@ -74,8 +74,10 @@ on pushes to `main` or to branches without a PR.
 
 **What it does:** two jobs, and both always report (SPEC-monorepo-api AC-004).
 Each first asks `scripts/ci/changed-sides.sh` which side the PR changed: `api/`
-is the API; `.gitea/`, `.github/`, `scripts/ci/` and `compose.yaml` are both;
-everything else is the web. A job whose side didn't change passes straight away
+is the API; `.gitea/`, `.github/`, `scripts/ci/`, `compose.yaml`,
+`compose.build.yaml`, `docs/configuration.md`, `docs/api-reference.md` and
+`docker-entrypoint.d/` are both; everything else is the web. The script's header
+says why each one is where it is. A job whose side didn't change passes straight away
 with "skipped: no web changes" or "skipped: no API changes".
 
 - **Web (build, unit tests):** the preview and CI script tests

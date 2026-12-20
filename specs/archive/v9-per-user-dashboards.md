@@ -60,7 +60,7 @@ Caleb):
   dashboard** and the **full library** to pick from. No default tiles.
 - **C3 — Migration of the existing global catalog (the seeded 39 services):** they
   **seed the Library** *and* are **copied onto the first admin user's dashboard**
-  (`owner@example.com`) so that dashboard survives the cutover. (Spec'd
+  (`admin@example.com`) so that dashboard survives the cutover. (Spec'd
   concretely in §5.)
 
 ### Design principles
@@ -265,9 +265,9 @@ SELECT s.name, s.url, s.icon, s.description, COALESCE(c.name, ''),
 FROM services s
 LEFT JOIN categories c ON c.id = s.category_id;
 
--- 4) pick the first admin = the surviving dashboard owner (owner@example.com).
+-- 4) pick the first admin = the surviving dashboard owner (admin@example.com).
 --    Defensive: resolve by role+age so it works in any environment.
---    (Production: this is finish.06; test/empty DB: may be NULL -> step 5/6 no-op safely.)
+--    (Production: this is the owner's admin; test/empty DB: may be NULL -> step 5/6 no-op safely.)
 --    SELECT id FROM users WHERE role='admin' ORDER BY created_at, id LIMIT 1;
 
 -- 5) reassign existing shared services + categories to that first admin (C3),
@@ -296,10 +296,10 @@ Notes:
 - **Empty catalog (fresh / test DB):** steps 3/5/5b touch **0 rows**; step 6's
   `SET NOT NULL` succeeds vacuously. The system comes up with an empty library and
   every (new) user starting empty — exactly C2.
-- **Production (39 services, finish.06 admin present):** the library is seeded with
-  39 offers; all 39 services + all existing categories become finish.06's personal
+- **Production (39 services, owner's admin present):** the library is seeded with
+  39 offers; all 39 services + all existing categories become the owner admin's personal
   dashboard with provenance wired; favorites/layout/collapse (already keyed to
-  finish.06 from the shared era) keep pointing at the now-personal rows, so that
+  that admin from the shared era) keep pointing at the now-personal rows, so that
   dashboard is **byte-identical** post-migration. **Every other user keeps their
   empty dashboard** + the full 39-offer library to pick from (C2).
 - The **39-app production seed is provisioned by Joe's deploy**, not by a repo

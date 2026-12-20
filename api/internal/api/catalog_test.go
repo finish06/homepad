@@ -29,7 +29,7 @@ func TestAdminCanCreateService_201(t *testing.T) {
 		"slug":        "jellyfin",
 		"name":        "Jellyfin",
 		"description": "Media server",
-		"url":         "https://jellyfin.kube.calebdunn.tech",
+		"url":         "https://jellyfin.home.arpa",
 		"icon":        "jellyfin",
 		"gatus_key":   "media_jellyfin",
 	})

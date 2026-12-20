@@ -75,7 +75,7 @@ jobs:
             # pin, and exits 0. DO NOT "fix" this by adding a kubectl apply/set-image.
             set -uo pipefail
             SHORT="${GITHUB_SHA:0:7}"
-            # Registry path (no host, no tag): dockerhub.calebdunn.tech/homepad:X.Y.Z -> homepad
+            # Registry path (no host, no tag): <registry>/homepad:X.Y.Z -> homepad
             NAME="${IMAGE_REF#${REGISTRY}/}"; NAME="${NAME%:*}"
             IMMUTABLE="${REGISTRY}/${NAME}:${IMAGE_TAG}-${SHORT}"
 

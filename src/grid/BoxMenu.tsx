@@ -1,4 +1,4 @@
-import { useCallback, useId, useRef } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -31,6 +31,14 @@ const ACROSS = [0, 1, 2, 3, 4, 5, 6] as const;
 // useMenuCloseFocus does for every menu; picking a setting does too (the box
 // stays, and so should the person's place). Rename… and Delete box… leave it
 // to the row and the confirm they open, which take focus themselves.
+//
+// SPEC-box-layout-fill §8 — when the window is resized (wider or narrower)
+// or rotated while the menu is open and the grid's column count changes, every box re-packs under
+// it: the menu closes and focus goes back to `⋯`, as for a pick (#944). Its
+// "Showing N here" line would be stale otherwise. A column change with the
+// window the same width (a classic scrollbar that came because the open menu
+// made the page longer) leaves it open: else a menu near a threshold would
+// close as soon as it opened.
 export default function BoxMenu({
   title,
   across,
@@ -54,6 +62,8 @@ export default function BoxMenu({
   onDelete: () => void;
 }) {
   const pickedWidth = useRef(false);
+  const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
   const closeFocus = useMenuCloseFocus({
     returnAlso: () => {
       const back = pickedWidth.current;
@@ -63,16 +73,34 @@ export default function BoxMenu({
   });
   const closeOnOpenChange = closeFocus.onOpenChange;
   const onOpenChange = useCallback(
-    (open: boolean, details?: { reason?: string }) => {
-      if (open) pickedWidth.current = false;
-      closeOnOpenChange(open, details);
+    (next: boolean, details?: { reason?: string; trigger?: Element }) => {
+      if (next) pickedWidth.current = false;
+      setOpen(next);
+      closeOnOpenChange(next, details);
     },
     [closeOnOpenChange],
   );
+  useEffect(() => {
+    const grid = open ? triggerRef.current?.closest('[data-testid="app-grid"]') : null;
+    if (!grid) return;
+    const cols = grid.getAttribute('data-columns');
+    // The width only: a height change (a mobile toolbar folding) never
+    // changes the column count on its own (review of #959).
+    const width = window.innerWidth;
+    const mo = new MutationObserver(() => {
+      if (grid.getAttribute('data-columns') === cols) return;
+      if (window.innerWidth === width) return;
+      pickedWidth.current = true;
+      onOpenChange(false, { reason: 'columns', trigger: triggerRef.current ?? undefined });
+    });
+    mo.observe(grid, { attributes: true, attributeFilter: ['data-columns'] });
+    return () => mo.disconnect();
+  }, [open, onOpenChange]);
   const name = `Manage ${title}`;
   return (
-    <DropdownMenu modal={false} loopFocus onOpenChange={onOpenChange}>
+    <DropdownMenu modal={false} loopFocus open={open} onOpenChange={onOpenChange}>
       <DropdownMenuTrigger
+        ref={triggerRef}
         data-testid="box-menu"
         aria-label={name}
         title={name}

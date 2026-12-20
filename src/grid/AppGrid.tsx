@@ -583,7 +583,39 @@ export default function AppGrid({
     const el = findBox(gridRef.current, id);
     if (el) packAnchor.current = { key: id, y: el.getBoundingClientRect().top, at: performance.now() };
   };
-  const located = useRef<{ el: HTMLElement; timer: ReturnType<typeof setTimeout> } | null>(null);
+  // The locate rings. A tile's is one at a time (a newer locate replaces
+  // it); each moved box keeps its own 2 s (§3.9), so ringing one never cuts
+  // another short. Both go through one helper, keyed by element, and every
+  // timer is cleared on unmount (#944: the box ring's outlived the grid).
+  // Off, a layout read, then on: ringing the same element again within its
+  // 2 s starts the animation over.
+  type Ring = { off: () => void; timer: ReturnType<typeof setTimeout> };
+  const located = useRef(new Map<HTMLElement, Ring>());
+  const ringedTile = useRef<HTMLElement | null>(null);
+  const ring = useCallback((kind: 'tile' | 'box', el: HTMLElement, on: () => void, off: () => void) => {
+    const rings = located.current;
+    const stop = (e: HTMLElement) => {
+      const r = rings.get(e);
+      if (!r) return;
+      clearTimeout(r.timer);
+      r.off();
+      rings.delete(e);
+    };
+    if (kind === 'tile') {
+      if (ringedTile.current) stop(ringedTile.current);
+      ringedTile.current = el;
+    }
+    stop(el);
+    off();
+    void el.offsetWidth;
+    on();
+    const timer = setTimeout(() => {
+      off();
+      rings.delete(el);
+      if (ringedTile.current === el) ringedTile.current = null;
+    }, 2000);
+    rings.set(el, { off, timer });
+  }, []);
   const [pendingLocate, setPendingLocate] = useState<{ id: string; seq: number } | null>(null);
   const locateTile = useCallback((id: string): boolean => {
     const wrap = findTileWrap(gridRef.current, id);
@@ -593,21 +625,17 @@ export default function AppGrid({
     // The mark: a mouse click doesn't show :focus-visible, so this ring is what
     // tells a mouse user where the tile is. The wrapper's className is static
     // outside arranging, so a re-render doesn't drop the class.
-    if (located.current) {
-      clearTimeout(located.current.timer);
-      located.current.el.classList.remove('is-located');
-    }
-    wrap.classList.add('is-located');
-    const timer = setTimeout(() => {
-      wrap.classList.remove('is-located');
-      located.current = null;
-    }, 2000);
-    located.current = { el: wrap, timer };
+    ring(
+      'tile',
+      wrap,
+      () => wrap.classList.add('is-located'),
+      () => wrap.classList.remove('is-located'),
+    );
     return true;
-  }, []);
+  }, [ring]);
   useEffect(
     () => () => {
-      if (located.current) clearTimeout(located.current.timer);
+      for (const r of located.current.values()) clearTimeout(r.timer);
     },
     [],
   );
@@ -912,48 +940,60 @@ export default function AppGrid({
   // (no reload), saved with the matching span (AC-053), rolled back on failure,
   // and said: "Media now shows up to 3 tiles across." The box's header keeps
   // its place on screen through the re-pack (AC-023).
-  // Per box: the latest request, and the value the server last accepted.
-  // Saves can overlap; only the latest one's failure rolls back, and it rolls
-  // back to what the server holds, never to another unsaved pick. An older
-  // save that lands after the latest one failed is what the server holds, so
-  // the box shows it.
-  // `saved` is re-read from the categories whenever no save is out, so a
-  // reload (another tab, an import) is what a later failure goes back to;
-  // `okSeq` keeps an older success that lands late from overwriting a newer.
-  const acrossSaves = useRef(
-    new Map<string, { seq: number; okSeq: number; inFlight: number; saved: number; latestFailed: boolean }>(),
-  );
+  // Per box, one save at a time (#944). A pick while one is out waits, and
+  // only the newest waiting pick is sent after it, so the server always ends
+  // on the last pick sent: requests can't land out of order, and there is no
+  // older success to tell from a newer one. `saved` is what the server holds:
+  // read from the categories when no save is out (a reload, another tab, an
+  // import), then each success. Only the last save's failure rolls back and
+  // is said, and it goes back to `saved`, never to another unsaved pick.
+  const acrossSaves = useRef(new Map<string, { busy: boolean; next: number | null; saved: number }>());
   const changeAcross = useCallback(
     async (id: string, across: number) => {
-      const cat = catsNow.current.find((c) => c.id === id);
-      const st = acrossSaves.current.get(id) ?? { seq: 0, okSeq: 0, inFlight: 0, saved: 0, latestFailed: false };
-      if (st.inFlight === 0) st.saved = cat ? acrossOf(cat) : 0;
-      const seq = ++st.seq;
-      st.inFlight += 1;
-      st.latestFailed = false;
-      acrossSaves.current.set(id, st);
       const show = (n: number) =>
         setCats((cs) => cs.map((c) => (c.id === id ? { ...c, tilesAcross: n, gridWidth: spanOf(n) } : c)));
+      const name = boxesNow.current.find((b) => b.id === id)?.title;
+      const st = acrossSaves.current.get(id) ?? { busy: false, next: null, saved: 0 };
+      acrossSaves.current.set(id, st);
+      // What the server holds, read before the optimistic change below.
+      if (!st.busy) {
+        const cat = catsNow.current.find((c) => c.id === id);
+        st.saved = cat ? acrossOf(cat) : 0;
+      }
       holdBox(id);
       show(across);
-      const name = boxesNow.current.find((b) => b.id === id)?.title;
       if (name) setAnnounce(acrossSaid(name, across));
-      const ok = await saveTilesAcross(id, across);
-      st.inFlight -= 1;
-      if (ok && seq > st.okSeq) {
-        st.okSeq = seq;
-        st.saved = across;
+      if (st.busy) {
+        st.next = across;
+        return;
       }
-      if (seq === st.seq) {
-        if (ok) return;
-        st.latestFailed = true;
-        holdBox(id);
-        show(st.saved);
-        // The region said the new setting: correct it (review of #915).
-        if (aliveRef.current && name) setAnnounce(`Couldn't save. ${name} is back to ${acrossWords(st.saved)}.`);
-      } else if (ok && st.latestFailed && seq === st.okSeq) {
-        show(across);
+      st.busy = true;
+      let pick = across;
+      while (true) {
+        let ok: boolean;
+        try {
+          ok = await saveTilesAcross(id, pick);
+        } catch {
+          ok = false; // a throw is a failure, so the box never stays busy
+        }
+        if (ok) st.saved = pick;
+        const next = st.next;
+        st.next = null;
+        // Another pick came while this one was out: send it, unless it is
+        // what the server now holds.
+        if (next !== null && !(ok && next === pick)) {
+          pick = next;
+          continue;
+        }
+        if (next === null && !ok) {
+          holdBox(id);
+          show(st.saved);
+          // The region said the new setting: correct it (review of #915).
+          if (aliveRef.current && name) setAnnounce(`Couldn't save. ${name} is back to ${acrossWords(st.saved)}.`);
+        }
+        break;
       }
+      st.busy = false;
     },
     // holdBox reads refs only.
     [],
@@ -976,12 +1016,34 @@ export default function AppGrid({
   // Where the picture of the dragged box starts, in viewport coordinates: it
   // lives in a fixed layer that clips at the viewport's edge, so a wide box
   // dragged right never widens the page (#937). The drag's moves translate it
-  // without a render. dnd-kit's delta counts the page's scroll since the
-  // start (the box moved with the page); the fixed picture doesn't move with
-  // it, so that part comes off.
+  // without a render. dnd-kit's delta counts every scroll since the start, the
+  // page's and any scrolling box's around the grid (the box moved with them);
+  // the fixed picture doesn't move with them, so that part comes off. The
+  // board is frozen while dragging (D-9), so how far the box itself has moved
+  // on screen is exactly that scroll, from whichever container did it (#944:
+  // only the window's scroll was taken off, so a grid in its own scrolling
+  // box would drift). It is read once per scroll, from a capturing listener
+  // that runs before dnd-kit's own, never once per pointer move.
   const [ghostAt, setGhostAt] = useState<{ left: number; top: number; width: number } | null>(null);
   const ghostRef = useRef<HTMLDivElement | null>(null);
-  const dragScroll = useRef({ x: 0, y: 0 });
+  // The scroll positions at the start, of the page and every scrolling box
+  // around the grid; the shift is how far they have scrolled since. Scroll
+  // offsets, not the box's rect, so a re-layout during the drag (a late font)
+  // is never mistaken for a scroll (review of #959).
+  const dragFrom = useRef<{ at: Map<Element, [number, number]>; dx: number; dy: number }>({ at: new Map(), dx: 0, dy: 0 });
+  const onDragScroll = useCallback(() => {
+    const from = dragFrom.current;
+    let dx = 0;
+    let dy = 0;
+    for (const [el, [l, t]] of from.at) {
+      dx -= el.scrollLeft - l;
+      dy -= el.scrollTop - t;
+    }
+    from.dx = dx;
+    from.dy = dy;
+  }, []);
+  const stopDragScroll = useCallback(() => document.removeEventListener('scroll', onDragScroll, true), [onDragScroll]);
+  useEffect(() => stopDragScroll, [stopDragScroll]);
   // The latest translate. The picture mounts a render after the drag starts,
   // and with the 8px activation distance the first move can come before it:
   // it takes the translate when it mounts, so it doesn't jump.
@@ -992,23 +1054,34 @@ export default function AppGrid({
   }, []);
   // After a drop the moved box is shown and ringed once the board re-packs.
   const ringBox = useRef<string | null>(null);
-  const endDrag = () => {
+  const endDrag = useCallback(() => {
+    stopDragScroll();
     setDragId(null);
     setOverId(null);
     setGhostAt(null);
-  };
+  }, [stopDragScroll]);
   const onDragStart = useCallback((e: DragStartEvent) => {
     const id = String(e.active.id);
-    const r = findBox(gridRef.current, id)?.getBoundingClientRect();
+    const el = findBox(gridRef.current, id) ?? null;
+    const r = el?.getBoundingClientRect();
     setDragId(id);
     setOverId(null);
-    dragScroll.current = { x: window.scrollX, y: window.scrollY };
+    const at = new Map<Element, [number, number]>();
+    for (let p = el?.parentElement ?? null; p; p = p.parentElement) {
+      const o = getComputedStyle(p);
+      if (/(auto|scroll|overlay)/.test(o.overflowX + o.overflowY)) at.set(p, [p.scrollLeft, p.scrollTop]);
+    }
+    const page = document.scrollingElement;
+    if (page) at.set(page, [page.scrollLeft, page.scrollTop]);
+    dragFrom.current = { at, dx: 0, dy: 0 };
+    document.addEventListener('scroll', onDragScroll, { capture: true, passive: true });
     ghostMove.current = '';
     if (r) setGhostAt({ left: r.left, top: r.top, width: r.width });
-  }, []);
+  }, [onDragScroll]);
   const onDragMove = useCallback((e: DragMoveEvent) => {
-    const x = e.delta.x - (window.scrollX - dragScroll.current.x);
-    const y = e.delta.y - (window.scrollY - dragScroll.current.y);
+    const from = dragFrom.current;
+    const x = e.delta.x + from.dx;
+    const y = e.delta.y + from.dy;
     ghostMove.current = `translate(${x}px, ${y}px)`;
     if (ghostRef.current) ghostRef.current.style.transform = ghostMove.current;
   }, []);
@@ -1032,7 +1105,7 @@ export default function AppGrid({
         setAnnounce('Could not save the new order.');
       }
     },
-    [cats],
+    [cats, endDrag],
   );
 
   // v28 (SPEC-v28-tile-drag-reorder §5.3) — commit a within-box tile reorder on
@@ -1179,13 +1252,26 @@ export default function AppGrid({
     onPacked: () => {
       const id = ringBox.current;
       ringBox.current = null;
-      if (id) ringMovedBox(findBox(gridRef.current, id));
       // #955 — the status buttons follow the pack in the same commit.
       if (packChanged(gridRef.current, lastPack)) replaceStatusOverlays();
+      const el = id ? findBox(gridRef.current, id) : null;
+      if (!el) return;
+      el.scrollIntoView?.({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+      // An attribute, not a class: React owns className and would drop the
+      // ring on the next render that changes it.
+      ring(
+        'box',
+        el,
+        () => el.setAttribute('data-located', ''),
+        () => el.removeAttribute('data-located'),
+      );
     },
   });
   // The box drag's list order (categories only, the announcements' numbers).
-  const sortableIds = loading ? [] : boxes.filter(isCategoryBox).map((b) => b.id);
+  // Filtered once per render, for the sortable context and the numbers both
+  // (#944: it was filtered twice).
+  const sortableBoxes = loading ? [] : boxes.filter(isCategoryBox);
+  const sortableIds = sortableBoxes.map((b) => b.id);
   const orderRef = useRef(sortableIds);
   orderRef.current = sortableIds;
   const boxSensors = useSensors(
@@ -1225,7 +1311,6 @@ export default function AppGrid({
   // SPEC-group-header-collapse §3.4, §3.6, §3.7 — who gets a chevron: an adult
   // outside arrange mode, on a real category box (Uncategorized has no id to save).
   const canFold = (b: Box) => !isKid && foldable(b);
-  const sortableBoxes = boxes.filter(isCategoryBox);
   const uncatBox = boxes.find((b) => b.id === '');
   const dragBox = dragId ? sortableBoxes.find((b) => b.id === dragId) : undefined;
   // AC-009 / AC-022 — the empty-box button is the admin's, and hides while the
@@ -1263,7 +1348,7 @@ export default function AppGrid({
               onDragCancel={endDrag}
               accessibility={{ announcements: boxAnnouncements as never }}
             >
-              <SortableContext items={sortableBoxes.map((b) => b.id)} strategy={frozenStrategy}>
+              <SortableContext items={sortableIds} strategy={frozenStrategy}>
                 {sortableBoxes.map((box, i) => (
                   <SortableBox key={box.id} box={box} isAdmin={isAdmin} editing={editing} arranging={arranging} position={i + 1} dropTarget={dragId !== null && overId === box.id && overId !== dragId} onAcross={changeAcross} onToggleFavorite={onToggleFavorite} onEdit={openEdit} onOpenIframe={openIframe} onRename={onRenameBox} onDelete={onDeleteBox} showUptimeDisplay={showUptimeDisplay} density={density} sensors={sensors} onTileDragEnd={onTileDragEnd} setAnnounce={setAnnounce} {...emptyProps} />
                 ))}
@@ -1430,25 +1515,14 @@ function listOrderCoordinates(order: { current: string[] }): KeyboardCoordinateG
   };
 }
 
-// §3.9 — after a drop the moved box is shown and ringed for 2 s (the locate
-// ring, SPEC-health-triage §4.3).
-const ringTimers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
-function ringMovedBox(el: HTMLElement | undefined) {
-  if (!el) return;
-  el.scrollIntoView?.({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
-  // An attribute, not a class: React owns className and would drop the ring
-  // on the next render that changes it. A second ring restarts the 2 s.
-  clearTimeout(ringTimers.get(el));
-  el.setAttribute('data-located', '');
-  ringTimers.set(
-    el,
-    setTimeout(() => el.removeAttribute('data-located'), 2000),
-  );
-}
-
 // §3.9, #924 — what follows the pointer while a box is dragged: the box's
 // header and the caption. It is a picture of the box, not the box: hidden from
-// screen readers (the announcements speak for it), nothing in it focusable.
+// screen readers (the announcements speak for it), nothing in it focusable, no
+// test ids or ids of the box's own. It is built from the header's classes and
+// shows what the header shows (grip, numeral, title, and the header's own
+// chips through BoxStatusMeta), so it looks like the box it lifts; the gate
+// measures the two headers against each other (#944), so the picture can't
+// drift from the real header unseen.
 function BoxDragGhost({ box, position, caption }: { box: Box; position: number; caption: string }) {
   return (
     <div className="app-grid-box is-drag-ghost" data-testid="box-drag-overlay" aria-hidden="true">
@@ -1462,12 +1536,10 @@ function BoxDragGhost({ box, position, caption }: { box: Box; position: number; 
               <GripIcon />
             </span>
           </span>
-          <span className="app-grid-box-pos">{position}</span>
+          <span className="app-grid-box-pos tabular-nums">{position}</span>
           <span className="app-grid-box-title">{box.title}</span>
           <span className="app-grid-box-chips">
-            <Badge variant="secondary" className="app-grid-box-count tabular-nums">
-              {box.tools.length}
-            </Badge>
+            <BoxStatusMeta tools={box.tools} picture />
           </span>
         </div>
       </div>
@@ -1734,7 +1806,9 @@ function BoxCard({
       className={`app-grid-box${sortable?.isDragging ? ' is-grabbed' : ''}${dropTarget ? ' is-drop-target' : ''}${collapsed ? ' is-collapsed' : ''}${fav ? ' is-favorites' : ''}`}
       data-testid={fav ? 'favorites-box' : 'app-grid-box'}
       data-box-id={fav ? undefined : box.id}
-      aria-labelledby={fav ? titleId : undefined}
+      // SPEC-box-layout-fill AC-039 — every box is a region named by its
+      // title (#944: only Favorites was), read in list order.
+      aria-labelledby={titleId}
       aria-describedby={onlyYou ? FAVORITES_ONLY_YOU_ID : undefined}
     >
       <header className="app-grid-box-header">
@@ -1997,17 +2071,20 @@ function BoxCard({
 // own symbol; it is aria-hidden, and the hidden line gives the exact split in
 // the tiles' words. Status colours are the status tokens, never the category
 // hue (#352). They follow the live poll; changes are not announced.
-function BoxStatusMeta({ tools, badge: showBadge = true }: { tools: Service[]; badge?: boolean }) {
+// `picture`: the drag picture's copy (§3.9): the same chips, with no test ids
+// and no screen-reader text (the picture is aria-hidden), so it can't drift
+// from the header it shows (review of #959).
+function BoxStatusMeta({ tools, badge: showBadge = true, picture = false }: { tools: Service[]; badge?: boolean; picture?: boolean }) {
   const n = tools.length;
   const statuses = tools.map((t) => t.status);
   const badge = groupBadge(statuses);
   return (
     <>
-      <Badge variant="secondary" className="app-grid-box-count tabular-nums" data-testid="box-count">
+      <Badge variant="secondary" className="app-grid-box-count tabular-nums" data-testid={picture ? undefined : 'box-count'}>
         <span aria-hidden="true">{n}</span>
-        <span className="sr-only">{countPhrase(n)}</span>
+        {!picture && <span className="sr-only">{countPhrase(n)}</span>}
       </Badge>
-      {n > 0 && (
+      {n > 0 && !picture && (
         <span className="sr-only" data-testid="box-status-line">
           {statusLine(statuses)}
         </span>
@@ -2016,7 +2093,7 @@ function BoxStatusMeta({ tools, badge: showBadge = true }: { tools: Service[]; b
         <Badge
           variant={badge.variant}
           className="app-grid-box-status tabular-nums"
-          data-testid="box-status-badge"
+          data-testid={picture ? undefined : 'box-status-badge'}
           data-state={badge.variant}
           aria-hidden="true"
         >

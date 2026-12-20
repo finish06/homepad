@@ -275,7 +275,8 @@ func (s *server) initSettings(d Deps) {
 type routeClass string
 
 const (
-	// classPublic: no session needed (auth bootstrap, health, public config).
+	// classPublic: no session needed (auth bootstrap, health, public config,
+	// and sign-out, which clears the cookie with or without a session).
 	classPublic routeClass = "public"
 	// classCatalogFree: session-gated, returns or writes no catalog data; a
 	// kid may call it (PATCH /api/me limits a kid to themePref itself).
@@ -340,7 +341,7 @@ func (s *server) routes(d Deps) (http.Handler, []registeredRoute) {
 	// skips the per-client limit and the lock (loginHandler, SPEC-demo-mode).
 	rt.handle("POST /api/register", classPublic, s.limited("POST /api/register", s.registerLimit, s.handleRegister))
 	rt.handle("POST /api/login", classPublic, s.loginHandler(s.handleLogin))
-	rt.handle("POST /api/logout", classCatalogFree, s.handleLogout)
+	rt.handle("POST /api/logout", classPublic, s.handleLogout)
 	rt.handle("GET /api/me", classCatalogFree, s.handleMe)
 	rt.handle("PATCH /api/me", classCatalogFree, s.handlePatchMe)
 	rt.handle("GET /api/me/collapsed-categories", classKidFiltered, s.handleGetCollapsedCategories)

@@ -24,7 +24,7 @@ never recomputes availability from raw history.
 ### Why these three windows
 
 Gatus exposes uptime over exactly **four** durations: `1h`, `24h`, `7d`, `30d`
-(confirmed live against `gatus.gatus.svc.cluster.local:8080` on 2026-07-02 — any other
+(confirmed live against the in-cluster Gatus on 2026-07-02 — any other
 duration returns HTTP 400 `Durations supported: 30d, 7d, 24h, 1h`). We surface
 **24h / 7d / 30d**. `1h` is dropped: it overlaps the sparkline's own short window and
 adds noise without new information.

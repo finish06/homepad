@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures';
 import type { Locator, Page } from '@playwright/test';
-import { kidUser, mockKidSession, type KidMock } from './kidMocks';
+import { catalog, kidUser, mockKidSession, type KidMock } from './kidMocks';
+import { acrossOf, domList, geo, noOverlap, oracle } from './boxOracle';
 
 // SPEC-kid-accounts TASK-406 / AC-015 / UX §5 — the kid board on an iPad, in
 // both orientations, in a real browser. jsdom can't measure a touch target or
@@ -111,6 +112,25 @@ for (const [label, w, h] of [
     });
   });
 }
+
+// SPEC-box-layout-fill AC-028 — the kid board packs the same way as an
+// adult's (no menu, no folding): the placement oracle at iPad landscape and
+// on a 1920 desktop, with a board big enough to pack in several columns.
+for (const [w, h] of [
+  [1180, 820],
+  [1920, 1080],
+] as const)
+  test(`the kid board packs like any board: the placement oracle at ${w} (AC-028)`, async ({ page }) => {
+    await openBoard(page, w, h, catalog().services.map((s) => s.id));
+    await expect(page.getByTestId('tool-link')).toHaveCount(catalog().services.length);
+    await expect(page.getByTestId('app-grid')).toHaveAttribute('data-packed', '');
+    const across = Object.fromEntries(catalog().categories.map((c) => [c.name, acrossOf(c)]));
+    const g = await geo(page);
+    expect(g.cols).toBeGreaterThanOrEqual(4);
+    oracle(g, await domList(page, across), 'large');
+    noOverlap(g);
+    await expect(page.getByTestId('box-menu')).toHaveCount(0);
+  });
 
 test('empty board at 820: the plain-words empty state, nothing to tap', async ({ page }) => {
   await openBoard(page, 820, 1180, []);

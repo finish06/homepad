@@ -38,7 +38,9 @@ mkdir -p "$dest" 2>/dev/null || die "cannot create $dest. Set ENVSUBST_BIN_DIR t
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-curl -sSLf -o "$tmp/gettext-base.deb" \
+# Bounded like the kubectl download (#907): a stalled mirror fails in
+# minutes, not at the job timeout.
+curl -sSLf --connect-timeout 10 --max-time 180 --retry 3 --retry-all-errors -o "$tmp/gettext-base.deb" \
   http://archive.ubuntu.com/ubuntu/pool/main/g/gettext/gettext-base_0.21-14ubuntu2_amd64.deb
 echo "3e2806e94aba780cac11961ede06bffd14d4b840c4085be33d597ec93773fba5  $tmp/gettext-base.deb" | sha256sum -c - >&2
 

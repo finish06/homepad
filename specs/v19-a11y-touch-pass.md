@@ -397,7 +397,7 @@ is now also recorded — see §10.1.*
 
 ### 10.1 Build co-sign — live verification of PR #299 (§9 Q5)
 
-**Verdict: APPROVE (design GO).** Verified against `homepad-web.homepad-staging.svc` at **768×1024
+**Verdict: APPROVE (design GO).** Verified against the staging web service at **768×1024
 (iPad portrait), both light and dark**, read off the live DOM (`getBoundingClientRect` for touch
 targets, alpha-composited `getComputedStyle` for contrast). Every in-scope AC passes.
 

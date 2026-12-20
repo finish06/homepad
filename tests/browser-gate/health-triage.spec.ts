@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { test, expect } from './fixtures';
 import { installRgba } from './colour';
-import { INFO_OFF, INFO_ON, downFor, mockWidgets, slowAt, type ServiceRow } from './widgetMocks';
+import { INFO_OFF, INFO_ON, downFor, mockWidgets, slowAt, widgetCatalog, type ServiceRow } from './widgetMocks';
+import { acrossOf, domList, geo, noOverlap, oracle } from './boxOracle';
 
 // Design system colours compute as oklch(): read them with window.__rgba (colour.ts).
 test.beforeEach(async ({ page }) => installRgba(page));
@@ -89,6 +90,35 @@ test.describe('locate (TC-009)', () => {
     expect(anim.name).toBe('none');
     expect(anim.outline).toBe('solid');
   });
+});
+
+// SPEC-box-layout-fill AC-029 — "Show only these" packs only the filtered
+// boxes (each holding only its down apps); leaving it packs the full board
+// again. The placement oracle in both states.
+test('"Show only these" packs the filtered boxes, and leaving it the full board (AC-029)', async ({ page }) => {
+  // Down in both boxes, with a healthy app left in each: Media keeps 2 of
+  // its 4, Tools 1 of its 2.
+  const down = ['jellyfin', 'radarr', 'grafana'];
+  await open(page, 1440, { role: 'member', services: (list) => list.map((s) => (down.includes(s.id) ? { ...s, ...downFor(6) } : s)) });
+  const across = Object.fromEntries(widgetCatalog().categories.map((c) => [c.name, acrossOf(c)]));
+  const check = async (boxes: number) => {
+    await expect(page.locator('[data-testid="app-grid"] [data-testid="app-grid-box"]')).toHaveCount(boxes);
+    await expect(page.getByTestId('app-grid')).toHaveAttribute('data-packed', '');
+    const g = await geo(page);
+    oracle(g, await domList(page, across), 'compact');
+    noOverlap(g);
+    return g;
+  };
+  const full = await check(2);
+  await page.getByTestId('health-attention-only').click();
+  await expect(page.getByTestId('attention-filter-banner')).toBeVisible();
+  const only = await check(2);
+  // Fewer tiles in each box: the filtered board is packed from its own counts.
+  expect(await page.locator('[data-testid="app-grid"] .app-grid-tool-wrap').count()).toBe(3);
+  expect(only.boxes.map((b) => b.h)).not.toEqual(full.boxes.map((b) => b.h));
+  await page.getByTestId('health-attention-only').click();
+  await expect(page.getByTestId('attention-filter-banner')).toHaveCount(0);
+  expect((await check(2)).boxes).toEqual(full.boxes);
 });
 
 test('filter on, then reload: the skeleton cache still holds the full grid (TC-011)', async ({ page }) => {

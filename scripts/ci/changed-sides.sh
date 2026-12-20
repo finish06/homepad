@@ -8,7 +8,9 @@
 # that never reports deadlocks the PR), and each job skips its own steps, green,
 # when its side is false.
 #   api/…                                 API
-#   docs/api-reference.md                 both: a Go test checks it against the routes
+#   docs/api-reference.md                 both: a Go test checks it against the routes, and the
+#                                         web side's repo-wide scans read it too (#947 review:
+#                                         tests/infra/no-internal-cluster-address.test.ts)
 #   docs/configuration.md compose.build.yaml docker-entrypoint.d/
 #                                         both: a Go test checks the env var list
 #   .gitea/ .github/ scripts/ci/ compose.yaml   both: they wire or ship both sides

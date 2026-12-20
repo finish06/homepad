@@ -4,8 +4,11 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
+
+	"github.com/finish06/homepad/api/internal/testsupport/reporoot"
 )
 
 // SPEC-demo-mode AC-025, §6.10 — deploy/demo/gatus-endpoints.json is the
@@ -13,7 +16,8 @@ import (
 // copies it, and the demo's snapshot is made from those checks, so a tile
 // with no check reads UNKNOWN on the demo. Needs no database.
 
-const demoGatusEndpointsFile = "../../../deploy/demo/gatus-endpoints.json"
+// demoGatusEndpointsFile is outside the api module, under the repo root.
+const demoGatusEndpointsFile = "deploy/demo/gatus-endpoints.json"
 
 // demoGatusEndpoint is the check the list must hold for one board app.
 func demoGatusEndpoint(e demoBoardEntry) map[string]any {
@@ -42,7 +46,7 @@ func TestDemoGatusEndpointsMatchTheBoard(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile(demoGatusEndpointsFile)
+	raw, err := os.ReadFile(filepath.Join(reporoot.Dir(t), demoGatusEndpointsFile))
 	if err != nil {
 		t.Fatalf("read the endpoint list: %v", err)
 	}

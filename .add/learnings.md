@@ -8,7 +8,8 @@
 ## Technical Discoveries
 - 2026-09-15: Coverage reads far lower than reality because `vite.config.ts` had no
   `coverage.exclude` — config files, `qa-kit/` scripts and a vendored 2,097-line
-  `qa-artifacts/design/v16-ui/support.js` plus bundled React copies were counted.
+  `support.js` that a local QA design run left under `qa-artifacts/` (never
+  committed, since deleted) plus bundled React copies were counted.
   Reported 61.98% vs 94.85% on `src`. Source: /add:verify at adoption.
 - 2026-09-15: `npm run build` must precede `npx vitest run` on a clean checkout —
   `tests/infra/pwa-icons.test.ts` reads `dist/`, so 9 tests fail otherwise.

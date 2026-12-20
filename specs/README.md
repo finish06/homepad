@@ -168,7 +168,7 @@ Drafts waiting on answers, and approved specs not built yet.
 
 ## Archive
 
-`specs/archive/` holds specs for shipped versions v2–v10, plus two retired on 2026-12-09: a superseded spec and one that needed no code. These are read-only historical records — do not edit them. The archive is the right place to look for the original acceptance criteria, open questions, and implementation notes for any feature that shipped before v11.
+`specs/archive/` holds specs for shipped versions v2–v10, plus two retired on 2026-12-09: a superseded spec and one that needed no code. These are historical records: do not change what they say. Two edits are allowed, and preferred to leaving a file broken: fixing links when a file moves into the archive (or a file it links to moves), and replacing personal data or internal addresses with placeholders, because the repo is mirrored publicly. The same rule holds for `docs/archive/`. The archive is the right place to look for the original acceptance criteria, open questions, and implementation notes for any feature that shipped before v11.
 
 | File | Feature | Shipped as |
 |------|---------|-----------|

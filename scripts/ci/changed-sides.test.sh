@@ -60,7 +60,7 @@ check "AC-004 a .github workflow change runs both sides" is "$base" "$github" "a
 check "AC-004 a scripts/ci change runs both sides" is "$base" "$ciscript" "api=true web=true "
 check "AC-004 a compose.yaml change runs both sides" is "$base" "$compose" "api=true web=true "
 check "AC-004 api/README.md is an API change" is "$base" "$apidocs" "api=true web=false "
-check "#945 docs/api-reference.md runs both sides (api/internal/api/docs_reference_test.go checks it)" is "$base" "$apiref" "api=true web=true "
+check "#947 docs/api-reference.md runs both sides (a Go test and the web side's privacy scan read it)" is "$base" "$apiref" "api=true web=true "
 check "docs/configuration.md runs both sides (docs_configuration_test.go checks it)" is "$base" "$confdoc" "api=true web=true "
 check "a web start script runs both sides (docs_configuration_test.go reads it)" is "$base" "$entry" "api=true web=true "
 check "AC-004 a root spec is a web change (as before: CI ran web on every PR)" is "$base" "$rootdocs" "api=false web=true "

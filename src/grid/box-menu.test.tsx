@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe, toHaveNoViolations } from 'jest-axe';
 import { readFileSync } from 'node:fs';
@@ -267,6 +267,36 @@ describe('the menu (AC-003, AC-004, AC-005, AC-009)', () => {
     await waitFor(() => expect(screen.getByTestId('app-grid-announce')).toHaveTextContent("Couldn't save. Media is back to 3 tiles across."));
     const again = await openMenu(user, 'Media');
     expect(within(again).getByRole('menuitemradio', { name: '3 tiles' })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  // §8 (#944) — the width crosses a column threshold while the menu is open:
+  // every box re-packs under it, so it closes and focus goes back to `⋯`.
+  it('§8 — the menu closes when a resize changes the column count, with focus back on Manage', async () => {
+    const user = userEvent.setup();
+    await renderGrid();
+    const grid = screen.getByTestId('app-grid');
+    grid.setAttribute('data-columns', '4');
+    await openMenu(user, 'Media');
+    // Another attribute, or the same count again, leaves it open.
+    act(() => grid.setAttribute('data-columns', '4'));
+    act(() => grid.setAttribute('data-density', 'large'));
+    expect(screen.getByRole('menu', { name: 'Manage Media' })).toBeInTheDocument();
+    // A column change with the window the same width (a scrollbar the open
+    // menu brought) leaves it open (review of #959).
+    act(() => grid.setAttribute('data-columns', '5'));
+    expect(screen.getByRole('menu', { name: 'Manage Media' })).toBeInTheDocument();
+    const w = window.innerWidth;
+    try {
+      act(() => {
+        Object.defineProperty(window, 'innerWidth', { configurable: true, value: w - 300 });
+        grid.setAttribute('data-columns', '3');
+      });
+      await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: w });
+    }
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Manage Media' })).toHaveFocus());
+    expect(api.saveTilesAcross).not.toHaveBeenCalled();
   });
 
   it('AC-009 — the menu code is a lazy chunk; AppGrid never imports the menu statically', () => {

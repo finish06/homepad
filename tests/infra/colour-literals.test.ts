@@ -46,21 +46,62 @@ const HEX = String.raw`#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})`;
 const FN = String.raw`\b(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb)\(`;
 // CSS: any hex colour or colour function.
 const LITERAL_CSS = new RegExp(`${HEX}\\b|${FN}`, 'gi');
-// TS/TSX: a '#…' counts only in a colour context (#883), so issue numbers
-// ('see #123'), anchors (href: '#add', location.hash === '#add') and selectors
-// (querySelector('#fee')) never do:
-//   1. a string given to a colour-named key, attribute or variable
-//      (color, backgroundColor, fill, stroke, border*, boxShadow, stop-color,
-//      ink…): `fill="#fff"`, `color: '#fff'`, `boxShadow: '0 0 0 1px #fff'`;
-//   2. a CSS value inside a string: right after a colon (`'color: #333'`) or
-//      a border style (`'1px solid #e5e5e5'`);
-//   3. any colour function (rgb(), oklch()…).
-// A bare `const c = '#fff'` with no colour word is not caught; name it.
+// TS/TSX: a '#…' counts only inside a string in a colour context (#883, #896),
+// so issue numbers ('see #123'), anchors (href: '#add', location.hash ===
+// '#add') and selectors (querySelector('#fee')) never do. A string counts
+// every colour in it (`boxShadow: '0 0 0 1px #fff, 0 0 0 3px #000'` is two)
+// when it is
+//   1. the value of a colour-named key, attribute or variable (color,
+//      backgroundColor, fill, stroke, border*, boxShadow, stop-color, ink…),
+//      also as a ternary branch: `fill="#fff"`, `color: dark ? '#fff' : '#000'`;
+//   2. a CSS value: a colour right after a colon (`'color: #333'`) or a border
+//      style (`'1px solid #e5e5e5'`);
+//   3. nothing but a hex colour, given to any name that isn't an anchor's
+//      (`const accent = '#4f46e5'`; not `href: '#add'`).
+// Any colour function (rgb(), oklch()…) counts wherever it is.
+// Not counted: a bare hex in an array or as a call argument; name it.
+const STRING = /'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/g;
+const HEX_IN = new RegExp(`(?<![\\w&])${HEX}\\b`, 'gi'); // & — not an HTML entity (&#123;)
+const WHOLE_HEX = new RegExp(`^${HEX}$`, 'i');
+const CSS_VALUE = new RegExp(`(?::\\s*|\\b(?:solid|dashed|dotted|double)\\s+)${HEX}\\b`, 'i');
+const COLOUR_WORD = /colou?r|background|bg|fill|stroke|border|outline|shadow|ink|tint/i;
+const ANCHOR_KEY = /^(?:href|hash|to|id|target|selector|anchor|link|url|path|route)$/i;
+const FN_ALL = new RegExp(FN, 'gi');
+// Inside a string: a colour-named attribute or property, as in an SVG string
+// (`<rect fill="#fff"/>`) or inline CSS.
 const COLOUR_KEY = String.raw`(?<![\w-])[\w-]*(?:colou?r|background|bg|fill|stroke|border|outline|shadow|ink|tint)[\w-]*`;
-const LITERAL_TS = new RegExp(
-  String.raw`${COLOUR_KEY}\s*[:=]\s*\{?\s*['"\x60][^'"\x60]*?${HEX}\b|(?<=:\s*|\b(?:solid|dashed|dotted|double)\s+)${HEX}\b|${FN}`,
-  'gi',
-);
+const INNER_KEY = new RegExp(`${COLOUR_KEY}\\s*[:=]\\s*['"]?${HEX}\\b`, 'i');
+
+// The name a string at `at` is given to, and whether it is given directly
+// (`key: '…'`, `key="…"`, `key={'…'}`, `const key = '…'`, or a branch of
+// `key: cond ? '…' : '…'`), read from the code before it on its line.
+function givenTo(code: string, at: number): { key: string; direct: boolean } | null {
+  const ctx = code
+    .slice(code.lastIndexOf('\n', at - 1) + 1, at)
+    .replace(STRING, "''")
+    .replace(/===|!==|==|!=|<=|>=|=>/g, ' ~ ')
+    .split(/[,;]/)
+    .pop()!
+    .replace(/\?[^?:]*:/g, '§'); // a finished `? a :` leaves a mark
+  const m = ctx.match(/([\w$-]+)\s*[:=]([^:=]*)$/);
+  return m && { key: m[1], direct: /^\s*\{?\s*(?:[^?§]*[?§]\s*)?$/.test(m[2]) };
+}
+
+function countTsColours(code: string): number {
+  let n = code.match(FN_ALL)?.length ?? 0;
+  for (const s of code.matchAll(STRING)) {
+    const body = s[0].slice(1, -1);
+    const hexes = body.match(HEX_IN)?.length ?? 0;
+    if (!hexes) continue;
+    const at = givenTo(code, s.index!);
+    // An anchor's name never makes it a colour ('link' holds 'ink').
+    const to = at?.direct && !ANCHOR_KEY.test(at.key) ? at.key : null;
+    if ((to !== null && COLOUR_WORD.test(to)) || CSS_VALUE.test(body) || INNER_KEY.test(body)) n += hexes;
+    else if (to !== null && WHOLE_HEX.test(body)) n += 1;
+  }
+  return n;
+}
+
 const PALETTE =
   /(?<![\w-])(?:[\w-]+:)*(?:bg|text|border(?:-[trblxy])?|ring|ring-offset|fill|stroke|from|via|to|outline|divide|placeholder|accent|caret|decoration|shadow)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}(?:\/\d+)?\b|(?<![\w-])(?:[\w-]+:)*(?:bg|text|border|ring|fill|stroke|from|via|to|outline|divide)-(?:white|black)(?:\/\d+)?(?![\w-])/g;
 
@@ -70,7 +111,7 @@ function count(file: string): number {
   // The CLI-written theme blocks and @theme are the design system's own tokens.
   const own = file.endsWith('src/index.css') ? text.split(/^@theme inline/m)[0] : text;
   const ts = /\.tsx?$/.test(file);
-  return (own.match(ts ? LITERAL_TS : LITERAL_CSS)?.length ?? 0) + (ts ? (own.match(PALETTE)?.length ?? 0) : 0);
+  return ts ? countTsColours(own) + (own.match(PALETTE)?.length ?? 0) : (own.match(LITERAL_CSS)?.length ?? 0);
 }
 
 const counts = Object.fromEntries(
@@ -81,7 +122,7 @@ const counts = Object.fromEntries(
 
 describe('DS AC-R7 — no colour without a token', () => {
   it('in TS/TSX, counts colours and not issue numbers, anchors or selectors', () => {
-    const n = (src: string) => src.match(LITERAL_TS)?.length ?? 0;
+    const n = countTsColours;
     // Colours.
     expect(n(`const color = '#fff';`)).toBe(1);
     expect(n('fill="#ffffff" stroke="#000"')).toBe(2);
@@ -90,6 +131,15 @@ describe('DS AC-R7 — no colour without a token', () => {
     expect(n(`const s = 'color: #333';`)).toBe(1);
     expect(n(`<stop stop-color="#abc" />`)).toBe(1);
     expect(n(`background: 'rgb(0 0 0)'`)).toBe(1);
+    // #896: the gaps the #895 review found.
+    expect(n(`const accent = '#4f46e5';`), 'a hex with no colour word in the name').toBe(1);
+    expect(n(`const theme = { primary: '#4f46e5', muted: "#eee" };`)).toBe(2);
+    expect(n(`style={{ color: dark ? '#fff' : '#000' }}`), 'both branches of a ternary').toBe(2);
+    expect(n(`fill={theme === 'dark' ? '#fff' : '#000'}`)).toBe(2);
+    expect(n(`const accent = dark ? '#818cf8' : '#4f46e5';`)).toBe(2);
+    expect(n(`boxShadow: '0 0 0 1px #fff, 0 0 0 3px #4f46e5'`), 'a second colour in one string').toBe(2);
+    expect(n(`const s = 'color: #333; background: #fafafa';`)).toBe(2);
+    expect(n('const svg = `<rect fill="#fff"/><path stroke="#000"/>`;'), 'an SVG string').toBe(2);
     // Not colours (#881 review, #883).
     expect(n(`title="see #123 for why"`)).toBe(0);
     expect(n(`<a href="#add">`)).toBe(0);
@@ -98,6 +148,10 @@ describe('DS AC-R7 — no colour without a token', () => {
     expect(n(`navigate('#bad');`)).toBe(0);
     expect(n(`document.querySelector('#fee');`)).toBe(0);
     expect(n(`const label = 'Fixed in #881';`)).toBe(0);
+    expect(n(`const link = dark ? { href: '#add' } : { href: '#bad' };`)).toBe(0);
+    expect(n(`onClick: () => navigate('#add'),`)).toBe(0);
+    expect(n(`<svg fill="none" stroke="currentColor"><a href="#add">`)).toBe(0);
+    expect(n(`const text = '&#123; is a brace';`)).toBe(0);
   });
 
   it('migrated files (every one not listed as legacy) have no colour literal or palette class', () => {

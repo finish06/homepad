@@ -9,11 +9,21 @@ codename maps to a release it is noted in the heading.
 
 ## [Unreleased]
 
-**Upgrading.** No database, API or config changes.
+**Upgrading.** No database or config changes. One API change: `tilesAcross` must be written as a whole number, so `PATCH /api/categories/{id}` refuses `3.0` and a backup section with `"tilesAcross": 3.0` is skipped as an invalid item. homepad's own backups always write whole numbers.
 
 - **The drag grip no longer covers the app icon.** In arrange mode, Compact and List tiles show the grip at the tile's left edge instead of on the icon's corner (phones keep it in the bottom corner, where it was already clear). It is still easy to grab on a touch screen, and nothing on the tile moves when you start or stop arranging (#943).
 - **Tile pencils have their own name.** A tile's pencil is now read as "Edit tile: Plex" (for example), so a tile called "Dashboard" no longer shares a name with the header's "Edit dashboard" pencil (#955).
 - **Smaller fixes.** A tile's status button is placed after the boxes are laid out, in the same step, instead of being corrected a frame later. A menu placed inside a dialog now returns focus to its button on Escape; no menu sits in a dialog yet (#955, #899).
+- **Box menus close when the layout changes under them.** If the window gets wider or narrower and the boxes move to a new number of columns, an open ⋯ menu closes and focus goes back to its button (#944).
+- **Tiles across saves can't land out of order.** Picking several values quickly saves them one at a time, so the box always ends on your last pick. If the last save fails, the box goes back to what the server holds (#944).
+- **Dragging a box is calmer.** A cancelled drag moves nothing. Dropping a box twice in a row restarts its highlight. The picture of the box stays under your finger or pointer even when the area around the grid scrolls, and it never makes the page wider or taller (#937, #944).
+- **Screen readers name every box.** Each box is now a region named by its title, not only Favorites (#944).
+- **Fewer "ResizeObserver loop" notices** in the browser console. Opening a box's rename row or delete question no longer causes one. If that also makes a classic scrollbar appear, the browser may still log one, but the boxes are placed for the new width in the same frame (#944).
+- **Image builds can't hang for hours.** The GitHub image builds stop after 45 minutes instead of waiting out the 6-hour default, as the v18.18.2 web build did.
+- **The preview tooling's envsubst download is bounded too.** `scripts/preview/install-envsubst.sh` fetches its package with a 10 s connect timeout, a 3-minute cap and 3 retries, like the kubectl download in #907.
+- **No personal details or internal host names** in specs, notes, tests and this changelog in the public mirror. A test keeps them out (#947).
+- **Signing out is classed as a public route,** since it needs no session. Nothing changes for you (#947).
+- **Checks.** New browser checks for the box layout: content fits at the smallest tile, Uncategorized is last, the kid board and "Show only these" pack the same way, a tile drag in a packed box, named boxes, and accessibility at every screenshot step. The no-layout-shift check now sweeps from 660 to 2000px (#944). The API reference check also covers the Handler column, the demo-mode notes and the access legend, and skips with a message in a checkout that has only `api/`. The scan that keeps internal hosts and personal details out of the public mirror now runs on every PR, an API-only one too. The ADD docs manifest is no longer committed (#947). The colour checks now count every colour in a string, both sides of a ternary and plainly named values, catch suffixed retired names, and look for `color-scheme` in TS, TSX and HTML too (#896).
 
 ## [18.18.2] — 2026-12-12 — Clearer header menus
 
@@ -981,7 +991,7 @@ entire stack — frontend, Go API, Postgres, and a Gatus status source — with
 `docker compose up --build`.
 
 - **`compose.yaml`.** Full stack, all from public images or repo Dockerfiles (no
-  private `dockerhub.calebdunn.tech` refs): `web` (built from this repo's
+  private registry refs): `web` (built from this repo's
   `Dockerfile`, nginx serving the SPA), `api` (built from the `homepad-api`
   repo, migrates on boot), `postgres:16-alpine`, and `gatus`. `web` is published
   on `http://localhost:8080`.
@@ -1205,7 +1215,7 @@ and works exactly as before. Built to Kare's v15 design-system spec.
 
 ## [14.0.2] — 2026-07-12 — Fix: overlay launch type no longer reverts on reload
 
-Patch fix for [#342](https://gitea.kube.calebdunn.tech/Code/homepad/issues/342).
+Patch fix for #342.
 Setting a tile's launch type to **Inline overlay** (the "overlay" behaviour) could
 appear to save and then revert on the next page reload.
 

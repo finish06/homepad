@@ -1352,10 +1352,17 @@
     gap: 16px;
   }
   @media (min-width: 641px) {
+    /* The height is bottom padding over a 0-tall content box (#944): the
+       ResizeObserver in useBoxPack watches content boxes, so the height it
+       writes from its own callback never resizes the grid it observes (that
+       raised "ResizeObserver loop completed with undelivered notifications").
+       The boxes are placed from the padding box, so nothing else changes. */
     .app-grid[data-packed] {
       display: block;
       position: relative;
-      height: var(--grid-h);
+      box-sizing: content-box;
+      height: 0;
+      padding-bottom: var(--grid-h);
     }
     .app-grid[data-packed] > .app-grid-box {
       position: absolute;

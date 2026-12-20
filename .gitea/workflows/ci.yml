@@ -37,6 +37,11 @@ jobs:
       - name: Detect changes
         id: changes
         run: bash scripts/ci/changed-sides.sh "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}" >> "$GITHUB_OUTPUT"
+      # Every PR, whichever side changed: the repo is mirrored publicly, and an
+      # API-only PR would otherwise skip the web suite that holds this scan
+      # (review of #959). Plain node, no npm ci needed.
+      - name: Privacy scan (internal hosts, personal details)
+        run: node scripts/ci/privacy-scan.mjs
       - name: Skip
         if: steps.changes.outputs.web != 'true'
         run: |

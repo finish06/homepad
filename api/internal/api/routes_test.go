@@ -42,7 +42,8 @@ import (
 //
 // Classes:
 //
-//	public        — no session needed (auth bootstrap, health, public config).
+//	public        — no session needed (auth bootstrap, health, public config,
+//	                sign-out).
 //	catalog-free  — session-gated, returns or writes no catalog data; kids allowed.
 //	kid-filtered  — returns or touches catalog data; filtered through
 //	                storage.VisibleServiceIDs for a kid (off-list → absent / 404).
@@ -67,7 +68,7 @@ var expectedRouteClasses = map[string]string{
 	// SPEC-household-basics §7 — the invite link's two public, rate-limited routes.
 	"POST /api/invites/lookup":         "public",
 	"POST /api/invites/accept":         "public",
-	"POST /api/logout":                 "catalog-free",
+	"POST /api/logout":                 "public", // never reads the session user: 204 and a cleared cookie with or without one
 	"GET /api/me":                      "catalog-free",
 	"PATCH /api/me":                    "catalog-free", // a kid may send themePref only (handler-enforced, AC-007)
 	"GET /api/me/collapsed-categories": "kid-filtered",

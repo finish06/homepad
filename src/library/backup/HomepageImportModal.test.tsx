@@ -40,7 +40,12 @@ async function toPreview(plan: Plan) {
   vi.mocked(previewHomepageImport).mockResolvedValue(plan);
   fireEvent.change(servicesBox(), { target: { value: SERVICES } });
   fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
-  await screen.findByRole('heading', { name: 'Import from Homepage, step 2 of 3' });
+  const heading = await screen.findByRole('heading', { name: 'Import from Homepage, step 2 of 3' });
+  // The step moves focus to its heading in a passive effect, which can run
+  // after findByRole returns. A test that focuses something on step 2 before
+  // then has its focus taken by the heading (CI on #959: Copy lost focus to
+  // the h2). Wait for the step's own focus first.
+  await waitFor(() => expect(heading).toHaveFocus());
 }
 
 let writeText: ReturnType<typeof vi.fn>;

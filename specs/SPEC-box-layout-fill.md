@@ -1,10 +1,10 @@
 # Spec: Box layout that fills the gaps: packed boxes, narrower when it helps, tiles that fill their box
 
 **Spec ID:** SPEC-box-layout-fill
-**Version:** 1.0.1
+**Version:** 1.0.2
 **Created:** 2026-12-08
 **Author:** Claude (spec agent for M15).
-**Status:** SHIPPED 18.18.0 (PRs #930, #939). Approved by Caleb 2026-12-08 (Q1–Q6 as recommended, with Kare's amendments #921–#928). Kare's design co-sign: 1.0.0, on 2026-12-09. The 1.0.1 changes are the fixes she specified in that re-check; she has not re-checked 1.0.1 separately (§14).
+**Status:** SHIPPED 18.18.0 (PRs #930, #939). Approved by Caleb 2026-12-08 (Q1–Q6 as recommended, with Kare's amendments #921–#928). Kare's design co-sign: 1.0.0, on 2026-12-09. The 1.0.1 changes are the fixes she specified in that re-check; she has not re-checked 1.0.1 separately (§14). 1.0.2 (18.18.3) closes the build's review follow-ups (#944, §12.3); no designed behaviour changes.
 **UX:** [`ux/box-layout-fill-ux.md`](ux/box-layout-fill-ux.md) (APPROVED). **Plan:** [`docs/plans/box-layout-fill-plan.md`](../docs/plans/box-layout-fill-plan.md).
 **PRD reference:** `docs/prd.md`
 **Issue:** none. Caleb's request, 2026-12-08 ("100%. This is important"). Design review: Kare on #920, issues #921–#928.
@@ -290,6 +290,9 @@ Q6 = A: packed and frozen, with the cues Kare asked for (#924).
 - **Dropping on a box takes that box's place in the list.** Then one full pack. The moved box may land somewhere other than where it was dropped, because its new list place decides where it goes. Afterwards it is scrolled into view, keeps focus on its grip (keyboard), gets the 2-second locate ring (SPEC-health-triage §4.3), and the grid says "Media moved to position 3 of 7." Positions count categories only, as today (`AppGrid.tsx`, `onDragEnd`).
 - **Keyboard drag moves by list position,** not by screen direction: ← and ↑ one place earlier, → and ↓ one place later. Each step moves the outline and the caption to the box at that place and announces "Move to position {n} of {total}." Escape cancels with no change. (Screen direction would jump around the list in a packed layout.)
 - Tile drag inside a box is unchanged (v28).
+- **The picture follows the pointer through any scroll.** dnd-kit's delta counts the scroll of the page and of every scrolling box around the grid; the fixed picture takes off how far the page and those boxes have scrolled since the start, from their scroll offsets (#944: only the window's scroll was taken off).
+- **A cancel changes nothing.** The board unfreezes with a normal check (heights included, since the observer's entries were set aside during the drag), not a forced full pack, so a cancelled drag packs nothing and a remembered scrollbar flip (AC-020) still holds. A drop changes the order, so it is a full pack (#944).
+- **The locate ring restarts** when a box (or a tile) is ringed again within its 2 s. The box ring and the tile ring go through one helper: a tile's is one at a time, each moved box keeps its own 2 s, and every timer is cleared when the grid unmounts (#944).
 
 ### 3.10 Reading and focus order
 
@@ -305,6 +308,9 @@ Q6 = A: packed and frozen, with the cues Kare asked for (#924).
 - **641px and up:** packed. C follows the table in §3.1.
 - **640px and below:** the phone stack (D-12).
 - On resize, C is worked out from a ResizeObserver on the grid. Inside one column count, nothing re-packs. Crossing a threshold is one full pack, in the frame the observer runs.
+- The grid's height (`--grid-h`) is its bottom padding over a content box 0px tall, and the observer watches content boxes. So the height the observer's own callback writes never resizes the grid it observes, and a box's height change (a rename row, a late font) raises no "ResizeObserver loop" error (#944). One case remains: if that new height makes a classic scrollbar come or go, the grid's width changes at a shallower depth than the box that started the callback, so the browser delivers it a frame late and logs the notice. The callback reads the width again after it writes, and packs for the new column count in the same frame, so nothing is drawn wrong. A commit with the same boxes, settings and elements reads no layout at all (unless a box asked to keep its place): the observer reports width and height changes itself.
+- If the box elements ever don't match the list (they come from the same commit, so this is a bug), the grid falls back to the plain stack in list order rather than leave old places on screen (#944).
+- **While a box menu is open** and a resize or rotation changes the column count, the menu closes and focus returns to its `⋯` (§8). A column change with the window the same width (a scrollbar the open menu brought) leaves it open.
 - No horizontal page scroll at any width from 320 to 3840.
 - SPEC-ultrawide-fluid-frame's frame is unchanged. Its R6 (centre a row whose boxes are all at their cap) goes: the packed layout starts at the left edge, lined up with the header, at every width.
 
@@ -391,14 +397,14 @@ Every browser check runs against the built app (`vite preview`) with the mocked 
 | AC-014 | From 641px up, in every box, the first tile starts at the box's inner left edge, the last tile of a full row ends at its inner right edge, and all tiles are the same width, each ±1px. List rows span the inner width. | Must | Every box, every density, at 768, 1440 and 2560. |
 | AC-015 | No tile is narrower than its density's minimum (176, 208, 320) at any width from 641 up. | Must | The width sweep in AC-004, every density. |
 | AC-016 | In Large and Compact, a box's tiles across equals its width in columns. | Must | Count of distinct tile lefts in the first row equals the box's `--w`. |
-| AC-017 | Content fits at the minimum: no Compact status line is cut, and no Large name breaks a word, for the 52 seed names. | Must | The §2.1 measurement as a gate, at each density's narrowest tile. |
+| AC-017 | Content fits at the minimum: no Compact status line is cut, and no Large name breaks a word, for the 52 seed names. | Must | The §2.1 measurement as a gate, at each density's narrowest tile: `box-layout-fill.spec.ts` › "the 52 seed names and the widest status lines fit…" (track forced to 176 / 208px; also no Large name over two lines). |
 | AC-018 | Tile heights don't change: Large 124px, Compact 68px, List 44px (no uptime display). The density specs' size tests still pass. | Must | Existing density gates, plus every tile at 641 and 3840. |
 
 ### 4.4 First paint and calm
 
 | ID | Criterion | Priority | Browser check (built app) |
 |----|-----------|----------|---------------------------|
-| AC-019 | No layout shift after the first paint. A returning visit with a matching cache: the first frame the skeleton or grid paints has the same box rects as 2 seconds later, and layout-shift entries inside the grid add up to 0. | Must | Like `app-grid-skeleton-first-paint-773.spec.ts` (MutationObserver on the first frame, PerformanceObserver for `layout-shift`), at 768, 1024, 1280, 1440, 1920 and 2560, Compact and Large. |
+| AC-019 | No layout shift after the first paint. A returning visit with a matching cache: the first frame the skeleton or grid paints has the same box rects as 2 seconds later, and layout-shift entries inside the grid add up to 0. | Must | Like `app-grid-skeleton-first-paint-773.spec.ts` (MutationObserver on the first frame, PerformanceObserver for `layout-shift`), at 768, 1024, 1280, 1440, 1920 and 2560, Compact and Large; and a 660–2000px sweep, a fresh load every 40px per density, the densities 20px apart (#944, L-029). |
 | AC-020 | Near a column threshold, a classic scrollbar can't cause a shift. If C flips as the scrollbar comes and goes, the smaller C is used. | Must | A viewport within 15px of a threshold, with and without enough boxes to scroll: first-frame rects equal settled rects; `data-columns` is the smaller. |
 | AC-021 | A status poll never moves a box. | Must | Change every status through the mocked poll; no rect changes. |
 | AC-022 | A height-only change (fold, unfold, rename row, delete confirm) moves boxes only up or down: no box changes columns or width. The box acted on keeps its header's place on screen. | Must | Fold and unfold a box mid-page at 1920: every box's x and width equal; the folded box's header y in the viewport equal (±1px). |
@@ -411,10 +417,10 @@ Every browser check runs against the built app (`vite preview`) with the mocked 
 | ID | Criterion | Priority | Browser check (built app) |
 |----|-----------|----------|---------------------------|
 | AC-026 | Favorites is first in the DOM, packs top left, is Auto, and has no menu and no grip. | Must | `favorites-box.spec.ts` "layout" updated: top left at 1440 and 1920. |
-| AC-027 | Uncategorized is last in the DOM and Auto. | Must | Fixture with uncategorized apps. |
+| AC-027 | Uncategorized is last in the DOM and Auto. | Must | Fixture with uncategorized apps: `box-layout-fill.spec.ts` › "Uncategorized is last in the DOM and Auto" (the oracle with it as an Auto box). |
 | AC-028 | The kid board packs the same way, with no menu. | Must | `kid-board-ipad.spec.ts`: the oracle at iPad landscape (1180) and the 1920 desktop. |
 | AC-029 | "Show only these" packs only the filtered boxes; leaving it packs the full board again. | Must | `health-triage.spec.ts`: the oracle in both states. |
-| AC-030 | **From 280px box width the header is one line; below 280px the count and status chips are on a second line** (#923), in view and arrange mode alike, with the arrange-mode numeral on that line under the grip (#935). In a box under 280px, at every box width, the title shows at least 96px of text before the ellipsis on a coarse pointer and 104px on a fine one, in arrange mode, with a 27-character title and a one- or two-digit numeral. The chips' line is never clipped, the grip owns its whole 44px square, and the box is the same height in view and arrange mode. | Must | One-column boxes at 1440, 1024 and 768, Large, both modes: the chips' top is below the title's bottom; at 280px and up, all one line. And a sweep of the viewport from 660 to 2000px in 10px steps, coarse and fine pointer, view then arrange mode, measuring every box under 280px (one- and two-digit numerals, "27 · ✓ 27 up" and "27 · ✕ 2 down"): title width ≥ 96px coarse and ≥ 104px fine; the chips' `scrollWidth ≤ clientWidth` and their right edge at or inside the content edge; every hit-test point in the grip's 44×44 square lands on the grip; the numeral below the title and `pointer-events: none`; box height equal to view mode's at the same width (#935). Extends SPEC-edit-mode-controls AC-007. |
+| AC-030 | **From 280px box width the header is one line; below 280px the count and status chips are on a second line** (#923), in view and arrange mode alike, with the arrange-mode numeral on that line under the grip (#935). In a box under 280px, at every box width, the title shows at least 96px of text before the ellipsis on a coarse pointer and 104px on a fine one, in arrange mode, with a 27-character title and a one- or two-digit numeral. The chips' line is never clipped, the grip owns its whole 44px square, and the box is the same height in view and arrange mode. | Must | One-column boxes at 1440, 1024 and 768, Large, both modes: the chips' top is below the title's bottom; at 280px and up, all one line. And a sweep of the viewport from 660 to 2000px in 10px steps, coarse and fine pointer, view then arrange mode, measuring every box under 280px (one- and two-digit numerals, "27 · ✓ 27 up" and "27 · ✕ 2 down"): title width ≥ 96px coarse and ≥ 104px fine; the chips' `scrollWidth ≤ clientWidth` and their right edge at or inside the content edge; every hit-test point in the grip's 44×44 square lands on the grip; the numeral below the title and `pointer-events: none`; box height equal to view mode's at the same width (#935); `⋯` never reaches down into row 2 where the two overlap side to side, on either pointer (#944: measured, fine pointer touches, coarse leaves 2px). And a 101-box board, so the narrow box's numeral is three digits: the same floors from 1040 to 2000px, and the numeral stays under the grip (#944). Extends SPEC-edit-mode-controls AC-007. |
 | AC-062 | **The header row is 32px (fine pointer) or 44px (coarse) in both modes** (#922). The Favorites box shows "Only you see this" in its header row while arranging, not on a line of its own. | Must | Every box's header height at 1440 (fine) and 1024 with `hasTouch` (coarse), view and arrange: equal, 32 or 44 (±0.5px). Favorites' height equal in both modes. |
 
 ### 4.6 Arrange mode and dragging
@@ -428,7 +434,7 @@ Every browser check runs against the built app (`vite preview`) with the mocked 
 | AC-064 | During a box drag, a caption on the dragged box reads "Move to position {n} of {total}." with the same n and total as the drop's announcement, or "Position {n} of {total}" over its own place. The box's own place shows a dashed outline at 40% opacity. | Must | Mouse and keyboard drag: the caption text at each step equals the step's announcement; drop, and the final announcement has the same n. |
 | AC-067 | **The drag overlay never changes the page's size.** During a box drag, `document.documentElement.scrollWidth` stays what it was before the drag, however far the overlay runs past the viewport's edge, and the overlay stays under the pointer when the page scrolls mid-drag (#937). | Must | At 768 (C = 3), mouse-drag Home (two columns wide) over the right side of Network in 8 steps: at each step `scrollWidth` equals its value before the drag (and `clientWidth`), while the overlay's right edge is past `clientWidth`. At 1440 × 700, mid-drag, scroll the page 100px and move the pointer 1px: the overlay moves 1px, not 100px. |
 | AC-034 | In a keyboard drag, ← and ↑ move one place earlier in the list and → and ↓ one place later, whatever the screen positions. Escape cancels with no change and no PUT. | Must | A board where the next box in the list is up and to the left: → moves one place later. |
-| AC-035 | Tile drag inside a box is unchanged (v28). | Must | Existing tile-drag gates pass. |
+| AC-035 | Tile drag inside a box is unchanged (v28). | Must | Existing tile-drag tests pass, and `box-layout-fill.spec.ts` › "a tile drag inside a packed box…": a keyboard tile drag at 1920 reorders, saves the layout and moves no box (#944). |
 
 ### 4.7 Order and focus
 
@@ -437,7 +443,7 @@ Every browser check runs against the built app (`vite preview`) with the mocked 
 | AC-036 | DOM order of boxes is list order at every width and density. | Must | `[data-box-id]` order equals the categories' order at each width in AC-004. |
 | AC-037 | Tab order follows list order (WCAG 2.4.3). | Must | Tab through a board where list order goes up the page: box headers and tiles are reached in list order. |
 | AC-038 | Every focused item is fully in view and below the top bar and toolbar (2.4.7, 2.4.11). | Must | After each Tab in AC-037, at 1440 and 1920, in view and arranging. |
-| AC-039 | Each box is a `<section>` labelled by its title, read in list order. Nothing announces screen position. | Must | Accessibility tree in list order; axe has no serious or critical issues. |
+| AC-039 | Each box is a `<section>` labelled by its title (`aria-labelledby` its `<h2>`, so a region with the box's name), read in list order. Nothing announces screen position. | Must | `box-layout-fill.spec.ts` › "each box is a region named by its title": regions in list order, view and arrange; axe has no serious or critical issues. (Until #944 only Favorites was labelled.) |
 
 ### 4.8 The setting
 
@@ -458,7 +464,7 @@ These are checked by Go integration tests and, where a browser can see it, by a 
 | ID | Criterion | Priority | Checked by |
 |----|-----------|----------|------------|
 | AC-046 | `GET /api/categories` returns `tilesAcross` (0–6, 0 = Auto) and `gridWidth` (the span) for each category. | Must | `api/internal/api/tiles_across_test.go` |
-| AC-047 | `PATCH /api/categories/{id}` takes `tilesAcross`, an integer 0–6. Anything else is 400 "tilesAcross must be 0 (Auto) or 1 to 6". It also sets `grid_width` to the matching span (§5.4). | Must | Go test: each value, junk, a string, a float. |
+| AC-047 | `PATCH /api/categories/{id}` takes `tilesAcross`, an integer 0–6. Anything else is 400 "tilesAcross must be 0 (Auto) or 1 to 6". The JSON token itself must be an integer: `3.0` and `3e0` are refused like `2.5` (#944). It also sets `grid_width` to the matching span (§5.4). | Must | Go test: each value, junk, a string, a float; `storage.TestParseAcross` for `3.0` and `3e0`. |
 | AC-066 | Every `INSERT INTO categories` in the API's Go code names both `tiles_across` and `grid_width`, so no path relies on the two column defaults (which are out of step: 0 and 6, read back as 4). This covers `CreateCategory`, the demo seed (`seed_demo.go`) and the transfer import. | Must | A Go source test that finds every such INSERT outside `_test.go` and fails if one doesn't name both; plus a test that a demo-seeded box reads back as Auto. |
 | AC-048 | A `PATCH` with only `gridWidth` (an 18.17.0 client) is still checked as a span and also sets `tiles_across` (§5.4). With both, `tilesAcross` wins. | Must | Go test. |
 | AC-049 | `POST /api/categories` creates a box with `tiles_across` 0 and `grid_width` 12. | Must | Go test. |
@@ -473,10 +479,10 @@ These are checked by Go integration tests and, where a browser can see it, by a 
 
 | ID | Criterion | Priority |
 |----|-----------|----------|
-| AC-056 | A new gate, `tests/browser-gate/box-layout-fill.spec.ts`, holds AC-001 to AC-025, AC-030 to AC-039, AC-060 to AC-065 and AC-067, with classic scrollbars on, in light and dark. | Must |
+| AC-056 | A new gate, `tests/browser-gate/box-layout-fill.spec.ts`, holds AC-001 to AC-025, AC-027, AC-030 to AC-039, AC-059, AC-060 to AC-065 and AC-067, with classic scrollbars on, in light and dark. The placement oracle lives in `boxOracle.ts`, shared with the kid and triage gates (AC-028, AC-029). | Must |
 | AC-057 | The entry JS stays inside its budget in `bundle-budget.test.ts`, or the PR raises the budget with the measurement and the reason (§3.12). The PR reports the measured growth against the ~700 B estimate. The packer and the arrange cues are not lazy. | Must |
 | AC-058 | The gates listed in §10.2 are updated in the same PR, each with a line saying what the new layout changes. | Must |
-| AC-059 | The screenshot checkpoints in §6.4 pass axe with no serious or critical issues and `color-contrast` 0. | Must |
+| AC-059 | The screenshot checkpoints in §6.4 pass axe with no serious or critical issues and `color-contrast` 0. | Must | `box-layout-fill.spec.ts` › "§6.4 checkpoints, light / dark" (#944). |
 
 ## 5. Data model and API
 
@@ -592,6 +598,8 @@ That second rule is what makes a rollback lossless (§5.6). It is a few lines in
 | **Permanent revert** | Run the down file and delete its `schema_migrations` row (§5.2). |
 
 An 18.17.0 browser tab left open after the upgrade keeps working the same way as the web-only case: it reads and writes spans.
+
+**The one known gap, kept (#944).** If 18.17.0 saves a box to the span it already has, or changes it and changes it back, the columns stay in step and 18.18.0 keeps its own `tiles_across`. Closing this needs a marker column ("changed by an old version") written by every 18.18.0 write and read by every category query. Not done: it adds a migration and a column for a case that loses nothing anyone sees (the box keeps the setting it had in 18.18.0, which an admin chose), and the 18.17.0 rollback window passed when 18.18.2 reached production. `EffectiveAcross` in `api/internal/storage/widthmap.go` names the gap.
 
 ### 5.7 Backup and import
 
@@ -828,7 +836,7 @@ On a phone the setting is kept and saved, but the phone layout doesn't use it (D
 1. Open Tools' `⋯`. 2. Open Network's `⋯`.
 **Expected Result:** Tools: "4 tiles" checked, and "Showing 2 here to fit the space." under the label. Network: "3 tiles" checked, no line. The items are a vertical list, 36px each. At 768, Media (2 tiles, showing 3): "Showing 3 here. Tiles across applies on wider screens." (#936).
 **Screenshot Checkpoint:** step 5 of §6.4
-**Maps to:** `edit-mode-controls.spec.ts` › "tiles across: the fewer-shown line (AC-065)"
+**Maps to:** `box-layout-fill.spec.ts` › "Tiles across: seven items, the fewer-shown line, a re-pack that keeps the header put (AC-040, AC-042, AC-065, TC-019)" and "the line gives the right reason: more shown at 768 says wider screens (AC-065, #936)" (#944: it named the wrong file)
 
 ### TC-015: A new web app on an old API
 
@@ -850,7 +858,9 @@ On a phone the setting is kept and saved, but the phone layout doesn't use it (D
 | All boxes folded | Every box is its header row, at its open width. |
 | A box's height changes while a drag is in progress (a poll adds an app) | The drag keeps the frozen layout. The change applies after the drop or cancel. |
 | A drop while the order save fails | The order goes back (as today), and the board re-packs to the old order. |
-| The width crosses a threshold while a menu is open | The menu closes, as it does for any layout change under it; focus returns to `⋯`. |
+| The width crosses a threshold while a menu is open | The menu closes, as it does for any layout change under it; focus returns to `⋯`. Inside one column count it stays open, and so does a column change with the window the same width (#944: `BoxMenu.tsx` watches the grid's `data-columns` and the window size; unit and browser tests). |
+| Tiles across picked again while a save is out | Saves to one box go one at a time: the newest waiting pick is sent when the one out answers, so the server always ends on the last pick sent. Only the last save's failure rolls back, to what the server holds (#944). |
+| A drag is cancelled | Nothing re-packs; the layout is what it was before the pick-up (§3.9). |
 | C drops to 3 or below (iPad rotates to portrait) | Every box is Auto (#921); a full pack. Rotating back applies the settings again. |
 | A box crosses 280px wide | Its header goes to one or two lines (D-16): a structural change, a full pack. |
 | A keyboard drag past the first or last place | It stays at the first or last place; the announcement repeats the position. |
@@ -974,6 +984,34 @@ Unit and source tests that change: `src/grid/appGridLayout.test.ts`, `src/grid/A
 | Split deploy loses 1 vs 2 and 5–6 vs Auto | §5.5 |
 | Collapsed boxes: which height decides narrowing | §3.2, AC-013 |
 
+### 12.3 Build review follow-ups (#944, 18.18.3)
+
+From the code reviews of #930 and #939. Each one is fixed, or decided here.
+
+| Finding | What was done |
+|---|---|
+| The ResizeObserver wrote `--grid-h` on the grid it observes ("ResizeObserver loop" errors) | Fixed: the height is bottom padding over a 0-tall content box (§3.11). Gate: no such error through a rename row, a delete confirm and three resizes. A height change that also brings a classic scrollbar can still log the notice; the columns are right in that frame (§3.11). |
+| Every drag, a cancelled one too, ended with a forced full pack that ignored the scrollbar flip | Fixed (§3.9). Gate: a cancel packs nothing; a drop packs. |
+| A second drop within 2 s didn't restart the ring | Fixed (§3.9). Gate: the animation's time starts over. |
+| Mismatched box elements left the old layout on screen | Fixed: the plain stack (§3.11). |
+| The Tiles across save bookkeeping had five fields per box | Simplified to three: one save per box at a time (§8). |
+| An older save that succeeded after a newer one was ignored, even when the server applied it last | Can't happen now: saves to one box are serialised, so the server ends on the last pick sent (§8). Unit tests. |
+| The width was read on every render | Fixed: a commit with the same boxes, settings and elements reads no layout (§3.11). |
+| `ParseAcross` accepted `3.0` | Fixed: it decodes into an int (AC-047). The backup restore shares it, so a hand-edited `3.0` there is an invalid item (AC-054); homepad's own exports write integers. Noted in the changelog's upgrade line. |
+| The "integer 0–6" check was duplicated in `gridShapeCache` | Fixed: one `isAcross` in `appGridLayout.ts`. |
+| The box ring and the tile ring used separate timers; the box ring's wasn't cleared on unmount | Fixed: one helper; a tile's ring is one at a time, each moved box keeps its own, and every timer is cleared on unmount (§3.9). |
+| The drag picture copies the header markup | Kept as a hand-built picture: the real header holds controls, ids and test ids the picture must not have. Its chips come from the header's own `BoxStatusMeta` (with no test ids or screen-reader text), and it uses the same classes; the gate measures its header against the real one (height; grip, numeral, title and count offsets), so drift is caught. |
+| The category list was filtered twice for each drag | Fixed: once per render. |
+| §8 "menu closes when the column count changes" wasn't handled | Fixed (§8). |
+| No dedicated checks for AC-017, 027–029, 035, 039 and 059 | Added (§4). AC-039 found a real gap: only Favorites was labelled; every box is now a region named by its title. AC-059's mid-drag checkpoint leaves out the lifted box's own place, drawn at 40% by design (§3.9, #924): a placeholder, under WCAG 1.4.3's exception for inactive components. The caption and every other box are checked. |
+| The drag picture compensated only for window scroll | Fixed (§3.9): the scroll offsets of the page and every scrolling box around the grid, recorded at the start and read once per scroll event (never per pointer move, and never the box's rect, so a re-layout isn't taken for a scroll). Gate: the grid's section made the scroller. |
+| Use dnd-kit's `DragOverlay` instead of the hand-built layer | Not taken. It was measured at +1.5 kB in the entry (`bundle-budget.test.ts`), and it would still need the clipping layer (AC-067) and the scroll handling above. The hand-built layer meets AC-067 and is gated. |
+| Whether `⋯` overlaps row 2 on a fine pointer was not measured | Measured: it touches row 2 (0px) on a fine pointer and leaves 2px on a coarse one; never overlaps. Now asserted at every step of the AC-030 sweep. |
+| Numerals of 100 or more weren't covered | Gated: a 101-box board (AC-030). |
+| TC-019 pointed to the wrong test file | Fixed. |
+| The no-layout-shift gate measured four widths | Extended to a 660–2000px sweep (AC-019). |
+| Rollback: an 18.17.0 save of the same span keeps 18.18.0's `tiles_across` | Kept, with the reason (§5.6). |
+
 ## 13. Revision history
 
 | Date | Version | Author | Changes |
@@ -982,6 +1020,7 @@ Unit and source tests that change: `src/grid/appGridLayout.test.ts`, `src/grid/A
 | 2026-12-08 | 1.0.0 | Claude | APPROVED. Caleb's answers (Q1–Q6 = A) and Kare's review folded in: the setting applies from C ≥ 4 (#921), arrange-height header in both modes (#922), two-line header below 280px (#923), arrange cues (#924), the fewer-shown line (#925), the vertical menu (#926), balanced Auto (#927), the tile-width near-miss accepted (#928). The 0.1.0 code-review findings fixed (§12.2). §3.3 heights now use the 32px header. The down migration deletes its own `schema_migrations` row. New: D-15–D-18, §3.14, AC-060–AC-066, TC-016–TC-019. 66 ACs, 19 test cases. |
 | 2026-12-09 | 1.0.1 | Claude | Kare's re-check of the build (PR #930): the narrow header's numeral moves to row 2 under the grip, and row 2 runs under `⋯` (#935; §3.14's 109–120px was measured at 1440 and 768 only, so AC-030 now names the 96px coarse / 104px fine floor at every width and a 660–2000px sweep). The more-shown line gets its own copy (#936; AC-065, §6.1, §6.2, TC-019). The drag overlay is drawn in a fixed, clipping layer (#937; new AC-067). 67 ACs. |
 | 2026-12-09 | 1.0.1 | Claude | M15 close (#942): Kare's design co-sign of 1.0.0 recorded in §14 from her re-check on PR #930. Her PR #938 conflicted with the 1.0.1 edits, so it is superseded. No spec content changed. |
+| 2026-12-19 | 1.0.2 | Claude | 18.18.3: the build's review follow-ups (#944), each fixed or decided in §12.3. Every box is now a region named by its title (AC-039). New checks for AC-017, AC-027, AC-028, AC-029, AC-035, AC-039 and AC-059; AC-019 and AC-030 sweep wider. §3.9, §3.11, §5.6, §8 and TC-019 updated. No designed behaviour changed. |
 
 ## 14. Sign-off
 

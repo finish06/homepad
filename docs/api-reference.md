@@ -6,12 +6,14 @@ Every route the Go API registers, listed from `api/internal/api/server.go`. It i
 
 Every route is registered with a class in `router.handle` (`api/internal/api/server.go`). The class sets the access rule:
 
-- **None**: no session needed. Sign-in routes are rate limited (see below).
-- **Session, any role**: needs a live session. Kids may call it.
-- **Session; a kid sees only allow-listed apps**: the handler filters through `storage.VisibleServiceIDs`. An app off the list is a 404.
-- **Session, adults only**: `requireNotKid` answers 403 to a kid before the handler runs.
-- **Admin**: `requireNotKid` first, then `requireAdmin` in the handler: 401 without a session, 403 for a non-admin.
-- **Admin (writes the shared catalog)**: the same as Admin. The catalog has no owner, so every admin edits the same list.
+- **None** (`public`): no session needed. Sign-in routes are rate limited (see below). Signing out is here too: it clears the cookie with or without a session.
+- **Session, any role (kids too)** (`catalog-free`): needs a live session. Kids may call it.
+- **Session; a kid sees only allow-listed apps** (`kid-filtered`): the handler filters through `storage.VisibleServiceIDs`. An app off the list is a 404.
+- **Session, adults only (kid gets 403)** (`kid-forbidden`): `requireNotKid` answers 403 to a kid before the handler runs.
+- **Admin** (`admin-only`): `requireNotKid` first, then `requireAdmin` in the handler: 401 without a session, 403 for a non-admin.
+- **Admin (writes the shared catalog)** (`catalog-write`): the same as Admin. The catalog has no owner, so every admin edits the same list.
+
+The class name in brackets is the one `router.handle` uses. `api/internal/api/docs_reference_test.go` reads this list and checks every row below against the code: its Access text, its Handler, and its demo-mode note.
 
 Routes marked "off in demo mode" answer 403 when `HOMEPAD_DEMO` is on. Five account routes stay on but refuse to change the demo account itself; their rows say so. All responses carry `X-Frame-Options: DENY` and `Content-Security-Policy: frame-ancestors 'none'` (`refuseFraming`). Roles on the wire are `admin`, `member` and `kid`; `user` is a deprecated input alias for `member` (`api/internal/api/roles.go`).
 
@@ -151,4 +153,4 @@ Over a limit the API answers 429 with `Retry-After`. In demo mode the demo login
 
 - `homepad-api reset-link <email>` (`api/cmd/homepad-api/main.go`: `runResetLink`): prints a one-time reset path for an adult and exits. It does not start the server.
 
-Last updated: 2026-12-09
+Last updated: 2026-12-19

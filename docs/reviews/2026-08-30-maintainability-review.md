@@ -1,6 +1,6 @@
 # Homepad — Modularity & Maintainability Review
 
-Scope: `src/` of the React 18 + Vite + TypeScript SPA at `/Users/calebdunn/Documents/projects/homepad`. Reviewed: Catalog.tsx, AppGrid.tsx, api.ts, App.tsx, SettingsPanel.tsx, services.tsx, recently-opened.ts, tsconfig, vite/tailwind configs, and the test suite layout. No files were edited.
+Scope: `src/` of the React 18 + Vite + TypeScript SPA at the repo root. Reviewed: Catalog.tsx, AppGrid.tsx, api.ts, App.tsx, SettingsPanel.tsx, services.tsx, recently-opened.ts, tsconfig, vite/tailwind configs, and the test suite layout. No files were edited.
 
 ## Executive summary
 

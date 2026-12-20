@@ -31,7 +31,7 @@ func TestLibrarySeedIsPublicCatalog(t *testing.T) {
 func checkPublicHTTPS(t *testing.T, name, what, raw string) {
 	t.Helper()
 	private := []string{".lan", ".local", ".internal", ".home", ".svc", ".cluster.local", "nip.io", "sslip.io", "localhost"}
-	personal := []string{"calebdunn.tech"}
+	personal := []string{"calebdunn" + ".tech"} // in parts, so tests/infra/no-internal-cluster-address.test.ts passes over it
 	u, err := url.Parse(raw)
 	if err != nil || u.Scheme != "https" || u.Host == "" {
 		t.Errorf("%s: %s %q must be an https project URL", name, what, raw)

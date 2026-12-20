@@ -1,9 +1,6 @@
 package storage
 
-import (
-	"encoding/json"
-	"math"
-)
+import "encoding/json"
 
 // SPEC-box-layout-fill §5.4 — a box's width is held twice: tiles_across (0 =
 // Auto, 1–6; what 18.18.0 reads) and grid_width (the 12-column span 18.17.0
@@ -42,12 +39,17 @@ func AcrossOfSpan(span int) int {
 // ParseAcross reads a JSON tilesAcross: an integer 0–6 is ok; anything
 // else (a fraction, a string, a bool, out of range) is not. The PATCH and the
 // backup restore both use it, so they agree on what is valid.
+//
+// It decodes into an int, so the JSON token itself must be an integer: 3.0
+// and 3e0 are refused like 2.5 (#944). (Decoding into a float64 first took
+// any whole number however it was written.) A JSON null decodes to 0, as it
+// always has; the PATCH treats null as "not given" before it gets here.
 func ParseAcross(raw []byte) (int, bool) {
-	var f float64
-	if err := json.Unmarshal(raw, &f); err != nil || f != math.Trunc(f) || f < 0 || f > 6 {
+	var n int
+	if err := json.Unmarshal(raw, &n); err != nil || n < 0 || n > 6 {
 		return 0, false
 	}
-	return int(f), true
+	return n, true
 }
 
 // EffectiveAcross is a box's value: tiles_across while grid_width is its

@@ -320,37 +320,37 @@ func fetchMe(t *testing.T, homepad *httptest.Server, cookie *http.Cookie) (email
 // with the admin role and a working homepad session.
 func TestOIDCCallbackCreatesAdminFromGroup(t *testing.T) {
 	const adminGroup = "homepad-admins"
-	idp := newMockIdP(t, "newadmin@calebdunn.tech", []string{"everyone", adminGroup})
+	idp := newMockIdP(t, "newadmin@example.com", []string{"everyone", adminGroup})
 	homepad, store := testsupport.NewOIDCServer(t, idp.config(adminGroup))
 
 	cookie := runOIDCLogin(t, homepad, idp)
 
 	email, role := fetchMe(t, homepad, cookie)
-	assert.Equal(t, "newadmin@calebdunn.tech", email)
+	assert.Equal(t, "newadmin@example.com", email)
 	assert.Equal(t, "admin", role, "members of OIDC_ADMIN_GROUP must map to the homepad admin role")
 
 	// The user really landed in the database.
-	u, err := store.UserByEmail(context.Background(), "newadmin@calebdunn.tech")
+	u, err := store.UserByEmail(context.Background(), "newadmin@example.com")
 	require.NoError(t, err)
 	assert.Equal(t, "admin", u.Role)
 }
 
 // New OIDC identity without the admin group -> a regular user.
 func TestOIDCCallbackCreatesRegularUser(t *testing.T) {
-	idp := newMockIdP(t, "regular@calebdunn.tech", []string{"everyone"})
+	idp := newMockIdP(t, "regular@example.com", []string{"everyone"})
 	homepad, _ := testsupport.NewOIDCServer(t, idp.config("homepad-admins"))
 
 	cookie := runOIDCLogin(t, homepad, idp)
 
 	email, role := fetchMe(t, homepad, cookie)
-	assert.Equal(t, "regular@calebdunn.tech", email)
+	assert.Equal(t, "regular@example.com", email)
 	assert.Equal(t, "member", role)
 }
 
 // An existing local account with the same email is linked, not duplicated, and
 // its role is preserved.
 func TestOIDCCallbackLinksExistingLocalUserByEmail(t *testing.T) {
-	const email = "existing@calebdunn.tech"
+	const email = "existing@example.com"
 	// Even though the OIDC groups would grant admin, linking must reuse the
 	// existing local row (here a regular user) rather than create a new one.
 	idp := newMockIdP(t, email, []string{"homepad-admins"})
@@ -400,7 +400,7 @@ func TestOIDCDisabledHidesEndpoints(t *testing.T) {
 // When OIDC is enabled the config endpoint advertises it so the web client can
 // show the PocketID button.
 func TestOIDCEnabledConfigAdvertised(t *testing.T) {
-	idp := newMockIdP(t, "x@calebdunn.tech", nil)
+	idp := newMockIdP(t, "x@example.com", nil)
 	homepad, _ := testsupport.NewOIDCServer(t, idp.config(""))
 
 	resp, err := http.Get(homepad.URL + "/api/auth/config")
