@@ -134,7 +134,7 @@ jobs:
             # time, NOT fetched alongside the binary) before executing it with
             # cluster credentials in scope.
             if ! command -v kubectl >/dev/null 2>&1; then
-              curl -sSLf -o /usr/local/bin/kubectl https://dl.k8s.io/release/v1.34.13/bin/linux/amd64/kubectl
+              curl -sSLf --connect-timeout 10 --max-time 180 --retry 3 --retry-all-errors -o /usr/local/bin/kubectl "${CI_DL_CACHE:-https://dl.k8s.io}${CI_DL_CACHE:+/k8s}/release/v1.34.13/bin/linux/amd64/kubectl"
               echo "b4bb494e9466a7a94bb851414548bc0d3e2f8da90757e6eccc3371e648648591  /usr/local/bin/kubectl" | sha256sum -c -
               chmod +x /usr/local/bin/kubectl
             fi
