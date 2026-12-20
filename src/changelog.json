@@ -2,6 +2,40 @@
   "pending": [],
   "versions": [
     {
+      "version": "18.18.3",
+      "date": "2026-12-20",
+      "changes": [
+        {
+          "type": "bug-fix",
+          "text": "In arrange mode the drag grip no longer covers the app icon in Compact and List."
+        },
+        {
+          "type": "enhancement",
+          "text": "A tile's pencil is now named \"Edit tile: Plex\" (for example), so it never shares a name with the header's \"Edit dashboard\" pencil."
+        },
+        {
+          "type": "bug-fix",
+          "text": "The Tiles across note now gives the right reason when a box shows more tiles than its setting on a narrow screen."
+        },
+        {
+          "type": "bug-fix",
+          "text": "Dragging a box no longer widens the page, a cancelled drag moves nothing, and an open box menu closes when the columns change."
+        },
+        {
+          "type": "bug-fix",
+          "text": "Picking several Tiles across values quickly always ends on your last pick."
+        },
+        {
+          "type": "enhancement",
+          "text": "Screen readers name every box by its title."
+        },
+        {
+          "type": "enhancement",
+          "text": "Tiles across must be a whole number in the API and in backups, so a hand-edited value like 3.0 is refused, and a backup section with it is skipped. homepad's own backups always write whole numbers."
+        }
+      ]
+    },
+    {
       "version": "18.18.2",
       "date": "2026-12-12",
       "changes": [

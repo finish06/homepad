@@ -1,8 +1,8 @@
 # homepad — Product Requirements Document
 
-**Version:** 0.4.16
+**Version:** 0.4.17
 **Created:** 2026-09-15
-**Updated:** 2026-12-12 (18.18.2: clearer header menus, SPEC-header-menus-clarity)
+**Updated:** 2026-12-20 (18.18.3: backlog cleanup, #957, #959 and #907)
 **Author:** Caleb Dunn
 **Status:** Adopted (retroactive — written at ADD adoption, v16.2.0 already in production; §1–5 and §7–9 updated for 18.0.0, checked against 18.6.0 on 2026-11-25, and the 18.7.0 UI changes added to §7 on 2026-11-26)
 
@@ -377,3 +377,4 @@ User docs: `docs/accounts.md`, `docs/kid-accounts.md`,
 | 2026-12-11 | 0.4.14 | roadmap | M16 COMPLETE: docs live at gethomepad.dev/docs (getHomepad #62); 18.18.1 tagged (#950) and synced by `docs-sync.yml`. M16 Now → Done; no milestone active |
 | 2026-12-11 | 0.4.15 | roadmap | SPEC-header-menus-clarity approved (Caleb, patch 18.18.2): the Gear becomes a pencil that edits the page; the avatar menu holds settings. Spec count 70 → 71 |
 | 2026-12-12 | 0.4.16 | release | 18.18.2 (#954): SPEC-header-menus-clarity shipped in #952. Version header caught up from 0.4.12 |
+| 2026-12-20 | 0.4.17 | release | 18.18.3: backlog to zero. #957 (header and tile polish: #955, #943, #936, #899), #959 (box layout, docs and CI follow-ups: #944, #937, #947, #896), #907 (CI download cache) |
