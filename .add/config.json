@@ -38,7 +38,7 @@
     },
     "database": {
       "type": "postgresql",
-      "version": "via jackc/pgx v5.10.0"
+      "version": "via jackc/pgx v5.14.1"
     },
     "containerized": true,
     "container_strategy": "docker-compose",

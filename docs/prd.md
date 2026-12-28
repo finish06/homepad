@@ -112,7 +112,7 @@ On a fresh install, the first account becomes the admin.
 | Frontend Framework | React | 19.3 | Vite 5 bundler |
 | Styling | Tailwind CSS | 4.3 | plus the `@homelab` design system v2 (utility + indigo) and the legacy `src/index.css` rules it is replacing |
 | Drag & drop | dnd-kit | 6.3 | v28 tile reorder |
-| Database | PostgreSQL | via `jackc/pgx` v5.10.0 | migrations in `api/migrations/` |
+| Database | PostgreSQL | via `jackc/pgx` v5.14.1 | migrations in `api/migrations/` |
 | Auth | bcrypt passwords, Postgres sessions, OIDC | — | OIDC optional, hidden when off |
 | Monitoring source | Gatus | — | server-side only |
 
