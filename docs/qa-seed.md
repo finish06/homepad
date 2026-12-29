@@ -20,7 +20,9 @@ QA_EMAIL=… QA_PASSWORD=… bash scripts/seed-qa.sh <homepad-url>
   answer before giving up.
 - It needs Node 20 or newer and nothing else: no `npm ci`, no `curl`, no
   `jq`. The work is in `scripts/seed-qa.js`; `seed-qa.sh` only checks that
-  Node is there.
+  Node is there. Node 20 is this stand-alone seed script's own minimum (it
+  uses no npm packages); building and developing homepad needs Node 22.18 or
+  newer.
 
 It talks to the public HTTP API only. No SQL and no database dump, so it keeps
 working when the schema changes.

@@ -160,7 +160,8 @@ describe('e2e worker count follows the CPU limit (#739)', () => {
   });
 
   it('halves the tightest of the CPU limits and availableParallelism(), at least 1', () => {
-    // The 8-core host, 2-CPU job from #739, where Node 20 still reports 8.
+    // The 8-core host, 2-CPU job from #739: 8 is the host-level count libuv
+    // reports when the limit sits on a parent cgroup it cannot see.
     expect(workersFor(8, ['200000 100000'])).toBe(1);
     expect(workersFor(2, ['200000 100000'])).toBe(1);
     expect(workersFor(8, ['400000 100000'])).toBe(2);

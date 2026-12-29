@@ -14,7 +14,7 @@
 - 2026-09-15: `npm run build` must precede `npx vitest run` on a clean checkout —
   `tests/infra/pwa-icons.test.ts` reads `dist/`, so 9 tests fail otherwise.
   Source: /add:verify at adoption.
-- 2026-09-15: Node 16 cannot build this repo (`engines: >=20 <23`, `.nvmrc` 22).
+- 2026-09-15: Node 16 cannot build this repo (`engines: >=20 <23`, `.nvmrc` 22). Since #972, engines is `^22.18.0` and `.nvmrc` pins 22.24.
   Source: /add:verify at adoption.
 
 - 2026-10-11 (L-004): Gitea Actions API — the `id` in `actions/tasks` is NOT the run id

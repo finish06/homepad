@@ -27,9 +27,11 @@ const BASE_URL = `http://localhost:${PORT}`;
 // the host, not the container's CPU limit. A 2-CPU job on an 8-core host got 4
 // workers, so 4 browsers shared 2 CPUs and the WebKit tests ran out of time.
 //
-// availableParallelism() follows the cgroup limit only from libuv 1.49 (late
-// Node 22). package.json allows Node 20, so this also reads the cgroup v2
-// limits itself and takes the smallest.
+// availableParallelism() follows a cgroup limit, but libuv reads only this
+// process's own cgroup, not its parents. When the root cgroup says no limit
+// and a nested job cgroup sets 2 CPUs, it still reports the host count. So
+// this also reads the cgroup v2 limits itself, up the tree, and takes the
+// smallest; removing that read brings back the #739 WebKit timeouts.
 //
 // Why half, not all: half is Playwright's own share, and it is what was
 // measured. In the CI image with a 2-CPU limit this gives 1 worker; the full

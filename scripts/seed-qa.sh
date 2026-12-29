@@ -11,6 +11,8 @@
 #
 # The work is in seed-qa.js (plain Node >= 20, no npm install needed); this
 # wrapper only checks node is there, so a runner without it fails clearly.
+# Node 20 is this stand-alone seed script's own minimum (it uses no npm
+# packages); building and developing homepad needs Node 22.18 or newer.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 if ! command -v node >/dev/null 2>&1; then

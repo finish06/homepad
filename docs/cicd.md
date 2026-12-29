@@ -114,7 +114,7 @@ rolls the image → every open tab notices within 5 minutes (or on next focus).
 ## Toolchain
 
 CI runs Node 22 (`actions/setup-node`). Local dev should match — `.nvmrc`
-pins 22, `package.json#engines` declares `^20.19.0 || ^22.13.0`.
+pins 22.24 (same as the Dockerfile build stage), `package.json#engines` declares `^22.18.0` (22.18+ on 22.x).
 
 **Node 26 local runs work as of 2026-09-12.** They previously failed ~49 tests
 across two files. Node 26 defines a native `localStorage` accessor on the global
@@ -126,4 +126,6 @@ trees accumulated — surfacing as unrelated "Found multiple elements" failures
 elsewhere. `src/test/setup.ts` now installs a Map-backed `Storage` when none is
 present; it is inert on CI's Node 22, where jsdom supplies one. The engines
 range is unchanged: the shim makes the *suite* runnable on 26, it does not make
-26 a supported build target.
+26 a supported build target. Node 23 and later are outside the `package.json`
+engines range (`^22.18.0`), so npm prints `EBADENGINE` warnings there and they
+are not supported.
