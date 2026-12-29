@@ -125,7 +125,7 @@ One `vX.Y.Z` tag on this repo releases both.
 
 ## Develop
 
-You need Node 22 (`.nvmrc`), Go 1.25 and Docker.
+You need Node 20.19+ or 22.13+ (`package.json#engines`; `.nvmrc` pins 22), Go 1.25 and Docker.
 
 Start Postgres and the API, from `api/`:
 

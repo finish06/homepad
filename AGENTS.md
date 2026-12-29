@@ -51,6 +51,6 @@ Production deploys and merges to the default branch always require human approva
 - Plans: `docs/plans/`
 - Config: `.add/config.json`
 - Learnings: `.add/learnings.md`
-- Node: `>=20 <23`, `.nvmrc` pins 22
+- Node: `^20.19.0 || ^22.13.0` (20.19+ or 22.13+ on 22.x), `.nvmrc` pins 22
 
 <!-- ADD:MANAGED:END -->

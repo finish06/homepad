@@ -114,7 +114,7 @@ rolls the image → every open tab notices within 5 minutes (or on next focus).
 ## Toolchain
 
 CI runs Node 22 (`actions/setup-node`). Local dev should match — `.nvmrc`
-pins 22, `package.json#engines` declares `>=20 <23`.
+pins 22, `package.json#engines` declares `^20.19.0 || ^22.13.0`.
 
 **Node 26 local runs work as of 2026-09-12.** They previously failed ~49 tests
 across two files. Node 26 defines a native `localStorage` accessor on the global

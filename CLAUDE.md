@@ -37,7 +37,7 @@ Document hierarchy: PRD → Spec → Plan → User Test Cases → Automated Test
 | Browser tests | Playwright | 1.60 |
 | Backend | Go / PostgreSQL (`api/`) | 1.25 / pgx v5 |
 
-**Node:** `>=20 <23` (`.nvmrc` pins 22). Node 16 will not build this repo.
+**Node:** `^20.19.0 || ^22.13.0` (20.19+, or 22.13+ on 22.x; `.nvmrc` pins 22). Node 16 will not build this repo.
 
 ## Commands
 
