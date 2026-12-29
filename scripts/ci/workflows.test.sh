@@ -83,7 +83,7 @@ check "browser-gate pins a playwright image tag playwright-image.sh can read" \
   grep -qE '^    container: mcr\.microsoft\.com/playwright:v[0-9]+\.[0-9]+\.[0-9]+-[a-z]+$' "$bg"
 check "browser-gate cancels superseded runs for the same PR" \
   grep -qF 'group: browser-gate-pr-${{ github.event.pull_request.number }}' "$bg"
-check "browser-gate has a job timeout" job_has "$bg" browser-gate '^    timeout-minutes: 25$'
+check "browser-gate has a job timeout" job_has "$bg" browser-gate '^    timeout-minutes: 40$'
 
 
 e2e="$wf/e2e.yml"
