@@ -2,6 +2,32 @@
   "pending": [],
   "versions": [
     {
+      "version": "18.19.0",
+      "date": "2026-12-29",
+      "changes": [
+        {
+          "type": "security",
+          "text": "The server's database driver is updated with security fixes."
+        },
+        {
+          "type": "enhancement",
+          "text": "Database credentials are read more strictly: in DATABASE_URL, a user name, password or database name with @ % / ? # [ ] or a space must be percent-encoded. This includes both bundled compose files: change such a password in the database first, then in .env, before you upgrade."
+        },
+        {
+          "type": "enhancement",
+          "text": "If you bring your own Postgres, it must now be version 15 or newer."
+        },
+        {
+          "type": "enhancement",
+          "text": "With sslmode=verify-ca and no root certificate, the server certificate's host name must now match."
+        },
+        {
+          "type": "enhancement",
+          "text": "Node 20 is no longer supported: building homepad yourself now needs Node 22.18 or newer on 22.x. Node 23 and later are not supported."
+        }
+      ]
+    },
+    {
       "version": "18.18.3",
       "date": "2026-12-20",
       "changes": [

@@ -1,8 +1,8 @@
 # homepad — Product Requirements Document
 
-**Version:** 0.4.17
+**Version:** 0.4.18
 **Created:** 2026-09-15
-**Updated:** 2026-12-20 (18.18.3: backlog cleanup, #957, #959 and #907)
+**Updated:** 2026-12-29 (18.19.0: dependency and toolchain updates, #964, #965, #967 and #972)
 **Author:** Caleb Dunn
 **Status:** Adopted (retroactive — written at ADD adoption, v16.2.0 already in production; §1–5 and §7–9 updated for 18.0.0, checked against 18.6.0 on 2026-11-25, and the 18.7.0 UI changes added to §7 on 2026-11-26)
 
@@ -378,3 +378,4 @@ User docs: `docs/accounts.md`, `docs/kid-accounts.md`,
 | 2026-12-11 | 0.4.15 | roadmap | SPEC-header-menus-clarity approved (Caleb, patch 18.18.2): the Gear becomes a pencil that edits the page; the avatar menu holds settings. Spec count 70 → 71 |
 | 2026-12-12 | 0.4.16 | release | 18.18.2 (#954): SPEC-header-menus-clarity shipped in #952. Version header caught up from 0.4.12 |
 | 2026-12-20 | 0.4.17 | release | 18.18.3: backlog to zero. #957 (header and tile polish: #955, #943, #936, #899), #959 (box layout, docs and CI follow-ups: #944, #937, #947, #896), #907 (CI download cache) |
+| 2026-12-29 | 0.4.18 | release | 18.19.0: dependency and toolchain updates. #964 (Go API deps: pgx v5.14.1 security fixes, bring-your-own Postgres 15+, stricter DATABASE_URL parsing), #965 (web deps), #967 (browser-gate job timeout), #972 (Node 22.18+ to build, Node 20 dropped) |
