@@ -321,6 +321,11 @@ export function ServicesProvider({
       // load with no list yet is NOT an empty catalog: items stays null and the
       // failure is kept, so the panel can say so and offer Retry.
       if (status !== 200) {
+        // #977 r3 — a failed baseline with a newer baseline still out is not
+        // the final word: that newer load decides, and its outcome is this
+        // call's too (a Retry announces only a real failure).
+        const newer = baselineOut.current;
+        if (initial && newer && newer.seq > seq) return newer.done;
         if (itemsRef.current === null) setLoadError(status);
         return false;
       }
