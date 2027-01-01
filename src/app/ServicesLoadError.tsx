@@ -36,6 +36,8 @@ export function useServicesRetry() {
       busy.current = false;
       setRetrying(false);
     }
+    // #977 r4 — 'unauthorized' (the session ended) is not a load failure: the
+    // provider has told the app's sign-in path, so nothing is announced here.
     if (ok === false) {
       const at = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
       setSaid(`Still couldn't load services. Last tried at ${at}.`);

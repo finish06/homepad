@@ -425,6 +425,12 @@ export function ServicesProvider({
     }
 
     async function reload(opts?: { changed?: boolean }): Promise<ReloadResult> {
+      // AC-011 — polling stopped on a 401: the session is over. Say so on the
+      // app's sign-in path again (no GET), never as a load failure.
+      if (stopped.current) {
+        onUnauthorizedRef.current?.();
+        return 'unauthorized';
+      }
       if (cycle.current && opts?.changed) againAfter.current = true;
       const ok = await baseline();
       return stopped.current ? 'unauthorized' : ok;
