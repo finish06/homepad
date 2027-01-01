@@ -161,8 +161,11 @@ describe('#977 r2-4 — a Retry that fails again says so', () => {
   });
 });
 
-describe('#977 r2-5 — overlapping loads: only the latest one applies', () => {
-  it('a Retry that answers after a newer visibility re-poll does not overwrite it', async () => {
+describe('#977 r2-5 / r3-1 — overlapping loads: a poll never supersedes a Retry', () => {
+  // r3-1 (review 2745) revised this r2-5 case: a status poll sent while the
+  // Retry (a baseline load) is out now waits for it instead of discarding it,
+  // and runs after it against the Retry's list.
+  it('a visibility re-poll during a Retry waits for it; the Retry\'s list lands, then the poll runs', async () => {
     const answers: Array<(r: Response) => void> = [];
     vi.stubGlobal(
       'fetch',
@@ -179,16 +182,18 @@ describe('#977 r2-5 — overlapping loads: only the latest one applies', () => {
 
     fireEvent.click(retry); // load 2: the Retry, still out
     await waitFor(() => expect(answers).toHaveLength(2));
-    act(() => {
-      document.dispatchEvent(new Event('visibilitychange')); // load 3: newer
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange')); // a poll: deferred
+      await new Promise((r) => setTimeout(r, 0));
     });
-    await waitFor(() => expect(answers).toHaveLength(3));
+    expect(answers).toHaveLength(2);
 
-    await act(async () => answers[2](ok([svc('a', 'UP'), svc('b', 'UP'), svc('c', 'UP')])));
+    await act(async () => answers[1](ok([svc('a', 'UP'), svc('b', 'UP'), svc('c', 'UP')])));
     await waitFor(() => expect(screen.getByTestId('health-subline')).toHaveTextContent('3 services'));
 
-    // The older Retry answers last, with an older list: it must not land.
-    await act(async () => answers[1](ok([svc('x', 'DOWN')])));
+    // The deferred poll goes out after the Retry, and merges into its list.
+    await waitFor(() => expect(answers).toHaveLength(3));
+    await act(async () => answers[2](ok([svc('a', 'UP'), svc('b', 'UP'), svc('c', 'UP')])));
     await act(async () => {
       await new Promise((r) => setTimeout(r, 0));
     });
