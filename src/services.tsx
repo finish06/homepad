@@ -71,6 +71,12 @@ export type ServicesContextValue = {
   // an import rewrote the catalog (no status-change toasts for the reload).
   // Optional so test doubles of this context need not provide it.
   reload?: () => Promise<void>;
+  // #977 — the HTTP status of a FIRST load that failed (0 = network/throw),
+  // while there is still no list to show; null once any load succeeds. An
+  // error is not the empty state: the health panel shows "Couldn't load
+  // services" with Retry and the grid shows nothing. Later polls never set
+  // it — they keep the last good list (AC-008). Optional for test doubles.
+  loadError?: number | null;
 };
 
 export type RefreshOutcome = 'refreshed' | 'unreachable' | 'still-stale';
@@ -200,6 +206,7 @@ export function ServicesProvider({
   pollMs?: number;
 }) {
   const [items, setItems] = useState<Service[] | null>(null);
+  const [loadError, setLoadError] = useState<number | null>(null);
   const [lastUpdatedAt, setLastUpdatedAt] = useState<number | null>(null);
   // cap5 — flips from the most-recent poll; empty until a non-initial poll sees one.
   const [recentChanges, setRecentChanges] = useState<StatusChange[]>([]);
@@ -247,9 +254,14 @@ export function ServicesProvider({
         return false;
       }
       // AC-008 — a transient failure is ignored: keep the last good data and the
-      // existing freshness counter (don't bump lastUpdatedAt). The initial load
-      // is the one exception — it has nothing to keep, so an empty list stands.
-      if (status !== 200 && !initial) return false;
+      // existing freshness counter (don't bump lastUpdatedAt). #977 — a failed
+      // load with no list yet is NOT an empty catalog: items stays null and the
+      // failure is kept, so the panel can say so and offer Retry.
+      if (status !== 200) {
+        if (itemsRef.current === null) setLoadError(status);
+        return false;
+      }
+      setLoadError(null);
       const cur = itemsRef.current;
       // Initial load (or nothing to merge against) just sets the baseline — no
       // recentChanges, so no toasts fire on first paint (AC-003).
@@ -351,6 +363,7 @@ export function ServicesProvider({
         reload: async () => {
           await loadRef.current(true);
         },
+        loadError,
       }}
     >
       {children}

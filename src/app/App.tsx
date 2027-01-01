@@ -447,6 +447,10 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
   // empty", used for admin-empty, member-empty, kid-empty and AppGrid's prop.
   // False while services are still loading (items null).
   const dashboardEmpty = services?.items?.length === 0;
+  // #977 — the first /api/services load failed, so there is no list yet. The
+  // grid shows nothing then (the health panel says what failed and offers
+  // Retry): no "No apps yet" copy, no skeleton pretending to load.
+  const firstLoadFailed = services?.items === null && services.loadError != null;
   const { open: launcherOpen, closeLauncher } = useLauncher();
   // Categories feed the add-custom-app form's category picker (parity with the
   // list Catalog used to pass). AppGrid owns box widths independently; this is a
@@ -718,7 +722,7 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
               leaving an empty band is what AC-006 forbids. SPEC-tile-density OQ-9
               put the switch here "matching the v16 artboard"; Caleb reversed that
               placement 2026-09-23 (OQ-1 — a product call over a design one). */}
-          {isKid && dashboardEmpty ? (
+          {firstLoadFailed ? null : isKid && dashboardEmpty ? (
             // UX §5 — the kid's empty state: plain words, no buttons. There is
             // nothing a child can do about it but ask.
             <Empty data-testid="kid-empty" className={DASHBOARD_EMPTY}>

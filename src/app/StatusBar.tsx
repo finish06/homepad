@@ -32,7 +32,7 @@ type PeekStatus = 'UP' | 'DOWN_DEGRADED' | 'NOT_MONITORED';
 // attention row's "+N more". Kept apart from the bucket, since both open DOWN.
 type PeekOpener = 'count' | 'more';
 
-export type HealthVariant = 'loading' | 'not-monitored' | 'stale' | 'attention' | 'operational';
+export type HealthVariant = 'loading' | 'error' | 'not-monitored' | 'stale' | 'attention' | 'operational';
 // App reads only the variant (§4.4 "Who decides"), so that is all that goes
 // up: a new down or slow count with the same variant must not re-render Home.
 export type HealthVerdict = { variant: HealthVariant };
@@ -252,20 +252,27 @@ export default function StatusBar({
   }, [peek, peekOpener]);
 
   const items = ctx?.items ?? null;
-  const loading = items === null;
-  const empty = !loading && items.length === 0;
+  // #977 — the first load failed and there is no list: an error, never the
+  // empty state. Later polls keep the last good list (AC-008), so this is
+  // only ever true before any load has succeeded.
+  const loadFailed = items === null && ctx?.loadError != null;
+  const loading = items === null && !loadFailed;
+  const empty = items !== null && items.length === 0;
+  // Nothing to count: loading, failed, or a real empty catalog.
+  const noData = items === null || empty;
+  const list = items ?? [];
 
   // Aggregate derivation (§4.2). idle (NOT_MONITORED) and UNKNOWN never promote
   // the LED — only DOWN → red, else DEGRADED → amber, else operational green.
-  const up = loading || empty ? 0 : items.filter(PEEK_META.UP.match).length;
-  const down = loading || empty ? 0 : items.filter((s) => s.status === 'DOWN').length;
-  const degraded = loading || empty ? 0 : items.filter((s) => s.status === 'DEGRADED').length;
+  const up = noData ? 0 : list.filter(PEEK_META.UP.match).length;
+  const down = noData ? 0 : list.filter((s) => s.status === 'DOWN').length;
+  const degraded = noData ? 0 : list.filter((s) => s.status === 'DEGRADED').length;
   // Everything without a status: not monitored, no result yet, or a status
   // this app doesn't know (the meter's last part, the third chip).
-  const noStatus = loading || empty ? 0 : items.filter(PEEK_META.NOT_MONITORED.match).length;
-  const total = loading || empty ? 0 : items.length;
-  const monitored = loading || empty ? 0 : items.filter((s) => s.status !== 'NOT_MONITORED').length;
-  const groups = loading || empty ? 0 : new Set((items ?? []).map((s) => s.categoryName ?? '·uncategorized')).size;
+  const noStatus = noData ? 0 : list.filter(PEEK_META.NOT_MONITORED.match).length;
+  const total = noData ? 0 : list.length;
+  const monitored = noData ? 0 : list.filter((s) => s.status !== 'NOT_MONITORED').length;
+  const groups = noData ? 0 : new Set(list.map((s) => s.categoryName ?? '·uncategorized')).size;
 
   const attention = down + degraded;
 
@@ -276,14 +283,14 @@ export default function StatusBar({
   // Note this can only be true when `attention` is 0 — DOWN and DEGRADED are
   // monitored statuses, so any attention at all implies monitored > 0. The
   // ordering below is still explicit so the precedence does not rest on that.
-  const fleetUnmonitored = !loading && !empty && monitored === 0;
+  const fleetUnmonitored = !noData && monitored === 0;
   const ageMs = lastUpdatedAt == null ? null : now - lastUpdatedAt;
   // SPEC-v24 §12.3 — past the red freshness threshold the verdict stands down:
   // the data cannot support a green or red claim any more, so the panel reports
   // the age instead. Same threshold the freshness label already uses (no new
   // magic number). The not-monitored state is exempt — there is no verdict there
   // to stand down, and "not being checked" is the more specific truth.
-  const stale = !loading && !empty && !fleetUnmonitored && ageMs != null && staleness(ageMs) === 'red';
+  const stale = !noData && !fleetUnmonitored && ageMs != null && staleness(ageMs) === 'red';
 
   // SPEC-ui-cleanup-18.3.0 AC-006 (#451) — a retry note belongs to the stale
   // period it was earned in. Leaving STALE drops it, so a later stale period
@@ -304,6 +311,18 @@ export default function StatusBar({
     if (outcome === 'unreachable') setRetryNote('Could not reach the status source — still showing the last confirmed state.');
     else if (outcome === 'still-stale') setRetryNote('Re-checked, but the status source has nothing newer yet.');
   }
+  // #977 — Retry on the load error refetches /api/services (the provider's
+  // reload). A GET every role may send, so a kid gets it too (unlike "Retry
+  // now", which prods the backend poller). Success leaves the error by itself.
+  async function retryLoad() {
+    if (!ctx?.reload || retrying) return;
+    setRetrying(true);
+    try {
+      await ctx.reload();
+    } finally {
+      setRetrying(false);
+    }
+  }
   // "Not now" collapses the action row ONLY. The verdict itself keeps standing
   // down, because dismissing a notice does not start monitoring anything — and
   // a panel that answered the dismiss with a green "All systems operational"
@@ -312,13 +331,15 @@ export default function StatusBar({
 
   const variant = loading
     ? 'loading'
-    : fleetUnmonitored
-      ? 'not-monitored'
-      : stale
-        ? 'stale'
-        : attention > 0
-          ? 'attention'
-          : 'operational';
+    : loadFailed
+      ? 'error'
+      : fleetUnmonitored
+        ? 'not-monitored'
+        : stale
+          ? 'stale'
+          : attention > 0
+            ? 'attention'
+            : 'operational';
   const severity = down > 0 ? 'down' : degraded > 0 ? 'degraded' : 'none';
 
   // SPEC-health-triage §4.5 — the attention row shows only in the attention
@@ -342,12 +363,12 @@ export default function StatusBar({
   // load's reserve. Written when it changes, not on every poll.
   const written = useRef<string | null>(null);
   useEffect(() => {
-    if (loading) return;
+    if (loading || loadFailed) return;
     const key = `${userId}|${rowShown}`;
     if (written.current === key) return;
     written.current = key;
     writeRowShown(userId, rowShown);
-  }, [loading, rowShown, userId]);
+  }, [loading, loadFailed, rowShown, userId]);
 
   // AC-029a — the row unmounted with focus inside it.
   useLayoutEffect(() => {
@@ -361,6 +382,11 @@ export default function StatusBar({
   if (loading) {
     headline = 'Checking services…';
     subline = 'Reading the latest status…';
+  } else if (loadFailed) {
+    // #977 — principle 5: an error is not the empty state. Say what failed,
+    // not "No services yet", and don't send anyone to an admin.
+    headline = "Couldn't load services";
+    subline = "The server didn't send the list. Try again in a moment.";
   } else if (empty) {
     headline = 'No services yet';
     subline = 'Add your first service to get started';
@@ -390,17 +416,17 @@ export default function StatusBar({
   // changes, not on every poll.
   const writtenSubline = useRef<string | null>(null);
   useEffect(() => {
-    if (loading) return;
+    if (loading || loadFailed) return;
     const key = `${userId}|${subline}`;
     if (writtenSubline.current === key) return;
     writtenSubline.current = key;
     writeSubline(userId, subline);
-  }, [loading, subline, userId]);
+  }, [loading, loadFailed, subline, userId]);
 
   // AC-003 — the preference gates exactly this block (chips + meter + legend).
   // Falsy means the block is UNMOUNTED, not visually hidden: the chips are real
   // buttons, so they must leave the a11y tree rather than linger in it (AC-015).
-  const showMetrics = !loading && !empty && showDetails;
+  const showMetrics = !noData && showDetails;
 
   // Quick-peek chips (v14). Down chip carries down+degraded; its number takes the
   // severity color when >0 (AC-V15-017). Rendered only when their count > 0.
@@ -419,7 +445,7 @@ export default function StatusBar({
   // subline above them can't wrap differently once they arrive; while services
   // load that line is held empty.
   let counts: string | null = null;
-  if (!showDetails && !loading && !empty) {
+  if (!showDetails && !noData) {
     const parts = [`${up} online`];
     // The same words as the chips (#872 review): slow apps are never "down".
     if (attention > 0) parts.push(`${attention} ${chipWord('DOWN_DEGRADED', down, degraded)}`);
@@ -457,16 +483,19 @@ export default function StatusBar({
       <div data-testid="status-bar-content">
         <div className="health" data-variant={variant} data-severity={severity}>
           <div className="health-verdict">
-            <Badge
-              variant={verdict.variant}
-              data-testid="health-led"
-              className="health-badge"
-              // After the badge's own data-variant: the verdict, as the LED had it.
-              data-variant={variant}
-              data-severity={severity}
-            >
-              {verdict.word}
-            </Badge>
+            {/* #977 — a failed load has no evidence, so no verdict pill. */}
+            {!loadFailed && (
+              <Badge
+                variant={verdict.variant}
+                data-testid="health-led"
+                className="health-badge"
+                // After the badge's own data-variant: the verdict, as the LED had it.
+                data-variant={variant}
+                data-severity={severity}
+              >
+                {verdict.word}
+              </Badge>
+            )}
             {/* R4 — the large counts sit on the badge's row, at the right (the
                 mock's "26 up"); the headline and subline run full width below. */}
             {loading && showDetails && (
@@ -560,6 +589,13 @@ export default function StatusBar({
               <span className="health-updated health-updated--verdict health-reserve" aria-hidden="true">
                 just now
               </span>
+            )}
+            {loadFailed && ctx?.reload && (
+              <div className="health-notice-actions" data-testid="health-error">
+                <Button data-testid="health-load-retry" className="min-h-11" disabled={retrying} onClick={() => void retryLoad()}>
+                  {retrying ? 'Retrying…' : 'Retry'}
+                </Button>
+              </div>
             )}
             {stale && canRetry && (
               <div className="health-notice-actions">
