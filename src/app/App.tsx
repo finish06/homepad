@@ -488,9 +488,27 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
   // app look like the whole list ("All systems operational / 1 service").
   // The server has the new app, so the catalog is reloaded instead; a failure
   // stays shown until that reload succeeds.
+  // #977 r3 — ONE such reload at a time: an add while it is out waits for it,
+  // then joins the list it brought if that list lacks it (the app may have
+  // been created after the GET was sent). No refetch per app added.
+  const addReload = useRef<Promise<unknown> | null>(null);
   function addToCatalog(added: Service) {
-    if (loadState === 'ready') services?.setItems((cur) => [...(cur ?? []), added]);
-    else void services?.reload?.();
+    if (loadState === 'ready') {
+      services?.setItems((cur) => [...(cur ?? []), added]);
+      return;
+    }
+    if (addReload.current) {
+      void addReload.current.then(() =>
+        services?.setItems((cur) => (cur && !cur.some((s) => s.id === added.id) ? [...cur, added] : cur)),
+      );
+      return;
+    }
+    const p = Promise.resolve(services?.reload?.())
+      .catch(() => false)
+      .finally(() => {
+        if (addReload.current === p) addReload.current = null;
+      });
+    addReload.current = p;
   }
   function onAddedFromLibrary(added: Service) {
     addToCatalog(added);
