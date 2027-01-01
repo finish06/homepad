@@ -2,7 +2,7 @@
 // Driven through the real ServicesProvider and StatusBar with a fetch stub, so
 // a failure means "the behaviour is missing", not a wiring typo.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import StatusBar from './StatusBar';
 import { ServicesProvider } from '../services';
@@ -158,5 +158,41 @@ describe('#977 r2-4 — a Retry that fails again says so', () => {
     expect(live).toHaveTextContent(/^$/);
     await u.click(retry);
     await waitFor(() => expect(live).toHaveTextContent(/^Still couldn't load services\. Last tried at \d{1,2}:\d{2}/));
+  });
+});
+
+describe('#977 r2-5 — overlapping loads: only the latest one applies', () => {
+  it('a Retry that answers after a newer visibility re-poll does not overwrite it', async () => {
+    const answers: Array<(r: Response) => void> = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        if (!String(input).includes('/api/services')) return Promise.resolve(new Response('{}', { status: 200 }));
+        return new Promise<Response>((resolve) => answers.push(resolve));
+      }),
+    );
+    const ok = (list: Service[]) => new Response(JSON.stringify({ services: list }), { status: 200 });
+    renderPanel();
+    await waitFor(() => expect(answers).toHaveLength(1));
+    await act(async () => answers[0](new Response('boom', { status: 500 })));
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+
+    fireEvent.click(retry); // load 2: the Retry, still out
+    await waitFor(() => expect(answers).toHaveLength(2));
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange')); // load 3: newer
+    });
+    await waitFor(() => expect(answers).toHaveLength(3));
+
+    await act(async () => answers[2](ok([svc('a', 'UP'), svc('b', 'UP'), svc('c', 'UP')])));
+    await waitFor(() => expect(screen.getByTestId('health-subline')).toHaveTextContent('3 services'));
+
+    // The older Retry answers last, with an older list: it must not land.
+    await act(async () => answers[1](ok([svc('x', 'DOWN')])));
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(screen.getByTestId('health-subline')).toHaveTextContent('3 services');
+    expect(screen.getByTestId('health-headline')).toHaveTextContent('All systems operational');
   });
 });
