@@ -145,3 +145,59 @@ describe('#977 r3-1 — a baseline reload is never superseded by a status poll',
     expect(toasts[0]).toEqual([{ id: 'a', name: 'App a', from: 'UP', to: 'DOWN' }]);
   });
 });
+
+describe('#977 r3-2 — refresh() reports the outcome of the load that won', () => {
+  it('its poll superseded by a newer poll that applied: "refreshed", and the as_of is kept', async () => {
+    const { result } = await mountWith([svc('a', 'UP')]);
+    mockedRefresh.mockResolvedValue({ ok: true, status: 200, asOf: '2027-01-01T10:00:00Z' });
+    let outcome = '';
+    let done: Promise<unknown> = Promise.resolve();
+    act(() => {
+      done = result.current.refresh().then((o) => (outcome = o));
+    });
+    await flush();
+    expect(pending).toHaveLength(2); // the refresh's GET
+    await poll(); // a newer poll
+    expect(pending).toHaveLength(3);
+    await answer(2, ok([svc('a', 'DOWN')]));
+    await answer(1, ok([svc('a', 'UP')]));
+    await act(async () => {
+      await done;
+    });
+    expect(outcome).toBe('refreshed');
+    expect(ids(result.current.items)).toEqual(['a:DOWN']);
+    // The as_of was kept: the same snapshot again is "still-stale", no GET.
+    let again = '';
+    await act(async () => {
+      again = await result.current.refresh();
+    });
+    expect(again).toBe('still-stale');
+    expect(pending).toHaveLength(3);
+  });
+
+  it('its poll superseded by a baseline reload: the reload\'s outcome', async () => {
+    const { result } = await mountWith([svc('a', 'UP')]);
+    mockedRefresh.mockResolvedValue({ ok: true, status: 200, asOf: '2027-01-01T10:05:00Z' });
+    let outcome = '';
+    let done: Promise<unknown> = Promise.resolve();
+    act(() => {
+      done = result.current.refresh().then((o) => (outcome = o));
+    });
+    await flush();
+    expect(pending).toHaveLength(2);
+    act(() => {
+      void result.current.reload!();
+    });
+    await flush();
+    expect(pending).toHaveLength(3);
+    await answer(1, ok([svc('a', 'DOWN')]));
+    expect(outcome).toBe(''); // still waiting for the reload that won
+    await answer(2, ok([svc('a', 'UP'), svc('c', 'UP')]));
+    await act(async () => {
+      await done;
+    });
+    expect(outcome).toBe('refreshed');
+    expect(ids(result.current.items)).toEqual(['a:UP', 'c:UP']);
+    expect(toasts).toEqual([]);
+  });
+});
