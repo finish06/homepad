@@ -305,12 +305,15 @@ export function ServicesProvider({
       const out = baselineOut.current;
       if (!initial && out) {
         if (!deferredPoll.current) {
-          deferredPoll.current = out.done
+          const chain: Promise<boolean> = out.done
             .catch(() => false)
             .then(() => {
-              deferredPoll.current = null;
-              return load(false);
+              if (deferredPoll.current === chain) deferredPoll.current = null;
+              // #977 r4 — the CURRENT run's load: after an effect re-run this
+              // run's closure is cancelled and would answer false.
+              return loadRef.current(false);
             });
+          deferredPoll.current = chain;
         }
         return deferredPoll.current;
       }
@@ -466,6 +469,10 @@ export function ServicesProvider({
       // must not join a cancelled one.
       cycle.current = null;
       againAfter.current = false;
+      // Nor wait behind this run's baseline or its deferred poll: the next run
+      // rebuilds both from its own loads.
+      baselineOut.current = null;
+      deferredPoll.current = null;
       clearInterval(id);
       document.removeEventListener('visibilitychange', onVisibility);
     };
