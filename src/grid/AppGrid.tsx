@@ -56,6 +56,7 @@ import {
 import { useBoxPack, type PackBox } from './useBoxPack';
 import { iconSrc, initialBadge } from '../lib/icons';
 import { useServicesContext } from '../services';
+import { loadStatusOf } from '../loadStatus';
 import {
   cancelPendingShapeWrite,
   FALLBACK_SHAPE,
@@ -410,11 +411,18 @@ export default function AppGrid({
   }, [showDesired, setToast]);
 
   const svcs = ctx ? ctx.items : ownSvcs;
+  // #977 r2 — the provider's load state, not `svcs === null`: a failed first
+  // load has no list either, but nothing is loading then. Self-fetching (no
+  // provider) keeps its own list's answer.
+  const loadState = ctx ? loadStatusOf(ctx) : ownSvcs === null ? 'loading' : 'ready';
+  const loadFailed = loadState === 'error';
   // SPEC-dashboard-empty-loading §3.2 — the ONE loading flag. The skeleton shows
   // exactly while it is true. SPEC-group-header-collapse §3.5 widens it with
   // `!collapsedReady`, so a folded box never draws open first. Nothing else may
-  // add a second loading state.
-  const loading = !catsLoaded || svcs === null || !collapsedReady;
+  // add a second loading state. #977 — it also holds while the first load has
+  // failed, so nothing derives boxes (or prunes folds) from a list that isn't
+  // there; the render below then draws nothing instead of the skeleton.
+  const loading = !catsLoaded || loadState !== 'ready' || !collapsedReady;
 
   // §3.1 — the skeleton draws the last shape this device showed this user, read
   // once on mount; another user's, a bad or a missing entry draws the fallback.
@@ -1291,6 +1299,9 @@ export default function AppGrid({
       `Cancelled. ${nameOfBox(active.id)} stays at position ${posOf(active.id)} of ${orderRef.current.length}.`,
   };
 
+  // #977 — a failed first load: no skeleton pretending to load. The error
+  // and its Retry are App's (the health panel or the grid area).
+  if (loadFailed) return addBoxModal;
   if (loading) {
     return (
       <>

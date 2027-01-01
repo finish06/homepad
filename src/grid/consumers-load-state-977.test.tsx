@@ -66,7 +66,14 @@ describe('#977 r2-3 — the header freshness stamp after a failed first load', (
     render(
       <ThemeProvider userPref="light">
         <LauncherProvider>
-          <AppHeader user={{ id: 'a1', email: 'a@example.test', role: 'admin', themePref: 'light' }} />
+          <AppHeader
+            user={{ id: 'a1', email: 'a@example.test', role: 'admin', themePref: 'light' }}
+            onOpenAdminSettings={() => {}}
+            onOpenMySettings={() => {}}
+            onLogout={() => {}}
+            alertCount={0}
+            onAlertClick={() => {}}
+          />
         </LauncherProvider>
       </ThemeProvider>,
     );

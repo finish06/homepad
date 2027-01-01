@@ -36,6 +36,7 @@ export default function LibraryBrowse({
   onManageLibrary,
   targetCategory,
   services,
+  loadFailed = false,
 }: {
   onClose: () => void;
   // Called with each freshly-copied service so the dashboard can reflect it
@@ -54,6 +55,9 @@ export default function LibraryBrowse({
   // array). An offer counts as added when one of them came from it or has
   // its address. Absent (isolated renders): the server's `added` hint alone.
   services?: Service[] | null;
+  // #977 r2 — the dashboard's first load failed, so `services` is not known:
+  // the guard can only go by the server's hint, and says so.
+  loadFailed?: boolean;
 }) {
   const [offers, setOffers] = useState<LibraryOffer[] | null>(null);
   const [query, setQuery] = useState('');
@@ -260,6 +264,11 @@ export default function LibraryBrowse({
           <div>
             <h2 className="library-title">{targetCategory ? `Add to ${targetCategory.title}` : 'App Library'}</h2>
             <p className="library-subtitle">Add apps to your dashboard.</p>
+            {loadFailed && (
+              <p data-testid="library-load-error" className="library-subtitle">
+                Couldn't load your apps, so apps already on the dashboard may not show as added.
+              </p>
+            )}
           </div>
           <button
             ref={closeRef}

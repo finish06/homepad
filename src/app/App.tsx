@@ -483,8 +483,17 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
   // read — so the new tool appears without a refetch (mirrors the old Catalog
   // handlers). An edit keeps the existing favorite/icon flags, which the
   // create/update response serializes as zero values.
+  // #977 r2 — only into a LOADED list. Before the first load has answered, or
+  // after it failed, there is no catalog to add to: appending would make one
+  // app look like the whole list ("All systems operational / 1 service").
+  // The server has the new app, so the catalog is reloaded instead; a failure
+  // stays shown until that reload succeeds.
+  function addToCatalog(added: Service) {
+    if (loadState === 'ready') services?.setItems((cur) => [...(cur ?? []), added]);
+    else void services?.reload?.();
+  }
   function onAddedFromLibrary(added: Service) {
-    services?.setItems((cur) => [...(cur ?? []), added]);
+    addToCatalog(added);
     browseAdded.current.push(added.id);
   }
 
@@ -534,8 +543,12 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
     target?.focus();
   }, [browseOpen]);
   function onSavedCustom(saved: Service, mode: 'add' | 'edit') {
+    if (mode === 'add') {
+      addToCatalog(saved);
+      setCustomFormOpen(false);
+      return;
+    }
     services?.setItems((cur) => {
-      if (mode === 'add') return [...(cur ?? []), saved];
       return (
         cur?.map((s) =>
           s.id === saved.id
@@ -822,6 +835,7 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
               // SPEC-remove-tile §4.5 — what is on the dashboard now, for the
               // duplicate guard (no new request).
               services={services?.items}
+              loadFailed={firstLoadFailed}
               onCustomAdd={() => {
                 setBrowseTarget(null);
                 setBrowseOpen(false);
