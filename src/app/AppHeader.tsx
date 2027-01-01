@@ -2,7 +2,6 @@ import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import type { User } from '../api';
 import LauncherTrigger from '../launcher/LauncherTrigger';
 import { useServicesContext } from '../services';
-import { loadStatusOf } from '../loadStatus';
 import { CONTENT_WIDTH } from '../lib/layout';
 import type { RefreshOutcome } from '../services';
 import { Button } from '@/components/ui/button';
@@ -133,9 +132,7 @@ const REFRESH_WORDS: Record<RefreshOutcome, string> = {
 
 function LastUpdated() {
   const ctx = useServicesContext();
-  // #977 r2 — a time only once the list has loaded: a failed first load has
-  // nothing fresh to stamp.
-  const lastUpdatedAt = loadStatusOf(ctx) === 'ready' ? (ctx?.lastUpdatedAt ?? null) : null;
+  const lastUpdatedAt = ctx?.lastUpdatedAt ?? null;
   const [now, setNow] = useState(() => Date.now());
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState('');

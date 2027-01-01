@@ -3,7 +3,7 @@
 // area can't drift apart. Only one of them shows it at a time (App decides:
 // the panel when the health widget is shown, the grid area when it isn't).
 import { useRef, useState } from 'react';
-import { useServicesContext, type ReloadResult } from '../services';
+import { useServicesContext } from '../services';
 import { Button } from '@/components/ui/button';
 
 export const LOAD_ERROR_HEADLINE = "Couldn't load services";
@@ -27,7 +27,7 @@ export function useServicesRetry() {
     busy.current = true;
     setRetrying(true);
     setSaid('');
-    let ok: ReloadResult | void;
+    let ok: boolean | void;
     try {
       ok = await reload();
     } catch {
@@ -36,8 +36,6 @@ export function useServicesRetry() {
       busy.current = false;
       setRetrying(false);
     }
-    // #977 r4 — 'unauthorized' (the session ended) is not a load failure: the
-    // provider has told the app's sign-in path, so nothing is announced here.
     if (ok === false) {
       const at = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
       setSaid(`Still couldn't load services. Last tried at ${at}.`);

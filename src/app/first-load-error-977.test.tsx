@@ -2,7 +2,7 @@
 // Driven through the real ServicesProvider and StatusBar with a fetch stub, so
 // a failure means "the behaviour is missing", not a wiring typo.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import StatusBar from './StatusBar';
 import { ServicesProvider } from '../services';
@@ -161,43 +161,3 @@ describe('#977 r2-4 — a Retry that fails again says so', () => {
   });
 });
 
-describe('#977 r2-5 / r3-1 — overlapping loads: a poll never supersedes a Retry', () => {
-  // r3-1 (review 2745) revised this r2-5 case: a status poll sent while the
-  // Retry (a baseline load) is out now waits for it instead of discarding it,
-  // and runs after it against the Retry's list.
-  it('a visibility re-poll during a Retry waits for it; the Retry\'s list lands, then the poll runs', async () => {
-    const answers: Array<(r: Response) => void> = [];
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((input: RequestInfo | URL) => {
-        if (!String(input).includes('/api/services')) return Promise.resolve(new Response('{}', { status: 200 }));
-        return new Promise<Response>((resolve) => answers.push(resolve));
-      }),
-    );
-    const ok = (list: Service[]) => new Response(JSON.stringify({ services: list }), { status: 200 });
-    renderPanel();
-    await waitFor(() => expect(answers).toHaveLength(1));
-    await act(async () => answers[0](new Response('boom', { status: 500 })));
-    const retry = await screen.findByRole('button', { name: 'Retry' });
-
-    fireEvent.click(retry); // load 2: the Retry, still out
-    await waitFor(() => expect(answers).toHaveLength(2));
-    await act(async () => {
-      document.dispatchEvent(new Event('visibilitychange')); // a poll: deferred
-      await new Promise((r) => setTimeout(r, 0));
-    });
-    expect(answers).toHaveLength(2);
-
-    await act(async () => answers[1](ok([svc('a', 'UP'), svc('b', 'UP'), svc('c', 'UP')])));
-    await waitFor(() => expect(screen.getByTestId('health-subline')).toHaveTextContent('3 services'));
-
-    // The deferred poll goes out after the Retry, and merges into its list.
-    await waitFor(() => expect(answers).toHaveLength(3));
-    await act(async () => answers[2](ok([svc('a', 'UP'), svc('b', 'UP'), svc('c', 'UP')])));
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 0));
-    });
-    expect(screen.getByTestId('health-subline')).toHaveTextContent('3 services');
-    expect(screen.getByTestId('health-headline')).toHaveTextContent('All systems operational');
-  });
-});

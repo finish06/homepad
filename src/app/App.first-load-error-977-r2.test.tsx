@@ -5,40 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from './App';
-import { me, servicesWithStatus, type Service, type User } from '../api';
+import { me, servicesWithStatus, type User } from '../api';
 
 vi.mock('../grid/AppGrid', () => ({
   default: () => <div data-testid="app-grid-stub" />,
-}));
-const ADDED = {
-  id: 'new1',
-  slug: 'new1',
-  name: 'Newly Added',
-  description: '',
-  url: 'https://new1.test',
-  icon: '',
-  status: 'UNKNOWN' as const,
-  favorite: false,
-  iconLight: false,
-  iconDark: false,
-};
-// The Library and the custom-app form as stubs: each adds ADDED the way the
-// real one does, through the callback App hands it.
-vi.mock('../library/LibraryBrowse', () => ({
-  default: (p: { onAdded: (s: typeof ADDED) => void; loadState?: string }) => (
-    <div data-testid="library-stub" data-load-failed={p.loadState === 'error' ? 'true' : 'false'}>
-      <button type="button" onClick={() => p.onAdded(ADDED)}>
-        stub add
-      </button>
-    </div>
-  ),
-}));
-vi.mock('../library/ServiceForm', () => ({
-  default: (p: { onSaved: (s: typeof ADDED, mode: 'add') => void }) => (
-    <button type="button" onClick={() => p.onSaved(ADDED, 'add')}>
-      stub save
-    </button>
-  ),
 }));
 vi.mock('../api', () => ({
   authConfig: vi.fn(() => Promise.resolve({ oidcEnabled: false })),
@@ -135,49 +105,6 @@ describe('#977 r2-2 — the Ctrl-K launcher after a failed first load', () => {
   });
 });
 
-describe('#977 r2-3 — adding an app while the first load has failed', () => {
-  async function failedAdmin() {
-    vi.mocked(me).mockResolvedValue(user('admin', []));
-    const u = userEvent.setup();
-    render(<App />);
-    await waitFor(() => expect(screen.getByTestId('health-headline')).toHaveTextContent("Couldn't load services"));
-    return u;
-  }
-  async function gear(u: ReturnType<typeof userEvent.setup>, item: string) {
-    await u.click(await screen.findByTestId('settings-gear'));
-    await u.click(within(await screen.findByTestId('gear-menu')).getByTestId(item));
-  }
-  function stillFailed() {
-    expect(screen.getByTestId('health-headline')).toHaveTextContent("Couldn't load services");
-    expect(screen.queryByText('All systems operational')).toBeNull();
-    expect(screen.queryByText(/1 service/)).toBeNull();
-    expect(screen.queryByTestId('app-grid-stub')).toBeNull();
-    expect(screen.queryByTestId('status-last-updated')).toBeNull();
-  }
-
-  it('from the Library: the failure stays shown and the catalog is reloaded, not replaced', async () => {
-    const u = await failedAdmin();
-    await gear(u, 'gear-add-apps');
-    const lib = await screen.findByTestId('library-stub');
-    expect(lib).toHaveAttribute('data-load-failed', 'true');
-    const calls = vi.mocked(servicesWithStatus).mock.calls.length;
-    await u.click(within(lib).getByRole('button', { name: 'stub add' }));
-    await waitFor(() => expect(vi.mocked(servicesWithStatus).mock.calls.length).toBe(calls + 1));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled());
-    stillFailed();
-  });
-
-  it('from the custom-app form: the failure stays shown and the catalog is reloaded, not replaced', async () => {
-    const u = await failedAdmin();
-    await gear(u, 'gear-add-custom-app');
-    const calls = vi.mocked(servicesWithStatus).mock.calls.length;
-    await u.click(await screen.findByRole('button', { name: 'stub save' }));
-    await waitFor(() => expect(vi.mocked(servicesWithStatus).mock.calls.length).toBe(calls + 1));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled());
-    stillFailed();
-  });
-});
-
 describe('#977 r3-4 — the launcher\'s Retry is the shared one', () => {
   async function openFailedLauncher() {
     vi.mocked(me).mockResolvedValue(user('member', ['health']));
@@ -217,27 +144,3 @@ describe('#977 r3-4 — the launcher\'s Retry is the shared one', () => {
   });
 });
 
-describe('#977 r3-5 — adds while the list is not loaded share one reload', () => {
-  it('three adds from the Library while the first load has failed send one GET; the list lands once', async () => {
-    vi.mocked(me).mockResolvedValue(user('admin', []));
-    const u = userEvent.setup();
-    render(<App />);
-    await waitFor(() => expect(screen.getByTestId('health-headline')).toHaveTextContent("Couldn't load services"));
-    await u.click(await screen.findByTestId('settings-gear'));
-    await u.click(within(await screen.findByTestId('gear-menu')).getByTestId('gear-add-apps'));
-    const lib = await screen.findByTestId('library-stub');
-    const calls = vi.mocked(servicesWithStatus).mock.calls.length;
-    let release: (a: { status: number; services: Service[] }) => void = () => {};
-    vi.mocked(servicesWithStatus).mockImplementation(
-      () => new Promise((resolve) => (release = resolve)),
-    );
-    await u.click(within(lib).getByRole('button', { name: 'stub add' }));
-    await u.click(within(lib).getByRole('button', { name: 'stub add' }));
-    await u.click(within(lib).getByRole('button', { name: 'stub add' }));
-    expect(vi.mocked(servicesWithStatus).mock.calls.length).toBe(calls + 1);
-    const alpha = { ...ADDED, id: 'a', slug: 'a', name: 'Alpha', url: 'https://a.test', status: 'UP' as const };
-    release({ status: 200, services: [alpha, ADDED] });
-    await waitFor(() => expect(screen.getByTestId('health-subline')).toHaveTextContent(/^2 services/));
-    expect(vi.mocked(servicesWithStatus).mock.calls.length).toBe(calls + 1);
-  });
-});

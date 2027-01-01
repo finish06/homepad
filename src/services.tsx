@@ -69,35 +69,18 @@ export type ServicesContextValue = {
   membershipVersion?: number;
   // SPEC-backup-import — reload the list as a fresh baseline after a restore or
   // an import rewrote the catalog (no status-change toasts for the reload).
-  // Optional so test doubles of this context need not provide it. #977 r2 —
-  // resolves true when it applied a fresh list, false when it failed or was
-  // superseded (a Retry that failed again says so); a double may resolve void.
-  // #977 r4 — ONE baseline out at a time: a reload asked for while one is out
-  // joins it (its result is the caller's). `changed` says the catalog changed
-  // on the server after that baseline was sent (an import): the provider then
-  // reloads once more after it lands, and every joined caller gets that
-  // result. Resolves 'unauthorized' when the session has ended (the app's
-  // sign-in path was told), not a load failure.
-  reload?: (opts?: { changed?: boolean }) => Promise<ReloadResult | void>;
-  // #977 r4 — add an app the server just created. Appended to a loaded list
-  // at once; with no list yet, a baseline is loaded (or the one out is joined).
-  // Either way it survives any baseline sent BEFORE the add: that snapshot
-  // can't hold it, so it is re-applied when it lands. Optional for doubles.
-  addItem?: (added: Service) => void;
-  // #977 r2 — THE load state, the one answer every consumer reads instead of
-  // re-deriving it from items: 'loading' before the first load
-  // answers, 'error' while the first load has failed (no list to show),
-  // 'ready' once a list is in. Later failed polls keep 'ready' (AC-008). An
-  // error is not the empty state: the health panel shows "Couldn't load
-  // services" with Retry and the grid shows nothing.
-  // Optional for test doubles; read it through loadStatusOf (loadStatus.ts).
+  // Optional so test doubles of this context need not provide it. #977 —
+  // resolves true when it applied a fresh list, false when it did not (the
+  // load error's Retry says so); a double may resolve void.
+  reload?: () => Promise<boolean | void>;
+  // #977 — 'loading' before the first load answers, 'error' while the first
+  // load has failed and none has succeeded since (no list to show), 'ready'
+  // once a list is in. Later failed polls keep 'ready' (AC-008). Optional for
+  // test doubles; read it through loadStatusOf (loadStatus.ts).
   status?: LoadStatus;
 };
 
 export type LoadStatus = 'loading' | 'error' | 'ready';
-
-// true: a fresh list applied; false: it failed; 'unauthorized': the session ended.
-export type ReloadResult = boolean | 'unauthorized';
 
 export type RefreshOutcome = 'refreshed' | 'unreachable' | 'still-stale';
 
@@ -164,13 +147,6 @@ export function mergeStatuses(
   return { next: changed ? next : current, changes, transitions };
 }
 
-// #977 r4 — a list with the given added apps appended where missing.
-function withAdds(list: Service[], adds: { service: Service }[]): Service[] {
-  let next = list;
-  for (const { service } of adds) if (!next.some((s) => s.id === service.id)) next = [...next, service];
-  return next;
-}
-
 function sameMembers(a: Service[], b: Service[]): boolean {
   if (a.length !== b.length) return false;
   const ids = new Set(a.map((s) => s.id));
@@ -233,8 +209,7 @@ export function ServicesProvider({
   pollMs?: number;
 }) {
   const [items, setItems] = useState<Service[] | null>(null);
-  // #977 — a FIRST load failed and there is still no list (internal: consumers
-  // read `status`).
+  // #977 — the first load failed and none has succeeded since.
   const [firstLoadFailed, setFirstLoadFailed] = useState(false);
   const [lastUpdatedAt, setLastUpdatedAt] = useState<number | null>(null);
   // cap5 — flips from the most-recent poll; empty until a non-initial poll sees one.
@@ -265,115 +240,37 @@ export function ServicesProvider({
   // as_of the backend reported on the last manual refresh — the baseline for
   // telling "newer evidence" from "same snapshot" on the next one.
   const lastAsOf = useRef<string | null>(null);
-  // #977 r3 — load ordering by KIND. A baseline load (the initial load, a
-  // Retry, the reload after an import) replaces the list; a status poll only
-  // merges statuses into the current membership, so a poll must never win over
-  // a baseline. Every load gets a number when it is sent:
-  //   - a poll asked for while a baseline is out waits for it, then runs (one
-  //     deferred poll, however many were asked for);
-  //   - an answer is dropped only when it is older than the last APPLIED
-  //     answer of the same or a stronger kind (a baseline is stronger), or —
-  //     for a poll — when a baseline was sent after it.
-  const loadSeq = useRef(0);
-  const appliedSeq = useRef(0); // the last applied answer, any kind
-  const appliedBaselineSeq = useRef(0); // the last applied baseline answer
-  const baselineOut = useRef<{ seq: number; done: Promise<boolean> } | null>(null);
-  const deferredPoll = useRef<Promise<boolean> | null>(null);
-  // #977 r4 — the baseline reload cycle out now (every reload joins it), and
-  // whether the catalog changed while it was out (one more baseline after it).
-  const cycle = useRef<Promise<boolean> | null>(null);
-  const againAfter = useRef(false);
-  // #977 r4 — apps added while a load that may replace the list was out, with
-  // the last load number sent before each add. An answer to a load sent no
-  // later than that can't hold the app, so the app is re-applied to it; an
-  // applied answer sent after the add has it (or the server dropped it).
-  const pendingAdds = useRef<{ service: Service; seq: number }[]>([]);
-  const reloadRef = useRef<(opts?: { changed?: boolean }) => Promise<ReloadResult>>(async () => false);
-  const addRef = useRef<(added: Service) => void>(() => {});
 
   useEffect(() => {
     let cancelled = false;
 
     // Resolves true when it applied a fresh list (and reset lastUpdatedAt),
     // false when it skipped or failed: refresh() reports on that.
-    function load(initial: boolean): Promise<boolean> {
-      if (stopped.current) return Promise.resolve(false);
+    async function load(initial: boolean): Promise<boolean> {
+      if (stopped.current) return false;
       // While hidden, polling is suspended (AC-002); the initial load still runs.
-      if (!initial && document.visibilityState === 'hidden') return Promise.resolve(false);
-      // #977 r3 — a poll never goes out while a baseline is out: it waits for
-      // the baseline, then runs against the list the baseline brought.
-      const out = baselineOut.current;
-      if (!initial && out) {
-        if (!deferredPoll.current) {
-          const chain: Promise<boolean> = out.done
-            .catch(() => false)
-            .then(() => {
-              if (deferredPoll.current === chain) deferredPoll.current = null;
-              // #977 r4 — the CURRENT run's load: after an effect re-run this
-              // run's closure is cancelled and would answer false.
-              return loadRef.current(false);
-            });
-          deferredPoll.current = chain;
-        }
-        return deferredPoll.current;
-      }
-      const seq = ++loadSeq.current;
-      const done = fetchAndApply(seq, initial);
-      if (initial) baselineOut.current = { seq, done };
-      return done;
-    }
-
-    async function fetchAndApply(seq: number, initial: boolean): Promise<boolean> {
-      try {
-        return await apply(seq, initial, await servicesWithStatus());
-      } finally {
-        if (baselineOut.current?.seq === seq) baselineOut.current = null;
-      }
-    }
-
-    async function apply(
-      seq: number,
-      initial: boolean,
-      { status, services: fresh }: { status: number; services: Service[] },
-    ): Promise<boolean> {
+      if (!initial && document.visibilityState === 'hidden') return false;
+      const { status, services: fresh } = await servicesWithStatus();
       if (cancelled) return false;
       if (status === 401) {
         stopped.current = true; // AC-011 — stop silently
         onUnauthorizedRef.current?.();
         return false;
       }
-      // #977 r3 — superseded: a poll a baseline was sent after, or an answer
-      // older than the last applied one of the same or a stronger kind. Its
-      // answer is dropped, and the caller gets the outcome of the load that
-      // won (the header's refresh, a Retry), not a false "failed".
-      const newerBaseline = baselineOut.current;
-      if (!initial && newerBaseline && newerBaseline.seq > seq) return newerBaseline.done;
-      if (seq < (initial ? appliedBaselineSeq.current : appliedSeq.current)) return true;
       // AC-008 — a transient failure is ignored: keep the last good data and the
-      // existing freshness counter (don't bump lastUpdatedAt). #977 — a failed
-      // load with no list yet is NOT an empty catalog: items stays null and the
+      // existing freshness counter (don't bump lastUpdatedAt). #977 — a failure
+      // with no list yet is not an empty catalog: items stays null and the
       // failure is kept, so the panel can say so and offer Retry.
       if (status !== 200) {
-        // #977 r3 — a failed baseline with a newer baseline still out is not
-        // the final word: that newer load decides, and its outcome is this
-        // call's too (a Retry announces only a real failure).
-        const newer = baselineOut.current;
-        if (initial && newer && newer.seq > seq) return newer.done;
         if (itemsRef.current === null) setFirstLoadFailed(true);
         return false;
       }
       setFirstLoadFailed(false);
-      appliedSeq.current = Math.max(appliedSeq.current, seq);
-      if (initial) appliedBaselineSeq.current = Math.max(appliedBaselineSeq.current, seq);
-      // #977 r4 — adds made after this load was sent still need re-applying to
-      // a list it replaces; older ones are in what the server sent.
-      const adds = pendingAdds.current.filter((a) => a.seq >= seq);
-      pendingAdds.current = adds;
       const cur = itemsRef.current;
       // Initial load (or nothing to merge against) just sets the baseline — no
       // recentChanges, so no toasts fire on first paint (AC-003).
       if (initial || !cur) {
-        setItems(withAdds(fresh, adds));
+        setItems(fresh);
         setLastUpdatedAt(Date.now());
         return true;
       }
@@ -408,52 +305,8 @@ export function ServicesProvider({
       return true;
     }
 
-    // #977 r4 — a baseline reload: join the one out, or send one (and once
-    // more after it for each round in which the catalog changed meanwhile).
-    function baseline(): Promise<boolean> {
-      if (cycle.current) return cycle.current;
-      const run = async () => {
-        let ok: boolean;
-        do {
-          againAfter.current = false;
-          ok = await load(true);
-        } while (againAfter.current && !cancelled && !stopped.current);
-        return ok;
-      };
-      const p = run().finally(() => {
-        if (cycle.current === p) cycle.current = null;
-      });
-      cycle.current = p;
-      return p;
-    }
-
-    async function reload(opts?: { changed?: boolean }): Promise<ReloadResult> {
-      // AC-011 — polling stopped on a 401: the session is over. Say so on the
-      // app's sign-in path again (no GET), never as a load failure.
-      if (stopped.current) {
-        onUnauthorizedRef.current?.();
-        return 'unauthorized';
-      }
-      if (cycle.current && opts?.changed) againAfter.current = true;
-      const ok = await baseline();
-      return stopped.current ? 'unauthorized' : ok;
-    }
-
-    function addItem(added: Service) {
-      pendingAdds.current.push({ service: added, seq: loadSeq.current });
-      if (itemsRef.current !== null) {
-        setItems((cur) => (cur ? withAdds(cur, [{ service: added }]) : cur));
-        return;
-      }
-      // No list to add to: load one. A baseline already out was sent before
-      // the add, so the add is re-applied to what it brings.
-      void baseline();
-    }
-
     loadRef.current = load;
-    reloadRef.current = reload;
-    addRef.current = addItem;
-    void baseline();
+    void load(true);
     const id = setInterval(() => void load(false), pollMs);
 
     // AC-002 — on returning to the tab, re-poll immediately (well within 5s)
@@ -465,14 +318,6 @@ export function ServicesProvider({
 
     return () => {
       cancelled = true;
-      // #977 r4 — this run's baseline cycle ends with it: the next run's loads
-      // must not join a cancelled one.
-      cycle.current = null;
-      againAfter.current = false;
-      // Nor wait behind this run's baseline or its deferred poll: the next run
-      // rebuilds both from its own loads.
-      baselineOut.current = null;
-      deferredPoll.current = null;
       clearInterval(id);
       document.removeEventListener('visibilitychange', onVisibility);
     };
@@ -519,8 +364,7 @@ export function ServicesProvider({
         clearRecentChanges: () => setRecentChanges([]),
         refresh,
         membershipVersion,
-        reload: (opts) => reloadRef.current(opts),
-        addItem: (added) => addRef.current(added),
+        reload: () => loadRef.current(true),
         status: items !== null ? 'ready' : firstLoadFailed ? 'error' : 'loading',
       }}
     >

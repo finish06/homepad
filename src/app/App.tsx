@@ -447,9 +447,9 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
   const services = useServicesContext();
   // SPEC-dashboard-empty-loading §3.5 — the one answer to "is the dashboard
   // empty", used for admin-empty, member-empty, kid-empty and AppGrid's prop.
-  // False unless the list has loaded (not while loading, not after a failure).
+  // False while services are still loading or failed to load (items null).
+  const dashboardEmpty = services?.items?.length === 0;
   const loadState = loadStatusOf(services);
-  const dashboardEmpty = loadState === 'ready' && services?.items?.length === 0;
   // #977 — the first /api/services load failed, so there is no list yet: no
   // "No apps yet" copy, no skeleton pretending to load. ONE error state says
   // so: the health panel's when the widget is shown, else the grid area's
@@ -483,17 +483,8 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
   // read — so the new tool appears without a refetch (mirrors the old Catalog
   // handlers). An edit keeps the existing favorite/icon flags, which the
   // create/update response serializes as zero values.
-  // #977 r2 — only into a LOADED list: before the first load has answered, or
-  // after it failed, appending would make one app look like the whole list.
-  // #977 r4 — the provider owns that (addItem): it appends to a loaded list,
-  // loads one otherwise (one baseline, shared with any Retry), and keeps the
-  // app through any baseline sent before the add.
-  function addToCatalog(added: Service) {
-    if (services?.addItem) services.addItem(added);
-    else services?.setItems((cur) => [...(cur ?? []), added]);
-  }
   function onAddedFromLibrary(added: Service) {
-    addToCatalog(added);
+    services?.setItems((cur) => [...(cur ?? []), added]);
     browseAdded.current.push(added.id);
   }
 
@@ -543,12 +534,8 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
     target?.focus();
   }, [browseOpen]);
   function onSavedCustom(saved: Service, mode: 'add' | 'edit') {
-    if (mode === 'add') {
-      addToCatalog(saved);
-      setCustomFormOpen(false);
-      return;
-    }
     services?.setItems((cur) => {
+      if (mode === 'add') return [...(cur ?? []), saved];
       return (
         cur?.map((s) =>
           s.id === saved.id
@@ -565,7 +552,7 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
   function onCatalogChanged() {
     setCatalogVersion((v) => v + 1);
     fetchCategories().then(setCats);
-    void services?.reload?.({ changed: true });
+    void services?.reload?.();
   }
 
   // AC-014 — one overlay at a time: opening the ⌘K launcher closes the alert panel.
@@ -835,7 +822,6 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
               // SPEC-remove-tile §4.5 — what is on the dashboard now, for the
               // duplicate guard (no new request).
               services={services?.items}
-              loadState={loadState}
               onCustomAdd={() => {
                 setBrowseTarget(null);
                 setBrowseOpen(false);
