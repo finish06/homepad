@@ -9,7 +9,7 @@ codename maps to a release it is noted in the heading.
 
 ## [Unreleased]
 
-- **A server failure no longer looks like an empty catalog.** When the first load of your apps fails, the health panel now says "Couldn't load services" with a Retry button and no Healthy or Down pill, and the grid stays blank, instead of "No services yet" and "No apps yet. Ask an admin to add some." Retry loads the list again. A catalog that really is empty still reads as before, and a failed later refresh still keeps the last list on screen (#977).
+- **A server failure no longer looks like an empty catalog.** When the first load of your apps fails, you now see "Couldn't load services" with a Retry button, instead of "No services yet" and "No apps yet. Ask an admin to add some." It shows in the health panel, with no Healthy or Down pill, or in the grid area if you hid the health widget (and for kids, whose health widget is hidden). Ctrl-K says "Couldn't load apps" with its own Retry instead of "Loading apps…" forever, the header shows no "Updated" time, and the App Library notes that it can't tell which apps are already on your dashboard. An app added during the failure no longer stands in for the whole list: the list is loaded again instead. A Retry that fails again is announced with the time of the attempt. A catalog that really is empty still reads as before, and a failed later refresh still keeps the last list on screen (#977).
 
 ## [18.19.0] — 2026-12-29 — Dependency and toolchain updates
 
