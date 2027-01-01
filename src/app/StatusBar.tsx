@@ -17,6 +17,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { safeHref } from '../lib/safeUrl';
 import { useServicesContext } from '../services';
+import { loadStatusOf } from '../loadStatus';
+import { LOAD_ERROR_HEADLINE, LOAD_ERROR_SUBLINE, LoadRetryButton, useServicesRetry } from './ServicesLoadError';
 import type { Service, ServiceStatus } from '../api';
 import { isDown } from '../lib/statusBands';
 import { Badge } from '@/components/ui/badge';
@@ -255,8 +257,9 @@ export default function StatusBar({
   // #977 — the first load failed and there is no list: an error, never the
   // empty state. Later polls keep the last good list (AC-008), so this is
   // only ever true before any load has succeeded.
-  const loadFailed = items === null && ctx?.loadError != null;
-  const loading = items === null && !loadFailed;
+  const loadState = loadStatusOf(ctx);
+  const loadFailed = loadState === 'error';
+  const loading = loadState === 'loading';
   const empty = items !== null && items.length === 0;
   // Nothing to count: loading, failed, or a real empty catalog.
   const noData = items === null || empty;
@@ -312,17 +315,8 @@ export default function StatusBar({
     else if (outcome === 'still-stale') setRetryNote('Re-checked, but the status source has nothing newer yet.');
   }
   // #977 — Retry on the load error refetches /api/services (the provider's
-  // reload). A GET every role may send, so a kid gets it too (unlike "Retry
-  // now", which prods the backend poller). Success leaves the error by itself.
-  async function retryLoad() {
-    if (!ctx?.reload || retrying) return;
-    setRetrying(true);
-    try {
-      await ctx.reload();
-    } finally {
-      setRetrying(false);
-    }
-  }
+  // reload), for every role (unlike "Retry now", which prods the poller).
+  const loadRetry = useServicesRetry();
   // "Not now" collapses the action row ONLY. The verdict itself keeps standing
   // down, because dismissing a notice does not start monitoring anything — and
   // a panel that answered the dismiss with a green "All systems operational"
@@ -385,8 +379,8 @@ export default function StatusBar({
   } else if (loadFailed) {
     // #977 — principle 5: an error is not the empty state. Say what failed,
     // not "No services yet", and don't send anyone to an admin.
-    headline = "Couldn't load services";
-    subline = "The server didn't send the list. Try again in a moment.";
+    headline = LOAD_ERROR_HEADLINE;
+    subline = LOAD_ERROR_SUBLINE;
   } else if (empty) {
     headline = 'No services yet';
     subline = 'Add your first service to get started';
@@ -590,11 +584,13 @@ export default function StatusBar({
                 just now
               </span>
             )}
-            {loadFailed && ctx?.reload && (
+            {loadFailed && loadRetry.canRetry && (
               <div className="health-notice-actions" data-testid="health-error">
-                <Button data-testid="health-load-retry" className="min-h-11" disabled={retrying} onClick={() => void retryLoad()}>
-                  {retrying ? 'Retrying…' : 'Retry'}
-                </Button>
+                <LoadRetryButton
+                  testId="health-load-retry"
+                  retrying={loadRetry.retrying}
+                  onRetry={() => void loadRetry.retry()}
+                />
               </div>
             )}
             {stale && canRetry && (

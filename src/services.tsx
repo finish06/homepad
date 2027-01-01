@@ -77,7 +77,15 @@ export type ServicesContextValue = {
   // services" with Retry and the grid shows nothing. Later polls never set
   // it — they keep the last good list (AC-008). Optional for test doubles.
   loadError?: number | null;
+  // #977 r2 — THE load state, the one answer every consumer reads instead of
+  // re-deriving it from items and loadError: 'loading' before the first load
+  // answers, 'error' while the first load has failed (no list to show),
+  // 'ready' once a list is in. Later failed polls keep 'ready' (AC-008).
+  // Optional for test doubles; read it through loadStatusOf (loadStatus.ts).
+  status?: LoadStatus;
 };
+
+export type LoadStatus = 'loading' | 'error' | 'ready';
 
 export type RefreshOutcome = 'refreshed' | 'unreachable' | 'still-stale';
 
@@ -364,6 +372,7 @@ export function ServicesProvider({
           await loadRef.current(true);
         },
         loadError,
+        status: items !== null ? 'ready' : loadError != null ? 'error' : 'loading',
       }}
     >
       {children}

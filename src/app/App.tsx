@@ -26,6 +26,8 @@ import CommandLauncher from '../launcher/CommandLauncher';
 import { LauncherProvider, useLauncher } from '../launcher/launcher';
 import type { AppActions } from '../launcher/actions';
 import { KID_POLL_MS, ServicesProvider, useServicesContext } from '../services';
+import { loadStatusOf } from '../loadStatus';
+import ServicesLoadError from './ServicesLoadError';
 import AuthForm from './AuthForm';
 import { AlertHistoryProvider, useAlertHistory } from '../alerts/alerts';
 import ToastContainer from '../alerts/Toasts';
@@ -445,12 +447,14 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
   const services = useServicesContext();
   // SPEC-dashboard-empty-loading §3.5 — the one answer to "is the dashboard
   // empty", used for admin-empty, member-empty, kid-empty and AppGrid's prop.
-  // False while services are still loading (items null).
-  const dashboardEmpty = services?.items?.length === 0;
-  // #977 — the first /api/services load failed, so there is no list yet. The
-  // grid shows nothing then (the health panel says what failed and offers
-  // Retry): no "No apps yet" copy, no skeleton pretending to load.
-  const firstLoadFailed = services?.items === null && services.loadError != null;
+  // False unless the list has loaded (not while loading, not after a failure).
+  const loadState = loadStatusOf(services);
+  const dashboardEmpty = loadState === 'ready' && services?.items?.length === 0;
+  // #977 — the first /api/services load failed, so there is no list yet: no
+  // "No apps yet" copy, no skeleton pretending to load. ONE error state says
+  // so: the health panel's when the widget is shown, else the grid area's
+  // (a kid's health is hidden and locked; an adult may hide it).
+  const firstLoadFailed = loadState === 'error';
   const { open: launcherOpen, closeLauncher } = useLauncher();
   // Categories feed the add-custom-app form's category picker (parity with the
   // list Catalog used to pass). AppGrid owns box widths independently; this is a
@@ -722,7 +726,9 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
               leaving an empty band is what AC-006 forbids. SPEC-tile-density OQ-9
               put the switch here "matching the v16 artboard"; Caleb reversed that
               placement 2026-09-23 (OQ-1 — a product call over a design one). */}
-          {firstLoadFailed ? null : isKid && dashboardEmpty ? (
+          {firstLoadFailed ? (
+            visible.health ? null : <ServicesLoadError className={`${DASHBOARD_EMPTY} text-center`} />
+          ) : isKid && dashboardEmpty ? (
             // UX §5 — the kid's empty state: plain words, no buttons. There is
             // nothing a child can do about it but ask.
             <Empty data-testid="kid-empty" className={DASHBOARD_EMPTY}>
