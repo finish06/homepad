@@ -2,7 +2,6 @@
 // a failed first load (items null, status 'error') is never read as loading.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
-import AppGrid from './AppGrid';
 import AppHeader from '../app/AppHeader';
 import StatusBar from '../app/StatusBar';
 import ServicesLoadError from '../app/ServicesLoadError';
@@ -10,7 +9,6 @@ import userEvent from '@testing-library/user-event';
 import { LauncherProvider } from '../launcher/launcher';
 import { ThemeProvider } from '../theme/theme';
 import { useServicesContext } from '../services';
-import * as api from '../api';
 
 vi.mock('../services', () => ({ useServicesContext: vi.fn() }));
 vi.mock('../api', () => ({
@@ -37,7 +35,6 @@ function failed(extra: Record<string, unknown> = {}) {
     clearRecentChanges: vi.fn(),
     refresh: vi.fn(),
     reload: vi.fn(),
-    loadError: 500,
     status: 'error',
     ...extra,
   } as unknown as ReturnType<typeof useServicesContext>);
@@ -48,19 +45,10 @@ afterEach(() => {
   localStorage.clear();
 });
 
-describe('#977 r2-3 — AppGrid after a failed first load', () => {
-  it('shows no loading skeleton (nothing is loading) and no grid', async () => {
-    failed();
-    render(<AppGrid isAdmin={false} editMode={false} showUptimeDisplay={false} />);
-    await waitFor(() => expect(api.categories).toHaveBeenCalled());
-    await waitFor(() => expect(api.getCollapsedCategories).toHaveBeenCalled());
-    // Let the categories and folds settle: then the skeleton would have gone
-    // for a loaded list, and must be gone for a failed one too.
-    await waitFor(() => expect(screen.queryByTestId('app-grid-loading')).toBeNull());
-    expect(screen.queryByTestId('app-grid')).toBeNull();
-    expect(screen.queryByText(/No apps yet/)).toBeNull();
-  });
-});
+// #977 r3-6 (review 2745) — AppGrid's own failed-load branch was unreachable
+// (App shows the error instead of mounting the grid) and is gone; that App
+// never mounts the grid after a failed first load is asserted in
+// src/app/App.first-load-error-977-r2.test.tsx (r2-1, r2-3).
 
 describe('#977 r2-3 — the header freshness stamp after a failed first load', () => {
   it('shows no time while the load state is error', async () => {

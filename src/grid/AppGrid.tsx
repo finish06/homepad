@@ -415,13 +415,12 @@ export default function AppGrid({
   // load has no list either, but nothing is loading then. Self-fetching (no
   // provider) keeps its own list's answer.
   const loadState = ctx ? loadStatusOf(ctx) : ownSvcs === null ? 'loading' : 'ready';
-  const loadFailed = loadState === 'error';
   // SPEC-dashboard-empty-loading §3.2 — the ONE loading flag. The skeleton shows
   // exactly while it is true. SPEC-group-header-collapse §3.5 widens it with
   // `!collapsedReady`, so a folded box never draws open first. Nothing else may
-  // add a second loading state. #977 — it also holds while the first load has
-  // failed, so nothing derives boxes (or prunes folds) from a list that isn't
-  // there; the render below then draws nothing instead of the skeleton.
+  // add a second loading state. #977 — only a loaded list ends it, so nothing
+  // derives boxes (or prunes folds) from a list that isn't there. (A failed
+  // first load never reaches here: App shows the error instead of the grid.)
   const loading = !catsLoaded || loadState !== 'ready' || !collapsedReady;
 
   // §3.1 — the skeleton draws the last shape this device showed this user, read
@@ -1299,9 +1298,6 @@ export default function AppGrid({
       `Cancelled. ${nameOfBox(active.id)} stays at position ${posOf(active.id)} of ${orderRef.current.length}.`,
   };
 
-  // #977 — a failed first load: no skeleton pretending to load. The error
-  // and its Retry are App's (the health panel or the grid area).
-  if (loadFailed) return addBoxModal;
   if (loading) {
     return (
       <>

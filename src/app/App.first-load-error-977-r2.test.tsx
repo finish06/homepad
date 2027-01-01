@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from './App';
-import { me, servicesWithStatus, type User } from '../api';
+import { me, servicesWithStatus, type Service, type User } from '../api';
 
 vi.mock('../grid/AppGrid', () => ({
   default: () => <div data-testid="app-grid-stub" />,
@@ -84,6 +84,7 @@ describe('#977 r2-1 — a failed first load always shows ONE error with Retry', 
     expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(1);
     expect(screen.queryByTestId('health-headline')).toBeNull();
     expect(screen.queryByText(/No apps yet/)).toBeNull();
+    expect(screen.queryByTestId('app-grid-stub')).toBeNull();
   });
 
   it.each(['kid', 'member', 'admin'] as const)('a %s with the health widget shown sees one error, not two', async (role) => {
@@ -94,6 +95,7 @@ describe('#977 r2-1 — a failed first load always shows ONE error with Retry', 
     expect(screen.getAllByText("Couldn't load services")).toHaveLength(1);
     expect(screen.queryByTestId('grid-load-error')).toBeNull();
     expect(screen.queryByText(/No apps yet/)).toBeNull();
+    expect(screen.queryByTestId('app-grid-stub')).toBeNull();
   });
 });
 
@@ -225,7 +227,7 @@ describe('#977 r3-5 — adds while the list is not loaded share one reload', () 
     await u.click(within(await screen.findByTestId('gear-menu')).getByTestId('gear-add-apps'));
     const lib = await screen.findByTestId('library-stub');
     const calls = vi.mocked(servicesWithStatus).mock.calls.length;
-    let release: (a: { status: number; services: (typeof ADDED)[] }) => void = () => {};
+    let release: (a: { status: number; services: Service[] }) => void = () => {};
     vi.mocked(servicesWithStatus).mockImplementation(
       () => new Promise((resolve) => (release = resolve)),
     );

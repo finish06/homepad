@@ -73,16 +73,12 @@ export type ServicesContextValue = {
   // resolves true when it applied a fresh list, false when it failed or was
   // superseded (a Retry that failed again says so); a double may resolve void.
   reload?: () => Promise<boolean | void>;
-  // #977 — the HTTP status of a FIRST load that failed (0 = network/throw),
-  // while there is still no list to show; null once any load succeeds. An
-  // error is not the empty state: the health panel shows "Couldn't load
-  // services" with Retry and the grid shows nothing. Later polls never set
-  // it — they keep the last good list (AC-008). Optional for test doubles.
-  loadError?: number | null;
   // #977 r2 — THE load state, the one answer every consumer reads instead of
-  // re-deriving it from items and loadError: 'loading' before the first load
+  // re-deriving it from items: 'loading' before the first load
   // answers, 'error' while the first load has failed (no list to show),
-  // 'ready' once a list is in. Later failed polls keep 'ready' (AC-008).
+  // 'ready' once a list is in. Later failed polls keep 'ready' (AC-008). An
+  // error is not the empty state: the health panel shows "Couldn't load
+  // services" with Retry and the grid shows nothing.
   // Optional for test doubles; read it through loadStatusOf (loadStatus.ts).
   status?: LoadStatus;
 };
@@ -216,7 +212,9 @@ export function ServicesProvider({
   pollMs?: number;
 }) {
   const [items, setItems] = useState<Service[] | null>(null);
-  const [loadError, setLoadError] = useState<number | null>(null);
+  // #977 — a FIRST load failed and there is still no list (internal: consumers
+  // read `status`).
+  const [firstLoadFailed, setFirstLoadFailed] = useState(false);
   const [lastUpdatedAt, setLastUpdatedAt] = useState<number | null>(null);
   // cap5 — flips from the most-recent poll; empty until a non-initial poll sees one.
   const [recentChanges, setRecentChanges] = useState<StatusChange[]>([]);
@@ -326,10 +324,10 @@ export function ServicesProvider({
         // call's too (a Retry announces only a real failure).
         const newer = baselineOut.current;
         if (initial && newer && newer.seq > seq) return newer.done;
-        if (itemsRef.current === null) setLoadError(status);
+        if (itemsRef.current === null) setFirstLoadFailed(true);
         return false;
       }
-      setLoadError(null);
+      setFirstLoadFailed(false);
       appliedSeq.current = Math.max(appliedSeq.current, seq);
       if (initial) appliedBaselineSeq.current = Math.max(appliedBaselineSeq.current, seq);
       const cur = itemsRef.current;
@@ -431,8 +429,7 @@ export function ServicesProvider({
         refresh,
         membershipVersion,
         reload: () => loadRef.current(true),
-        loadError,
-        status: items !== null ? 'ready' : loadError != null ? 'error' : 'loading',
+        status: items !== null ? 'ready' : firstLoadFailed ? 'error' : 'loading',
       }}
     >
       {children}
