@@ -2,7 +2,7 @@
 // The words and the Retry live here once, so the health panel and the grid
 // area can't drift apart. Only one of them shows it at a time (App decides:
 // the panel when the health widget is shown, the grid area when it isn't).
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useServicesContext, type ReloadResult } from '../services';
 import { Button } from '@/components/ui/button';
 
@@ -18,9 +18,13 @@ export function useServicesRetry() {
   // What a Retry that failed again said, for the polite live region (#977 r2):
   // without it a press that changes nothing gives no feedback at all.
   const [said, setSaid] = useState('');
+  // #977 r4 — the guard is a ref: two presses before a re-render read the
+  // same `retrying`, so state alone let both through.
+  const busy = useRef(false);
   const reload = ctx?.reload;
   async function retry() {
-    if (!reload || retrying) return;
+    if (!reload || busy.current) return;
+    busy.current = true;
     setRetrying(true);
     setSaid('');
     let ok: ReloadResult | void;
@@ -29,6 +33,7 @@ export function useServicesRetry() {
     } catch {
       ok = false;
     } finally {
+      busy.current = false;
       setRetrying(false);
     }
     if (ok === false) {
