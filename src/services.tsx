@@ -246,6 +246,10 @@ export function ServicesProvider({
   // as_of the backend reported on the last manual refresh — the baseline for
   // telling "newer evidence" from "same snapshot" on the next one.
   const lastAsOf = useRef<string | null>(null);
+  // #977 r2 — the number of the latest load sent. reload(), the interval poll
+  // and the visibility re-poll can overlap and answer in any order; only the
+  // latest one's answer is applied, so an older list never lands on a newer.
+  const loadSeq = useRef(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -256,8 +260,11 @@ export function ServicesProvider({
       if (stopped.current) return false;
       // While hidden, polling is suspended (AC-002); the initial load still runs.
       if (!initial && document.visibilityState === 'hidden') return false;
+      const seq = ++loadSeq.current;
       const { status, services: fresh } = await servicesWithStatus();
       if (cancelled) return false;
+      // A newer load was sent while this one was out: its answer wins.
+      if (seq !== loadSeq.current) return false;
       if (status === 401) {
         stopped.current = true; // AC-011 — stop silently
         onUnauthorizedRef.current?.();
