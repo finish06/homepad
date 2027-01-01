@@ -8,6 +8,7 @@ import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { ServicesProvider, useServicesContext, type StatusChange } from './services';
 import { refreshStatus, servicesWithStatus, type Service } from './api';
+import { useServicesRetry } from './app/ServicesLoadError';
 
 vi.mock('./api', async () => {
   const actual = await vi.importActual<typeof import('./api')>('./api');
@@ -199,5 +200,48 @@ describe('#977 r3-2 — refresh() reports the outcome of the load that won', () 
     expect(outcome).toBe('refreshed');
     expect(ids(result.current.items)).toEqual(['a:UP', 'c:UP']);
     expect(toasts).toEqual([]);
+  });
+});
+
+describe('#977 r3-3 — a Retry announces only a real failure', () => {
+  it('a Retry that failed while a newer reload was out, which then succeeded, says nothing', async () => {
+    const { result } = renderHook(() => ({ ctx: useProbe(), retry: useServicesRetry() }), { wrapper });
+    await flush();
+    await answer(0, fail);
+    expect(result.current.ctx.status).toBe('error');
+    let retried: Promise<void> = Promise.resolve();
+    act(() => {
+      retried = result.current.retry.retry(); // R1
+    });
+    await flush();
+    act(() => {
+      void result.current.ctx.reload!(); // R2, newer (another Retry, an import)
+    });
+    await flush();
+    expect(pending).toHaveLength(3);
+    await answer(1, fail); // R1 fails, but R2 is still out
+    await answer(2, ok([svc('a', 'UP')])); // R2 wins
+    await act(async () => {
+      await retried;
+    });
+    expect(result.current.ctx.status).toBe('ready');
+    expect(result.current.retry.said).toBe('');
+  });
+
+  it('a Retry that really failed again still says so', async () => {
+    const { result } = renderHook(() => ({ ctx: useProbe(), retry: useServicesRetry() }), { wrapper });
+    await flush();
+    await answer(0, fail);
+    let retried: Promise<void> = Promise.resolve();
+    act(() => {
+      retried = result.current.retry.retry();
+    });
+    await flush();
+    await answer(1, fail);
+    await act(async () => {
+      await retried;
+    });
+    expect(result.current.ctx.status).toBe('error');
+    expect(result.current.retry.said).toMatch(/^Still couldn't load services\. Last tried at /);
   });
 });
