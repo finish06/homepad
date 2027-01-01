@@ -246,30 +246,74 @@ export function ServicesProvider({
   // as_of the backend reported on the last manual refresh — the baseline for
   // telling "newer evidence" from "same snapshot" on the next one.
   const lastAsOf = useRef<string | null>(null);
-  // #977 r2 — the number of the latest load sent. reload(), the interval poll
-  // and the visibility re-poll can overlap and answer in any order; only the
-  // latest one's answer is applied, so an older list never lands on a newer.
+  // #977 r3 — load ordering by KIND. A baseline load (the initial load, a
+  // Retry, the reload after an import) replaces the list; a status poll only
+  // merges statuses into the current membership, so a poll must never win over
+  // a baseline. Every load gets a number when it is sent:
+  //   - a poll asked for while a baseline is out waits for it, then runs (one
+  //     deferred poll, however many were asked for);
+  //   - an answer is dropped only when it is older than the last APPLIED
+  //     answer of the same or a stronger kind (a baseline is stronger), or —
+  //     for a poll — when a baseline was sent after it.
   const loadSeq = useRef(0);
+  const appliedSeq = useRef(0); // the last applied answer, any kind
+  const appliedBaselineSeq = useRef(0); // the last applied baseline answer
+  const baselineOut = useRef<{ seq: number; done: Promise<boolean> } | null>(null);
+  const deferredPoll = useRef<Promise<boolean> | null>(null);
 
   useEffect(() => {
     let cancelled = false;
 
     // Resolves true when it applied a fresh list (and reset lastUpdatedAt),
     // false when it skipped or failed: refresh() reports on that.
-    async function load(initial: boolean): Promise<boolean> {
-      if (stopped.current) return false;
+    function load(initial: boolean): Promise<boolean> {
+      if (stopped.current) return Promise.resolve(false);
       // While hidden, polling is suspended (AC-002); the initial load still runs.
-      if (!initial && document.visibilityState === 'hidden') return false;
+      if (!initial && document.visibilityState === 'hidden') return Promise.resolve(false);
+      // #977 r3 — a poll never goes out while a baseline is out: it waits for
+      // the baseline, then runs against the list the baseline brought.
+      const out = baselineOut.current;
+      if (!initial && out) {
+        if (!deferredPoll.current) {
+          deferredPoll.current = out.done
+            .catch(() => false)
+            .then(() => {
+              deferredPoll.current = null;
+              return load(false);
+            });
+        }
+        return deferredPoll.current;
+      }
       const seq = ++loadSeq.current;
-      const { status, services: fresh } = await servicesWithStatus();
+      const done = fetchAndApply(seq, initial);
+      if (initial) baselineOut.current = { seq, done };
+      return done;
+    }
+
+    async function fetchAndApply(seq: number, initial: boolean): Promise<boolean> {
+      try {
+        return await apply(seq, initial, await servicesWithStatus());
+      } finally {
+        if (baselineOut.current?.seq === seq) baselineOut.current = null;
+      }
+    }
+
+    async function apply(
+      seq: number,
+      initial: boolean,
+      { status, services: fresh }: { status: number; services: Service[] },
+    ): Promise<boolean> {
       if (cancelled) return false;
-      // A newer load was sent while this one was out: its answer wins.
-      if (seq !== loadSeq.current) return false;
       if (status === 401) {
         stopped.current = true; // AC-011 — stop silently
         onUnauthorizedRef.current?.();
         return false;
       }
+      // #977 r3 — superseded: a poll a baseline was sent after, or an answer
+      // older than the last applied one of the same or a stronger kind.
+      const newerBaseline = baselineOut.current;
+      if (!initial && newerBaseline && newerBaseline.seq > seq) return false;
+      if (seq < (initial ? appliedBaselineSeq.current : appliedSeq.current)) return false;
       // AC-008 — a transient failure is ignored: keep the last good data and the
       // existing freshness counter (don't bump lastUpdatedAt). #977 — a failed
       // load with no list yet is NOT an empty catalog: items stays null and the
@@ -279,6 +323,8 @@ export function ServicesProvider({
         return false;
       }
       setLoadError(null);
+      appliedSeq.current = Math.max(appliedSeq.current, seq);
+      if (initial) appliedBaselineSeq.current = Math.max(appliedBaselineSeq.current, seq);
       const cur = itemsRef.current;
       // Initial load (or nothing to merge against) just sets the baseline — no
       // recentChanges, so no toasts fire on first paint (AC-003).
