@@ -10,6 +10,36 @@ import { me, servicesWithStatus, type User } from '../api';
 vi.mock('../grid/AppGrid', () => ({
   default: () => <div data-testid="app-grid-stub" />,
 }));
+const ADDED = {
+  id: 'new1',
+  slug: 'new1',
+  name: 'Newly Added',
+  description: '',
+  url: 'https://new1.test',
+  icon: '',
+  status: 'UNKNOWN' as const,
+  favorite: false,
+  iconLight: false,
+  iconDark: false,
+};
+// The Library and the custom-app form as stubs: each adds ADDED the way the
+// real one does, through the callback App hands it.
+vi.mock('../library/LibraryBrowse', () => ({
+  default: (p: { onAdded: (s: typeof ADDED) => void; loadFailed?: boolean }) => (
+    <div data-testid="library-stub" data-load-failed={p.loadFailed ? 'true' : 'false'}>
+      <button type="button" onClick={() => p.onAdded(ADDED)}>
+        stub add
+      </button>
+    </div>
+  ),
+}));
+vi.mock('../library/ServiceForm', () => ({
+  default: (p: { onSaved: (s: typeof ADDED, mode: 'add') => void }) => (
+    <button type="button" onClick={() => p.onSaved(ADDED, 'add')}>
+      stub save
+    </button>
+  ),
+}));
 vi.mock('../api', () => ({
   authConfig: vi.fn(() => Promise.resolve({ oidcEnabled: false })),
   systemConfig: vi.fn(() => Promise.resolve({ showUptimeDisplay: true, statusDegradedMs: 1000 })),
@@ -100,5 +130,48 @@ describe('#977 r2-2 — the Ctrl-K launcher after a failed first load', () => {
     expect(vi.mocked(servicesWithStatus).mock.calls.length).toBe(calls + 1);
     await waitFor(() => expect(within(dialog).queryByTestId('launcher-load-error')).toBeNull());
     expect(within(dialog).getByText('Alpha')).toBeInTheDocument();
+  });
+});
+
+describe('#977 r2-3 — adding an app while the first load has failed', () => {
+  async function failedAdmin() {
+    vi.mocked(me).mockResolvedValue(user('admin', []));
+    const u = userEvent.setup();
+    render(<App />);
+    await waitFor(() => expect(screen.getByTestId('health-headline')).toHaveTextContent("Couldn't load services"));
+    return u;
+  }
+  async function gear(u: ReturnType<typeof userEvent.setup>, item: string) {
+    await u.click(await screen.findByTestId('settings-gear'));
+    await u.click(within(await screen.findByTestId('gear-menu')).getByTestId(item));
+  }
+  function stillFailed() {
+    expect(screen.getByTestId('health-headline')).toHaveTextContent("Couldn't load services");
+    expect(screen.queryByText('All systems operational')).toBeNull();
+    expect(screen.queryByText(/1 service/)).toBeNull();
+    expect(screen.queryByTestId('app-grid-stub')).toBeNull();
+    expect(screen.queryByTestId('status-last-updated')).toBeNull();
+  }
+
+  it('from the Library: the failure stays shown and the catalog is reloaded, not replaced', async () => {
+    const u = await failedAdmin();
+    await gear(u, 'gear-add-apps');
+    const lib = await screen.findByTestId('library-stub');
+    expect(lib).toHaveAttribute('data-load-failed', 'true');
+    const calls = vi.mocked(servicesWithStatus).mock.calls.length;
+    await u.click(within(lib).getByRole('button', { name: 'stub add' }));
+    await waitFor(() => expect(vi.mocked(servicesWithStatus).mock.calls.length).toBe(calls + 1));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled());
+    stillFailed();
+  });
+
+  it('from the custom-app form: the failure stays shown and the catalog is reloaded, not replaced', async () => {
+    const u = await failedAdmin();
+    await gear(u, 'gear-add-custom-app');
+    const calls = vi.mocked(servicesWithStatus).mock.calls.length;
+    await u.click(await screen.findByRole('button', { name: 'stub save' }));
+    await waitFor(() => expect(vi.mocked(servicesWithStatus).mock.calls.length).toBe(calls + 1));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled());
+    stillFailed();
   });
 });

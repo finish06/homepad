@@ -42,6 +42,7 @@ function renderBrowse(props: Partial<React.ComponentProps<typeof LibraryBrowse>>
         onManageLibrary={props.onManageLibrary}
         targetCategory={props.targetCategory}
         services={props.services}
+        loadFailed={props.loadFailed}
       />
     </ThemeProvider>,
   );
@@ -563,5 +564,21 @@ describe('SPEC-remove-tile — the App Library duplicate guard', () => {
     const { container } = renderBrowse({ services: [onBoard({ url: 'https://jf.x' })] });
     await u.click(await screen.findByTestId('library-added-L1'));
     expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe('#977 r2-3 — the duplicate guard when the dashboard failed to load', () => {
+  it('says it cannot tell what is already on the dashboard', async () => {
+    renderBrowse({ services: null, loadFailed: true });
+    await screen.findByText('Jellyfin');
+    expect(screen.getByTestId('library-load-error')).toHaveTextContent(
+      "Couldn't load your apps, so apps already on the dashboard may not show as added.",
+    );
+  });
+
+  it('says nothing of the kind when the dashboard loaded', async () => {
+    renderBrowse({ services: [] });
+    await screen.findByText('Jellyfin');
+    expect(screen.queryByTestId('library-load-error')).toBeNull();
   });
 });
