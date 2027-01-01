@@ -310,10 +310,12 @@ export function ServicesProvider({
         return false;
       }
       // #977 r3 — superseded: a poll a baseline was sent after, or an answer
-      // older than the last applied one of the same or a stronger kind.
+      // older than the last applied one of the same or a stronger kind. Its
+      // answer is dropped, and the caller gets the outcome of the load that
+      // won (the header's refresh, a Retry), not a false "failed".
       const newerBaseline = baselineOut.current;
-      if (!initial && newerBaseline && newerBaseline.seq > seq) return false;
-      if (seq < (initial ? appliedBaselineSeq.current : appliedSeq.current)) return false;
+      if (!initial && newerBaseline && newerBaseline.seq > seq) return newerBaseline.done;
+      if (seq < (initial ? appliedBaselineSeq.current : appliedSeq.current)) return true;
       // AC-008 — a transient failure is ignored: keep the last good data and the
       // existing freshness counter (don't bump lastUpdatedAt). #977 — a failed
       // load with no list yet is NOT an empty catalog: items stays null and the
