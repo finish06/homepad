@@ -95,8 +95,8 @@ const FRESH = [svc('a', 'DOWN'), svc('c', 'UP')];
 describe('#977 r3-1 — a baseline reload is never superseded by a status poll', () => {
   it('a poll sent while a reload is out waits for it: the reload\'s fresh list lands, no toasts', async () => {
     const { result } = await mountWith(OLD);
-    let reloaded: boolean | void = undefined;
-    let reloadDone: Promise<boolean | void> = Promise.resolve();
+    let reloaded: unknown = undefined;
+    let reloadDone: Promise<unknown> = Promise.resolve();
     act(() => {
       reloadDone = result.current.reload!().then((r) => (reloaded = r));
     });
@@ -214,12 +214,15 @@ describe('#977 r3-3 — a Retry announces only a real failure', () => {
       retried = result.current.retry.retry(); // R1
     });
     await flush();
+    // #977 r4 — one baseline out at a time: an import meanwhile asks for one
+    // more after R1 (R2), and R1's caller gets R2's outcome.
     act(() => {
-      void result.current.ctx.reload!(); // R2, newer (another Retry, an import)
+      void result.current.ctx.reload!({ changed: true }); // R2, newer (an import)
     });
     await flush();
+    expect(pending).toHaveLength(2);
+    await answer(1, fail); // R1 fails, but R2 is still to come
     expect(pending).toHaveLength(3);
-    await answer(1, fail); // R1 fails, but R2 is still out
     await answer(2, ok([svc('a', 'UP')])); // R2 wins
     await act(async () => {
       await retried;

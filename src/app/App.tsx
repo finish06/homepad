@@ -483,32 +483,14 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
   // read — so the new tool appears without a refetch (mirrors the old Catalog
   // handlers). An edit keeps the existing favorite/icon flags, which the
   // create/update response serializes as zero values.
-  // #977 r2 — only into a LOADED list. Before the first load has answered, or
-  // after it failed, there is no catalog to add to: appending would make one
-  // app look like the whole list ("All systems operational / 1 service").
-  // The server has the new app, so the catalog is reloaded instead; a failure
-  // stays shown until that reload succeeds.
-  // #977 r3 — ONE such reload at a time: an add while it is out waits for it,
-  // then joins the list it brought if that list lacks it (the app may have
-  // been created after the GET was sent). No refetch per app added.
-  const addReload = useRef<Promise<unknown> | null>(null);
+  // #977 r2 — only into a LOADED list: before the first load has answered, or
+  // after it failed, appending would make one app look like the whole list.
+  // #977 r4 — the provider owns that (addItem): it appends to a loaded list,
+  // loads one otherwise (one baseline, shared with any Retry), and keeps the
+  // app through any baseline sent before the add.
   function addToCatalog(added: Service) {
-    if (loadState === 'ready') {
-      services?.setItems((cur) => [...(cur ?? []), added]);
-      return;
-    }
-    if (addReload.current) {
-      void addReload.current.then(() =>
-        services?.setItems((cur) => (cur && !cur.some((s) => s.id === added.id) ? [...cur, added] : cur)),
-      );
-      return;
-    }
-    const p = Promise.resolve(services?.reload?.())
-      .catch(() => false)
-      .finally(() => {
-        if (addReload.current === p) addReload.current = null;
-      });
-    addReload.current = p;
+    if (services?.addItem) services.addItem(added);
+    else services?.setItems((cur) => [...(cur ?? []), added]);
   }
   function onAddedFromLibrary(added: Service) {
     addToCatalog(added);
@@ -583,7 +565,7 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
   function onCatalogChanged() {
     setCatalogVersion((v) => v + 1);
     fetchCategories().then(setCats);
-    void services?.reload?.();
+    void services?.reload?.({ changed: true });
   }
 
   // AC-014 — one overlay at a time: opening the ⌘K launcher closes the alert panel.

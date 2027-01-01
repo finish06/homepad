@@ -3,7 +3,7 @@
 // area can't drift apart. Only one of them shows it at a time (App decides:
 // the panel when the health widget is shown, the grid area when it isn't).
 import { useState } from 'react';
-import { useServicesContext } from '../services';
+import { useServicesContext, type ReloadResult } from '../services';
 import { Button } from '@/components/ui/button';
 
 export const LOAD_ERROR_HEADLINE = "Couldn't load services";
@@ -23,7 +23,7 @@ export function useServicesRetry() {
     if (!reload || retrying) return;
     setRetrying(true);
     setSaid('');
-    let ok: boolean | void;
+    let ok: ReloadResult | void;
     try {
       ok = await reload();
     } catch {

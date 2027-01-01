@@ -72,7 +72,18 @@ export type ServicesContextValue = {
   // Optional so test doubles of this context need not provide it. #977 r2 —
   // resolves true when it applied a fresh list, false when it failed or was
   // superseded (a Retry that failed again says so); a double may resolve void.
-  reload?: () => Promise<boolean | void>;
+  // #977 r4 — ONE baseline out at a time: a reload asked for while one is out
+  // joins it (its result is the caller's). `changed` says the catalog changed
+  // on the server after that baseline was sent (an import): the provider then
+  // reloads once more after it lands, and every joined caller gets that
+  // result. Resolves 'unauthorized' when the session has ended (the app's
+  // sign-in path was told), not a load failure.
+  reload?: (opts?: { changed?: boolean }) => Promise<ReloadResult | void>;
+  // #977 r4 — add an app the server just created. Appended to a loaded list
+  // at once; with no list yet, a baseline is loaded (or the one out is joined).
+  // Either way it survives any baseline sent BEFORE the add: that snapshot
+  // can't hold it, so it is re-applied when it lands. Optional for doubles.
+  addItem?: (added: Service) => void;
   // #977 r2 — THE load state, the one answer every consumer reads instead of
   // re-deriving it from items: 'loading' before the first load
   // answers, 'error' while the first load has failed (no list to show),
@@ -84,6 +95,9 @@ export type ServicesContextValue = {
 };
 
 export type LoadStatus = 'loading' | 'error' | 'ready';
+
+// true: a fresh list applied; false: it failed; 'unauthorized': the session ended.
+export type ReloadResult = boolean | 'unauthorized';
 
 export type RefreshOutcome = 'refreshed' | 'unreachable' | 'still-stale';
 
@@ -148,6 +162,13 @@ export function mergeStatuses(
     return merged;
   });
   return { next: changed ? next : current, changes, transitions };
+}
+
+// #977 r4 — a list with the given added apps appended where missing.
+function withAdds(list: Service[], adds: { service: Service }[]): Service[] {
+  let next = list;
+  for (const { service } of adds) if (!next.some((s) => s.id === service.id)) next = [...next, service];
+  return next;
 }
 
 function sameMembers(a: Service[], b: Service[]): boolean {
@@ -258,6 +279,17 @@ export function ServicesProvider({
   const appliedBaselineSeq = useRef(0); // the last applied baseline answer
   const baselineOut = useRef<{ seq: number; done: Promise<boolean> } | null>(null);
   const deferredPoll = useRef<Promise<boolean> | null>(null);
+  // #977 r4 — the baseline reload cycle out now (every reload joins it), and
+  // whether the catalog changed while it was out (one more baseline after it).
+  const cycle = useRef<Promise<boolean> | null>(null);
+  const againAfter = useRef(false);
+  // #977 r4 — apps added while a load that may replace the list was out, with
+  // the last load number sent before each add. An answer to a load sent no
+  // later than that can't hold the app, so the app is re-applied to it; an
+  // applied answer sent after the add has it (or the server dropped it).
+  const pendingAdds = useRef<{ service: Service; seq: number }[]>([]);
+  const reloadRef = useRef<(opts?: { changed?: boolean }) => Promise<ReloadResult>>(async () => false);
+  const addRef = useRef<(added: Service) => void>(() => {});
 
   useEffect(() => {
     let cancelled = false;
@@ -330,11 +362,15 @@ export function ServicesProvider({
       setFirstLoadFailed(false);
       appliedSeq.current = Math.max(appliedSeq.current, seq);
       if (initial) appliedBaselineSeq.current = Math.max(appliedBaselineSeq.current, seq);
+      // #977 r4 — adds made after this load was sent still need re-applying to
+      // a list it replaces; older ones are in what the server sent.
+      const adds = pendingAdds.current.filter((a) => a.seq >= seq);
+      pendingAdds.current = adds;
       const cur = itemsRef.current;
       // Initial load (or nothing to merge against) just sets the baseline — no
       // recentChanges, so no toasts fire on first paint (AC-003).
       if (initial || !cur) {
-        setItems(fresh);
+        setItems(withAdds(fresh, adds));
         setLastUpdatedAt(Date.now());
         return true;
       }
@@ -369,8 +405,46 @@ export function ServicesProvider({
       return true;
     }
 
+    // #977 r4 — a baseline reload: join the one out, or send one (and once
+    // more after it for each round in which the catalog changed meanwhile).
+    function baseline(): Promise<boolean> {
+      if (cycle.current) return cycle.current;
+      const run = async () => {
+        let ok: boolean;
+        do {
+          againAfter.current = false;
+          ok = await load(true);
+        } while (againAfter.current && !cancelled && !stopped.current);
+        return ok;
+      };
+      const p = run().finally(() => {
+        if (cycle.current === p) cycle.current = null;
+      });
+      cycle.current = p;
+      return p;
+    }
+
+    async function reload(opts?: { changed?: boolean }): Promise<ReloadResult> {
+      if (cycle.current && opts?.changed) againAfter.current = true;
+      const ok = await baseline();
+      return stopped.current ? 'unauthorized' : ok;
+    }
+
+    function addItem(added: Service) {
+      pendingAdds.current.push({ service: added, seq: loadSeq.current });
+      if (itemsRef.current !== null) {
+        setItems((cur) => (cur ? withAdds(cur, [{ service: added }]) : cur));
+        return;
+      }
+      // No list to add to: load one. A baseline already out was sent before
+      // the add, so the add is re-applied to what it brings.
+      void baseline();
+    }
+
     loadRef.current = load;
-    void load(true);
+    reloadRef.current = reload;
+    addRef.current = addItem;
+    void baseline();
     const id = setInterval(() => void load(false), pollMs);
 
     // AC-002 — on returning to the tab, re-poll immediately (well within 5s)
@@ -382,6 +456,10 @@ export function ServicesProvider({
 
     return () => {
       cancelled = true;
+      // #977 r4 — this run's baseline cycle ends with it: the next run's loads
+      // must not join a cancelled one.
+      cycle.current = null;
+      againAfter.current = false;
       clearInterval(id);
       document.removeEventListener('visibilitychange', onVisibility);
     };
@@ -428,7 +506,8 @@ export function ServicesProvider({
         clearRecentChanges: () => setRecentChanges([]),
         refresh,
         membershipVersion,
-        reload: () => loadRef.current(true),
+        reload: (opts) => reloadRef.current(opts),
+        addItem: (added) => addRef.current(added),
         status: items !== null ? 'ready' : firstLoadFailed ? 'error' : 'loading',
       }}
     >
