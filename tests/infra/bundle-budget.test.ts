@@ -245,7 +245,17 @@ import { describe, expect, inject, it } from 'vitest';
 //              item heights, less the flex-row rules they replace.
 // JS budget 152,000 → 156,000 and CSS budget 21,500 → 22,000, keeping about
 // the 2.3 kB and 420 B of headroom earlier raises kept.
-const ENTRY_JS_GZIP_BUDGET = 156_000;
+// #977 (a failed first /api/services load is an error, not the empty state),
+// re-measured 2027-01-01 against gitea/main 0b45259 (18.19.0), same method:
+//   entry JS   155,533 → 156,338 B gzip (+805): the one load state in the
+//              services provider, the request counter, the shared error
+//              (ServicesLoadError: words, Retry, the live region) in the
+//              health panel and the grid area, and the launcher's error line.
+//              It must be in the entry: it is what the first paint shows when
+//              the first load fails, and a lazy chunk could fail with it.
+// JS budget 156,000 → 158,500, keeping about the 2.2 kB of headroom earlier
+// raises kept.
+const ENTRY_JS_GZIP_BUDGET = 158_500;
 // SPEC-design-system-v2-migration R1 (Tailwind 4, the @homelab theme), re-measured
 // 2026-12-03 on feat/dsv2-r1-foundation, same method:
 //   entry JS   125,245 → 125,243 B gzip (−2): no runtime code; lib/utils.ts is
