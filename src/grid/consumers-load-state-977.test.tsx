@@ -4,6 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import AppGrid from './AppGrid';
 import AppHeader from '../app/AppHeader';
+import StatusBar from '../app/StatusBar';
+import ServicesLoadError from '../app/ServicesLoadError';
+import userEvent from '@testing-library/user-event';
 import { LauncherProvider } from '../launcher/launcher';
 import { ThemeProvider } from '../theme/theme';
 import { useServicesContext } from '../services';
@@ -80,5 +83,29 @@ describe('#977 r2-3 — the header freshness stamp after a failed first load', (
     await screen.findByRole('banner');
     expect(screen.queryByTestId('status-last-updated')).toBeNull();
     expect(screen.queryByText(/Updated/)).toBeNull();
+  });
+});
+
+describe('#977 r2-4 — Retry only when there is a reload to run', () => {
+  it('the grid-area error and the panel show no Retry without reload', () => {
+    failed({ reload: undefined });
+    render(
+      <>
+        <ServicesLoadError />
+        <StatusBar />
+      </>,
+    );
+    expect(screen.getAllByText("Couldn't load services")).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+
+  it('the grid-area error announces a failed Retry', async () => {
+    failed({ reload: vi.fn(() => Promise.resolve(false)) });
+    const u = userEvent.setup();
+    render(<ServicesLoadError />);
+    await u.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() =>
+      expect(screen.getByTestId('load-retry-live')).toHaveTextContent(/^Still couldn't load services\. Last tried at \d{1,2}:\d{2}/),
+    );
   });
 });

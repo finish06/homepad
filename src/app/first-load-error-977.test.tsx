@@ -146,3 +146,17 @@ describe('#977 / v13 AC-008 — a later poll failing after a success keeps the l
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
   });
 });
+
+describe('#977 r2-4 — a Retry that fails again says so', () => {
+  it('announces "Still couldn\'t load services" politely, with the time of the last attempt', async () => {
+    installFetch(500, []);
+    const u = userEvent.setup();
+    renderPanel();
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+    const live = screen.getByTestId('load-retry-live');
+    expect(live).toHaveAttribute('aria-live', 'polite');
+    expect(live).toHaveTextContent(/^$/);
+    await u.click(retry);
+    await waitFor(() => expect(live).toHaveTextContent(/^Still couldn't load services\. Last tried at \d{1,2}:\d{2}/));
+  });
+});
