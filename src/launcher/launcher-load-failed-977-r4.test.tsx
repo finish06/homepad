@@ -26,7 +26,7 @@ afterEach(() => vi.clearAllMocks());
 function setup() {
   render(
     <LauncherProvider>
-      <CommandLauncher services={[]} role="member" loadFailed />
+      <CommandLauncher services={[]} role="member" loadState="error" />
     </LauncherProvider>,
   );
   fireEvent.keyDown(document, { key: 'k', metaKey: true });

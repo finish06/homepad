@@ -25,8 +25,8 @@ const ADDED = {
 // The Library and the custom-app form as stubs: each adds ADDED the way the
 // real one does, through the callback App hands it.
 vi.mock('../library/LibraryBrowse', () => ({
-  default: (p: { onAdded: (s: typeof ADDED) => void; loadFailed?: boolean }) => (
-    <div data-testid="library-stub" data-load-failed={p.loadFailed ? 'true' : 'false'}>
+  default: (p: { onAdded: (s: typeof ADDED) => void; loadState?: string }) => (
+    <div data-testid="library-stub" data-load-failed={p.loadState === 'error' ? 'true' : 'false'}>
       <button type="button" onClick={() => p.onAdded(ADDED)}>
         stub add
       </button>

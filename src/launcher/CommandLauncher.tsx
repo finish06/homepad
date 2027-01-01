@@ -9,6 +9,7 @@ import { Kbd } from '@/components/local/kbd';
 import { cn } from '@/lib/utils';
 import Modal from '../ui/Modal';
 import { useLauncher } from './launcher';
+import type { LoadStatus } from '../services';
 import { LoadRetryButton, LoadRetryLive, useServicesRetry } from '../app/ServicesLoadError';
 import { useResolvedTheme } from '../theme/theme';
 import { tileStatusParts } from '../grid/tileStatus';
@@ -43,8 +44,7 @@ export default function CommandLauncher({
   webSearch = null,
   role = 'member',
   actions: ctx = null,
-  loading = false,
-  loadFailed = false,
+  loadState = 'ready',
 }: {
   services: Service[];
   // The admin's provider (GET /api/widgets/info), or null when web search is off
@@ -53,15 +53,15 @@ export default function CommandLauncher({
   role?: Role;
   // The callbacks the actions run through (§5.2); null offers no actions.
   actions?: AppActions | null;
-  // The apps haven't loaded yet (§6.1): the hint line says so.
-  loading?: boolean;
-  // #977 r2 — the first load of the apps failed: there is nothing to find, and
-  // nothing is loading either. A short line says so, with the Retry when the
-  // provider has a reload to run. #977 r3 — the Retry is the shared one
-  // (useServicesRetry): a rejected reload is caught, and a Retry that really
-  // failed again is announced.
-  loadFailed?: boolean;
+  // #977 r4 — the provider's ONE load state. 'loading': the apps haven't
+  // loaded yet (§6.1), the hint line says so. 'error': the first load failed,
+  // so there is nothing to find and nothing is loading either: only a short
+  // line says so, with the shared Retry (useServicesRetry) when the provider
+  // has a reload to run.
+  loadState?: LoadStatus;
 }) {
+  const loading = loadState === 'loading';
+  const loadFailed = loadState === 'error';
   const { open, closeLauncher } = useLauncher();
   const theme = useResolvedTheme();
   const [query, setQuery] = useState('');

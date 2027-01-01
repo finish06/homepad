@@ -835,7 +835,7 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
               // SPEC-remove-tile §4.5 — what is on the dashboard now, for the
               // duplicate guard (no new request).
               services={services?.items}
-              loadFailed={firstLoadFailed}
+              loadState={loadState}
               onCustomAdd={() => {
                 setBrowseTarget(null);
                 setBrowseOpen(false);
@@ -863,8 +863,7 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
             may offer. Its groups are the boxes on the page. */}
         <CommandLauncher
           services={services?.items ?? []}
-          loading={loadState === 'loading'}
-          loadFailed={loadState === 'error'}
+          loadState={loadState}
           role={user.role}
           actions={appActions}
           webSearch={widgetsInfo?.search.enabled ? widgetsInfo.search : null}

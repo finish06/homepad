@@ -102,7 +102,7 @@ function setup({ role = 'admin', services = CATALOG, webSearch = null, loading =
           </section>
         ),
       )}
-      <CommandLauncher services={services} role={role} actions={ctx} webSearch={webSearch} loading={loading} />
+      <CommandLauncher services={services} role={role} actions={ctx} webSearch={webSearch} loadState={loading ? 'loading' : 'ready'} />
     </LauncherProvider>,
   );
   fireEvent.keyDown(document, { key: 'k', metaKey: true });

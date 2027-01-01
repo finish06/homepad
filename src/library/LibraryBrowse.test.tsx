@@ -42,7 +42,7 @@ function renderBrowse(props: Partial<React.ComponentProps<typeof LibraryBrowse>>
         onManageLibrary={props.onManageLibrary}
         targetCategory={props.targetCategory}
         services={props.services}
-        loadFailed={props.loadFailed}
+        loadState={props.loadState}
       />
     </ThemeProvider>,
   );
@@ -569,7 +569,7 @@ describe('SPEC-remove-tile — the App Library duplicate guard', () => {
 
 describe('#977 r2-3 — the duplicate guard when the dashboard failed to load', () => {
   it('says it cannot tell what is already on the dashboard', async () => {
-    renderBrowse({ services: null, loadFailed: true });
+    renderBrowse({ services: null, loadState: 'error' });
     await screen.findByText('Jellyfin');
     expect(screen.getByTestId('library-load-error')).toHaveTextContent(
       "Couldn't load your apps, so apps already on the dashboard may not show as added.",
