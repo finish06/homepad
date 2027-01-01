@@ -194,3 +194,42 @@ describe('#977 r4-4 — a Retry after the session ended reports the session end,
     expect(result.current.retry.said).toBe('');
   });
 });
+
+describe('#977 r4-5 — an effect re-run (pollMs change) rebuilds the deferred poll chain', () => {
+  it('a refresh after the re-run reports the reload it waited for, not the cancelled run\'s false', async () => {
+    let pollMs = 60_000;
+    const pollWrapper = ({ children }: { children: ReactNode }) => (
+      <ServicesProvider pollMs={pollMs}>{children}</ServicesProvider>
+    );
+    const { result, rerender } = renderHook(() => useProbe(), { wrapper: pollWrapper });
+    await flush();
+    await answer(0, ok([svc('a', 'UP')]));
+    act(() => {
+      void result.current.reload!(); // a baseline out (run A)
+    });
+    await flush();
+    expect(pending).toHaveLength(2);
+    await poll(); // deferred behind it: the chain is built from run A's load
+    pollMs = 30_000;
+    rerender(); // the effect re-runs (run B): its own initial load
+    await flush();
+    expect(pending).toHaveLength(3);
+    mockedRefresh.mockResolvedValue({ ok: true, status: 200, asOf: '2027-01-01T11:00:00Z' });
+    let outcome = '';
+    let done: Promise<unknown> = Promise.resolve();
+    act(() => {
+      done = result.current.refresh().then((o) => (outcome = o));
+    });
+    await flush();
+    await answer(1, ok([svc('a', 'UP')])); // run A's reload: cancelled
+    await answer(2, ok([svc('a', 'DOWN')])); // run B's baseline
+    // The refresh's own GET, whenever it goes out.
+    let next = 3;
+    while (next < pending.length) await answer(next++, ok([svc('a', 'DOWN')]));
+    await act(async () => {
+      await done;
+    });
+    expect(outcome).toBe('refreshed');
+    expect(ids(result.current.items)).toEqual(['a:DOWN']);
+  });
+});
