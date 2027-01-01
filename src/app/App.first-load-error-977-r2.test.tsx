@@ -175,3 +175,42 @@ describe('#977 r2-3 — adding an app while the first load has failed', () => {
     stillFailed();
   });
 });
+
+describe('#977 r3-4 — the launcher\'s Retry is the shared one', () => {
+  async function openFailedLauncher() {
+    vi.mocked(me).mockResolvedValue(user('member', ['health']));
+    const u = userEvent.setup();
+    render(<App />);
+    await screen.findByTestId('grid-load-error');
+    await u.keyboard('/');
+    const dialog = await screen.findByRole('dialog');
+    return { u, line: within(dialog).getByTestId('launcher-load-error') };
+  }
+
+  it('a launcher Retry that fails again announces "Still couldn\'t load services"', async () => {
+    const { u, line } = await openFailedLauncher();
+    const live = within(line).getByTestId('load-retry-live');
+    expect(live).toHaveAttribute('aria-live', 'polite');
+    await u.click(within(line).getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(live).toHaveTextContent(/^Still couldn't load services\. Last tried at /));
+    expect(within(line).getByRole('button', { name: 'Retry' }).className).toMatch(/(^|\s)min-h-11(\s|$)/);
+  });
+
+  it('a launcher Retry whose reload rejects is caught and announced, not an unhandled rejection', async () => {
+    const { u, line } = await openFailedLauncher();
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    try {
+      vi.mocked(servicesWithStatus).mockRejectedValueOnce(new TypeError('offline'));
+      await u.click(within(line).getByRole('button', { name: 'Retry' }));
+      await waitFor(() =>
+        expect(within(line).getByTestId('load-retry-live')).toHaveTextContent(/^Still couldn't load services/),
+      );
+      await new Promise((r) => setTimeout(r, 0));
+      expect(unhandled).not.toHaveBeenCalled();
+      expect(within(line).getByRole('button', { name: 'Retry' })).toBeEnabled();
+    } finally {
+      process.off('unhandledRejection', unhandled);
+    }
+  });
+});
