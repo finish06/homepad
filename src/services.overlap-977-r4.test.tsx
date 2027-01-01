@@ -146,3 +146,51 @@ describe('#977 r4-1 — the provider coalesces baseline reloads and keeps adds',
     expect(pending).toHaveLength(3);
   });
 });
+
+describe('#977 r4-4 — a Retry after the session ended reports the session end, not a load failure', () => {
+  function mountAuthed() {
+    const onUnauthorized = vi.fn();
+    const authWrapper = ({ children }: { children: ReactNode }) => (
+      <ServicesProvider onUnauthorized={onUnauthorized}>{children}</ServicesProvider>
+    );
+    const hook = renderHook(() => ({ ctx: useProbe(), retry: useServicesRetry() }), { wrapper: authWrapper });
+    return { ...hook, onUnauthorized };
+  }
+
+  it('the Retry\'s own GET answers 401: the sign-in path is told, nothing is announced', async () => {
+    const { result, onUnauthorized } = mountAuthed();
+    await flush();
+    await answer(0, fail);
+    let retried: Promise<void> = Promise.resolve();
+    act(() => {
+      retried = result.current.retry.retry();
+    });
+    await flush();
+    await answer(1, { status: 401, services: [] });
+    await act(async () => {
+      await retried;
+    });
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
+    expect(result.current.retry.said).toBe('');
+  });
+
+  it('polling already stopped by a 401: a Retry tells the sign-in path again and announces nothing', async () => {
+    const { result, onUnauthorized } = mountAuthed();
+    await flush();
+    await answer(0, fail);
+    await poll();
+    await answer(1, { status: 401, services: [] });
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
+    let outcome: unknown;
+    await act(async () => {
+      outcome = await result.current.ctx.reload!();
+    });
+    expect(outcome).toBe('unauthorized');
+    await act(async () => {
+      await result.current.retry.retry();
+    });
+    expect(pending).toHaveLength(2); // no GET: the session is over
+    expect(onUnauthorized).toHaveBeenCalledTimes(3);
+    expect(result.current.retry.said).toBe('');
+  });
+});
