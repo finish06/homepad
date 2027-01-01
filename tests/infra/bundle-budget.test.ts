@@ -247,8 +247,8 @@ import { describe, expect, inject, it } from 'vitest';
 // the 2.3 kB and 420 B of headroom earlier raises kept.
 // #977 (a failed first /api/services load is an error, not the empty state),
 // re-measured 2027-01-01 against gitea/main 0b45259 (18.19.0), same method:
-//   entry JS   155,533 → 156,338 B gzip (+805): the one load state in the
-//              services provider, the request counter, the shared error
+//   entry JS   155,533 → 156,338 B gzip (+805): the load state in the
+//              services provider (round 5 cut its ordering code), the shared error
 //              (ServicesLoadError: words, Retry, the live region) in the
 //              health panel and the grid area, and the launcher's error line.
 //              It must be in the entry: it is what the first paint shows when
