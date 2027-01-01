@@ -214,3 +214,28 @@ describe('#977 r3-4 — the launcher\'s Retry is the shared one', () => {
     }
   });
 });
+
+describe('#977 r3-5 — adds while the list is not loaded share one reload', () => {
+  it('three adds from the Library while the first load has failed send one GET; the list lands once', async () => {
+    vi.mocked(me).mockResolvedValue(user('admin', []));
+    const u = userEvent.setup();
+    render(<App />);
+    await waitFor(() => expect(screen.getByTestId('health-headline')).toHaveTextContent("Couldn't load services"));
+    await u.click(await screen.findByTestId('settings-gear'));
+    await u.click(within(await screen.findByTestId('gear-menu')).getByTestId('gear-add-apps'));
+    const lib = await screen.findByTestId('library-stub');
+    const calls = vi.mocked(servicesWithStatus).mock.calls.length;
+    let release: (a: { status: number; services: (typeof ADDED)[] }) => void = () => {};
+    vi.mocked(servicesWithStatus).mockImplementation(
+      () => new Promise((resolve) => (release = resolve)),
+    );
+    await u.click(within(lib).getByRole('button', { name: 'stub add' }));
+    await u.click(within(lib).getByRole('button', { name: 'stub add' }));
+    await u.click(within(lib).getByRole('button', { name: 'stub add' }));
+    expect(vi.mocked(servicesWithStatus).mock.calls.length).toBe(calls + 1);
+    const alpha = { ...ADDED, id: 'a', slug: 'a', name: 'Alpha', url: 'https://a.test', status: 'UP' as const };
+    release({ status: 200, services: [alpha, ADDED] });
+    await waitFor(() => expect(screen.getByTestId('health-subline')).toHaveTextContent(/^2 services/));
+    expect(vi.mocked(servicesWithStatus).mock.calls.length).toBe(calls + 1);
+  });
+});
