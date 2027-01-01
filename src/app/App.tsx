@@ -865,7 +865,6 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
           services={services?.items ?? []}
           loading={loadState === 'loading'}
           loadFailed={loadState === 'error'}
-          onRetryLoad={services?.reload}
           role={user.role}
           actions={appActions}
           webSearch={widgetsInfo?.search.enabled ? widgetsInfo.search : null}

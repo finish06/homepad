@@ -9,6 +9,7 @@ import { Kbd } from '@/components/local/kbd';
 import { cn } from '@/lib/utils';
 import Modal from '../ui/Modal';
 import { useLauncher } from './launcher';
+import { LoadRetryButton, LoadRetryLive, useServicesRetry } from '../app/ServicesLoadError';
 import { useResolvedTheme } from '../theme/theme';
 import { tileStatusParts } from '../grid/tileStatus';
 import { basicView, type Row, type WebSearch } from './basicView';
@@ -44,7 +45,6 @@ export default function CommandLauncher({
   actions: ctx = null,
   loading = false,
   loadFailed = false,
-  onRetryLoad,
 }: {
   services: Service[];
   // The admin's provider (GET /api/widgets/info), or null when web search is off
@@ -57,9 +57,10 @@ export default function CommandLauncher({
   loading?: boolean;
   // #977 r2 — the first load of the apps failed: there is nothing to find, and
   // nothing is loading either. A short line says so, with the Retry when the
-  // provider has a reload to run.
+  // provider has a reload to run. #977 r3 — the Retry is the shared one
+  // (useServicesRetry): a rejected reload is caught, and a Retry that really
+  // failed again is announced.
   loadFailed?: boolean;
-  onRetryLoad?: () => Promise<boolean | void>;
 }) {
   const { open, closeLauncher } = useLauncher();
   const theme = useResolvedTheme();
@@ -70,16 +71,7 @@ export default function CommandLauncher({
   // that didn't save). Outside the dialog, so it outlives it.
   const [said, setSaid] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
-  const [retrying, setRetrying] = useState(false);
-  async function retryLoad() {
-    if (!onRetryLoad || retrying) return;
-    setRetrying(true);
-    try {
-      await onRetryLoad();
-    } finally {
-      setRetrying(false);
-    }
-  }
+  const loadRetry = useServicesRetry();
   const modalRef = useRef<HTMLDivElement>(null);
 
   // AC-036 — fetch the palette's chunk when the page is idle, or at once on open.
@@ -383,17 +375,9 @@ export default function CommandLauncher({
               className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-1 text-sm text-foreground"
             >
               <span>Couldn't load apps</span>
-              {onRetryLoad && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="min-h-11"
-                  disabled={retrying}
-                  onClick={() => void retryLoad()}
-                >
-                  {retrying ? 'Retrying…' : 'Retry'}
-                </Button>
+              <LoadRetryLive said={loadRetry.said} />
+              {loadRetry.canRetry && (
+                <LoadRetryButton retrying={loadRetry.retrying} onRetry={() => void loadRetry.retry()} />
               )}
             </div>
           )}
