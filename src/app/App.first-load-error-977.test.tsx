@@ -35,9 +35,10 @@ describe('#977 — a first-load 500 shows no empty copy in the grid', () => {
     vi.mocked(me).mockResolvedValue(user(role));
     render(<App />);
     await waitFor(() => expect(servicesWithStatus).toHaveBeenCalled());
-    // The header is up, so Home rendered and the load has settled.
-    await waitFor(() => expect(screen.getByRole('banner')).toBeInTheDocument());
-    await Promise.resolve();
+    // The positive signal first: the failure is on screen (the health panel's
+    // or the grid area's, whichever this account shows), so the load has
+    // settled before any absence is asserted.
+    expect(await screen.findByText("Couldn't load services")).toBeInTheDocument();
     expect(screen.queryByTestId('member-empty')).toBeNull();
     expect(screen.queryByTestId('admin-empty')).toBeNull();
     expect(screen.queryByTestId('kid-empty')).toBeNull();
