@@ -13,7 +13,7 @@ import type { LoadStatus } from '../services';
 import { LoadRetryButton, LoadRetryLive, useServicesRetry } from '../app/ServicesLoadError';
 import { useResolvedTheme } from '../theme/theme';
 import { tileStatusParts } from '../grid/tileStatus';
-import { basicView, type Row, type WebSearch } from './basicView';
+import { basicView, countMessage, type Row, type WebSearch } from './basicView';
 import { EnterSlot, ROW, ROW_SECONDARY, StatusWords, type RowProps } from './rowParts';
 import { loadedPalette, loadPalette, type PaletteEngine } from './paletteLoader';
 import type { AppActions, Role } from './actions';
@@ -142,9 +142,13 @@ export default function CommandLauncher({
         : basicView(query, services, webSearch, loading),
     [engine, query, services, groups, ctx, webSearch, loading],
   );
-  // #977 r4 — while the first load has failed there is nothing to search:
-  // only the error line shows, never a "No apps … match" over an unknown list.
-  const rows = loadFailed ? [] : view.rows;
+  // #977 — while the first load has failed the app rows are unknown: they
+  // give way to the "Couldn't load apps" line, and no "No apps … match" is
+  // said over a list that isn't there. Actions and the web row still work.
+  const sections = loadFailed
+    ? view.sections.map((s) => ({ ...s, rows: s.rows.filter((r) => r.kind !== 'app') })).filter((s) => s.rows.length > 0)
+    : view.sections;
+  const rows = sections.flatMap((s) => s.rows);
   const total = rows.length;
   const hasResults = total > 0;
   const selectedIndex = hasResults ? Math.min(selected, total - 1) : -1;
@@ -319,7 +323,7 @@ export default function CommandLauncher({
         >
           {/* §8, AC-003 — polite result-count announcement, visually hidden. */}
           <div data-testid="launcher-live" aria-live="polite" role="status" className="sr-only">
-            {loadFailed ? "Couldn't load apps" : view.live}
+            {loadFailed ? `Couldn't load apps${rows.length ? `. ${countMessage(rows)}` : ''}` : view.live}
           </div>
           <div className="flex shrink-0 items-center gap-2.5 border-b border-border px-4 py-2">
             <SearchGlyph className="size-[18px] shrink-0 text-muted-foreground" />
@@ -336,7 +340,7 @@ export default function CommandLauncher({
               autoCapitalize="off"
               role="combobox"
               aria-expanded={hasResults}
-              aria-controls={loadFailed ? undefined : 'launcher-results'}
+              aria-controls={loadFailed && !hasResults ? undefined : 'launcher-results'}
               aria-autocomplete="list"
               aria-activedescendant={activeId}
               className="h-10 pointer-coarse:h-11 min-w-0 flex-1 bg-transparent text-base text-popover-foreground caret-primary outline-none placeholder:text-muted-foreground"
@@ -368,7 +372,7 @@ export default function CommandLauncher({
             aria-hidden="true"
             className="flex h-8 shrink-0 items-center border-b border-border px-4 text-xs text-muted-foreground"
           >
-            <span className="min-w-0 truncate">{view.hint}</span>
+            <span className="min-w-0 truncate">{loadFailed ? '' : view.hint}</span>
           </div>
           {/* #977 r4 — no live region around the line: launcher-live says
               "Couldn't load apps", LoadRetryLive is the one region here (words
@@ -388,7 +392,7 @@ export default function CommandLauncher({
 
           {/* With nothing to list, the honest words stand in the listbox's
               place: an empty listbox is not a valid one (aria-required-children). */}
-          {loadFailed ? null : view.empty ? (
+          {loadFailed && !hasResults ? null : !loadFailed && view.empty ? (
             <Empty data-testid="launcher-no-results" className="min-h-0 flex-1 justify-center gap-1 p-6 md:p-7">
               <EmptyTitle className="text-sm leading-5">{view.empty.title}</EmptyTitle>
               {view.empty.line && <EmptyDescription className="text-xs">{view.empty.line}</EmptyDescription>}
@@ -401,7 +405,7 @@ export default function CommandLauncher({
               aria-label="Results"
               className="min-h-0 flex-1 overflow-y-auto p-1.5"
             >
-              {view.sections.map((section) =>
+              {sections.map((section) =>
                 section.label === null ? (
                   section.rows.map(drawRow)
                 ) : (
