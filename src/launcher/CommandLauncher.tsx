@@ -142,7 +142,9 @@ export default function CommandLauncher({
         : basicView(query, services, webSearch, loading),
     [engine, query, services, groups, ctx, webSearch, loading],
   );
-  const rows = view.rows;
+  // #977 r4 — while the first load has failed there is nothing to search:
+  // only the error line shows, never a "No apps … match" over an unknown list.
+  const rows = loadFailed ? [] : view.rows;
   const total = rows.length;
   const hasResults = total > 0;
   const selectedIndex = hasResults ? Math.min(selected, total - 1) : -1;
@@ -317,7 +319,7 @@ export default function CommandLauncher({
         >
           {/* §8, AC-003 — polite result-count announcement, visually hidden. */}
           <div data-testid="launcher-live" aria-live="polite" role="status" className="sr-only">
-            {view.live}
+            {loadFailed ? "Couldn't load apps" : view.live}
           </div>
           <div className="flex shrink-0 items-center gap-2.5 border-b border-border px-4 py-2">
             <SearchGlyph className="size-[18px] shrink-0 text-muted-foreground" />
@@ -334,7 +336,7 @@ export default function CommandLauncher({
               autoCapitalize="off"
               role="combobox"
               aria-expanded={hasResults}
-              aria-controls="launcher-results"
+              aria-controls={loadFailed ? undefined : 'launcher-results'}
               aria-autocomplete="list"
               aria-activedescendant={activeId}
               className="h-10 pointer-coarse:h-11 min-w-0 flex-1 bg-transparent text-base text-popover-foreground caret-primary outline-none placeholder:text-muted-foreground"
@@ -368,10 +370,12 @@ export default function CommandLauncher({
           >
             <span className="min-w-0 truncate">{view.hint}</span>
           </div>
+          {/* #977 r4 — no live region around the line: launcher-live says
+              "Couldn't load apps", LoadRetryLive is the one region here (words
+              only), and the Retry sits outside both. */}
           {loadFailed && (
             <div
               data-testid="launcher-load-error"
-              role="status"
               className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-1 text-sm text-foreground"
             >
               <span>Couldn't load apps</span>
@@ -384,7 +388,7 @@ export default function CommandLauncher({
 
           {/* With nothing to list, the honest words stand in the listbox's
               place: an empty listbox is not a valid one (aria-required-children). */}
-          {view.empty ? (
+          {loadFailed ? null : view.empty ? (
             <Empty data-testid="launcher-no-results" className="min-h-0 flex-1 justify-center gap-1 p-6 md:p-7">
               <EmptyTitle className="text-sm leading-5">{view.empty.title}</EmptyTitle>
               {view.empty.line && <EmptyDescription className="text-xs">{view.empty.line}</EmptyDescription>}
