@@ -23,7 +23,7 @@ export function useServicesRetry() {
     if (!reload || retrying) return;
     setRetrying(true);
     setSaid('');
-    let ok: boolean | void = false;
+    let ok: boolean | void;
     try {
       ok = await reload();
     } catch {
