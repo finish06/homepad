@@ -15,17 +15,37 @@ export const LOAD_ERROR_SUBLINE = "The server didn't send the list. Try again in
 export function useServicesRetry() {
   const ctx = useServicesContext();
   const [retrying, setRetrying] = useState(false);
+  // What a Retry that failed again said, for the polite live region (#977 r2):
+  // without it a press that changes nothing gives no feedback at all.
+  const [said, setSaid] = useState('');
   const reload = ctx?.reload;
   async function retry() {
     if (!reload || retrying) return;
     setRetrying(true);
+    setSaid('');
+    let ok: boolean | void = false;
     try {
-      await reload();
+      ok = await reload();
+    } catch {
+      ok = false;
     } finally {
       setRetrying(false);
     }
+    if (ok === false) {
+      const at = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      setSaid(`Still couldn't load services. Last tried at ${at}.`);
+    }
   }
-  return { canRetry: reload != null, retrying, retry };
+  return { canRetry: reload != null, retrying, retry, said };
+}
+
+// Mounted with the error (empty), so the words that land in it later are read.
+export function LoadRetryLive({ said }: { said: string }) {
+  return (
+    <span data-testid="load-retry-live" role="status" aria-live="polite" className="sr-only">
+      {said}
+    </span>
+  );
 }
 
 export function LoadRetryButton({
@@ -48,9 +68,10 @@ export function LoadRetryButton({
 // The grid area's copy of the error, for when the health panel isn't there
 // to carry it (a kid's hidden health, or an adult who hid the widget).
 export default function ServicesLoadError({ className }: { className?: string }) {
-  const { canRetry, retrying, retry } = useServicesRetry();
+  const { canRetry, retrying, retry, said } = useServicesRetry();
   return (
-    <div data-testid="grid-load-error" role="alert" className={className}>
+    <div data-testid="grid-load-error" className={className}>
+      <LoadRetryLive said={said} />
       <p className="text-base font-semibold text-foreground">{LOAD_ERROR_HEADLINE}</p>
       <p className="text-sm text-muted-foreground">{LOAD_ERROR_SUBLINE}</p>
       {canRetry && (

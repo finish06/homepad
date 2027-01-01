@@ -18,7 +18,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 import { safeHref } from '../lib/safeUrl';
 import { useServicesContext } from '../services';
 import { loadStatusOf } from '../loadStatus';
-import { LOAD_ERROR_HEADLINE, LOAD_ERROR_SUBLINE, LoadRetryButton, useServicesRetry } from './ServicesLoadError';
+import { LOAD_ERROR_HEADLINE, LOAD_ERROR_SUBLINE, LoadRetryButton, LoadRetryLive, useServicesRetry } from './ServicesLoadError';
 import type { Service, ServiceStatus } from '../api';
 import { isDown } from '../lib/statusBands';
 import { Badge } from '@/components/ui/badge';
@@ -584,6 +584,7 @@ export default function StatusBar({
                 just now
               </span>
             )}
+            {loadFailed && <LoadRetryLive said={loadRetry.said} />}
             {loadFailed && loadRetry.canRetry && (
               <div className="health-notice-actions" data-testid="health-error">
                 <LoadRetryButton

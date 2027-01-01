@@ -59,7 +59,7 @@ export default function CommandLauncher({
   // nothing is loading either. A short line says so, with the Retry when the
   // provider has a reload to run.
   loadFailed?: boolean;
-  onRetryLoad?: () => Promise<void>;
+  onRetryLoad?: () => Promise<boolean | void>;
 }) {
   const { open, closeLauncher } = useLauncher();
   const theme = useResolvedTheme();

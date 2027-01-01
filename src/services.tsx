@@ -69,8 +69,10 @@ export type ServicesContextValue = {
   membershipVersion?: number;
   // SPEC-backup-import — reload the list as a fresh baseline after a restore or
   // an import rewrote the catalog (no status-change toasts for the reload).
-  // Optional so test doubles of this context need not provide it.
-  reload?: () => Promise<void>;
+  // Optional so test doubles of this context need not provide it. #977 r2 —
+  // resolves true when it applied a fresh list, false when it failed or was
+  // superseded (a Retry that failed again says so); a double may resolve void.
+  reload?: () => Promise<boolean | void>;
   // #977 — the HTTP status of a FIRST load that failed (0 = network/throw),
   // while there is still no list to show; null once any load succeeds. An
   // error is not the empty state: the health panel shows "Couldn't load
@@ -368,9 +370,7 @@ export function ServicesProvider({
         clearRecentChanges: () => setRecentChanges([]),
         refresh,
         membershipVersion,
-        reload: async () => {
-          await loadRef.current(true);
-        },
+        reload: () => loadRef.current(true),
         loadError,
         status: items !== null ? 'ready' : loadError != null ? 'error' : 'loading',
       }}
