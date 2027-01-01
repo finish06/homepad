@@ -3,6 +3,7 @@
 // the launcher says so too, and nothing makes the list look loaded.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import App from './App';
 import { me, servicesWithStatus, type User } from '../api';
 
@@ -61,5 +62,41 @@ describe('#977 r2-1 — a failed first load always shows ONE error with Retry', 
     expect(screen.getAllByText("Couldn't load services")).toHaveLength(1);
     expect(screen.queryByTestId('grid-load-error')).toBeNull();
     expect(screen.queryByText(/No apps yet/)).toBeNull();
+  });
+});
+
+describe('#977 r2-2 — the Ctrl-K launcher after a failed first load', () => {
+  it('says "Couldn\'t load apps" with a Retry, not "Loading apps…" forever', async () => {
+    vi.mocked(me).mockResolvedValue(user('member', ['health']));
+    const u = userEvent.setup();
+    render(<App />);
+    await screen.findByTestId('grid-load-error');
+    await u.keyboard('/');
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).queryByText('Loading apps…')).toBeNull();
+    const line = within(dialog).getByTestId('launcher-load-error');
+    expect(line).toHaveTextContent("Couldn't load apps");
+    const calls = vi.mocked(servicesWithStatus).mock.calls.length;
+    vi.mocked(servicesWithStatus).mockResolvedValue({
+      status: 200,
+      services: [
+        {
+          id: 'a',
+          slug: 'a',
+          name: 'Alpha',
+          description: '',
+          url: 'https://a.test',
+          icon: '',
+          status: 'UP',
+          favorite: false,
+          iconLight: false,
+          iconDark: false,
+        },
+      ],
+    });
+    await u.click(within(line).getByRole('button', { name: 'Retry' }));
+    expect(vi.mocked(servicesWithStatus).mock.calls.length).toBe(calls + 1);
+    await waitFor(() => expect(within(dialog).queryByTestId('launcher-load-error')).toBeNull());
+    expect(within(dialog).getByText('Alpha')).toBeInTheDocument();
   });
 });
