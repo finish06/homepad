@@ -43,6 +43,8 @@ export default function CommandLauncher({
   role = 'member',
   actions: ctx = null,
   loading = false,
+  loadFailed = false,
+  onRetryLoad,
 }: {
   services: Service[];
   // The admin's provider (GET /api/widgets/info), or null when web search is off
@@ -53,6 +55,11 @@ export default function CommandLauncher({
   actions?: AppActions | null;
   // The apps haven't loaded yet (§6.1): the hint line says so.
   loading?: boolean;
+  // #977 r2 — the first load of the apps failed: there is nothing to find, and
+  // nothing is loading either. A short line says so, with the Retry when the
+  // provider has a reload to run.
+  loadFailed?: boolean;
+  onRetryLoad?: () => Promise<void>;
 }) {
   const { open, closeLauncher } = useLauncher();
   const theme = useResolvedTheme();
@@ -63,6 +70,16 @@ export default function CommandLauncher({
   // that didn't save). Outside the dialog, so it outlives it.
   const [said, setSaid] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
+  const [retrying, setRetrying] = useState(false);
+  async function retryLoad() {
+    if (!onRetryLoad || retrying) return;
+    setRetrying(true);
+    try {
+      await onRetryLoad();
+    } finally {
+      setRetrying(false);
+    }
+  }
   const modalRef = useRef<HTMLDivElement>(null);
 
   // AC-036 — fetch the palette's chunk when the page is idle, or at once on open.
@@ -359,6 +376,27 @@ export default function CommandLauncher({
           >
             <span className="min-w-0 truncate">{view.hint}</span>
           </div>
+          {loadFailed && (
+            <div
+              data-testid="launcher-load-error"
+              role="status"
+              className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-1 text-sm text-foreground"
+            >
+              <span>Couldn't load apps</span>
+              {onRetryLoad && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="min-h-11"
+                  disabled={retrying}
+                  onClick={() => void retryLoad()}
+                >
+                  {retrying ? 'Retrying…' : 'Retry'}
+                </Button>
+              )}
+            </div>
+          )}
 
           {/* With nothing to list, the honest words stand in the listbox's
               place: an empty listbox is not a valid one (aria-required-children). */}

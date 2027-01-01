@@ -849,7 +849,9 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
             may offer. Its groups are the boxes on the page. */}
         <CommandLauncher
           services={services?.items ?? []}
-          loading={services?.items == null}
+          loading={loadState === 'loading'}
+          loadFailed={loadState === 'error'}
+          onRetryLoad={services?.reload}
           role={user.role}
           actions={appActions}
           webSearch={widgetsInfo?.search.enabled ? widgetsInfo.search : null}

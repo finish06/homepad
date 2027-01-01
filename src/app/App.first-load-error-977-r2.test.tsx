@@ -34,6 +34,8 @@ const user = (role: User['role'], hiddenWidgets: string[]): User => ({
 });
 
 beforeEach(() => {
+  // jsdom has no scrollIntoView; the launcher scrolls its selected row.
+  Element.prototype.scrollIntoView = vi.fn();
   vi.mocked(servicesWithStatus).mockResolvedValue({ status: 500, services: [] });
 });
 afterEach(() => {
